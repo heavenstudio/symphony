@@ -331,6 +331,34 @@ fn the_tasks_named_let_their_closed_sessions_worktrees_go_at_once() {
 }
 
 #[test]
+fn it_reads_the_work_its_boards_recorder_records_beside_the_live_boards() {
+    // A board whose recorder keeps its runs where `TASKS_WORK` says: a test there within the hour
+    // keeps a finished worktree's build, which the live board's work folder alone would not.
+    let r = Repo::with(Seed::default().task("sim/landed", "done"));
+    let (wt, _) = crate::build_output::finished(&r);
+    let work = r.dir.join("board-work");
+    crate::build_output::recorded_in(&work, &wt, symphony_board::sweep::trigger::now() - 60.0);
+    let dry = |work: Option<&Path>| {
+        r.idle(&[]);
+        let (code, out, err) = run(&r, &r.root, &["sweep", "--dry-run"], |vars| {
+            if let Some(work) = work {
+                vars.insert("TASKS_WORK".into(), work.to_string_lossy().into());
+            }
+        });
+        assert_eq!(code, 0, "{err}");
+        out
+    };
+    let said = dry(Some(&work));
+    assert!(!said.contains("would clear build output"), "{said}");
+    let said = dry(None);
+    assert!(
+        said.contains("would clear build output ")
+            && said.contains(".target (task sim/landed is done; nothing ran there for an hour; "),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_task_it_cannot_find_is_refused() {
     let r = Repo::new();
     let (code, _, err) = run(&r, &r.root, &["sweep", "--task", "sim/nowhere"], |_| {});
