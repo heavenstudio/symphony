@@ -131,7 +131,10 @@ to a pipe with no reader, so its next write ends it by SIGPIPE (exit 141).
 directory, so every worktree of a repository records where its Symphony reads;
 `work.<database>/` for a board database other than the live one. `TASKS_WORK` names
 another folder. A board named by `TASKS_SERVER` without `TASKS_WORK` (a test's board)
-records nothing.
+records nothing. A Symphony reads the folder by the same lookup, in its own environment at
+the checkout it serves (`symphony::gates::work_folder`): a server on a scratch board
+(`TASKS_DATABASE=NAME just symphony --port 0`) shows that board's builds and tests, and
+one on a board `TASKS_SERVER` names shows none unless `TASKS_WORK` names the folder.
 
 **A test's waits.** `TASKS_RUN_WAIT_SCALE=N`, a whole number from 1 to 60, makes each
 wait the machine's speed meets N times as long: the 1 s COMMAND waits to hear its

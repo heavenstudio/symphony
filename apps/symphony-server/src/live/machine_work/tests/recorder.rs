@@ -321,3 +321,65 @@ fn five_thousand_finished_recorded_operations_leave_a_running_one_placed_in_buil
     let view = sampler.snapshot(sampler.receipt()).machines.remove(0);
     assert_eq!(view.freshness, Freshness::Incomplete, "{view:?}");
 }
+
+const SCRATCH_CHILD: &str = "SYMPHONY_MACHINE_WORK_SCRATCH_CHILD";
+const SCRATCH_TEST: &str = "live::machine_work::tests::recorder::a_server_on_a_scratch_board_puts_the_work_recorded_on_that_board_in_its_columns_and_not_the_live_boards";
+/// The scratch board the child's server serves, as `TASKS_DATABASE=NAME just symphony` names it.
+const SCRATCH: &str = "machine_work_scratch";
+
+#[test]
+fn a_server_on_a_scratch_board_puts_the_work_recorded_on_that_board_in_its_columns_and_not_the_live_boards()
+ {
+    if std::env::var_os(SCRATCH_CHILD).is_none() {
+        crate::testing::child_with(SCRATCH_CHILD, SCRATCH_TEST, &[("TASKS_DATABASE", SCRATCH)]);
+        return;
+    }
+    let tree = Tree::new();
+    let root = repository(&tree);
+    let common = root.join(".git");
+    // Where the recorder keeps an operation on that board, by its own lookup, and the live board's
+    // folder beside it, each with one running.
+    let recorder = Env {
+        vars: [("TASKS_DATABASE".to_string(), SCRATCH.to_string())].into(),
+        cwd: root.clone(),
+    };
+    let scratch = work::folder(&recorder).unwrap();
+    assert!(
+        scratch.ends_with(format!("symphony/tasks/work.{SCRATCH}")),
+        "{}",
+        scratch.display()
+    );
+    let _scratch = running(&scratch, &"a".repeat(32), "tools/scratch");
+    let _live = running(&work::in_common(&common), &"b".repeat(32), "tools/live");
+    let mut sampler = Sampler::new(&root, None);
+    sampler.identity = Some(Ok("machine-a".into()));
+    let snapshot = sampler.scan(&root, Some(&common), &[]).snapshot;
+    let tasks: Vec<_> = snapshot.machines[0]
+        .operations
+        .iter()
+        .map(|operation| operation.task.as_deref())
+        .collect();
+    assert_eq!(tasks, [Some("tools/scratch")], "{snapshot:?}");
+}
+
+#[test]
+fn a_server_on_a_board_where_nothing_is_recorded_reads_none_of_the_live_boards_work() {
+    let tree = Tree::new();
+    let root = repository(&tree);
+    let common = root.join(".git");
+    let _live = running(&work::in_common(&common), &"e".repeat(32), "tools/live");
+    // A board `TASKS_SERVER` names without `TASKS_WORK`: its recorder keeps no folder.
+    let mut sampler = Sampler::new(&root, None);
+    sampler.work = None;
+    let evidence = sampler.scan(&root, Some(&common), &[]);
+    assert!(
+        evidence.snapshot.machines.is_empty(),
+        "{:?}",
+        evidence.snapshot
+    );
+    assert!(
+        sampler.reason.starts_with("no build or test recorded yet"),
+        "{}",
+        sampler.reason
+    );
+}

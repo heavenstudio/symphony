@@ -113,21 +113,41 @@ pub fn named_board() -> symphony_board::Database {
 /// its child side, with nothing of this process's session, client build or git folder: what it
 /// printed and what it logged, once it passed.
 pub fn child_on(board: &symphony_board::Database, marker: &str, test: &str) -> (String, String) {
-    let done = symphony_board::sys::output(
-        symphony_board::sys::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", test, "--nocapture"])
-            .env(marker, "1")
-            .env("TASKS_SERVER", board.addr())
-            .env("TASKS_DATABASE", board.database())
-            .env_remove("ASKS_DB")
-            .env_remove("TASKS_SESSION")
-            .env_remove("SYMPHONY_UI_DIST")
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_COMMON_DIR")
-            .env_remove("GIT_INDEX_FILE"),
+    let addr = board.addr();
+    child_with(
+        marker,
+        test,
+        &[
+            ("TASKS_SERVER", &addr),
+            ("TASKS_DATABASE", board.database()),
+        ],
     )
-    .unwrap();
+}
+
+/// The test `test` run alone in a child of this test binary with `vars` and no other board's (no
+/// `TASKS_SERVER`, `TASKS_DATABASE` or `TASKS_WORK` but those `vars` names), `marker` set so it
+/// takes its child side, with nothing of this process's session, client build or git folder: what
+/// it printed and what it logged, once it passed.
+pub fn child_with(marker: &str, test: &str, vars: &[(&str, &str)]) -> (String, String) {
+    let mut command = symphony_board::sys::Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", test, "--nocapture"])
+        .env(marker, "1");
+    for name in [
+        "TASKS_SERVER",
+        "TASKS_DATABASE",
+        "TASKS_WORK",
+        "ASKS_DB",
+        "TASKS_SESSION",
+        "SYMPHONY_UI_DIST",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+    ] {
+        command.env_remove(name);
+    }
+    let done = symphony_board::sys::output(command.envs(vars.iter().copied())).unwrap();
     let out = String::from_utf8_lossy(&done.stdout).into_owned();
     let err = String::from_utf8_lossy(&done.stderr).into_owned();
     assert!(done.status.success(), "{out}\n{err}");

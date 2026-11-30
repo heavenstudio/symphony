@@ -1002,11 +1002,21 @@ fn commit(root: &Path, spec: &str) -> Option<String> {
     Some(id.to_string())
 }
 
-/// The work folder the board's recorder keeps runs in for the repository at `root`.
+/// The work folder the board's recorder keeps runs in for the board this process reaches from the
+/// repository at `root`, as [`crate::taskview::connect`] reaches it: [`work_folder_in`] this
+/// process's environment.
 pub fn work_folder(root: &Path) -> Option<PathBuf> {
-    let repo = gix::discover(root).ok()?;
-    let common = repo.common_dir().canonicalize().ok()?;
-    Some(recorded::in_common(&common))
+    work_folder_in(crate::children::board_env(), root)
+}
+
+/// The work folder the board's recorder keeps runs in for the board `env` reaches from the
+/// repository at `root`: the recorder's own [`recorded::folder`] run there, so the two never
+/// disagree. `work/` in its common dir for the live board, `work.NAME/` for the scratch board
+/// `TASKS_DATABASE` names, the folder `TASKS_WORK` names, and none for a board `TASKS_SERVER` names
+/// without it, where nothing is recorded.
+pub fn work_folder_in(mut env: symphony_board::cli::Env, root: &Path) -> Option<PathBuf> {
+    env.cwd = root.to_path_buf();
+    recorded::folder(&env)
 }
 
 /// The gates of the task `slug` in the project at `root`: the Symphony's own, `pending` the cards
