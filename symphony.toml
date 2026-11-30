@@ -57,6 +57,10 @@ guide = "docs/workflow/TASKS.md"
 # in its own checkout. The release run is `symphony-build`'s, a binary no project is given, never
 # the shipped `symphony`'s.
 on_land = [".target/bin/symphony-build", "release", "--due"]
+# What a merged worktree may still hold and go with, beside the board's own caches and build
+# output: the client's install and its lock folder (apps/symphony-web/.gitignore), which any
+# client build makes again. Anything else not landed still keeps it (docs/workflow/TASKS.md).
+sweep_disposable = ["apps/symphony-web/node_modules/", "apps/symphony-web/.install/"]
 # PostgreSQL 18 or later is discovered on PATH; [board] postgresql can name an absolute bin
 # folder instead (docs/operations/PROJECT_FILE.md). This repository's board is on PostgreSQL since
 # 2026-11-21 (docs/operations/analysis/board-pg-cutover.md).
