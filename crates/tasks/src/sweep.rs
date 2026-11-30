@@ -101,7 +101,9 @@
 //! is a land's that ended or the release run's, and nothing ran there for an hour, the recorder's
 //! builds and tests included ([`build_output`]); a worktree tied to no task keeps its build.
 //!
-//! Each removal and clear says what it held on disk ([`size`]), and the summary the bytes freed. A
+//! Each removal and clear says what it held on disk ([`size`]), and the summary the bytes freed.
+//! Every worktree a pass leaves, but the main checkout, is said with why, whichever rule kept it
+//! (`kept PATH: WHY`), and the summary counts them: the background passes' log names each. A
 //! dry run removes nothing and says, for every worktree it visits ([`report`]), what it holds on
 //! disk, the tasks tied to it and their stage, whether its HEAD is in main, and what the sweep would
 //! do with it and why: a worktree with tracked edits or commits not in main is never removed,
@@ -320,6 +322,12 @@ pub struct Sweep {
     pub kept: Vec<(PathBuf, Vec<String>)>,
     /// Merged, but in use.
     pub spared: Vec<(PathBuf, String)>,
+    /// Kept by a rule neither `kept` nor `spared` holds, each with why: the sweep's own worktree,
+    /// one whose folder is gone, where main is checked out, one holding another, one touched within
+    /// the window, one a live or stale session is bound to, one whose HEAD is not in main, one that
+    /// changed while the sweep looked. Every worktree a pass leaves, but the main checkout, is in
+    /// one of the three.
+    pub held: Vec<(PathBuf, String)>,
     /// The build folders of idle work, removed from worktrees that stay ([`build_output`]).
     pub cleared: Vec<Cleared>,
     /// Why that pass removed nothing, when the board could not be read for it; the rest of the
@@ -350,8 +358,16 @@ pub struct Sweep {
 }
 
 impl Sweep {
+    /// Keep worktree `path` for `why`, which a pass says as `kept PATH: WHY`: the verdict of its row.
+    fn hold(&mut self, path: &Path, why: String) -> String {
+        let verdict = format!("kept: {why}");
+        self.held.push((path.to_path_buf(), why));
+        verdict
+    }
+
     /// One line per removal, worktree kept and branch deleted, then (in a dry run) one line per
-    /// worktree visited, then the summary.
+    /// worktree visited, then the summary. A dry run's row says why it keeps a worktree `held`
+    /// holds, and a pass that removes says it in a line of its own.
     pub fn lines(&self) -> Vec<String> {
         let verb = if self.dry_run {
             "would remove"
@@ -374,6 +390,7 @@ impl Sweep {
         out.extend(
             self.spared
                 .iter()
+                .chain(self.held.iter().filter(|_| !self.dry_run))
                 .map(|(path, why)| format!("kept {}: {why}", path.display())),
         );
         let clear = if self.dry_run {
@@ -464,6 +481,9 @@ impl Sweep {
         }
         if !self.spared.is_empty() {
             said += &format!("; kept {} in use", self.spared.len());
+        }
+        if !self.held.is_empty() {
+            said += &format!("; kept {} for other reasons", self.held.len());
         }
         if !self.cleared.is_empty() {
             said += &format!(
@@ -961,24 +981,26 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
                 break 'judged "kept: the main checkout".into();
             }
             if *path == here {
-                break 'judged "kept: the sweep runs there".into();
+                break 'judged result.hold(listed, "the sweep runs there".into());
             }
             if entry.bare || entry.prunable || !path.is_dir() {
-                break 'judged "kept: its folder is gone; git worktree prune forgets it".into();
+                let why = "its folder is gone; git worktree prune forgets it";
+                break 'judged result.hold(listed, why.into());
             }
             if entry.branch.as_deref() == Some("refs/heads/main") {
-                break 'judged "kept: main is checked out there".into();
+                break 'judged result.hold(listed, "main is checked out there".into());
             }
             if holds_another(&paths, path) {
-                break 'judged "kept: another worktree is inside it".into();
+                break 'judged result.hold(listed, "another worktree is inside it".into());
             }
             let finishing = o.finished.covers(path, branch);
             let window = if finishing { 0.0 } else { o.recent_hours };
             if let Some(touched) = touched_within(path, (o.now)(), window) {
-                break 'judged format!(
-                    "kept: touched {:.0} min ago, within the {window} h window of recent activity",
+                let why = format!(
+                    "touched {:.0} min ago, within the {window} h window of recent activity",
                     touched.max(0.0) / 60.0
                 );
+                break 'judged result.hold(listed, why);
             }
             let unbound = if finishing {
                 &o.finished.handles
@@ -986,10 +1008,13 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
                 &nobody
             };
             if let Some(handle) = index.bound_by(path, unbound) {
-                break 'judged format!("kept: session {handle} is bound there, live or stale");
+                let why = format!("session {handle} is bound there, live or stale");
+                break 'judged result.hold(listed, why);
             }
             let head = entry.head.as_str();
             let Some(how) = landed(root, head, &main, &mut ancestry, &mut delivered) else {
+                let why = "its HEAD is not in main, for an orchestrator to decide";
+                result.held.push((listed.clone(), why.into()));
                 break 'judged "kept for an orchestrator to decide: its HEAD is not in main".into();
             };
             if let Some(held) = index.live(path, branch) {
@@ -1060,9 +1085,8 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
                     break 'judged format!("kept: {why}");
                 }
                 Removal::Changed => {
-                    break 'judged
-                        "kept: it changed while the sweep looked; the next pass reads it again"
-                            .into();
+                    let why = "it changed while the sweep looked; the next pass reads it again";
+                    break 'judged result.hold(listed, why.into());
                 }
             };
             // Gone, all it held in main: the comments passed into its documents, kept under its id

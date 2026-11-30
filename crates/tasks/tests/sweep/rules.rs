@@ -934,11 +934,19 @@ fn one_line_per_removal_and_a_summary() {
     r.commit(&kept, "extends RefCounted\n# more\n");
     let said = r.sweep();
     let lines: Vec<&str> = said.lines().collect();
-    assert_eq!(lines.len(), 3, "{said}");
+    assert_eq!(lines.len(), 4, "{said}");
     let both = format!("{}{}", lines[0], lines[1]);
     assert!(both.contains(&*first.to_string_lossy()), "{said}");
     assert!(both.contains(&*second.to_string_lossy()), "{said}");
-    assert!(lines[2].contains("removed 2 of 4 worktrees"), "{said}");
+    assert_eq!(
+        lines[2],
+        format!(
+            "kept {}: its HEAD is not in main, for an orchestrator to decide",
+            kept.display()
+        ),
+        "{said}"
+    );
+    assert!(lines[3].contains("removed 2 of 4 worktrees"), "{said}");
 }
 
 #[test]
