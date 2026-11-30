@@ -170,7 +170,7 @@ fn board_still(store: &Store, judged: &Judged<'_>) -> Result<Result<(), String>,
     if session.row.last_tool != judged.beat {
         return Ok(Err(TOOL_CALL.into()));
     }
-    Ok(match Holds::read(store)?.of(judged.handle)?.as_ref() {
+    Ok(match Holds::read(store)?.of(judged.handle)?.hold.as_ref() {
         now if now == judged.hold => Ok(()),
         Some(post) if post.is_post() => Err(post.why()),
         _ => Err(CHANGED.into()),

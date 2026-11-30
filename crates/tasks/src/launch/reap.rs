@@ -31,7 +31,7 @@
 //! - neither it nor any session under it (`parent`, at any depth, including through a session that
 //!   left) has an unanswered addressed post while it or one of them holds open work: a role on a
 //!   task neither done nor cancelled, or on one approved and not landed yet. A post to a session
-//!   that holds none keeps nothing, and its close names the post (`work::Holds::unheard`);
+//!   that holds none keeps nothing, and its close names the post (`work::Found::unheard`);
 //! - nothing runs under its agent but what is known to be harmless ([`procs::reap_busy_reason`]):
 //!   MCP helpers (Codex's REPL helper by its configured path, the ChatGPT app's computer-use REPL by
 //!   its exact node and module path, Codex's code-mode host by its standalone release's layout),
@@ -414,8 +414,8 @@ impl Round<'_> {
             Some((_, beat)) => *beat,
         };
         let beat = last_tool.unwrap_or(0.0);
-        let hold = match self.holds.of(&handle) {
-            Ok(hold) => hold,
+        let work::Found { hold, unheard } = match self.holds.of(&handle) {
+            Ok(found) => found,
             Err(problem) => {
                 let problem = super::LaunchError(problem.to_string());
                 return stays(&handle, screen::no_information(&problem));
@@ -424,13 +424,6 @@ impl Round<'_> {
         if let Some(post) = hold.as_ref().filter(|hold| hold.is_post()) {
             return stays(&handle, post.why());
         }
-        let unheard = match self.holds.unheard(&handle) {
-            Ok(unheard) => unheard,
-            Err(problem) => {
-                let problem = super::LaunchError(problem.to_string());
-                return stays(&handle, screen::no_information(&problem));
-            }
-        };
         let Some(pid) = hc::top_pid(&terminal) else {
             return stays(
                 &handle,

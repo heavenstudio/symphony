@@ -2,7 +2,7 @@
 //! post waiting for its answer keeps it at once while the session holds open work, a role or live
 //! reservation on open work until it has sat idle at its prompt for [`super::IDLE_HOUR`]. A post to
 //! a session that holds none keeps nothing: its terminal closes as finished work does, the close
-//! naming the post ([`Holds::unheard`]).
+//! naming the post ([`Found::unheard`]).
 
 use crate::health::FINISHED;
 use crate::orchestration::unlanded;
@@ -147,7 +147,7 @@ impl Hold {
     }
 
     /// Why the sweep closes, its work finished, a terminal this post waits on though it holds
-    /// nothing ([`Holds::unheard`]): `finished`, then the post, which whoever reads the close
+    /// nothing ([`Found::unheard`]): `finished`, then the post, which whoever reads the close
     /// answers.
     pub(super) fn unheard(&self, finished: &str) -> String {
         format!("{finished}, though {}", self.why())
@@ -206,11 +206,12 @@ pub(super) struct Holds<'a> {
 
 /// What [`Holds::of`] found of one handle.
 #[derive(Clone)]
-struct Found {
-    hold: Option<Hold>,
+pub(super) struct Found {
+    /// What holds its terminal.
+    pub(super) hold: Option<Hold>,
     /// A post that waits for its answer though the handle and the sessions under it hold no open
-    /// work, which keeps nothing.
-    unheard: Option<Hold>,
+    /// work, which keeps nothing: the close of its finished terminal names it.
+    pub(super) unheard: Option<Hold>,
 }
 
 impl<'a> Holds<'a> {
@@ -227,18 +228,9 @@ impl<'a> Holds<'a> {
         })
     }
 
-    /// What holds `handle`'s terminal, if anything does.
-    pub(super) fn of(&mut self, handle: &str) -> Result<Option<Hold>, Error> {
-        Ok(self.find(handle)?.hold)
-    }
-
-    /// The post that waits for `handle`'s answer, or a session's under it, though they hold no open
-    /// work: it keeps nothing, and the close of its finished terminal names it.
-    pub(super) fn unheard(&mut self, handle: &str) -> Result<Option<Hold>, Error> {
-        Ok(self.find(handle)?.unheard)
-    }
-
-    fn find(&mut self, handle: &str) -> Result<Found, Error> {
+    /// What holds `handle`'s terminal, if anything does, and the post that waits on it though
+    /// nothing does ([`Found`]).
+    pub(super) fn of(&mut self, handle: &str) -> Result<Found, Error> {
         if let Some(found) = self.found.get(handle) {
             return Ok(found.clone());
         }
