@@ -1,7 +1,8 @@
 //! One local native scan per existing board tick; every HTTP/feed consumer reads its cached view.
-//! A scan reads the board's own recorder's operations (`tasks run`, in the common dir's
-//! `symphony/tasks/work/`) directly, and a project's own reader beside them when it has one: the
-//! executable its `symphony.toml` names (`[board] machine_work_reader`), or the one
+//! A scan reads the board's own recorder's operations (`tasks run`) directly, from the work folder
+//! of the board the server serves (`symphony::gates::work_folder`: the common dir's
+//! `symphony/tasks/work/` for the live board), and a project's own reader beside them when it has
+//! one: the executable its `symphony.toml` names (`[board] machine_work_reader`), or the one
 //! `SYMPHONY_MACHINE_WORK_READER` names.
 
 use super::*;
@@ -68,6 +69,9 @@ pub(super) struct Sampler {
     projection: Projection,
     /// The project's own reader, if it has one ([`Sampler::reader`]).
     reader: Result<Option<PathBuf>, String>,
+    /// The work folder the board's recorder keeps this board's operations in, as the recorder
+    /// finds it ([`symphony::gates::work_folder`]); none for a board where it records none.
+    work: Option<PathBuf>,
     /// The reader was named (`SYMPHONY_MACHINE_WORK_READER`): it must answer, where the project's
     /// path may hold none.
     supplied: bool,
@@ -91,6 +95,7 @@ impl Sampler {
         Self {
             projection: Projection::new(64, HISTORY_LIMIT, 10_000),
             reader: Self::reader(root, supplied),
+            work: symphony::gates::work_folder(root),
             supplied: supplied.is_some(),
             wait: symphony_board::cli::probes::NATIVE_READER_WAIT,
             identity: None,
@@ -240,7 +245,7 @@ impl Sampler {
         let result = (|| {
             let common = common.ok_or("native common directory unavailable")?;
             let reader = self.reader.as_ref().map_err(Clone::clone)?.clone();
-            let recorded = recorded::read(&recorded::in_common(common));
+            let recorded = self.work.as_deref().map(recorded::read).unwrap_or_default();
             // A named reader must answer; the project's answers when it put one at its path.
             let slots = match &reader {
                 Some(reader) if self.supplied || reader.exists() => {

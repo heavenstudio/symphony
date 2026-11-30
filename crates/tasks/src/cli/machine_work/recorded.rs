@@ -341,7 +341,8 @@ impl Record {
 /// Where `env`'s board keeps its recorded work: the folder `TASKS_WORK` names, from its working
 /// directory when it is no whole path (a recorder apart from its command works elsewhere); for a board
 /// `TASKS_SERVER` names without it, none; else `symphony/tasks/work/` in the git common dir of its
-/// working directory, `work.<database>/` for a database other than the live one.
+/// working directory, `work.<database>/` for a database other than the live one. The Symphony
+/// serving that board reads the same folder by this function (`symphony::gates::work_folder`).
 pub fn folder(env: &Env) -> Option<PathBuf> {
     if let Some(named) = env.var(FOLDER_VAR) {
         return Some(env.cwd.join(named));
@@ -357,7 +358,8 @@ pub fn folder(env: &Env) -> Option<PathBuf> {
     Some(common.join(crate::server::FOLDER).join(name))
 }
 
-/// The live board's work folder in the git common dir `common`: what the Symphony reads.
+/// The live board's work folder in the git common dir `common`, as [`folder`] finds it for a run
+/// that names no other board.
 pub fn in_common(common: &Path) -> PathBuf {
     common.join(crate::server::FOLDER).join(FOLDER)
 }

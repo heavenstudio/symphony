@@ -283,9 +283,14 @@ impl Fixture {
                 .as_nanos()
         )));
         std::fs::create_dir_all(&machine.0).unwrap();
+        // The server reads the work folder its recorder writes: on a board `TASKS_SERVER` names, the
+        // one `TASKS_WORK` names, from the checkout it serves.
         let site = Native::start_with(
             Some(board.address()),
-            &[("SYMPHONY_MACHINE_DIR", &machine.0)],
+            &[
+                ("SYMPHONY_MACHINE_DIR", &machine.0),
+                ("TASKS_WORK", Path::new(".git/symphony/tasks/work")),
+            ],
         );
         let root = site.root();
         std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();

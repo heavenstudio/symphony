@@ -2730,7 +2730,12 @@ not that Claude accepted the message. No project inbound setting is changed.
 Codex delivery uses the installed `codex queue --thread UUID --message TEXT`.
 For isolated runs use `tasks --database NAME ...` and
 `symphony-server --scratch NAME --port N --root ROOT`; the latter keeps
-its asks in `artifacts/callbacks-NAME/asks.db`.
+its asks in `artifacts/callbacks-NAME/asks.db`. Such a board is a database
+on the repository's own board server, with `work.NAME/`, `runs.NAME/` and
+`health.NAME.json` beside the live board's in the common dir, and nothing
+removes them. For pictures, a scratch board in a repository of your own in
+your session's scratchpad goes with that folder: its board's server ends
+with the command that started it.
 
 **Agent sessions behind a task** (`task_sessions`): `just tasks launch SLUG` starts the
 agent the project's `[agents] launch` in its main checkout's `symphony.toml` names (`default`,
