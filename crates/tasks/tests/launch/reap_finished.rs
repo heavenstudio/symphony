@@ -288,7 +288,7 @@ fn a_build_started_while_the_close_looks_keeps_a_finished_agents_pane() {
     let (handle, terminal) = w.worker("sim/jump", Some("done"));
     let pid = w.pid_of(&terminal);
     w.run_under(pid, &TOOLING);
-    assert_eq!(w.sweep_through(&w.hc()).idle, [handle.clone()]);
+    assert_eq!(w.sweep_through(&w.hc()).idle, std::slice::from_ref(&handle));
     // The third get is the close's own, after the closure is recorded.
     let gets = Cell::new(0);
     let build = |_: &str| {

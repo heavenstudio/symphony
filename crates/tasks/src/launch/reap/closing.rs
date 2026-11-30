@@ -16,7 +16,7 @@ use std::collections::HashSet;
 impl Round<'_> {
     /// Close a terminal whose idle wait is over, once the last looks confirm it: None, or why it
     /// stays after all.
-    pub(super) fn close(&mut self, due: Due) -> Result<Option<String>, Error> {
+    pub(super) fn close(&mut self, due: Box<Due>) -> Result<Option<String>, Error> {
         let Due {
             address,
             handle,
@@ -25,7 +25,7 @@ impl Round<'_> {
             hold,
             unheard,
             beat,
-        } = due;
+        } = *due;
         let (store, hc, how) = (self.store, self.hc, self.how);
         let judged = Judged {
             handle: &handle,

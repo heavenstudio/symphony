@@ -305,7 +305,7 @@ enum Look {
     /// It stays: (its handle, or "" when it names none; why; whether an agent sits idle in it).
     Stays(String, String, bool),
     /// Its idle wait is over: closed if the last looks confirm it.
-    Due(Due),
+    Due(Box<Due>),
 }
 
 /// A terminal whose idle wait is over: the agent `handle` under `pid`, its idle mark `key`, what
@@ -475,7 +475,7 @@ impl Round<'_> {
                 }
             };
         }
-        Ok(Look::Due(Due {
+        Ok(Look::Due(Box::new(Due {
             address: address.into(),
             handle,
             pid,
@@ -483,7 +483,7 @@ impl Round<'_> {
             hold,
             unheard,
             beat: last_tool,
-        }))
+        })))
     }
 
     /// Keep the terminal at `address` (of `handle`) for `why`: told when its agent is `idle` and the
