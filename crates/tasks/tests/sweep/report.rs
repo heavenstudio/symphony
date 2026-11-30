@@ -39,7 +39,9 @@ fn root_unsaid(said: &str, root: &Path) {
     let shown = format!("{} ", root.display());
     let colon = format!("{}:", root.display());
     assert!(
-        !said.lines().any(|l| l.contains(&shown) || l.contains(&colon)),
+        !said
+            .lines()
+            .any(|l| l.contains(&shown) || l.contains(&colon)),
         "{said}"
     );
 }
@@ -434,7 +436,9 @@ fn a_dry_run_says_a_worktree_held_in_its_row_alone() {
     let done = r.sweep_with(|o| o.dry_run = true);
     let said = text(&done);
     assert!(
-        !said.lines().any(|l| l.starts_with(&format!("kept {}", wt.display()))),
+        !said
+            .lines()
+            .any(|l| l.starts_with(&format!("kept {}", wt.display()))),
         "{said}"
     );
     assert!(
@@ -442,7 +446,8 @@ fn a_dry_run_says_a_worktree_held_in_its_row_alone() {
         "{said}"
     );
     assert!(
-        done.summary().contains("; kept 1 for other reasons; would free "),
+        done.summary()
+            .contains("; kept 1 for other reasons; would free "),
         "{said}"
     );
 }
