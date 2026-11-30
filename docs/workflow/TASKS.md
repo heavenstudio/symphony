@@ -2774,7 +2774,13 @@ tasks cleanup`, or the task becoming done or cancelled: `hc kill`, then `hc rm`)
 record stays and says why and how to bring it back,
 `just tasks restore SLUG [HANDLE]`, which resumes the conversation in the same
 worktree, in a new terminal; through `just tasks`, only a worktree in the project
-([what the command may write](../operations/BOARD_OPERATIONS.md#what-the-command-may-write)). A reviewer launch (`--role reviewer`) goes back to the
+([what the command may write](../operations/BOARD_OPERATIONS.md#what-the-command-may-write)). A session
+whose task is done or cancelled comes back to be asked (a follow-up question, a post that waited),
+so the line every close records holds for it too. Its first message names the task's status and
+says the restore gave it no role: it answers on the thread what it is asked there, and claims,
+moves, gives a verdict on or lands nothing. The restore takes no execution attempt, as a closed
+task takes none, and writes nothing of the task (status, roles, fields). The idle sweep closes it
+again as it closes any finished session (`crates/tasks/src/launch/restore.rs`). A reviewer launch (`--role reviewer`) goes back to the
 task's recorded reviewer the same way: the newest that never said `just tasks leave` with a
 conversation recorded is resumed in its own worktree, agent and model, told `/review-task SLUG
 HANDLE` (the `resumed` line names it), and the launch is refused while a recorded reviewer still
@@ -2896,10 +2902,9 @@ on the branch task or any numbered review task. A pending post keeps the termina
 immediately, before the thirty-minute recovery threshold, while the handle or a session under
 it holds open work: a role on a task neither done nor cancelled, or on one approved and not
 landed yet. One that holds none closes after its two idle sweeps whatever posts wait for it,
-its close naming the post; whoever reads that answers it, since a restore of a session whose
-tasks are done or cancelled is refused (no execution attempt is taken on a closed task). A
-post, status move or verdict by its addressed handle answers earlier work; reading its inbox
-does not.
+its close naming the post, and its restore line brings it back to answer, to be asked and holding
+no role. A post, status move or verdict by its addressed handle answers earlier work; reading its
+inbox does not.
 Nothing runs under it but MCP helpers (Codex's configured `node_repl` and the ChatGPT
 app's `cua-repl.mjs` under its own `node` among them, each by its exact path, and
 Codex's `codex-code-mode-host` in a standalone release's `bin` folder), caffeinate and

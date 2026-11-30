@@ -23,7 +23,9 @@
 //! sweep of idle agents (`just tasks clean` runs one). [`close`] closes one agent's terminal on its
 //! orchestrator's word, whatever it holds, recorded the same way, under the rules its module gives.
 //! Each launch, restore and close is recorded as an execution attempt as well, hc its provider
-//! ([`attempts`]), beside the records above, which no attempt replaces.
+//! ([`attempts`]), beside the records above, which no attempt replaces; but a restore of a session
+//! whose task is done or cancelled, which takes no attempt, as a closed task takes none: it brings
+//! the agent back to be asked, never to work the task ([`restore`]).
 //! For a command an agent ran unasked (`just tasks`), a launch and a restore start an agent only in
 //! the project, and a launch's first message is its skill's alone ([`Bounds`]). Neither starts an
 //! agent turned off (`[agents.launch.on]`), nor one whose program this machine lacks ([`off`]).
@@ -482,7 +484,7 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
                 args,
                 text: &text,
             },
-            (&local, &admitted),
+            Some((&local, &admitted)),
         )?;
         local.running(
             &admitted,
@@ -747,22 +749,30 @@ fn open(
 }
 
 /// Start in the stream's tab, as the start of `attempt` (the local provider's, and the attempt's
-/// id), and confirm the message (`startup`); leave the terminal for the caller.
+/// id), and confirm the message (`startup`); leave the terminal for the caller. With no attempt
+/// (the restore of a session whose task is closed, which takes none), `hc run` alone starts it.
 fn start_confirmed(
     hc: &dyn Hc,
     m: &Machine,
     terminal: &mut String,
     start: &Start<'_>,
-    attempt: (&attempts::Local<'_>, &str),
+    attempt: Option<(&attempts::Local<'_>, &str)>,
 ) -> Result<startup::Message, Error> {
-    let (local, id) = attempt;
     let mut placed = None;
-    local.start(id, &mut || {
+    let mut run = || {
         let (address, place) = open(hc, m, start)?;
         terminal.clone_from(&address);
         placed = Some(place);
         Ok(address)
-    })?;
+    };
+    match attempt {
+        Some((local, id)) => {
+            local.start(id, &mut run)?;
+        }
+        None => {
+            run()?;
+        }
+    }
     let Some(mut place) = placed else {
         return Err(LaunchError("hc run answered no terminal address".into()).into());
     };

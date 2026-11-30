@@ -164,6 +164,9 @@ stays the board's role rules, and no launch is refused over an attempt.
   as the handle, and a start that never answered is reconciled absent and cancelled. Where the handle ran no
   attempt on that task, or one that never had a terminal, the restore admits a plain start; an
   attempt the handle left running on another task reads so until that task's close or cleanup.
+  A task that is done or cancelled takes no attempt, so the restore of one of its sessions admits
+  none: its terminal is `hc run` alone, and the agent comes back to be asked, holding no new
+  role and told to act on the task in no way. Its close finds no attempt bound to it to end.
 - **A close** asks a terminate as the closer, and the close's own last look and kill are its
   answer: a terminal that stays refuses the stop, and the attempt goes on running. Cleanup, a
   finished task's close and the idle sweep say a terminal they closed is gone, by one observation.

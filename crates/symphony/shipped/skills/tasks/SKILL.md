@@ -124,7 +124,9 @@ restored. Each command's `--help` says its flags and what it refuses.
   `just tasks limits` prints the limits and each role's model. A reviewer launch resumes the
   task's recorded reviewer.
 - `just tasks restore SLUG [HANDLE]` opens a new terminal in the recorded worktree and resumes
-  the recorded conversation, for every closed session or the one named.
+  the recorded conversation, for every closed session or the one named. On a done or cancelled
+  task it brings the agent back to be asked (a follow-up question, a post that waited), holding
+  no role: it answers on the thread and acts on the task in no way.
 - `just tasks show SLUG` lists its sessions: handle, role, worktree, branch, terminal, open or
   closed.
 - `just tasks cleanup [--dry-run]` closes idle terminals whose work is finished, never one

@@ -2,7 +2,7 @@
 name: tasks
 description: Join the shared task board and register a native callback so messages reach this session directly. Pull, claim, review or orchestrate tasks and answer on their threads. Trigger on "attach to the tasks", "join the board", "pick up a task", "take work from the board", "orchestrate these tasks", or /tasks.
 ---
-<!-- symphony-stamp: 5ff5d6d59357db7e files=SKILL.md -->
+<!-- symphony-stamp: 374bddf3c889b73c files=SKILL.md -->
 
 # Work from the task board
 
@@ -125,7 +125,9 @@ restored. Each command's `--help` says its flags and what it refuses.
   `just tasks limits` prints the limits and each role's model. A reviewer launch resumes the
   task's recorded reviewer.
 - `just tasks restore SLUG [HANDLE]` opens a new terminal in the recorded worktree and resumes
-  the recorded conversation, for every closed session or the one named.
+  the recorded conversation, for every closed session or the one named. On a done or cancelled
+  task it brings the agent back to be asked (a follow-up question, a post that waited), holding
+  no role: it answers on the thread and acts on the task in no way.
 - `just tasks show SLUG` lists its sessions: handle, role, worktree, branch, terminal, open or
   closed.
 - `just tasks cleanup [--dry-run]` closes idle terminals whose work is finished, never one

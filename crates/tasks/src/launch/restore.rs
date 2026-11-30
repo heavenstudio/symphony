@@ -1,4 +1,13 @@
 //! Resume recorded agent conversations while holding their session against concurrent closes.
+//!
+//! A session of an open task comes back to go on with its skill, as the execution attempt its
+//! restore admits ([`super::attempts`]). One whose task is done or cancelled comes back to be asked
+//! (a follow-up question, a post that waited): a closed task takes no attempt (the coordinator's
+//! rule, [`stages::CLOSED`]), so its terminal starts with none, its first message says the task
+//! takes no more work and the restore gave it no role ([`told`]), and the restore writes nothing of
+//! the task: its status, roles and fields stay as they were, so no verdict or land goes by it. Its
+//! terminal closes as any finished session's does ([`super::reap`]). So the restore line every
+//! close records holds for a finished session too.
 
 use super::attempts::Local;
 use super::hc::{self, Hc, text_of};
@@ -7,13 +16,15 @@ use super::{
     codex_args, git, gone, live_executor_in, prompt_text, skill, start_confirmed, stream,
 };
 use crate::rows::TaskSessionRow;
+use crate::stages;
 use crate::store::unanswered::restorable;
-use crate::{Error, Store};
+use crate::{Error, Store, Task};
 use std::collections::HashSet;
 use std::path::Path;
 
 /// Reopen every closed session of `slug` (or `handle`'s), and every open one whose pane is gone,
-/// where it was, in a new terminal, resuming its conversation.
+/// where it was, in a new terminal, resuming its conversation: to go on with its skill, or, where
+/// `slug` is done or cancelled, to be asked ([`told`]).
 pub fn restore(
     store: &Store,
     hc: &dyn Hc,
@@ -46,15 +57,36 @@ pub fn restore(
         {
             continue;
         }
-        let text = format!(
-            "You were restored after your pane was closed. First run `just tasks callback --as {}`, then `just tasks inbox --as {}` and continue /{} {slug}.",
-            s.handle,
-            s.handle,
-            skill(&s.role)
-        );
-        restored.push(holding(store, hc, m, s, tab, &text)?);
+        restored.push(holding(store, hc, m, s, tab, &|task| Ok(told(task, s)))?);
     }
     Ok(restored)
+}
+
+/// What a restore tells `session`, by `task` as the restore read it: on an open task, to go on
+/// with its skill; on a closed one, which takes no more work, to answer what it is asked on the
+/// thread and act on the task in no way.
+fn told(task: &Task, session: &TaskSessionRow) -> String {
+    let (handle, slug) = (&session.handle, &task.slug);
+    match closed(task) {
+        Some(status) => format!(
+            "You were restored after your pane was closed, to be asked: {slug} is {status}, and \
+             this restore gave you no role on it. First run `just tasks callback --as {handle}`, \
+             then `just tasks inbox --as {handle}`, and answer on its thread what you are asked \
+             there; claim, move, give a verdict on or land nothing."
+        ),
+        None => format!(
+            "You were restored after your pane was closed. First run `just tasks callback --as \
+             {handle}`, then `just tasks inbox --as {handle}` and continue /{} {slug}.",
+            skill(&session.role)
+        ),
+    }
+}
+
+/// `task`'s status where it is closed (done or cancelled): a status that takes no execution
+/// attempt, the coordinator's own rule.
+fn closed(task: &Task) -> Option<&str> {
+    let status = task.status.as_str();
+    stages::CLOSED.contains(&status).then_some(status)
 }
 
 /// The reviewers recorded on `slug` that never said `just tasks leave`, newest first: those a
@@ -126,29 +158,40 @@ pub(super) fn resume_reviewer(
 ) -> Result<Started, Error> {
     let agent = agent_of(&record.claude_session);
     let text = prompt_text(&record.slug, &record.handle, prompt, agent, &record.role);
-    holding(store, hc, m, record, tab, &text)
+    // A task that closed since its launch read it resumes no reviewer, as it takes no attempt.
+    let told = |task: &Task| match closed(task) {
+        Some(status) => Err(Error::Refused(format!(
+            "{} is {status}: no reviewer is resumed on it",
+            task.slug
+        ))),
+        None => Ok(text.clone()),
+    };
+    holding(store, hc, m, record, tab, &told)
 }
 
-/// Restore `session`, telling it `text`, held for the whole restore as a close holds it: neither
-/// starts while the other runs, and each of its writes lands only while it still holds it.
+/// What a restore tells its session, by its task as the restore reads it, or why it restores none.
+type Told<'a> = &'a dyn Fn(&Task) -> Result<String, Error>;
+
+/// Restore `session`, telling it what `told` says, held for the whole restore as a close holds it:
+/// neither starts while the other runs, and each of its writes lands only while it still holds it.
 fn holding(
     store: &Store,
     hc: &dyn Hc,
     m: &Machine,
     session: &TaskSessionRow,
     tab: Option<&str>,
-    text: &str,
+    told: Told<'_>,
 ) -> Result<Started, Error> {
     let hold = store.take_session(&session.handle, "a restore")?;
-    let started = restore_one(store, hc, m, session, tab, hold, text);
+    let started = restore_one(store, hc, m, session, tab, hold, told);
     let released = store.release_session(&session.handle, hold);
     let started = started?;
     released?;
     Ok(started)
 }
 
-/// Restore `session`, closed or in a pane that is gone, while it holds it, its first message
-/// `text`.
+/// Restore `session`, closed or in a pane that is gone, while it holds it, its first message what
+/// `told` says of its task. On an open task it is an execution attempt; on a closed one, none.
 fn restore_one(
     store: &Store,
     hc: &dyn Hc,
@@ -156,7 +199,7 @@ fn restore_one(
     session: &TaskSessionRow,
     tab: Option<&str>,
     hold: u64,
-    text: &str,
+    told: Told<'_>,
 ) -> Result<Started, Error> {
     let slug = session.slug.as_str();
     if !restorable(session) {
@@ -256,20 +299,35 @@ fn restore_one(
         .strip_prefix(crate::launch::CODEX)
         .unwrap_or(&session.claude_session);
     let task = store.get(slug)?;
-    let attempt = local
-        .follow(
-            &task,
-            &session.role,
-            &session.handle,
-            &worktree,
-            text,
-            conversation,
-        )?
-        .id;
+    let text = told(&task)?;
+    let text = text.as_str();
+    // A closed task takes no attempt: its session comes back to be asked, outside the history.
+    let attempt = match closed(&task) {
+        Some(_) => None,
+        None => Some(
+            local
+                .follow(
+                    &task,
+                    &session.role,
+                    &session.handle,
+                    &worktree,
+                    text,
+                    conversation,
+                )?
+                .id,
+        ),
+    };
     let mut terminal = String::new();
-    // The terminal this restore started and cannot use goes, and its attempt ends cancelled.
-    let abandon = |terminal: &str, why: &str| {
-        let _ = local.abandon(&attempt, hc, terminal, why); // the problem is what the caller must hear
+    // The terminal this restore started and cannot use goes, and its attempt, if any, ends
+    // cancelled. The problem is what the caller must hear.
+    let abandon = |terminal: &str, why: &str| match &attempt {
+        Some(attempt) => {
+            let _ = local.abandon(attempt, hc, terminal, why);
+        }
+        None if !terminal.is_empty() => {
+            let _ = hc.close(terminal);
+        }
+        None => {}
     };
     let started = start_confirmed(
         hc,
@@ -286,11 +344,13 @@ fn restore_one(
             args,
             text,
         },
-        (&local, &attempt),
+        attempt.as_deref().map(|id| (&local, id)),
     );
     let message = started
         .and_then(|message| {
-            local.running(&attempt, Some(conversation))?;
+            if let Some(attempt) = &attempt {
+                local.running(attempt, Some(conversation))?;
+            }
             Ok(message)
         })
         .inspect_err(|problem| abandon(&terminal, &problem.to_string()))?;
