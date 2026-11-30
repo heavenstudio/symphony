@@ -2,8 +2,9 @@
 //! it into RELEASE, and the builds of the client distribution the server embeds, each counted
 //! whole ([`Distribution::kept`]), against its line in the budget file under ROOT ([`BUDGET`],
 //! docs/workflow/CHECKS.md "Size budgets"). Within every line it prints each size beside its budget, and
-//! where the rule ([`line_for`]) brings down a binary's line that stands above it (exit 0); past
-//! one it says the size, the budget and how to see what grew (exit 1). A budget it cannot read, one
+//! where the rule ([`line_for`]) brings down a line that stands above it ([`lowered`]: the client's
+//! only while its folder keeps as many builds as its bound) (exit 0); past one it says the size,
+//! the budget and how to see what grew (exit 1). A budget it cannot read, one
 //! with no line for a shipped binary ([`BUILDS`]) or a line for none, a binary it cannot find, a
 //! server built from another client than the one beside it, or a client file no kept build names,
 //! is exit 2.
@@ -66,12 +67,14 @@ struct Measured {
 enum What {
     /// A binary, by its name, and its whole file when the line counts it less the client.
     Binary { name: String, whole: Option<u64> },
-    /// The client distribution: each kept build's own weight, newest first, and the bytes and
-    /// the files the server embeds, a file the builds share once.
+    /// The client distribution: each kept build's own weight, newest first, the bytes and the
+    /// files the server embeds, a file the builds share once, and how many builds its folder keeps
+    /// at most (none for a folder that names no bound).
     Client {
         builds: Vec<u64>,
         embedded: u64,
         files: usize,
+        keep: usize,
     },
 }
 
@@ -84,6 +87,8 @@ struct Distribution {
     newest: Option<SystemTime>,
     /// Each kept build's own weight, the bytes of the files [`KEPT`] names for it, newest first.
     builds: Vec<u64>,
+    /// How many builds [`KEPT`] says the folder keeps at most: none when it names no bound.
+    keep: usize,
     /// The files outside `assets/` (the page, [`KEPT`]), which every build is served with.
     page: u64,
 }
@@ -100,9 +105,12 @@ impl Distribution {
     }
 }
 
-/// [`KEPT`] as `symphony-build publish-client` writes it, read for the files each build names.
+/// [`KEPT`] as `symphony-build publish-client` writes it, read for the bound it was published
+/// under and the files each build names.
 #[derive(Deserialize)]
 struct Kept {
+    #[serde(default)]
+    keep: usize,
     builds: Vec<KeptBuild>,
 }
 
@@ -162,6 +170,7 @@ fn measure(root: &Path, release: &Path) -> Result<Vec<Measured>, String> {
             builds: client.builds,
             embedded: client.embedded,
             files: client.files,
+            keep: client.keep,
         },
         budget: budget.client,
     });
@@ -233,6 +242,7 @@ fn folder(folder: &Path) -> io::Result<Distribution> {
         files: 0,
         newest: None,
         builds: Vec::new(),
+        keep: 0,
         page: 0,
     };
     match fs::symlink_metadata(folder) {
@@ -267,7 +277,10 @@ fn folder(folder: &Path) -> io::Result<Distribution> {
     let kept: Kept = match fs::read_to_string(folder.join(KEPT)) {
         Ok(text) => serde_json::from_str(&text)
             .map_err(|error| io::Error::other(format!("{KEPT}: {error}")))?,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Kept { builds: Vec::new() },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Kept {
+            keep: 0,
+            builds: Vec::new(),
+        },
         Err(error) => return Err(io::Error::other(format!("{KEPT}: {error}"))),
     };
     let mut named = BTreeSet::new();
@@ -291,6 +304,7 @@ fn folder(folder: &Path) -> io::Result<Distribution> {
         }
         found.builds.push(weight);
     }
+    found.keep = kept.keep;
     let unnamed: Vec<&str> = (files.keys())
         .filter(|path| path.starts_with("assets/") && !named.contains(*path))
         .map(String::as_str)
@@ -319,29 +333,41 @@ fn under(folder: &Path, path: &Path) -> io::Result<String> {
         .ok_or_else(|| io::Error::other(format!("{}: no UTF-8 name", path.display())))
 }
 
-/// Where the rule sets a binary's line at `bytes`: its size plus [`MARGIN_PERCENT`], rounded down
-/// to [`ROUNDED_TO`], and never below the size itself.
+/// Where the rule sets a line at `bytes`: its size plus [`MARGIN_PERCENT`], rounded down to
+/// [`ROUNDED_TO`], and never below the size itself.
 fn line_for(bytes: u64) -> u64 {
     let raised = u128::from(bytes) * u128::from(100 + MARGIN_PERCENT) / 100;
     let rounded = raised / u128::from(ROUNDED_TO) * u128::from(ROUNDED_TO);
     u64::try_from(rounded).unwrap_or(u64::MAX).max(bytes)
 }
 
-/// Each line within its budget on `out`, and where the rule would bring down a binary's line that
-/// stands above it; each one past it on `err` with how to see what grew. Exit 1 when one is past.
+/// Where the rule brings down `line`'s budget, which stands above it; none where it stands at the
+/// rule's line or below. The client's comes down only while its folder keeps as many builds as its
+/// bound: from a folder that keeps fewer, the line would be past once the next build is kept.
+fn lowered(line: &Measured) -> Option<u64> {
+    let full = match &line.what {
+        What::Binary { .. } => true,
+        What::Client { builds, keep, .. } => *keep > 0 && builds.len() >= *keep,
+    };
+    let to = line_for(line.bytes);
+    (full && to < line.budget).then_some(to)
+}
+
+/// Each line within its budget on `out`, and where the rule would bring down a line that stands
+/// above it ([`lowered`]); each one past it on `err` with how to see what grew. Exit 1 when one is
+/// past.
 fn report(lines: &[Measured], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let width = lines.iter().map(|line| name(line).len()).max().unwrap_or(0);
     let mut past = 0;
     for line in lines {
         if line.bytes <= line.budget {
-            let lower = match line.what {
-                What::Binary { .. } if line_for(line.bytes) < line.budget => format!(
+            let lower = lowered(line).map_or_else(String::new, |to| {
+                format!(
                     "; its line comes down to {} ({} bytes plus {MARGIN_PERCENT} %)",
-                    grouped(line_for(line.bytes)),
+                    grouped(to),
                     grouped(line.bytes)
-                ),
-                _ => String::new(),
-            };
+                )
+            });
             let _ = writeln!(
                 out,
                 "size-budget: {:<width$}  {} of {}{}{lower}",
@@ -357,6 +383,7 @@ fn report(lines: &[Measured], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                         ref builds,
                         embedded,
                         files,
+                        ..
                     } => format!(
                         " ({}; {} bytes embedded in {files} files)",
                         weighing(builds),
@@ -415,6 +442,7 @@ fn refusal(line: &Measured) -> String {
             builds,
             embedded,
             files,
+            ..
         } => format!(
             "size-budget: the embedded client ({CLIENT}: {}) {over}. Its line counts each build \
              `symphony-build publish-client` keeps whole, a file builds share once for each, and \
