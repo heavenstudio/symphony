@@ -29,12 +29,19 @@
 //!   a board session that is not an orchestrator or a chat;
 //! - it is not the calling terminal (`HC_TERMINAL_ID`) or the caller's handle;
 //! - neither it nor any session under it (`parent`, at any depth, including through a session that
-//!   left) has an unanswered addressed post;
+//!   left) has an unanswered addressed post while it or one of them holds open work: a role on a
+//!   task neither done nor cancelled, or on one approved and not landed yet. A post to a session
+//!   that holds none keeps nothing, and its close names the post (`work::Found::unheard`);
 //! - nothing runs under its agent but what is known to be harmless ([`procs::reap_busy_reason`]):
 //!   MCP helpers (Codex's REPL helper by its configured path, the ChatGPT app's computer-use REPL by
 //!   its exact node and module path, Codex's code-mode host by its standalone release's layout),
 //!   caffeinate, a board command or monitor (`just tasks…`, the `tasks` binary).
-//!   Anything else, whatever it is, is work. A terminal whose processes cannot be read is kept.
+//!   Anything else, whatever it is, is work. Under an agent whose session holds no open work (it and
+//!   the sessions under it, as for a post above: a task approved and not landed is open work though
+//!   no role holds it), what its own tooling left is harmless too ([`procs::finished_busy_reason`]): a language
+//!   server by its name, and a board command quoted in the shell it runs in or run by its binary
+//!   wherever that is installed; a build or a test there is still work. A terminal whose processes
+//!   cannot be read is kept.
 //! - the owner is not looking at it ([`super::screen`]): not in the tab the Herdr app shows, not
 //!   the agent it shows, not held over them; when the window cannot say, it is kept.
 //!
@@ -47,7 +54,9 @@
 //! beat), so work between two sweeps that each find it at its prompt counts. Its close says what
 //! brings it back (`work::Hold::closing`): a reviewer launch for the next tip resumes a reviewer, a
 //! changes verdict or a post addressed to it restores an executor, as the unanswered post's restore
-//! does.
+//! does. A finished terminal's close names the post that waits on it, if one does: whoever reads
+//! the close answers it, since a restore of a session whose tasks are done or cancelled is refused
+//! (no attempt is taken on a closed task).
 //!
 //! A terminal whose program ended is removed at the first sweep that finds it, out of the owner's
 //! sight, its open records (those naming that terminal) closed first with their restore line
@@ -297,18 +306,33 @@ enum Look {
     /// It stays: (its handle, or "" when it names none; why; whether an agent sits idle in it).
     Stays(String, String, bool),
     /// Its idle wait is over: closed if the last looks confirm it.
-    Due(Due),
+    Due(Box<Due>),
 }
 
 /// A terminal whose idle wait is over: the agent `handle` under `pid`, its idle mark `key`, what
-/// held it while it waited, and when the sweep read its agent's last tool call (`beat`).
+/// held it while it waited, the post that waits on it holding nothing (`unheard`, which its close
+/// names), and when the sweep read its agent's last tool call (`beat`).
 struct Due {
     address: String,
     handle: String,
     pid: i64,
     key: String,
     hold: Option<Hold>,
+    unheard: Option<Hold>,
+    /// Whether its session holds open work ([`work::Found::open`]).
+    open: bool,
     beat: Option<f64>,
+}
+
+/// Why what runs under an agent keeps its terminal, or None: under a session that holds `open` work
+/// ([`work::Found::open`], a task approved and not landed included), read by
+/// [`procs::reap_busy_reason`]; under one that holds none, its own tooling keeps nothing either
+/// ([`procs::finished_busy_reason`]).
+fn busy(open: bool, commands: &[String]) -> Option<String> {
+    match open {
+        true => procs::reap_busy_reason(commands),
+        false => procs::finished_busy_reason(commands),
+    }
 }
 
 impl Round<'_> {
@@ -394,8 +418,12 @@ impl Round<'_> {
             Some((_, beat)) => *beat,
         };
         let beat = last_tool.unwrap_or(0.0);
-        let hold = match self.holds.of(&handle) {
-            Ok(hold) => hold,
+        let work::Found {
+            hold,
+            unheard,
+            open,
+        } = match self.holds.of(&handle) {
+            Ok(found) => found,
             Err(problem) => {
                 let problem = super::LaunchError(problem.to_string());
                 return stays(&handle, screen::no_information(&problem));
@@ -412,7 +440,7 @@ impl Round<'_> {
         };
         match (self.how.processes)(pid) {
             Ok(commands) => {
-                if let Some(why) = procs::reap_busy_reason(&commands) {
+                if let Some(why) = busy(open, &commands) {
                     return stays(&handle, format!("it {why}"));
                 }
             }
@@ -448,14 +476,16 @@ impl Round<'_> {
                 }
             };
         }
-        Ok(Look::Due(Due {
+        Ok(Look::Due(Box::new(Due {
             address: address.into(),
             handle,
             pid,
             key,
             hold,
+            unheard,
+            open,
             beat: last_tool,
-        }))
+        })))
     }
 
     /// Keep the terminal at `address` (of `handle`) for `why`: told when its agent is `idle` and the

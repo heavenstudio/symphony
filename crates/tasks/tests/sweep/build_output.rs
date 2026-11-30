@@ -620,7 +620,7 @@ fn a_process_working_inside_keeps_it_and_so_does_not_knowing() {
     let r = Repo::with(Seed::default().task("sim/landed", "done"));
     let (wt, folders) = finished(&r);
     let inside = wt.join("crates");
-    for cwds in [Some(vec![inside]), None] {
+    for cwds in [Some(vec![(7, inside)]), None] {
         let scan = cwds.clone();
         let done = r.sweep_with(|o| {
             o.now = Box::new(|| LATER);

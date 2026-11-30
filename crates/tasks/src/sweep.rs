@@ -46,7 +46,8 @@
 //!   the owner's answer to a card on this branch lives until the agent commits it: [`git::answers`]);
 //!   a worktree whose documents git cannot read for them is kept, saying so;
 //! * no process has its working directory inside it (`lsof`; when that cannot be read or lists
-//!   nothing, nothing is removed);
+//!   nothing, nothing is removed); one that has is named in the line that keeps it, its pid and its
+//!   command as `ps` gives it, shortened (`working_inside`);
 //! * nothing in it is left behind: no tracked change, no untracked file, and no ignored file beyond
 //!   caches and root verify logs. Regenerable `.target/`, `symphony/.target/` (and beside each a
 //!   seed's staging, `.target.seed.PID`, or a clear's, `.target.clear.PID`), `symphony/build/` and
@@ -263,7 +264,14 @@ impl Finished {
 
 type Probe = Box<dyn Fn(i64) -> bool>;
 type Dates = Box<dyn Fn(i64) -> Option<String>>;
-type Scan = Box<dyn Fn() -> Option<Vec<PathBuf>>>;
+/// Each process's working directory, with its pid.
+type Scan = Box<dyn Fn() -> Option<Vec<(i64, PathBuf)>>>;
+/// A process's command line, by its pid.
+type Commands = Box<dyn Fn(i64) -> Option<String>>;
+/// The sweep's one scan of the processes' working directories ([`Options::cwds`]), made when a
+/// worktree first gets that far, their paths resolved: none when it could not be read or listed
+/// nothing.
+type Working = Option<Option<Vec<(i64, PathBuf)>>>;
 type Occupied = Box<dyn Fn(&Path) -> Option<bool>>;
 type Pause = Box<dyn Fn(&str, &str)>;
 /// A branch a removed worktree had checked out that stays, and why.
@@ -290,6 +298,8 @@ pub struct Options {
     pub alive: Probe,
     pub started: Dates,
     pub cwds: Scan,
+    /// What a process runs, by its pid: what names the one working inside a worktree it keeps.
+    pub command: Commands,
     pub occupied: Occupied,
     pub now: Box<dyn Fn() -> f64>,
     pub pause: Pause,
@@ -299,6 +309,7 @@ impl Options {
     /// The machine's own: its process table, `ps` in `vars`, a sessionless `lsof`, its clock.
     pub fn machine(vars: &BTreeMap<String, String>) -> Options {
         let vars = vars.clone();
+        let ps = vars.clone();
         Options {
             dry_run: false,
             recent_hours: RECENT_HOURS,
@@ -306,7 +317,10 @@ impl Options {
             only: None,
             alive: Box::new(process::pid_alive),
             started: Box::new(move |pid| process::process_start(pid, &vars)),
-            cwds: Box::new(|| process_cwd::process_cwds_with(sys::command("lsof"))),
+            cwds: Box::new(|| {
+                process_cwd::pid_cwds_with(sys::command("lsof")).map(|scan| scan.listed)
+            }),
+            command: Box::new(move |pid| process::process_command(pid, &ps)),
             occupied: Box::new(|tree| process_cwd::occupied_with(sys::command("lsof"), tree)),
             now: Box::new(trigger::now),
             pause: Box::new(|_, _| {}),
@@ -514,6 +528,44 @@ impl Sweep {
         }
         said
     }
+}
+
+/// The sweep's scan of the processes' working directories ([`Working`]), made now if not yet.
+fn scanned<'w>(working: &'w mut Working, o: &Options) -> Option<&'w [(i64, PathBuf)]> {
+    working
+        .get_or_insert_with(|| {
+            (o.cwds)().filter(|cwds| !cwds.is_empty()).map(|cwds| {
+                cwds.iter()
+                    .map(|(pid, cwd)| (*pid, canonical(cwd)))
+                    .collect()
+            })
+        })
+        .as_deref()
+}
+
+/// How long a command a line names a process by may be: its first characters.
+const COMMAND_SHOWN: usize = 60;
+
+/// Why a process working inside `path` keeps it, by the processes' working directories `seen`
+/// ([`scanned`]): the first one inside, by its pid and its command (`o.command`) shortened to
+/// [`COMMAND_SHOWN`] characters, or its pid alone when `ps` cannot say; that it cannot tell, when
+/// they could not be read. None when no process works inside.
+fn working_inside(seen: Option<&[(i64, PathBuf)]>, path: &Path, o: &Options) -> Option<String> {
+    let Some(seen) = seen else {
+        return Some("cannot tell whether a process is working inside it".into());
+    };
+    let (pid, _) = seen.iter().find(|(_, cwd)| cwd.starts_with(path))?;
+    let command = (o.command)(*pid)
+        .map(|command| command.trim().to_string())
+        .filter(|command| !command.is_empty());
+    Some(match command {
+        None => format!("a process is working inside it: pid {pid}"),
+        Some(command) if command.chars().count() > COMMAND_SHOWN => {
+            let shown: String = command.chars().take(COMMAND_SHOWN).collect();
+            format!("a process is working inside it: pid {pid} ({shown}…)")
+        }
+        Some(command) => format!("a process is working inside it: pid {pid} ({command})"),
+    })
 }
 
 /// `path` with its links resolved, or as it is when it cannot be (gone).
@@ -940,7 +992,7 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
     let index = Index::of(&facts, &paths);
     let nobody = BTreeSet::new();
     // The processes' directories, asked once and only when a worktree gets that far.
-    let mut working: Option<Option<Vec<PathBuf>>> = None;
+    let mut working: Working = None;
     let mut gone: BTreeSet<PathBuf> = BTreeSet::new();
     let mut freed_refs: Vec<(PathBuf, String, String)> = Vec::new();
     let mut ancestry = BTreeMap::new();
@@ -1036,20 +1088,8 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
                     break 'judged format!("kept: {why}");
                 }
             };
-            let seen = working.get_or_insert_with(|| {
-                (o.cwds)()
-                    .filter(|cwds| !cwds.is_empty())
-                    .map(|cwds| cwds.iter().map(|w| canonical(w)).collect())
-            });
-            let occupied = match seen {
-                None => Some("cannot tell whether a process is working inside it"),
-                Some(cwds) if cwds.iter().any(|w| w.starts_with(path)) => {
-                    Some("a process is working inside it")
-                }
-                Some(_) => None,
-            };
-            if let Some(why) = occupied {
-                result.spared.push((listed.clone(), why.into()));
+            if let Some(why) = working_inside(scanned(&mut working, o), path, o) {
+                result.spared.push((listed.clone(), why.clone()));
                 break 'judged format!("kept: {why}");
             }
             let finished = index.finished(path, branch);

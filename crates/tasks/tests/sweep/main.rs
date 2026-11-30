@@ -144,8 +144,8 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
 /// What a test's repository looks like to `lsof`: a process works in the checkout running the tests,
 /// none in the repository. Asked of `lsof` itself it costs half a second of system time on a busy
 /// machine, so only the command line's tests ask it.
-pub fn nobody_inside() -> Option<Vec<PathBuf>> {
-    Some(vec![PathBuf::from(env!("CARGO_MANIFEST_DIR"))])
+pub fn nobody_inside() -> Option<Vec<(i64, PathBuf)>> {
+    Some(vec![(1, PathBuf::from(env!("CARGO_MANIFEST_DIR")))])
 }
 
 /// A process that stays in a directory until its owner drops it, without a timing deadline.
@@ -414,6 +414,8 @@ impl Repo {
     pub fn sweep_from(&self, here: &Path, change: impl FnOnce(&mut Options)) -> Sweep {
         let mut options = Options::machine(&self.vars());
         options.cwds = Box::new(nobody_inside);
+        // No test reads this machine's processes: one names what a process runs where it asks.
+        options.command = Box::new(|_| None);
         options.occupied = Box::new(|_| Some(false));
         change(&mut options);
         sweep(here, here, &self.board.store, &options).unwrap()

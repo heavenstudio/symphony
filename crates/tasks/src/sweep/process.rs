@@ -197,6 +197,16 @@ pub fn process_start(pid: i64, vars: &BTreeMap<String, String>) -> Option<String
     (done.status.success() && !said.is_empty()).then_some(said)
 }
 
+/// What `pid` runs, its command line as `ps -o command=` prints it; none when `ps` cannot say (the
+/// process ended, or `ps` failed). `vars` is the caller's environment.
+pub fn process_command(pid: i64, vars: &BTreeMap<String, String>) -> Option<String> {
+    let done =
+        sys::output(sys::command_with("ps", vars).args(["-o", "command=", "-p", &pid.to_string()]))
+            .ok()?;
+    let said = String::from_utf8_lossy(&done.stdout).trim().to_string();
+    (done.status.success() && !said.is_empty()).then_some(said)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

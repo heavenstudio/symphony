@@ -95,6 +95,15 @@ fn an_unanswered_post_keeps_the_handle_and_its_ancestors_until_it_answers() {
                 )
                 .unwrap();
             let pane = w.agent(Agent::named(&parent));
+            if recipient == "released" {
+                // Released, it holds no open work (its approved task waits on its land, but not on
+                // it): the post keeps nothing, and the close names it (reap_finished.rs).
+                let [closed] = <[_; 1]>::try_from(w.twice(How::default()).closed).unwrap();
+                assert_eq!(closed.pane, pane);
+                assert!(closed.why.starts_with(FINISHED), "{closed:?}");
+                assert!(closed.why.contains("waits for its answer"), "{closed:?}");
+                continue;
+            }
             w.kept(&pane, How::default());
             w.store()
                 .say("sim/jump", &handle, "answered", None)
