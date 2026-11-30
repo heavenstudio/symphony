@@ -207,7 +207,8 @@
 .tl-work {
   background: var(--c);
 }
-.tl-running,
+/* A phone's row of a step still going, and the legend's key for it: striped. */
+.tl-work.tl-running,
 .tl-key-running {
   background: var(--stripes);
 }
@@ -666,10 +667,6 @@
   border-style: dashed;
   background: color-mix(in srgb, var(--c) 6%, transparent);
 }
-.tl-seg.tl-running {
-  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
-  background: var(--stripes);
-}
 .tl-seg:focus-visible,
 .tl-g:focus-visible {
   outline: 2px solid var(--primary);
@@ -694,7 +691,9 @@
    2 px wide, its queue the lighter head of it, a 1 px edge of the card's colour keeping two bars
    apart, its words inside it where it is wide enough, cut to fit. A bar is its tone's full colour,
    so its words in the card's colour read 5:1 or more on either page (the owner's B on
-   timeline-run-words-contrast, docs/design/analysis/timeline-navigation.md). */
+   timeline-run-words-contrast, docs/design/analysis/timeline-navigation.md). A run still going
+   is drawn so too, solid in its blue, with no stripes (the owner's C on
+   timeline-running-words-contrast). */
 .tl-lane:is([data-lane="builds"], [data-lane="tests"]) .tl-track {
   height: calc(var(--rows) * 20px + 16px);
 }
@@ -718,10 +717,6 @@
   background: color-mix(in srgb, var(--c) 10%, transparent);
   color: var(--foreground);
   line-height: 12px;
-}
-.tl-lane:is([data-lane="builds"], [data-lane="tests"]) .tl-seg.tl-running {
-  background: var(--stripes);
-  color: var(--foreground);
 }
 /* Where the recorder keeps no runs: hatched, unknown time, not empty, its words where they fit. */
 .tl-notkept {
@@ -853,7 +848,9 @@
   align-items: center;
   gap: 6px;
 }
-/* The gates' marks are the lanes' alone: a phone's list draws none, and its legend leaves them out. */
+/* The gates' marks are the lanes' alone: a phone's list draws none, and its legend leaves them out.
+   Stripes are a phone's alone: the lanes draw a run still going solid, and their legend leaves
+   "running now" out. */
 .tl-legend .tl-wide {
   display: none;
 }
@@ -918,6 +915,9 @@
   }
   .tl-legend .tl-wide {
     display: inline-flex;
+  }
+  .tl-legend .tl-narrow {
+    display: none;
   }
   .tl-detail.tl-wide {
     display: block;

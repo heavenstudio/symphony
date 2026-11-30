@@ -158,7 +158,10 @@ Here builds need one row and tests two, and the lanes are 353 px tall against 81
 keeps its own bar at its recorded start and end:
 
 - **Bars.** A bar is 14 px tall and at least 2 px wide. A 1 px edge of the card's colour keeps
-  two bars apart wherever a pixel lies between them.
+  two bars apart wherever a pixel lies between them. A bar is its result's full colour, its
+  words the card's: green, red or grey once it has ended, and solid blue while it is still
+  going, with no stripes. So the lanes' legend has no "running now" key. A phone's row of a run
+  still going keeps its stripes, and the phone's legend keeps that key.
 - **The whole-task view.** Runs seconds apart share pixels and read as a band, its reds still
   showing. That is the cost of not giving each run a row. Each run stays its own in its hover,
   its focus, the phone's list and any zoom close enough to part it. Above, a zoom to 73 minutes
@@ -215,6 +218,7 @@ keeps its own bar at its recorded start and end:
 
     None of them decides this.
   [2026-11-30 12:02] owner · approved — C
+  [2026-11-30 12:18] agent — Built as C in `app/timeline-running-bar-solid`: a build or test bar still running is drawn on the wide lanes as a finished one is, solid in its blue, its words the card's colour, in the runs lane's rule of `apps/symphony-web/src/timeline.css`. Its words read 6.6 to 1 on a light page and 6.9 on a dark one. Nothing on the lanes is striped now, so the legend shows "running now" on a phone alone, where a running row keeps its stripes. The timeline's browser test `a_running_bar_is_solid_blue_and_only_a_phone_draws_and_keys_stripes` holds both.
 
 ### Message marks
 

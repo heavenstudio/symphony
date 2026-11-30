@@ -1118,7 +1118,7 @@ export function TimelineDrawn({
             queued or waiting
           </li>
           {running && (
-            <li>
+            <li className="tl-narrow">
               <span className="tl-key tl-key-running" />
               running now
             </li>
