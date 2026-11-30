@@ -218,6 +218,7 @@ keeps its own bar at its recorded start and end:
 
     None of them decides this.
   [2026-11-30 12:02] owner · approved — C
+  [2026-11-30 12:18] agent — Built as C in `app/timeline-running-bar-solid`: a build or test bar still running is drawn on the wide lanes as a finished one is, solid in its blue, its words the card's colour, in the runs lane's rule of `apps/symphony-web/src/timeline.css`. Its words read 6.6 to 1 on a light page and 6.9 on a dark one. Nothing on the lanes is striped now, so the legend shows "running now" on a phone alone, where a running row keeps its stripes. The timeline's browser test `a_running_bar_is_solid_blue_and_only_a_phone_draws_and_keys_stripes` holds both.
 
 ### Message marks
 
