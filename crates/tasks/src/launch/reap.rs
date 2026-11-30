@@ -36,8 +36,9 @@
 //!   MCP helpers (Codex's REPL helper by its configured path, the ChatGPT app's computer-use REPL by
 //!   its exact node and module path, Codex's code-mode host by its standalone release's layout),
 //!   caffeinate, a board command or monitor (`just tasks…`, the `tasks` binary).
-//!   Anything else, whatever it is, is work. Under an agent whose work is finished (nothing holds
-//!   it), what its own tooling left is harmless too ([`procs::finished_busy_reason`]): a language
+//!   Anything else, whatever it is, is work. Under an agent whose session holds no open work (it and
+//!   the sessions under it, as for a post above: a task approved and not landed is open work though
+//!   no role holds it), what its own tooling left is harmless too ([`procs::finished_busy_reason`]): a language
 //!   server by its name, and a board command quoted in the shell it runs in or run by its binary
 //!   wherever that is installed; a build or a test there is still work. A terminal whose processes
 //!   cannot be read is kept.
@@ -318,16 +319,19 @@ struct Due {
     key: String,
     hold: Option<Hold>,
     unheard: Option<Hold>,
+    /// Whether its session holds open work ([`work::Found::open`]).
+    open: bool,
     beat: Option<f64>,
 }
 
-/// Why what runs under an agent keeps its terminal, or None: what `hold` holds is open work, read by
-/// [`procs::reap_busy_reason`]; with no hold, its session's work is finished, and its own tooling
-/// keeps nothing either ([`procs::finished_busy_reason`]).
-fn busy(hold: Option<&Hold>, commands: &[String]) -> Option<String> {
-    match hold {
-        Some(_) => procs::reap_busy_reason(commands),
-        None => procs::finished_busy_reason(commands),
+/// Why what runs under an agent keeps its terminal, or None: under a session that holds `open` work
+/// ([`work::Found::open`], a task approved and not landed included), read by
+/// [`procs::reap_busy_reason`]; under one that holds none, its own tooling keeps nothing either
+/// ([`procs::finished_busy_reason`]).
+fn busy(open: bool, commands: &[String]) -> Option<String> {
+    match open {
+        true => procs::reap_busy_reason(commands),
+        false => procs::finished_busy_reason(commands),
     }
 }
 
@@ -414,7 +418,11 @@ impl Round<'_> {
             Some((_, beat)) => *beat,
         };
         let beat = last_tool.unwrap_or(0.0);
-        let work::Found { hold, unheard } = match self.holds.of(&handle) {
+        let work::Found {
+            hold,
+            unheard,
+            open,
+        } = match self.holds.of(&handle) {
             Ok(found) => found,
             Err(problem) => {
                 let problem = super::LaunchError(problem.to_string());
@@ -432,7 +440,7 @@ impl Round<'_> {
         };
         match (self.how.processes)(pid) {
             Ok(commands) => {
-                if let Some(why) = busy(hold.as_ref(), &commands) {
+                if let Some(why) = busy(open, &commands) {
                     return stays(&handle, format!("it {why}"));
                 }
             }
@@ -475,6 +483,7 @@ impl Round<'_> {
             key,
             hold,
             unheard,
+            open,
             beat: last_tool,
         })))
     }

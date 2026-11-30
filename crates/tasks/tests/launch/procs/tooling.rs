@@ -100,6 +100,13 @@ fn a_board_command_is_read_quoted_in_the_agents_shell_and_installed_anywhere() {
         "/x/mytasks wait".into(),
         "tasks wait".into(),
         "ls /x/tasks".into(),
+        // A path to the board's binary that is not the line's program, but one of its arguments.
+        "/bin/ls /x/tasks".into(),
+        "/usr/bin/cp target/release/tasks /tmp".into(),
+        "/bin/rm .target/rs-bin/tasks".into(),
+        // A path with a space in it other than `Application Support` is not read as the program's.
+        "/Users/me/My Tools/tasks wait".into(),
+        "/Users/me/Library/Application Supportx/tasks wait".into(),
     ] {
         assert!(!board_elsewhere(&no), "{no:?}");
     }

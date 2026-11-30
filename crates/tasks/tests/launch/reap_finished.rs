@@ -1,7 +1,9 @@
 //! A finished session: one that holds no open work, every task it or a session under it holds a role
 //! on done and landed or cancelled. An addressed post keeps nothing of it, and its close names the
-//! post; one whose task waits on its land still holds open work, which a post keeps. What its own tooling left running under it (a language server, a `tasks
-//! wait`) keeps nothing either; a build or a test does, as anything else does under open work.
+//! post; one whose task waits on its land still holds open work, which a post keeps. What its own
+//! tooling left running under it (a language server, a `tasks wait`) keeps nothing either, while
+//! under open work, a task waiting on its land included, it is work as before; a build or a test
+//! is work under either.
 
 use super::{Agent, FINISHED, How, restore, terminals};
 use crate::World;
@@ -10,7 +12,7 @@ use crate::screen::kept_only;
 use std::cell::Cell;
 use symphony_board::Message;
 use symphony_board::launch::Ask;
-use symphony_board::launch::reap::{Closed, IDLE_HOUR, IDLE_ONCE, Kept, Sweep};
+use symphony_board::launch::reap::{CHANGED, Closed, IDLE_HOUR, IDLE_ONCE, Kept, Sweep};
 
 /// What runs under a finished agent that only its tooling left: Claude Code's caffeinate, the
 /// clangd its plugin starts, and a `tasks wait` the Bash tool left, with the recipe's shell and the
@@ -235,26 +237,87 @@ fn a_dry_run_names_the_post_a_finished_agents_close_leaves_to_a_restore() {
 
 #[test]
 fn a_finished_agents_language_server_and_tasks_wait_keep_nothing_but_a_build_keeps_it() {
+    for end in [End::Landed, End::Cancelled] {
+        let w = World::new();
+        let handle = w.finished_executor("sim/jump", end);
+        let terminal = w.agent(Agent {
+            procs: &TOOLING,
+            ..Agent::named(&handle)
+        });
+        assert_eq!(
+            terminals(&w.twice(How::default())),
+            [terminal.as_str()],
+            "{end:?}"
+        );
+
+        let w = World::new();
+        let handle = w.finished_executor("sim/jump", end);
+        let mut building = TOOLING.to_vec();
+        building.push("cargo test -p symphony-board");
+        let terminal = w.agent(Agent {
+            procs: &building,
+            ..Agent::named(&handle)
+        });
+        let why = "it runs cargo test -p symphony-board";
+        assert_eq!(
+            w.sweep(),
+            kept_only(&terminal, &handle, why, true),
+            "{end:?}"
+        );
+        assert_eq!(
+            w.sweep(),
+            kept_only(&terminal, &handle, why, false),
+            "{end:?}"
+        );
+        assert!(w.has_terminal(&terminal), "{end:?}");
+    }
+}
+
+/// How the reap reads clangd under an agent holding open work: work, as it ever was.
+const CLANGD: &str = "it runs /Library/Developer/CommandLineTools/usr/bin/clangd --backgro";
+
+#[test]
+fn an_approved_agent_whose_task_waits_on_its_land_keeps_its_tooling_as_work_until_it_lands() {
     let w = World::new();
     let handle = w.executor_on("done", "sim/jump");
     let terminal = w.agent(Agent {
         procs: &TOOLING,
         ..Agent::named(&handle)
     });
-    assert_eq!(terminals(&w.twice(How::default())), [terminal.as_str()]);
-
-    let w = World::new();
-    let handle = w.executor_on("done", "sim/jump");
-    let mut building = TOOLING.to_vec();
-    building.push("cargo test -p symphony-board");
-    let terminal = w.agent(Agent {
-        procs: &building,
-        ..Agent::named(&handle)
-    });
-    let why = "it runs cargo test -p symphony-board";
-    assert_eq!(w.sweep(), kept_only(&terminal, &handle, why, true));
-    assert_eq!(w.sweep(), kept_only(&terminal, &handle, why, false));
+    // No role holds it, yet its task is open work: what runs under it is read as before.
+    assert_eq!(w.sweep(), kept_only(&terminal, &handle, CLANGD, true));
+    w.f.advance(2.0 * IDLE_HOUR);
+    assert_eq!(w.sweep(), kept_only(&terminal, &handle, CLANGD, false));
     assert!(w.has_terminal(&terminal));
+    // Landed, its work is finished: its tooling keeps nothing, and it closes after its idle wait.
+    w.lands("sim/jump");
+    assert_eq!(terminals(&w.twice(How::default())), [terminal.as_str()]);
+    assert!(!w.has_terminal(&terminal));
+}
+
+#[test]
+fn a_task_approved_while_the_close_looks_keeps_the_pane_its_tooling_now_works_in() {
+    // The second get is the close's first look; the third, its own right before the kill, after
+    // the closure is recorded.
+    for nth in [2, 3] {
+        let w = World::new();
+        w.task("sim/other", None);
+        let (handle, terminal) = w.worker("sim/jump", Some("cancelled"));
+        let pid = w.pid_of(&terminal);
+        w.run_under(pid, &TOOLING);
+        assert_eq!(w.sweep_through(&w.hc()).idle, std::slice::from_ref(&handle));
+        // The agent meanwhile executes a task to its approve, which waits on its land: open work,
+        // though no role holds it, so its tooling is work again.
+        let gets = Cell::new(0);
+        let approved = |_: &str| w.finish_task("sim/other", &handle, "done");
+        let swept = w.sweep_through(&changes_at_get(&w, nth, &approved, &gets));
+        assert_eq!(gets.get(), nth, "{swept:?}");
+        assert_eq!(swept, kept_only(&terminal, &handle, CHANGED, true), "{nth}");
+        assert!(w.has_terminal(&terminal), "{nth}");
+        assert_eq!(w.calls_of(&["kill"]), Vec::<Vec<String>>::new());
+        let [open] = <[_; 1]>::try_from(w.store().task_sessions("sim/jump").unwrap()).unwrap();
+        assert_eq!(open.closed, None, "{nth}: its record opened again");
+    }
 }
 
 #[test]
@@ -286,6 +349,7 @@ fn an_agent_holding_open_work_keeps_todays_reading_of_what_runs_under_it() {
 fn a_build_started_while_the_close_looks_keeps_a_finished_agents_pane() {
     let w = World::new();
     let (handle, terminal) = w.worker("sim/jump", Some("done"));
+    w.lands("sim/jump");
     let pid = w.pid_of(&terminal);
     w.run_under(pid, &TOOLING);
     assert_eq!(w.sweep_through(&w.hc()).idle, std::slice::from_ref(&handle));

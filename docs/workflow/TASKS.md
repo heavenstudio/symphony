@@ -2909,7 +2909,8 @@ program's name, or its script's under an interpreter (`clangd`, `gopls`, `rust-a
 `jdtls`, `intelephense`, `csharp-ls`, a name ending in `-language-server`, `-langserver` or
 `-lsp`, and rust-analyzer's and TypeScript's own servers under them), and a board command
 quoted in the shell the agent ran it in (`eval 'just tasks wait …'`) or run by the board's
-binary wherever it is installed; a build or a test there is still work, each process line
+binary wherever it is installed, that path the line's program (its first word, macOS's
+`Application Support` read as one); a build or a test there is still work, each process line
 judged on its own (`crates/tasks/src/launch/procs.rs`, `finished_busy_reason`). The roles above
 keep it for an hour at most, since only a session doing work, or about to within the hour, stays
 open: idle at its

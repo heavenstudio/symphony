@@ -232,20 +232,33 @@ pub fn language_server(command: &str) -> bool {
 /// A board command in the forms [`board`] does not read: `just tasks` quoted, as the shell an agent
 /// runs a command in names it (Claude Code's `eval 'just tasks wait …'`), and the board's binary run
 /// by its path wherever it is installed (a build `rs-bin.sh` keeps, a release in the machine
-/// folder, one on PATH), that path the line's program: before its `/tasks` no option.
+/// folder, one on PATH), that path the line's program ([`program_path`]), never one of its
+/// arguments.
 pub fn board_elsewhere(command: &str) -> bool {
     let quoted = starts(command, "just").any(|at| {
         before(command, at).is_some_and(|c| c == '\'' || c == '"') && just_tasks_at(command, at)
     });
-    let installed = command.starts_with(['/', '.'])
-        && starts(command, "/tasks")
-            .find(|&at| ends(command, at + "/tasks".len()))
-            .is_some_and(|at| {
-                !command[..at]
-                    .char_indices()
-                    .any(|(i, c)| space(c) && command[i + c.len_utf8()..].starts_with('-'))
-            });
+    let installed = program_path(command).is_some_and(|program| program.ends_with("/tasks"));
     quoted || installed
+}
+
+/// The path a process line names its program by, when it names it by one: its first word, from a
+/// `/` or a `.`. `ps` joins the arguments with spaces, so a path with a space in it reads as two
+/// words: macOS's `Application Support`, where the machine folder is kept by default, is read as
+/// one, and any other such path is not the program's, which keeps what it runs work.
+fn program_path(command: &str) -> Option<&str> {
+    if !command.starts_with(['/', '.']) {
+        return None;
+    }
+    let mut end = 0;
+    loop {
+        end += command[end..].find(space).unwrap_or(command.len() - end);
+        if command[..end].ends_with("/Application") && command[end..].starts_with(" Support/") {
+            end += " Support".len();
+            continue;
+        }
+        return Some(&command[..end]);
+    }
 }
 
 /// Whether `just` at `at` in `command` begins `just tasks` or `just tasks-attach`, ending a word.

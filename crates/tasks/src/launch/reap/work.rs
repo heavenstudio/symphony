@@ -212,6 +212,10 @@ pub(super) struct Found {
     /// A post that waits for its answer though the handle and the sessions under it hold no open
     /// work, which keeps nothing: the close of its finished terminal names it.
     pub(super) unheard: Option<Hold>,
+    /// Whether the handle or a session under it holds open work ([`Holds::open`]): what runs under
+    /// its agent is read as open work's, its own tooling included ([`super::busy`]). True whenever
+    /// a role holds it, and also on a task approved and not landed, which holds no role.
+    pub(super) open: bool,
 }
 
 impl<'a> Holds<'a> {
@@ -261,16 +265,18 @@ impl<'a> Holds<'a> {
         };
         let post = first(&posts, true).or_else(|| first(&posts, false));
         let role = first(&roles, true).or_else(|| first(&roles, false));
-        let found = if self.open(&asked) {
-            Found {
+        let open = self.open(&asked);
+        let found = match open {
+            true => Found {
                 hold: post.or(role),
                 unheard: None,
-            }
-        } else {
-            Found {
+                open,
+            },
+            false => Found {
                 hold: role,
                 unheard: post,
-            }
+                open,
+            },
         };
         self.found.insert(handle.to_string(), found.clone());
         Ok(found)
