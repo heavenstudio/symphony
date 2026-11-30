@@ -25,11 +25,11 @@ const SESSION: [(&str, &str); 5] = [
 const DIR: &str = "SYMPHONY_TEST_SWEEP_SESSION_DIR";
 
 /// A stand-in `lsof`: a line of what it holds of [`SESSION`] per run, `|` between, then one working
-/// directory for the listing (`-Fn`) and one process for a search.
+/// directory for the listing (`-FpfnDi`, with its pid) and one process for a search.
 const LSOF: &str = r#"#!/bin/sh
 printf '%s|%s|%s|%s|%s\n' "${TASKS_SESSION-unset}" "${HC_TERMINAL_ID-unset}" "${HC_TERMINAL_SOCKET-unset}" "${HC_SESSION-unset}" "${HC_SCOPE-unset}" >> "$SYMPHONY_TEST_SWEEP_SESSION_DIR/lsof-saw"
 case "$1" in
-    -Fn) printf 'p1\nn/fixture/cwd\n' ;;
+    -FpfnDi) printf 'p1\nfcwd\nn/fixture/cwd\n' ;;
     *) printf 'p7\n' ;;
 esac
 "#;
@@ -49,7 +49,10 @@ fn helper_scans_of_a_session() {
     fs::write(dir.join("helper-saw"), format!("{}\n", held.join("|"))).unwrap();
     let vars: BTreeMap<String, String> = std::env::vars().collect();
     let machine = Options::machine(&vars);
-    assert_eq!((machine.cwds)(), Some(vec![PathBuf::from("/fixture/cwd")]));
+    assert_eq!(
+        (machine.cwds)(),
+        Some(vec![(1, PathBuf::from("/fixture/cwd"))])
+    );
     assert_eq!((machine.occupied)(Path::new("/fixture/cwd")), Some(true));
 }
 

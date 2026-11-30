@@ -2893,12 +2893,24 @@ an executor role on an in-progress, blocked or review task, a reviewer role on a
 review, an unanswered addressed post, or a reviewer awaiting re-review after changes
 returned its task to in-progress. That last keep includes landing changes messages,
 on the branch task or any numbered review task. A pending post keeps the terminal
-immediately, before the thirty-minute recovery threshold. A post, status move or verdict
-by its addressed handle answers earlier work; reading its inbox does not.
+immediately, before the thirty-minute recovery threshold, while the handle or a session under
+it holds open work: a role on a task neither done nor cancelled, or on one approved and not
+landed yet. One that holds none closes after its two idle sweeps whatever posts wait for it,
+its close naming the post; whoever reads that answers it, since a restore of a session whose
+tasks are done or cancelled is refused (no execution attempt is taken on a closed task). A
+post, status move or verdict by its addressed handle answers earlier work; reading its inbox
+does not.
 Nothing runs under it but MCP helpers (Codex's configured `node_repl` and the ChatGPT
 app's `cua-repl.mjs` under its own `node` among them, each by its exact path, and
 Codex's `codex-code-mode-host` in a standalone release's `bin` folder), caffeinate and
-board commands: anything else is work, a `codex exec` job included. The roles above
+board commands: anything else is work, a `codex exec` job included. Under a session that
+holds no open work, what its own tooling left is not work either: a language server by its
+program's name, or its script's under an interpreter (`clangd`, `gopls`, `rust-analyzer`,
+`jdtls`, `intelephense`, `csharp-ls`, a name ending in `-language-server`, `-langserver` or
+`-lsp`, and rust-analyzer's and TypeScript's own servers under them), and a board command
+quoted in the shell the agent ran it in (`eval 'just tasks wait …'`) or run by the board's
+binary wherever it is installed; a build or a test there is still work, each process line
+judged on its own (`crates/tasks/src/launch/procs.rs`, `finished_busy_reason`). The roles above
 keep it for an hour at most, since only a session doing work, or about to within the hour, stays
 open: idle at its
 prompt that long, from its last tool call or the last change of its role or task
@@ -2998,7 +3010,8 @@ is not bound by their agent id. Full sessions register from the worktree they us
 says what the worktree held on disk, and the summary what the sweep freed. Every worktree a pass
 keeps, but the main checkout, is said with why, whichever rule kept it (`kept PATH: WHY`: too
 recently touched, a live or stale session bound there, its HEAD not in main, files that did not
-land, a process inside it, and the rest), and the summary counts those its other counts leave out
+land, a process inside it, named by its pid and its command shortened to 60 characters, and the
+rest), and the summary counts those its other counts leave out
 as `kept N for other reasons`. The comments on
 documents a pass wrote into a removed worktree are kept under main's from then on, where a later
 pass's count reads them, once no other worktree holds its branch; a board that refuses that is

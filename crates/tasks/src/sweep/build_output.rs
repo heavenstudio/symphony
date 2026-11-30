@@ -370,7 +370,7 @@ pub(super) fn clear(
     store: &Store,
     o: &Options,
     gone: &BTreeSet<PathBuf>,
-    working: &mut Option<Option<Vec<PathBuf>>>,
+    working: &mut super::Working,
     trees: &[git::Listed],
 ) -> Result<Vec<Cleared>, String> {
     let paths: Vec<PathBuf> = trees.iter().map(|t| canonical(&t.path)).collect();
@@ -404,14 +404,8 @@ pub(super) fn clear(
         let Some(why) = idle(&index, entry, path, o, &work) else {
             continue;
         };
-        let seen = working.get_or_insert_with(|| {
-            (o.cwds)()
-                .filter(|cwds| !cwds.is_empty())
-                .map(|cwds| cwds.iter().map(|w| canonical(w)).collect())
-        });
-        if seen
-            .as_ref()
-            .is_none_or(|cwds| cwds.iter().any(|w| w.starts_with(path)))
+        if super::scanned(working, o)
+            .is_none_or(|cwds| cwds.iter().any(|(_, w)| w.starts_with(path)))
         {
             continue;
         }

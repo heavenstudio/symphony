@@ -4,10 +4,11 @@
 //! the close does not happen.
 
 use super::work::{HOUR, Hold, Holds};
-use super::{CHANGED, Closed, Due, NOT_REAPED_KINDS, Reap, Round, TOOL_CALL, WHY, name, ready};
+use super::{
+    CHANGED, Closed, Due, NOT_REAPED_KINDS, Reap, Round, TOOL_CALL, WHY, busy, name, ready,
+};
 use crate::launch::cleanup::{restore_line, stored_session};
 use crate::launch::hc::{self, Hc, Object, text_of};
-use crate::launch::procs;
 use crate::launch::screen::{self, NotClosed};
 use crate::{Error, NewLaunch, Store};
 use std::collections::HashSet;
@@ -22,6 +23,7 @@ impl Round<'_> {
             pid,
             key,
             hold,
+            unheard,
             beat,
         } = due;
         let (store, hc, how) = (self.store, self.hc, self.how);
@@ -38,10 +40,11 @@ impl Round<'_> {
                 return Ok(Some(why));
             }
         };
-        let why = hold
-            .as_ref()
-            .and_then(Hold::closing)
-            .unwrap_or_else(|| WHY.into());
+        let why = match (&hold, &unheard) {
+            (Some(role), _) => role.closing().unwrap_or_else(|| WHY.into()),
+            (None, Some(post)) => post.unheard(WHY),
+            (None, None) => WHY.into(),
+        };
         if !how.apply {
             self.result.closed.push(Closed {
                 pane: address,
@@ -145,8 +148,7 @@ fn still_idle(
     if let Err(why) = board_still(store, judged).unwrap_or_else(|problem| Err(unread(&problem))) {
         return Ok(Err(why));
     }
-    if !(how.processes)(judged.pid)
-        .is_ok_and(|commands| procs::reap_busy_reason(&commands).is_none())
+    if !(how.processes)(judged.pid).is_ok_and(|commands| busy(judged.hold, &commands).is_none())
         || !matches!(screen::on_screen(hc, &now), Ok(false))
     {
         return changed();
@@ -201,7 +203,7 @@ fn still_finished(
     }
     let commands =
         (how.processes)(judged.pid).map_err(|problem| screen::no_information(&problem))?;
-    if let Some(why) = procs::reap_busy_reason(&commands) {
+    if let Some(why) = busy(judged.hold, &commands) {
         return Err(format!("work started under it: {why}"));
     }
     board_still(store, judged).unwrap_or_else(|problem| Err(unread(&problem)))
@@ -273,9 +275,10 @@ fn record(store: &Store, handle: &str, terminal: &Object, why: &str) -> Result<S
     Ok(restore_line(&slug, handle))
 }
 
-/// Whether a record's close was an idle sweep's: its work finished, or idle an hour holding a role.
+/// Whether a record's close was an idle sweep's: its work finished (with the post that waited on it,
+/// [`Hold::unheard`]), or idle an hour holding a role.
 fn swept(why: &str) -> bool {
-    why == WHY || why.starts_with(HOUR)
+    why.starts_with(WHY) || why.starts_with(HOUR)
 }
 
 /// Whether a record's conversation is the one a terminal runs: the same, or a Codex thread the record

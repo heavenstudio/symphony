@@ -262,7 +262,7 @@ fn a_branch_reset_with_dash_b_is_kept_by_its_task_or_its_process() {
     let r = Repo::with(Seed::default().task("sim/reused", "done"));
     let wt = reused_with_dash_b(&r, "sim/reused");
     let inner = wt.join("sim");
-    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![inner.clone()])));
+    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![(7, inner.clone())])));
     r.assert_kept(&wt, &text(&result));
     assert!(text(&result).contains("a process is working inside it"));
 }
@@ -285,9 +285,57 @@ fn a_process_working_inside_it_keeps_it() {
     let r = Repo::new();
     let wt = r.merged("occupied", "sim/occupied");
     let inner = wt.join("sim");
-    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![inner.clone()])));
+    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![(7, inner.clone())])));
     r.assert_kept(&wt, &text(&result));
     assert!(text(&result).contains("a process is working inside it"));
+}
+
+#[test]
+fn the_line_that_keeps_it_names_the_first_process_inside_by_its_pid_and_its_command() {
+    let surreal = "/x/symphony/surreal/3.3.0/surreal start --unauthenticated --bind \
+                   127.0.0.1:58117 surrealkv:///private/var/folders/x";
+    let shown = &surreal[..60];
+    for (command, said) in [
+        (Some("sh -c make"), "pid 7 (sh -c make)".to_string()),
+        (Some(surreal), format!("pid 7 ({shown}…)")),
+        (Some("  \n"), "pid 7".to_string()),
+        (None, "pid 7".to_string()),
+    ] {
+        let r = Repo::new();
+        let wt = r.merged("occupied", "sim/occupied");
+        let (elsewhere, inner) = (r.root.clone(), wt.join("sim"));
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let result = r.sweep_with(|o| {
+            o.cwds = Box::new(move || {
+                Some(vec![
+                    (3, elsewhere.clone()),
+                    (7, inner.clone()),
+                    (9, inner.clone()),
+                ])
+            });
+            let asked = Rc::clone(&asked);
+            o.command = Box::new(move |pid| {
+                asked.borrow_mut().push(pid);
+                command.map(str::to_string)
+            });
+        });
+        r.assert_kept(&wt, &text(&result));
+        let why = format!("a process is working inside it: {said}");
+        let [(_, spared)] = <[_; 1]>::try_from(result.spared.clone()).unwrap();
+        assert_eq!(spared, why, "{command:?}");
+        assert!(text(&result).contains(&why), "{}", text(&result));
+        assert_eq!(*asked.borrow(), [7], "only the process named is asked of");
+    }
+}
+
+#[test]
+fn the_machines_command_reader_gives_a_process_its_command_line_and_nothing_of_a_gone_one() {
+    let vars: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+    let mine = process::process_command(me(), &vars).unwrap();
+    let program = std::env::current_exe().unwrap();
+    let name = program.file_name().unwrap().to_string_lossy();
+    assert!(mine.contains(name.as_ref()), "{mine:?} names {name}");
+    assert_eq!(process::process_command(dead_pid(), &vars), None);
 }
 
 #[test]
@@ -295,7 +343,7 @@ fn a_process_working_elsewhere_does_not_keep_it() {
     let r = Repo::new();
     let wt = r.merged("elsewhere", "sim/elsewhere");
     let root = r.root.clone();
-    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![root.clone()])));
+    let result = r.sweep_with(|o| o.cwds = Box::new(move || Some(vec![(7, root.clone())])));
     r.assert_removed(&wt, &text(&result));
 }
 
