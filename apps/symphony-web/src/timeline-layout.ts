@@ -965,7 +965,8 @@ export function rows(timeline: TaskTimeline, costs?: Costs): Row[] {
 // The wide lanes.
 
 /** How a lane's segment is drawn: worked or ran, queued or waiting (lighter, its edge dashed), or
- * running now (striped). */
+ * running now, which the style sheet draws as worked (the owner's C on
+ * timeline-running-words-contrast) and its class marks as a run still going. */
 export type Look = "solid" | "waiting" | "running";
 
 export function lookClass(look: Look): string {
