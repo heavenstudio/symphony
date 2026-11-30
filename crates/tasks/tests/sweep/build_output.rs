@@ -153,6 +153,25 @@ fn finished_work_loses_its_build_output_and_keeps_its_worktree() {
 }
 
 #[test]
+fn the_next_pass_says_a_cleared_worktree_is_kept_for_the_window_its_clear_restarted() {
+    // Clearing `.target` touches the worktree's top folder, which is recent activity: the next
+    // passes keep it for the window, and say so.
+    let r = Repo::with(Seed::default().task("sim/landed", "done"));
+    let (wt, folders) = finished(&r);
+    let why = "task sim/landed is done; nothing ran there for an hour";
+    assert_cleared(&r, &wt, &folders, why, &sweep_at(&r, LATER, false));
+    let next = text(&r.sweep_now(|_| {}));
+    r.assert_kept(&wt, &next);
+    // The minutes are as long as the machine took between the clear and the next pass.
+    let start = format!("kept {}: touched ", wt.display());
+    assert!(
+        next.lines().any(|l| l.starts_with(&start)
+            && l.ends_with(" min ago, within the 2 h window of recent activity")),
+        "{next}"
+    );
+}
+
+#[test]
 fn work_in_review_loses_its_build_output_merged_or_not() {
     // Past its executor: its reviewer builds in a worktree of its own.
     let r = Repo::with(

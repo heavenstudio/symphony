@@ -2995,7 +2995,11 @@ a lock it lifts goes back if the removal is refused. A detached agent's merged o
 `worktree-agent-ID` branch stays while its live or stale session still binds its worktree.
 In-process agents work only in their own `agent-ID` worktree; a different directory they create
 is not bound by their agent id. Full sessions register from the worktree they use. Each removal
-says what the worktree held on disk, and the summary what the sweep freed. The comments on
+says what the worktree held on disk, and the summary what the sweep freed. Every worktree a pass
+keeps, but the main checkout, is said with why, whichever rule kept it (`kept PATH: WHY`: too
+recently touched, a live or stale session bound there, its HEAD not in main, files that did not
+land, a process inside it, and the rest), and the summary counts those its other counts leave out
+as `kept N for other reasons`. The comments on
 documents a pass wrote into a removed worktree are kept under main's from then on, where a later
 pass's count reads them, once no other worktree holds its branch; a board that refuses that is
 said, the sweep going on. A sweep started
