@@ -139,8 +139,7 @@ fn a_line_is_its_binarys_size_plus_four_percent_rounded_down_to_ten_thousand_byt
 fn a_binarys_line_above_where_the_rule_puts_it_says_where_it_comes_down_to() {
     // symphony at 300,000 bytes under a line of 400,000: the rule puts it at 310,000. The server's
     // own 260,000 (its client aside) at 270,000, where the rule puts it: nothing to say. The
-    // client's line is never told to come down: a reduction of the newest build reaches what the
-    // line counts in full only once the builds before it are no longer kept.
+    // client keeps no build, so its line is not told to come down (the client's own test below).
     let tree = checkout(
         &budget(
             1_000_000,
@@ -244,7 +243,8 @@ fn the_clients_line_counts_each_kept_build_whole_and_the_page_once() {
             what: What::Client {
                 builds: vec![130, 120],
                 embedded: embedded as u64,
-                files: 7
+                files: 7,
+                keep: 3
             },
             bytes: counted as u64,
             budget: 10_000
@@ -332,7 +332,8 @@ fn what_the_clients_line_counts_does_not_move_with_how_many_files_its_builds_sha
         What::Client {
             builds: vec![110; 3],
             embedded: 130 + page,
-            files: 6
+            files: 6,
+            keep: 3
         }
     );
     assert_eq!(
@@ -340,7 +341,8 @@ fn what_the_clients_line_counts_does_not_move_with_how_many_files_its_builds_sha
         What::Client {
             builds: vec![110; 3],
             embedded: 330 + page,
-            files: 8
+            files: 8,
+            keep: 3
         }
     );
 }
@@ -455,6 +457,92 @@ fn the_kept_builds_weights_read_newest_first() {
     );
 }
 
+/// A checkout as [`checkout`] makes it whose client's `builds.json` is `kept`, and whose client
+/// holds `builds` builds of a 1,000-byte shell and a `chunk`-byte chunk each, under a client line
+/// of `line`: what its client's report says.
+fn client_of(kept: &str, builds: usize, chunk: usize, line: u64) -> String {
+    let tree = Tree::new();
+    tree.write(&format!("{CLIENT}/{KEPT}"), kept);
+    let mut files = vec![("index.html".to_string(), 30)];
+    for at in 0..builds {
+        files.push((format!("assets/shell-{at}.js"), 1_000));
+        files.push((format!("assets/chunk-{at}.js"), chunk));
+    }
+    let files: Vec<(&str, usize)> = (files.iter())
+        .map(|(path, bytes)| (path.as_str(), *bytes))
+        .collect();
+    let embedded: usize = files.iter().map(|(_, bytes)| bytes).sum::<usize>() + kept.len();
+    fill(
+        &tree,
+        &budget(line, 1, &[]),
+        &files,
+        &built(1, &[("symphony-server", embedded + 1)]),
+    );
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    (out.lines())
+        .find(|line| line.starts_with("size-budget: embedded client "))
+        .unwrap()
+        .to_string()
+}
+
+/// `builds` builds, as [`client_of`] names them, newest first.
+fn names(builds: usize) -> Vec<Vec<String>> {
+    (0..builds)
+        .rev()
+        .map(|at| vec![format!("shell-{at}.js"), format!("chunk-{at}.js")])
+        .collect()
+}
+
+/// [`builds_json`] of [`names`].
+fn kept_json(builds: usize) -> String {
+    let names = names(builds);
+    let names: Vec<Vec<&str>> = (names.iter())
+        .map(|files| files.iter().map(String::as_str).collect())
+        .collect();
+    let names: Vec<&[&str]> = names.iter().map(Vec::as_slice).collect();
+    builds_json(&names)
+}
+
+#[test]
+fn the_clients_line_above_where_the_rule_puts_it_says_where_it_comes_down_to_once_its_bound_is_kept()
+ {
+    // Three builds of 100,000 bytes, as many as builds.json says the folder keeps, under a line
+    // of 400,000: the rule puts it at what the line counts plus 4 %, rounded down.
+    let kept = kept_json(3);
+    let counted = 3 * 100_000 + 30 + kept.len() as u64;
+    let lowered = line_for(counted);
+    assert_eq!(lowered, 310_000);
+    assert_eq!(
+        client_of(&kept, 3, 99_000, 400_000),
+        format!(
+            "size-budget: embedded client  0.3 MiB of 0.4 MiB (3 builds of 100,000, 100,000 and \
+             100,000 bytes, newest first; {} bytes embedded in 8 files); its line comes down to \
+             310,000 ({} bytes plus 4 %)",
+            grouped(counted),
+            grouped(counted)
+        )
+    );
+    // At the rule's line, nothing to say; nor above a line growth left under it.
+    for line in [lowered, counted] {
+        let said = client_of(&kept, 3, 99_000, line);
+        assert!(!said.contains("comes down"), "{said}");
+    }
+    // A folder keeping fewer builds than its bound says nothing, however far below its line: a
+    // line set from it would be past once the next build is kept.
+    for builds in [1, 2] {
+        let said = client_of(&kept_json(builds), builds, 99_000, 400_000);
+        assert!(said.contains(&format!("({builds} build")), "{said}");
+        assert!(!said.contains("comes down"), "{said}");
+    }
+    // Nor does a builds.json that names no bound.
+    let mut unbound: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert!(unbound.as_object_mut().unwrap().remove("keep").is_some());
+    let unbound = serde_json::to_string_pretty(&unbound).unwrap();
+    let said = client_of(&unbound, 3, 99_000, 400_000);
+    assert!(!said.contains("comes down"), "{said}");
+}
+
 /// The server's line of `out`.
 fn servers(out: &str) -> &str {
     (out.lines())
@@ -538,7 +626,8 @@ fn the_servers_line_is_its_file_less_the_client_it_embeds() {
                 &What::Client {
                     builds: vec![],
                     embedded: 90,
-                    files: 1
+                    files: 1,
+                    keep: 0
                 },
             ]
         );

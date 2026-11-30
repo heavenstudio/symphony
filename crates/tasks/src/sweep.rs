@@ -303,6 +303,12 @@ pub struct Options {
     pub occupied: Occupied,
     pub now: Box<dyn Fn() -> f64>,
     pub pause: Pause,
+    /// Where the board swept keeps its recorded work, as its recorder finds it
+    /// ([`recorded::folder`](crate::cli::machine_work::recorded::folder)): `work.NAME/` for a
+    /// scratch board. The build output pass reads it beside the live board's `work/`, so a run
+    /// either one recorded in a worktree keeps that worktree's build. None reads the live board's
+    /// alone.
+    pub board_work: Option<PathBuf>,
 }
 
 impl Options {
@@ -324,6 +330,7 @@ impl Options {
             occupied: Box::new(|tree| process_cwd::occupied_with(sys::command("lsof"), tree)),
             now: Box::new(trigger::now),
             pause: Box::new(|_, _| {}),
+            board_work: None,
         }
     }
 }

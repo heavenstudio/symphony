@@ -3075,8 +3075,9 @@ folders (`.target/`, `symphony/.target/`, each gigabytes, and what git ignores i
 `symphony/build/`) once every task tied to it is in review, done or cancelled, merged or not (an
 in-process agent's worktree is tied to its task by its session), and nothing ran there for an
 hour: no agent bound to it beat or made a tool call, the board's recorder recorded no build or
-test there (a reviewer may build in its executor's worktree), nothing touched its git files or
-its top folder, and no process works inside it. The worktree a land left when its process
+test there, in the live board's `work/` or the swept scratch board's `work.NAME/` (a reviewer may
+build in its executor's worktree), nothing touched its git files or its top folder, and no
+process works inside it. The worktree a land left when its process
 ended loses it after the same hour, and the release run's checkout once nothing touched it for 7
 days, as long as the release run itself keeps one. Any other worktree tied to no task keeps its
 build: the owner's, or one made by hand. A task in concept, design, ready, in progress or

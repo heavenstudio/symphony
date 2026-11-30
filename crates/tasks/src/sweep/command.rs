@@ -1,6 +1,7 @@
 //! Command preparation happens before connecting to the board.
 
 use super::{Finished, Options, canonical, coalesce, git, sweep, trigger};
+use crate::cli::machine_work::recorded;
 use crate::{Store, cli::Env, sys};
 use std::borrow::Borrow;
 use std::collections::BTreeSet;
@@ -47,6 +48,8 @@ pub fn command_connect<S: Borrow<Store>>(
     };
     let connected = connect()?;
     let store = connected.borrow();
+    // The board's own recorded work, as its recorder keeps it from the same variables.
+    let board_work = recorded::folder(env);
     let mut lines = Vec::new();
     loop {
         let tasks: Vec<&str> = pass.as_ref().map_or_else(
@@ -83,6 +86,7 @@ pub fn command_connect<S: Borrow<Store>>(
             recent_hours: recent,
             finished,
             only,
+            board_work: board_work.clone(),
             ..Options::machine(&env.vars)
         };
         lines.extend(sweep(&here, &here, store, &options)?.lines());

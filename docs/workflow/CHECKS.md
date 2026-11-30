@@ -833,9 +833,10 @@ one. Within its line, `symphony-build size-budget` prints where the rule brings 
 line that stands higher (`its line comes down to …`), so the commit of a reduction takes that
 number, not a choice of its own. A line is raised only as [a red at the size check](#a-red-at-the-size-check)
 allows, by the same rule: to the binary's size plus 4 %, never higher. The client's line is set by
-the same rule from what the check counts of the distribution main holds when it is set, and the
-check prints no such number for it: a reduction of the newest build reaches that count in full only
-once the builds before it are no longer kept.
+the same rule from what the check counts of the distribution main holds when it is set, which the
+check prints the same way once that folder keeps as many builds as its bound (`keep` in its
+`builds.json`). A reduction of the newest build reaches that count in full only once the builds
+before it are no longer kept, so the client's line comes down in a commit of its own after them.
 
 ### A red at the size check
 
