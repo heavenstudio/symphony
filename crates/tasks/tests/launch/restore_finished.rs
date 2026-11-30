@@ -106,21 +106,24 @@ impl World {
     }
 }
 
-/// What a restore must leave of `task` as it was: its status, its fields and who holds which role
-/// since when, until when. A role's health is read from its holder's beats, not written: a
-/// resumed session is live again.
-fn held(
-    task: &Task,
-) -> (
-    String,
-    Vec<(String, String, f64, Option<f64>)>,
-    serde_json::Value,
-) {
-    let roles = (task.roles.iter())
-        .map(|r| (r.handle.clone(), r.role.clone(), r.since, r.expires))
-        .collect();
-    let fields = serde_json::to_value(&task.fields).unwrap();
-    (task.status.clone(), roles, fields)
+/// What a restore must leave of a task as it was.
+#[derive(Debug, PartialEq)]
+struct Held {
+    status: String,
+    /// Who holds which role, since when, until when. A role's health is read from its holder's
+    /// beats, not written: a resumed session is live again.
+    roles: Vec<(String, String, f64, Option<f64>)>,
+    fields: serde_json::Value,
+}
+
+fn held(task: &Task) -> Held {
+    Held {
+        status: task.status.clone(),
+        roles: (task.roles.iter())
+            .map(|r| (r.handle.clone(), r.role.clone(), r.since, r.expires))
+            .collect(),
+        fields: serde_json::to_value(&task.fields).unwrap(),
+    }
 }
 
 /// What a restored session of a task that ended `status` is told.
