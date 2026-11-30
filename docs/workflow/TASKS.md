@@ -2777,8 +2777,10 @@ worktree, in a new terminal; through `just tasks`, only a worktree in the projec
 ([what the command may write](../operations/BOARD_OPERATIONS.md#what-the-command-may-write)). A session
 whose task is done or cancelled comes back to be asked (a follow-up question, a post that waited),
 so the line every close records holds for it too. Its first message names the task's status and
-says the restore gave it no role: it answers on the thread what it is asked there, and claims,
-moves, gives a verdict on or lands nothing. The restore takes no execution attempt, as a closed
+says the restore gave it no role: it answers on the thread what it is asked there. The executor of
+a task approved and not landed also mends its own branch when its land or its orchestrator asks
+(settles a conflict, a red check at the approved tip) and posts the tip. None claims, moves, gives
+a verdict on or lands anything. The restore takes no execution attempt, as a closed
 task takes none, and writes nothing of the task (status, roles, fields). The idle sweep closes it
 again as it closes any finished session (`crates/tasks/src/launch/restore.rs`). A reviewer launch (`--role reviewer`) goes back to the
 task's recorded reviewer the same way: the newest that never said `just tasks leave` with a

@@ -131,8 +131,21 @@ fn asked(handle: &str, status: &str) -> String {
     format!(
         "You were restored after your pane was closed, to be asked: sim/jump is {status}, and this \
          restore gave you no role on it. First run `just tasks callback --as {handle}`, then `just \
-         tasks inbox --as {handle}`, and answer on its thread what you are asked there; claim, \
+         tasks inbox --as {handle}`, and answer on its thread what you are asked there. Claim, \
          move, give a verdict on or land nothing."
+    )
+}
+
+/// What a restored executor of sim/jump, approved and not landed, is told: its land may still
+/// need its branch.
+fn mends(handle: &str) -> String {
+    format!(
+        "You were restored after your pane was closed, to be asked: sim/jump is done, approved and \
+         not landed, and this restore gave you no role on it. First run `just tasks callback --as \
+         {handle}`, then `just tasks inbox --as {handle}`, and answer on its thread what you are \
+         asked there. Mend your own branch when its land or its orchestrator asks (settle a \
+         conflict, a red check at the approved tip) and post the tip. Claim, move, give a verdict \
+         on or land nothing."
     )
 }
 
@@ -199,25 +212,41 @@ fn a_restored_finished_session_closes_again_once_idle_and_its_line_restores_it_a
 }
 
 #[test]
-fn the_executor_of_a_task_approved_and_not_landed_is_restored_to_be_asked() {
+fn on_a_task_approved_and_not_landed_its_executor_may_mend_its_branch_and_its_reviewer_answers() {
     // What `approved` says of an executor whose terminal closed while its task waits on its land:
-    // it is restored first, though its task reads done.
+    // it is restored first, though its task reads done, and may be asked to mend its branch.
     let w = World::new();
-    let s = w
-        .try_launch(&Ask {
-            kind: Some("claude".into()),
-            ..w.ask("sim/jump")
-        })
-        .unwrap()
-        .row;
-    w.idle(&s.pane);
-    w.finish_task("sim/jump", &s.handle, "done");
+    let claude = |role: &str| Ask {
+        role: role.into(),
+        kind: Some("claude".into()),
+        ..w.ask("sim/jump")
+    };
+    let executor = w.try_launch(&claude("executor")).unwrap().row;
+    w.store().claim("sim/jump", &executor.handle).unwrap();
+    w.store()
+        .move_to("sim/jump", "review", &executor.handle)
+        .unwrap();
+    let reviewer = w.try_launch(&claude("reviewer")).unwrap().row;
+    w.store()
+        .verdict("sim/jump", &reviewer.handle, "approve", "ok")
+        .unwrap();
     let task = w.store().get("sim/jump").unwrap();
     assert!(symphony_board::orchestration::unlanded(&task).is_some());
-    let line = w.closes_by(By::Cleanup, &s);
-    let [again] = <[_; 1]>::try_from(w.run_restore(&line).unwrap()).unwrap();
-    assert_eq!(w.sent(&again.row.pane), [asked(&s.handle, "done")]);
+    w.idle(&executor.pane);
+    w.idle(&reviewer.pane);
+    assert_eq!(w.clean(false, &[]).len(), 2);
+    for (s, told) in [
+        (&executor, mends(&executor.handle)),
+        (&reviewer, asked(&reviewer.handle, "done")),
+    ] {
+        let records = w.store().task_sessions("sim/jump").unwrap();
+        let record = records.iter().find(|r| r.handle == s.handle).unwrap();
+        assert!(record.closed.is_some(), "{}", s.role);
+        let [again] = <[_; 1]>::try_from(w.run_restore(&record.restore).unwrap()).unwrap();
+        assert_eq!(w.sent(&again.row.pane), [told], "{}", s.role);
+    }
     assert_eq!(held(&w.store().get("sim/jump").unwrap()), held(&task));
+    assert_eq!(attempts(&w, "sim/jump").len(), 2, "the launches' alone");
 }
 
 #[test]

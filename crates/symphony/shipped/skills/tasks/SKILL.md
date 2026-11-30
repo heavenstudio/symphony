@@ -126,7 +126,10 @@ restored. Each command's `--help` says its flags and what it refuses.
 - `just tasks restore SLUG [HANDLE]` opens a new terminal in the recorded worktree and resumes
   the recorded conversation, for every closed session or the one named. On a done or cancelled
   task it brings the agent back to be asked (a follow-up question, a post that waited), holding
-  no role: it answers on the thread and acts on the task in no way.
+  no role: it answers on the thread what it is asked there. The executor of a task approved and
+  not landed also mends its own branch when its land or its orchestrator asks (settles a
+  conflict, a red check at the approved tip) and posts the tip. None claims, moves, gives a
+  verdict on or lands anything.
 - `just tasks show SLUG` lists its sessions: handle, role, worktree, branch, terminal, open or
   closed.
 - `just tasks cleanup [--dry-run]` closes idle terminals whose work is finished, never one

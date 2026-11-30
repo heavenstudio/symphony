@@ -3,9 +3,9 @@
 //! A session of an open task comes back to go on with its skill, as the execution attempt its
 //! restore admits ([`super::attempts`]). One whose task is done or cancelled comes back to be asked
 //! (a follow-up question, a post that waited): a closed task takes no attempt (the coordinator's
-//! rule, [`stages::CLOSED`]), so its terminal starts with none, its first message says the task
-//! takes no more work and the restore gave it no role ([`told`]), and the restore writes nothing of
-//! the task: its status, roles and fields stay as they were, so no verdict or land goes by it. Its
+//! rule, [`stages::CLOSED`]), so its terminal starts with none, its first message names the task's
+//! status and says the restore gave it no role ([`told`]), and the restore writes nothing of the
+//! task: its status, roles and fields stay as they were, so no verdict or land goes by it. Its
 //! terminal closes as any finished session's does ([`super::reap`]). So the restore line every
 //! close records holds for a finished session too.
 
@@ -63,23 +63,35 @@ pub fn restore(
 }
 
 /// What a restore tells `session`, by `task` as the restore read it: on an open task, to go on
-/// with its skill; on a closed one, which takes no more work, to answer what it is asked on the
-/// thread and act on the task in no way.
+/// with its skill; on a closed one, to answer on its thread what it is asked there, and, for the
+/// executor of a task approved and not landed ([`crate::orchestration::unlanded`]), whose land may
+/// still need its branch ([`super::approved`]), to mend that branch when asked. Never to claim,
+/// move, give a verdict on or land anything.
 fn told(task: &Task, session: &TaskSessionRow) -> String {
     let (handle, slug) = (&session.handle, &task.slug);
-    match closed(task) {
-        Some(status) => format!(
-            "You were restored after your pane was closed, to be asked: {slug} is {status}, and \
-             this restore gave you no role on it. First run `just tasks callback --as {handle}`, \
-             then `just tasks inbox --as {handle}`, and answer on its thread what you are asked \
-             there; claim, move, give a verdict on or land nothing."
-        ),
-        None => format!(
+    let Some(status) = closed(task) else {
+        return format!(
             "You were restored after your pane was closed. First run `just tasks callback --as \
              {handle}`, then `just tasks inbox --as {handle}` and continue /{} {slug}.",
             skill(&session.role)
-        ),
-    }
+        );
+    };
+    let unlanded = crate::orchestration::unlanded(task).is_some();
+    let (status, mend) = if unlanded && session.role == "executor" {
+        (
+            "done, approved and not landed",
+            " Mend your own branch when its land or its orchestrator asks (settle a conflict, a \
+             red check at the approved tip) and post the tip.",
+        )
+    } else {
+        (status, "")
+    };
+    format!(
+        "You were restored after your pane was closed, to be asked: {slug} is {status}, and this \
+         restore gave you no role on it. First run `just tasks callback --as {handle}`, then `just \
+         tasks inbox --as {handle}`, and answer on its thread what you are asked there.{mend} \
+         Claim, move, give a verdict on or land nothing."
+    )
 }
 
 /// `task`'s status where it is closed (done or cancelled): a status that takes no execution
