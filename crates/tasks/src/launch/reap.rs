@@ -54,9 +54,9 @@
 //! beat), so work between two sweeps that each find it at its prompt counts. Its close says what
 //! brings it back (`work::Hold::closing`): a reviewer launch for the next tip resumes a reviewer, a
 //! changes verdict or a post addressed to it restores an executor, as the unanswered post's restore
-//! does. A finished terminal's close names the post that waits on it, if one does: whoever reads
-//! the close answers it, since a restore of a session whose tasks are done or cancelled is refused
-//! (no attempt is taken on a closed task).
+//! does. A finished terminal's close names the post that waits on it, if one does, and its restore
+//! line brings the session back to answer it: to be asked, holding no role, with no attempt taken
+//! on a closed task (`super::restore`).
 //!
 //! A terminal whose program ended is removed at the first sweep that finds it, out of the owner's
 //! sight, its open records (those naming that terminal) closed first with their restore line

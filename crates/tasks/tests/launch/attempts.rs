@@ -51,7 +51,7 @@ fn reader(w: &World) -> Grant {
 }
 
 /// Every attempt of `slug`, oldest first.
-fn attempts(w: &World, slug: &str) -> Vec<Attempt> {
+pub(crate) fn attempts(w: &World, slug: &str) -> Vec<Attempt> {
     Coordinator::new(w.store(), local(w), &Silent, reader(w))
         .unwrap()
         .history(&reader(w), slug)

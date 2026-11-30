@@ -12,8 +12,9 @@
 //! that fails after that cancels its attempt, the cancel sent as the terminate that closes the
 //! terminal, its reason in the receipt. A restore admits a resume of the attempt its handle ran
 //! last, from the recorded conversation; a record no attempt was made for (a launch from before
-//! attempts) gets a plain start, and none is made up for the past. A close asks a terminate, whose
-//! kill is the close's own last look.
+//! attempts) gets a plain start, and none is made up for the past. A restore on a task that is done
+//! or cancelled admits none, as a closed task takes no attempt: its session comes back to be asked
+//! (`super::restore`). A close asks a terminate, whose kill is the close's own last look.
 //!
 //! The kit's [`Adapter`] is `Send + Sync`, and the launcher's hc and its machine are neither, so
 //! the adapter here is a channel ([`Bridge`]): the coordinator's step runs on a scoped thread, and

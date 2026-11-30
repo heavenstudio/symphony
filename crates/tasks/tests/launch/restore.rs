@@ -2,6 +2,8 @@
 //! terminal closed outside the board), comes back in a new hc terminal, in its worktree, resuming
 //! its conversation.
 
+#[path = "restore_finished.rs"]
+mod finished;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "restore_review.rs"]
