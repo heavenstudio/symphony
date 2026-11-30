@@ -180,10 +180,13 @@ describe("the timeline drawn", () => {
     expect(drawn).toContain("<b>Builds</b><small>1 run · 0 red</small>");
     expect(drawn).toContain("<b>Tests</b><small>4 runs · 0 red</small>");
     expect(count(drawn, 'class="tl-lane tl-gate"')).toBe(4);
-    // What runs now: striped in the list and in its lane, and the legend says so.
+    // What runs now: marked in the list and in its lane (striped on a phone's row, solid in its
+    // lane), and the legend says so where a phone's stripes are drawn.
     expect(count(drawn, "tl-work tl-running")).toBe(1);
     expect(count(drawn, "tl-seg tl-running")).toBe(1);
-    expect(drawn).toContain("running now");
+    expect(drawn).toContain(
+      '<li class="tl-narrow"><span class="tl-key tl-key-running"></span>running now</li>',
+    );
     expect(drawn).toContain(">now 15:20<");
     expect(drawn).toContain(">changes<");
     expect(drawn).toContain(">approved<");
@@ -301,7 +304,7 @@ describe("the timeline drawn", () => {
     expect(drawn).not.toContain("tl-under");
     expect(drawn).toContain("max-width:calc(");
     expect(drawn).toContain(
-      '<li><span class="tl-key tl-key-work"></span>worked or ran</li><li><span class="tl-key tl-key-wait"></span>queued or waiting</li><li><span class="tl-key tl-key-running"></span>running now</li><li class="tl-wide"><span class="tl-key tl-g tl-g-met"></span>gate met</li>',
+      '<li><span class="tl-key tl-key-work"></span>worked or ran</li><li><span class="tl-key tl-key-wait"></span>queued or waiting</li><li class="tl-narrow"><span class="tl-key tl-key-running"></span>running now</li><li class="tl-wide"><span class="tl-key tl-g tl-g-met"></span>gate met</li>',
     );
     expect(
       drawn.endsWith(

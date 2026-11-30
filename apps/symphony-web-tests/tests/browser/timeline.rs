@@ -287,11 +287,6 @@ fn a_tasks_timeline_is_a_list_that_fits_a_phone_and_lanes_on_a_wide_screen() {
             "· machine 1 h 33 m, queued 26 m"
         ]
     );
-    // The run that goes on now is striped in its lane too.
-    assert_eq!(
-        chrome.eval("getComputedStyle(document.querySelector('.tl-lanes .tl-seg.tl-running')).backgroundImage.startsWith('repeating-linear-gradient')"),
-        json!(true)
-    );
     // The lanes share the hours: the line at now meets the end of every lane's track.
     assert_eq!(
         chrome.eval("(() => { const now = document.querySelector('.tl-now').getBoundingClientRect().left; return [...document.querySelectorAll('.tl-lane:not(.tl-gates-head) .tl-track')].every(t => Math.abs(t.getBoundingClientRect().right - now) < 1.5); })()"),
@@ -661,16 +656,21 @@ fn the_cards_task_draws_its_runs_on_one_or_two_rows_and_hatches_the_time_not_kep
     );
 }
 
-/// Each finished run's bar that draws its words: its tone, its words, and their WCAG contrast
-/// against the bar as drawn, each colour laid on a canvas pixel over the layers under it up to the
-/// first opaque one.
+/// Each runs lane's bar that `bars` matches and that draws its words: its tone, its words, and
+/// their WCAG contrast against the bar as drawn, each colour laid on a canvas pixel over the layers
+/// under it up to the first opaque one.
+fn run_contrast(bars: &str) -> String {
+    RUN_CONTRAST.replace("BARS", bars)
+}
+
+/// [`run_contrast`]'s script, BARS standing for the bars it reads.
 const RUN_CONTRAST: &str = "(() => {
     const pen = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
     const paint = colours => { pen.clearRect(0, 0, 1, 1); for (const colour of colours) { pen.fillStyle = colour; pen.fillRect(0, 0, 1, 1); } return [...pen.getImageData(0, 0, 1, 1).data]; };
     const under = e => { const layers = []; for (let at = e; at; at = at.parentElement) { const colour = getComputedStyle(at).backgroundColor; layers.unshift(colour); if (paint([colour])[3] === 255) break; } return layers; };
     const linear = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
     const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    return [...document.querySelectorAll('.tl-lane:is([data-lane=builds], [data-lane=tests]) .tl-seg:not(.tl-waiting, .tl-running) > .tl-fit')].filter(e => e.getClientRects().length > 0).map(words => {
+    return [...document.querySelectorAll('.tl-lane:is([data-lane=builds], [data-lane=tests]) .tl-seg:is(BARS) > .tl-fit')].filter(e => e.getClientRects().length > 0).map(words => {
         const bar = words.parentElement, layers = under(bar);
         const [a, b] = [luminance(paint([...layers, getComputedStyle(words).color])), luminance(paint(layers))];
         return [bar.style.getPropertyValue('--c'), words.textContent, Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100];
@@ -688,7 +688,7 @@ fn a_runs_words_read_at_four_and_a_half_to_one_on_its_bar_in_both_schemes() {
     for mode in ["light", "dark"] {
         chrome.scheme(mode);
         open_drawn(&mut chrome, &site, 1280);
-        let read = chrome.eval(RUN_CONTRAST);
+        let read = chrome.eval(&run_contrast(":not(.tl-waiting, .tl-running)"));
         let bars: Vec<(String, String, f64)> = serde_json::from_value(read.clone()).unwrap();
         assert_eq!(
             bars.iter()
@@ -708,6 +708,68 @@ fn a_runs_words_read_at_four_and_a_half_to_one_on_its_bar_in_both_schemes() {
             );
         }
         eprintln!("{mode}: {read}");
+    }
+}
+
+/// The running bar as drawn: whether it is striped, whether its colour is the "worked or ran"
+/// key's, and whether its words are the card's colour.
+const RUNNING_BAR: &str = "(() => { const bar = getComputedStyle(document.querySelector('.tl-lane[data-lane=tests] .tl-seg.tl-running')); return {striped: bar.backgroundImage !== 'none', worked: bar.backgroundColor === getComputedStyle(document.querySelector('.tl-key-work')).backgroundColor, card: bar.color === getComputedStyle(document.getElementById('timeline-slot')).backgroundColor}; })()";
+
+/// A running run's bar, the owner's C on the card `timeline-running-words-contrast`
+/// (docs/design/analysis/timeline-navigation.md): on the wide lanes it is solid in the blue of the
+/// "worked or ran" key, its words the card's colour at 4.5 to 1 or more on a light page and on a
+/// dark one, and the legend keys no stripes, which the lanes no longer draw. A phone's row of it
+/// keeps its stripes, and the phone's legend keys them.
+#[test]
+fn a_running_bar_is_solid_blue_and_only_a_phone_draws_and_keys_stripes() {
+    let site = served(&fixture());
+    let Some(mut chrome) = chrome() else { return };
+    for mode in ["light", "dark"] {
+        chrome.scheme(mode);
+        open_drawn(&mut chrome, &site, 1280);
+        assert_eq!(
+            chrome.eval(RUNNING_BAR),
+            json!({"striped": false, "worked": true, "card": true}),
+            "{mode}"
+        );
+        let read = chrome.eval(&run_contrast(".tl-running"));
+        let bars: Vec<(String, String, f64)> = serde_json::from_value(read.clone()).unwrap();
+        let [(tone, words, ratio)] = bars.as_slice() else {
+            panic!("{mode}: one running bar draws its words: {read}")
+        };
+        assert_eq!(
+            (tone.as_str(), words.as_str()),
+            ("var(--primary)", "certificate verify · 18 m"),
+            "{mode}: {read}"
+        );
+        assert!(
+            *ratio >= 4.5,
+            "{mode}: \"{words}\" reads at {ratio}:1 on its running bar, under 4.5:1"
+        );
+        eprintln!("{mode}: {read}");
+        assert_eq!(
+            shown(&mut chrome, ".tl-legend li"),
+            [
+                "worked or ran",
+                "queued or waiting",
+                "gate met",
+                "gate missing",
+                "gate waived"
+            ],
+            "{mode}: the wide legend"
+        );
+
+        open_drawn(&mut chrome, &site, 390);
+        assert_eq!(
+            chrome.eval("getComputedStyle(document.querySelector('.tl-list .tl-work.tl-running')).backgroundImage.startsWith('repeating-linear-gradient')"),
+            json!(true),
+            "{mode}: a phone's running row is striped"
+        );
+        assert_eq!(
+            shown(&mut chrome, ".tl-legend li"),
+            ["worked or ran", "queued or waiting", "running now"],
+            "{mode}: the phone's legend"
+        );
     }
 }
 

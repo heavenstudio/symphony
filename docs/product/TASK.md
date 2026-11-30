@@ -109,7 +109,7 @@ On a wide screen it is lanes over the same hours, with a line at now:
 | **Stage** | each stage the task was in, as long as it lasted, and its time and cost where they fit |
 | **Orchestrator**, **Executor**, **Reviewer** | when each agent held the role; a review's verdict after its bar; a tick under the bars for each message the role's holder sent |
 | **Board & others** | a tick for each message from a sender that holds no one role, such as the board or the owner |
-| **Builds**, **Tests** | each recorded run, a bar at its own times, its wait the lighter start of it, striped while it is going on, and what it ran and how long inside it where it is wide enough; runs one after another on one row, only runs at once on more; the lane's name says how many ran and how many went red (*42 runs · 12 red*); absent on a task with none |
+| **Builds**, **Tests** | each recorded run, a bar at its own times, its wait the lighter start of it, solid blue while it is going on, and what it ran and how long inside it where it is wide enough; runs one after another on one row, only runs at once on more; the lane's name says how many ran and how many went red (*42 runs · 12 red*); absent on a task with none |
 | **Gates** | a thin lane per gate, its pattern the state it was in: dotted missing, double held, solid met |
 
 Where the board no longer keeps a task's earliest builds and tests, the time before the first

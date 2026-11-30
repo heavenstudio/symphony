@@ -158,7 +158,10 @@ Here builds need one row and tests two, and the lanes are 353 px tall against 81
 keeps its own bar at its recorded start and end:
 
 - **Bars.** A bar is 14 px tall and at least 2 px wide. A 1 px edge of the card's colour keeps
-  two bars apart wherever a pixel lies between them.
+  two bars apart wherever a pixel lies between them. A bar is its result's full colour, its
+  words the card's: green, red or grey once it has ended, and solid blue while it is still
+  going, with no stripes. So the lanes' legend has no "running now" key. A phone's row of a run
+  still going keeps its stripes, and the phone's legend keeps that key.
 - **The whole-task view.** Runs seconds apart share pixels and read as a band, its reds still
   showing. That is the cost of not giving each run a row. Each run stays its own in its hover,
   its focus, the phone's list and any zoom close enough to part it. Above, a zoom to 73 minutes
