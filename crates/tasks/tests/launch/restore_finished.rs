@@ -287,3 +287,20 @@ fn a_reviewer_launch_on_a_task_that_closed_meanwhile_resumes_no_reviewer() {
     let [record] = <[_; 1]>::try_from(w.store().task_sessions("sim/jump").unwrap()).unwrap();
     assert!(record.closed.is_some());
 }
+
+#[test]
+fn a_restore_of_a_finished_session_whose_run_hc_refuses_starts_nothing_and_reopens_nothing() {
+    let mut w = World::new();
+    let s = w.ended_executor(End::Landed);
+    let line = w.closes_by(By::Cleanup, &s);
+    let before = w.store().task_sessions("sim/jump").unwrap();
+    let history = attempts(&w, "sim/jump");
+    w.set("FAKE_HC_FAIL", "run");
+    assert_eq!(
+        refused(w.run_restore(&line)),
+        "hc run: fake_failure: run failed"
+    );
+    assert!(w.addresses().is_empty());
+    assert_eq!(w.store().task_sessions("sim/jump").unwrap(), before);
+    assert_eq!(attempts(&w, "sim/jump"), history);
+}
