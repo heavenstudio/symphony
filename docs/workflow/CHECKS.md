@@ -285,6 +285,10 @@ says.
 - **Weight added to a shipped binary** (a dependency or a dependency's feature, a library the
   binary did not reach before): `just size-check` at the tip, its lines on the thread, every binary within its
   line ([a red at the size check](#a-red-at-the-size-check)).
+- **A change to what the client is built from**: `just client-size` at the tip, after the
+  `just client-update` its tests and pictures build, its lines on the thread, its newest build
+  grown past no build's share of the client's line ([size budgets](#size-budgets)); no release
+  build.
 - **The kit's or a helper's public items** (what a project links at the version it names,
   [RELEASES](RELEASES.md#packages-on-cratesio)): the package's own tests, and the packages test
   (`crates/symphony/tests/packages.rs`), which fails a kit package that builds with a member
@@ -806,6 +810,19 @@ It is a step of `just verify` (`size-check`), so [the release run](#the-release-
 main's tip. No task's gate runs it, as it costs a release build of the whole workspace, except a
 task whose change adds weight to a shipped binary ([a red at the size check](#a-red-at-the-size-check)).
 
+A task that changes what the client is built from reads the client's line alone, with no release
+build: `just client-size` (`symphony-build size-budget ROOT --client`), after its
+`just client-update`, from the distribution that build left. It prints the newest build's weight
+beside the newest build HEAD commits (the default branch's as the branch has it, since a branch
+commits no distribution), the kept builds counted as above beside the line, and the newest build
+beside a build's share of the line: the line less `index.html` and `builds.json`, over the builds
+the folder keeps. Landings that each add a little cross the line together, once the folder keeps
+only builds as heavy as theirs, so the share is what one build may weigh. The kept builds past the
+line are no red of the reading, which the builds before the newest put there and the release
+run's check judges. A newest build heavier than both its share and the build HEAD commits is red,
+by the bytes past the heavier of the two: a build past its share as main's already was is red only
+by what it grew.
+
 What every agent reads at the start of a session has lines as well, in bytes, in
 `crates/symphony/tests/hooks/size_lines.toml`: `RULES.md`, the root guide and the three package
 guides (`apps/symphony-web`, `apps/symphony-desktop`, `crates/tasks`), each file under
@@ -851,7 +868,9 @@ SLUG tools/size-budget.toml:NAME --raise NEW --why WHY --as HANDLE`
 ([gate decisions](TASKS.md#gate-decisions)), then made in a commit of its own that names the
 growth, with the task's thread saying why no reduction will do, landed only on a fresh reviewer's
 approve ([the default landing](TASKS.md#the-default-landing)) and only at the number decided, or
-below the default branch's should a further cut lower it.
+below the default branch's should a further cut lower it. A client build grown past its share at
+`just client-size` is the same: the task's own, a reduction first, and a raise of the client's
+line the orchestrator's decision naming `tools/size-budget.toml:client`.
 `NEW` is the caller's number, which the command does not check: for a size line the house form is
 [the rule above](#where-a-line-stands), the binary's size as `just size-check` measures it at the
 task's tip plus 4 %, rounded down to a multiple of 10,000 bytes, never higher. A first-visit cap

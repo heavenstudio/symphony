@@ -7,7 +7,8 @@
 //! the budget and how to see what grew (exit 1). A budget it cannot read, one
 //! with no line for a shipped binary ([`BUILDS`]) or a line for none, a binary it cannot find, a
 //! server built from another client than the one beside it, or a client file no kept build names,
-//! is exit 2.
+//! is exit 2. `symphony-build size-budget ROOT --client` reads the client's line alone, with no
+//! binary and no release build ([`client`]).
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,7 +33,7 @@ const KEPT: &str = "builds.json";
 const EMBEDDER: &str = "symphony-server";
 /// Where the shipped set is stated, as a refusal names it.
 const SHIPPED: &str = "`BUILDS` in crates/symphony/src/init.rs";
-const USAGE: &str = "usage: symphony-build size-budget ROOT RELEASE";
+pub(super) const USAGE: &str = "usage: symphony-build size-budget ROOT (RELEASE | --client)";
 /// How far above a binary's size its line is set, in percent, and the bytes the line is rounded
 /// down to (docs/workflow/CHECKS.md, "Where a line stands").
 const MARGIN_PERCENT: u64 = 4;
@@ -87,6 +88,8 @@ struct Distribution {
     newest: Option<SystemTime>,
     /// Each kept build's own weight, the bytes of the files [`KEPT`] names for it, newest first.
     builds: Vec<u64>,
+    /// The newest kept build's shell, which names it: none for no build.
+    shell: Option<String>,
     /// How many builds [`KEPT`] says the folder keeps at most: none when it names no bound.
     keep: usize,
     /// The files outside `assets/` (the page, [`KEPT`]), which every build is served with.
@@ -125,20 +128,26 @@ pub(super) fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) ->
         let _ = writeln!(err, "{USAGE}");
         return 2;
     };
-    match measure(Path::new(root), Path::new(release)) {
-        Ok(lines) => report(&lines, out, err),
-        Err(why) => {
-            let _ = writeln!(err, "symphony-build size-budget: {why}");
-            2
-        }
-    }
+    let read = if release == client::FLAG {
+        client::read(Path::new(root)).map(|reading| client::report(&reading, out, err))
+    } else {
+        measure(Path::new(root), Path::new(release)).map(|lines| report(&lines, out, err))
+    };
+    read.unwrap_or_else(|why| {
+        let _ = writeln!(err, "symphony-build size-budget: {why}");
+        2
+    })
+}
+
+/// The budget file under `root`.
+fn read_budget(root: &Path) -> Result<Budget, String> {
+    let text = fs::read_to_string(root.join(BUDGET)).map_err(|e| format!("{BUDGET}: {e}"))?;
+    toml::from_str(&text).map_err(|e| format!("{BUDGET}: {}", e.to_string().trim_end()))
 }
 
 /// Every line of the budget under `root`, measured: the binaries in `release`, then the client.
 fn measure(root: &Path, release: &Path) -> Result<Vec<Measured>, String> {
-    let text = fs::read_to_string(root.join(BUDGET)).map_err(|e| format!("{BUDGET}: {e}"))?;
-    let budget: Budget =
-        toml::from_str(&text).map_err(|e| format!("{BUDGET}: {}", e.to_string().trim_end()))?;
+    let budget = read_budget(root)?;
     shipped(&budget)?;
     let client = folder(&root.join(CLIENT)).map_err(|e| format!("{CLIENT}: {e}"))?;
     let mut lines = Vec::new();
@@ -242,6 +251,7 @@ fn folder(folder: &Path) -> io::Result<Distribution> {
         files: 0,
         newest: None,
         builds: Vec::new(),
+        shell: None,
         keep: 0,
         page: 0,
     };
@@ -304,6 +314,7 @@ fn folder(folder: &Path) -> io::Result<Distribution> {
         }
         found.builds.push(weight);
     }
+    found.shell = kept.builds.into_iter().next().map(|build| build.shell);
     found.keep = kept.keep;
     let unnamed: Vec<&str> = (files.keys())
         .filter(|path| path.starts_with("assets/") && !named.contains(*path))
@@ -489,6 +500,8 @@ fn grouped(bytes: u64) -> String {
     }
     text
 }
+
+mod client;
 
 #[cfg(test)]
 mod tests;
