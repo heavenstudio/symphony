@@ -11,13 +11,17 @@
  *   the Claude Code event the hook reads (`PreToolUse`, `PostToolUse`), keyed by Pi's session id.
  *   Pi's `bash` is `Bash` there and its timeout, in seconds, milliseconds. The first board command
  *   naming `--as HANDLE` binds the session to that handle, and each call after it beats for it.
- *   No transcript goes with it: the board reads Claude Code's and not Pi's, so a Pi session's
- *   tokens and cost are not counted.
+ *   While a call runs the session beats again each minute, a beat that names no call and so leaves
+ *   a bash call's busy mark alone: Pi's bash has no timeout of its own, and a command of any length
+ *   reads live while Pi runs it. No transcript goes with a beat: the board reads Claude Code's and
+ *   not Pi's, so a Pi session's tokens and cost are not counted.
  * - The board's messages: a socket of Pi's process takes the envelope the board writes to Claude
  *   Code's (`{"type":"user","message":{"role":"user","content":TEXT}}`, a line each), and each
  *   message becomes a user turn: at once while Pi is idle, after the running tool calls while it
  *   works. Its path is `CLAUDE_CODE_MESSAGING_SOCKET` in Pi's environment, which Pi's bash tool
- *   hands on, so `just tasks callback --as HANDLE` finds it as it finds Claude Code's.
+ *   hands on, so `just tasks callback --as HANDLE` finds it as it finds Claude Code's. With no
+ *   socket the variable is unset, so a path Pi inherited (from a Claude Code session that started
+ *   it) never takes this session's messages.
  *
  * `symphony` is the project's build as Claude Code's hooks find it: `.target/bin/symphony` in this
  * checkout, else in its main checkout, else on `PATH`; with none, nothing beats. A beat never
@@ -25,7 +29,7 @@
  */
 
 import { execFileSync, spawn } from "node:child_process";
-import { accessSync, constants, mkdirSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants, lstatSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +41,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SOCKET = "CLAUDE_CODE_MESSAGING_SOCKET";
 /** How long a beat may hold a tool call: the hooks' timeout. */
 const BEAT_MS = 10_000;
+/** How often a session beats while a tool call runs: inside the board's live window of 90 s. */
+const AGAIN_MS = 60_000;
 
 function runnable(path: string): boolean {
 	try {
@@ -89,13 +95,20 @@ function hookEvent(name: "PreToolUse" | "PostToolUse", call: Call, ctx: Extensio
 	});
 }
 
-/** One beat, which ends when the hook does or after [`BEAT_MS`], and never fails the call. */
-function beat(name: "PreToolUse" | "PostToolUse", call: Call, ctx: ExtensionContext): Promise<void> {
+/** A beat while a tool call runs, as the hook reads it: it names no call, so the board keeps the
+ * session live and leaves a bash call's busy mark to that call's own events. */
+function runningEvent(ctx: ExtensionContext): string {
+	return JSON.stringify({ session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd, hook_event_name: "PreToolUse" });
+}
+
+/** One beat of `event` from `cwd`, which ends when the hook does or after [`BEAT_MS`], and never
+ * fails: neither the call it beats for nor, from a timer, Pi. */
+function beat(event: string, cwd: string): Promise<void> {
 	const program = symphony();
 	if (!program) return Promise.resolve();
-	return new Promise((done) => {
+	return new Promise<void>((done) => {
 		const child = spawn(program, ["hook", "tasks-beat"], {
-			cwd: ctx.cwd,
+			cwd,
 			env: { ...process.env, SYMPHONY_HOOK_ROOT: ROOT },
 			stdio: ["pipe", "ignore", "ignore"],
 		});
@@ -107,8 +120,8 @@ function beat(name: "PreToolUse" | "PostToolUse", call: Call, ctx: ExtensionCont
 		child.on("error", end);
 		child.on("close", end);
 		child.stdin.on("error", () => {});
-		child.stdin.end(hookEvent(name, call, ctx));
-	});
+		child.stdin.end(event);
+	}).catch(() => {});
 }
 
 /** The text of one line the board wrote, or none for a line that is no user envelope. */
@@ -130,6 +143,15 @@ function messageOf(line: string): string | undefined {
 export default function (pi: ExtensionAPI) {
 	let server: Server | undefined;
 	let path: string | undefined;
+	/** The tool calls running now, and the beat that repeats while one does. */
+	const running = new Set<string>();
+	let again: ReturnType<typeof setInterval> | undefined;
+
+	function rest() {
+		running.clear();
+		clearInterval(again);
+		again = undefined;
+	}
 
 	function close() {
 		server?.close();
@@ -141,15 +163,20 @@ export default function (pi: ExtensionAPI) {
 		path = undefined;
 	}
 
-	/** The socket of Pi's process, in a folder only this user may enter. */
+	/** The socket of Pi's process, in a folder only this user may enter: a folder itself, never a
+	 * link to one, which `lstat` reads where `stat` would follow it. */
 	function listen(ctx: ExtensionContext) {
 		const uid = process.getuid?.() ?? 0;
 		const folder = `/tmp/symphony-pi-${uid}`;
 		try {
 			mkdirSync(folder, { recursive: true, mode: 0o700 });
-			const owned = statSync(folder);
-			if (owned.uid !== uid || (owned.mode & 0o077) !== 0) throw new Error(`${folder} is not this user's alone`);
+			const owned = lstatSync(folder);
+			if (!owned.isDirectory() || owned.uid !== uid || (owned.mode & 0o077) !== 0) {
+				throw new Error(`${folder} is not a folder of this user's alone`);
+			}
 		} catch (error) {
+			// No socket, so no path either: one Pi inherited would take this session's messages.
+			delete process.env[SOCKET];
 			ctx.ui.notify(`symphony: no board messages reach this session: ${(error as Error).message}`, "warning");
 			return;
 		}
@@ -178,7 +205,24 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", (_event, ctx) => listen(ctx));
-	pi.on("session_shutdown", () => close());
-	pi.on("tool_call", (event, ctx) => beat("PreToolUse", event, ctx));
-	pi.on("tool_result", (event, ctx) => beat("PostToolUse", event, ctx));
+	pi.on("session_shutdown", () => {
+		close();
+		rest();
+	});
+	pi.on("tool_call", (event, ctx) => beat(hookEvent("PreToolUse", event, ctx), ctx.cwd));
+	pi.on("tool_result", (event, ctx) => beat(hookEvent("PostToolUse", event, ctx), ctx.cwd));
+	// Pi ends every call it starts, a blocked or aborted one too, which no `tool_result` follows. A
+	// nested call runs inside its caller, whose beat covers it. The timer holds the event, not the
+	// ctx, which goes stale when the session is replaced.
+	pi.on("tool_execution_start", (event, ctx) => {
+		if (event.parentToolCallId) return;
+		running.add(event.toolCallId);
+		if (!again) {
+			const [plain, cwd] = [runningEvent(ctx), ctx.cwd];
+			again = setInterval(() => void beat(plain, cwd), AGAIN_MS).unref();
+		}
+	});
+	pi.on("tool_execution_end", (event) => {
+		if (running.delete(event.toolCallId) && running.size === 0) rest();
+	});
 }
