@@ -50,7 +50,6 @@ fn deciding_speaking_to_agents_uploading_and_directing_attempts_need_what_the_ru
         "/api/ask",
         "/api/ask-reply",
         "/api/quick-chat",
-        "/api/quick-task",
         symphony_api::TASK_PASS_ROUTE,
         symphony_api::DOCUMENT_PASS_ROUTE,
     ] {
@@ -61,11 +60,13 @@ fn deciding_speaking_to_agents_uploading_and_directing_attempts_need_what_the_ru
         );
     }
     // A task's message, a document's comment and a card's message are speaking alone: the board
-    // holds them when their writer may not direct agents.
+    // holds them when their writer may not direct agents. Filing a task is speaking alone too: it
+    // is filed in `concept` and starts no agent.
     for route in [
         "/api/task-message",
         "/api/comment",
         "/api/message",
+        "/api/quick-task",
         symphony_api::UPLOAD_PATH,
     ] {
         assert_eq!(needs(route), Needs::Powers(&[Power::Speak]), "{route}");
@@ -108,8 +109,18 @@ fn a_refusal_names_the_person_and_the_first_power_they_lack() {
             "{route}: her words are held"
         );
     }
+    assert_eq!(
+        refused("ana", &speaks, needs("/api/quick-task")),
+        None,
+        "she files a task"
+    );
+    assert_eq!(
+        refused("ana", &Powers::of([Power::Read]), needs("/api/quick-task")).as_deref(),
+        Some("Forbidden: ana may not speak on this board")
+    );
     for route in [
         "/api/ask",
+        "/api/quick-chat",
         symphony_api::TASK_PASS_ROUTE,
         symphony_api::DOCUMENT_PASS_ROUTE,
     ] {
@@ -252,32 +263,53 @@ fn a_writer_may_write_where_its_write_is_answered() {
     );
 }
 
-/// One may write every one of several routes where they may write each, the board's people read
-/// once for them all, and never for one whose writes need no board.
+/// Whether one may write each of several routes, in their order, is whether they may write it
+/// alone, the board's people read once for them all, and never for one whose writes need no board:
+/// the `+` sheet's task for one who may speak, its chat for one who may direct agents as well.
 #[test]
-fn a_writer_may_write_every_route_each_of_which_they_may_the_board_read_once() {
+fn a_writer_may_write_each_route_as_they_may_write_it_the_board_read_once() {
     let reads = std::cell::Cell::new(0);
     let board = || {
         reads.set(reads.get() + 1);
         Ok::<_, ()>(people())
     };
-    let quick = ["/api/quick-chat", "/api/quick-task"];
-    assert!(named("ana").may_every(&quick, board));
-    assert!(!named("bo").may_every(&quick, board), "speak alone");
-    assert!(
-        !named("bo").may_every(&["/api/comment", "/api/ask"], board),
-        "one of two"
+    let quick = ["/api/quick-task", "/api/quick-chat"];
+    assert_eq!(named("ana").may_each(quick, board), [true, true]);
+    assert_eq!(
+        named("bo").may_each(quick, board),
+        [true, false],
+        "speak alone"
     );
-    assert!(named("bo").may_every(&["/api/comment"], board));
-    assert_eq!(reads.get(), 4, "once a call");
+    assert_eq!(
+        named("cy").may_each(quick, board),
+        [false, false],
+        "direct agents alone"
+    );
+    assert_eq!(
+        named("di").may_each(quick, board),
+        [true, true],
+        "by a group"
+    );
+    assert_eq!(
+        named("zed").may_each(quick, board),
+        [false, false],
+        "nobody"
+    );
+    assert_eq!(named("bo").may_each([], board), [false; 0]);
+    assert_eq!(reads.get(), 6, "once a call");
+    for (name, may) in [("ana", true), ("bo", true), ("cy", false)] {
+        assert_eq!(named(name).may("/api/quick-task", board), may, "{name}");
+    }
     let unread = || -> Result<symphony_board::people::People, ()> {
         panic!("the board's people are read for a person a board named alone")
     };
     let machine = Writer::Machine(symphony_board::workflow::local_actor());
-    assert!(machine.may_every(&quick, unread));
-    assert!(!Writer::Unmarked.may_every(&quick, unread));
-    assert!(
-        !named("ana").may_every(&quick, || Err(())),
+    assert_eq!(machine.may_each(quick, unread), [true, true]);
+    assert_eq!(Writer::Hosted.may_each(quick, unread), [false, false]);
+    assert_eq!(Writer::Unmarked.may_each(quick, unread), [false, false]);
+    assert_eq!(
+        named("ana").may_each(quick, || Err(())),
+        [false, false],
         "the board's people unread"
     );
 }

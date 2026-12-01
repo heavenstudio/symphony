@@ -7,6 +7,7 @@ mod board;
 mod board_beat;
 mod card_homes;
 mod common;
+mod docs_check;
 #[path = "../../../../tools/test-support/script_board.rs"]
 mod fixture_script;
 mod installed_skills;
@@ -19,6 +20,7 @@ mod owner_words;
 mod recipe_variables;
 mod recipes;
 mod size_lines;
+mod skill_front_matter;
 #[path = "../common/mod.rs"]
 mod support;
 mod tasks_beat;

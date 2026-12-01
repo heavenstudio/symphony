@@ -933,28 +933,50 @@ fn one_recipe_test_commands_keep_argument_boundaries_task_commit_and_red_status(
 }
 
 #[test]
-fn one_recipe_document_checks_keep_fixed_arguments_and_both_records() {
+fn one_recipe_document_checks_keep_fixed_arguments_and_record_each_run() {
     let setup = Setup::new("record-script-one-recipe-docs");
     let recipes = Recipes::new(&setup);
     let log = setup.dir.join("document-arguments");
+    let tests = setup.dir.join("hooks-arguments");
     executable(
         &recipes.tree.join("tools/rs-bin.sh"),
         "#!/bin/sh\nprintf '%s|' \"$@\" >> \"$DOC_ARGS\"\nprintf '\\n' >> \"$DOC_ARGS\"\n",
     );
-    let vars = [("DOC_ARGS", log.to_str().unwrap())];
+    executable(
+        &recipes.cargo,
+        "#!/bin/sh\nprintf '%s|' \"$@\" > \"$CHECK_ARGS\"\nexit \"$CHECK_EXIT\"\n",
+    );
+    let vars = |code: &'static str| {
+        [
+            ("DOC_ARGS", log.to_str().unwrap()),
+            ("CHECK_ARGS", tests.to_str().unwrap()),
+            ("CHECK_EXIT", code),
+        ]
+    };
     for tail in ["--tidy", "release", "--justfile"] {
-        let done = recipes.just_with(&["--one", "--", "docs-check", tail], &vars);
+        let done = recipes.just_with(&["--one", "--", "docs-check", tail], &vars("0"));
         assert!(!done.status.success(), "{tail}: {done:?}");
         assert!(!log.exists(), "{tail}: a check ran before the refusal");
+        assert!(!tests.exists(), "{tail}: a test ran before the refusal");
     }
-    let done = recipes.just_with(&["--one", "--", "docs-check"], &vars);
+    // The hooks target's checks of what a text holds run after the two, each by its module.
+    let hooks = "test|--locked|-p|symphony-app|--test|hooks|--|owner_words::|card_homes::|\
+                 size_lines::|own_names::|names_on_lines::|";
+    let labels = [
+        "just symphony-cli docs-audit --check",
+        "just symphony-cli status --lint",
+        "just test-rs -p symphony-app --test hooks -- owner_words:: card_homes:: size_lines:: \
+         own_names:: names_on_lines::",
+    ];
+    let done = recipes.just_with(&["--one", "--", "docs-check"], &vars("0"));
     assert!(done.status.success(), "{done:?}");
     assert_eq!(
         fs::read_to_string(&log).unwrap(),
         "symphony|docs-audit|--check|\nsymphony|status|--lint|\n"
     );
-    let labels: Vec<_> = setup
-        .history(2)
+    assert_eq!(fs::read_to_string(&tests).unwrap(), hooks);
+    let green: Vec<_> = setup
+        .history(3)
         .into_iter()
         .map(|record| {
             assert_eq!(record.phase, Phase::Test);
@@ -962,11 +984,23 @@ fn one_recipe_document_checks_keep_fixed_arguments_and_both_records() {
             record.label
         })
         .collect();
+    assert_eq!(green, labels);
+    // A red among them is the recipe's red, recorded as the run it was.
+    fs::remove_file(&tests).unwrap();
+    let done = recipes.just_with(&["--one", "--", "docs-check"], &vars("9"));
+    assert!(!done.status.success(), "{done:?}");
+    assert_eq!(fs::read_to_string(&tests).unwrap(), hooks);
+    let red = setup.history(6).split_off(3);
+    let ends: Vec<_> = red
+        .iter()
+        .map(|record| (record.label.as_str(), record.exit_code))
+        .collect();
     assert_eq!(
-        labels,
+        ends,
         [
-            "just symphony-cli docs-audit --check",
-            "just symphony-cli status --lint"
+            (labels[0], Some(0)),
+            (labels[1], Some(0)),
+            (labels[2], Some(9))
         ]
     );
 }

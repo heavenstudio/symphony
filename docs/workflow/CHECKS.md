@@ -306,24 +306,24 @@ says.
   still need the package tests, typed consumer guards and review. Review also checks that a new
   vocabulary variant moves the kit's minor: the tool allows an addition to a non-exhaustive enum
   even in a patch, while this project's contract requires a minor.
-- **A doc** (a document, guide, skill or rule): `just symphony-cli docs-audit --check` (every
-  document renders, and every recipe a text of this repository names is one a project has,
-  [below](#the-recipes-a-text-names)) and `just symphony-cli status --lint` (no card slug in prose,
-  nothing the plugins' prose rules refuse) clean, both run at the branch's final tip, after its
-  last edit: a run before an edit is evidence of the text before it. Typed so, each is a test
-  run the recorder keeps with its commit
+- **A doc** (a document, guide, skill or rule): `just docs-check` clean, run at the branch's
+  final tip, after its last edit: a run before an edit is evidence of the text before it. It runs
+  three checks, each a test run the recorder keeps with its commit
   ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests)), so its reviewer reads it as
-  recorded, like any test. Every doc also runs the hooks target's checks of what a text holds,
-  which neither of those nor `just lint-rs` runs (`just test-rs -p symphony-app --test hooks --
-  owner_words card_homes size_lines own_names names_on_lines`): no owner's words in the shapes
-  the guides gave them, dated or straight-quoted, in a guide or a document but one under
-  `docs/history/`, a card's own lines and a register region aside (RULES.md
-  `docs/no-ledger-in-documents`), and its reviewer reads for any other shape; the register's line
-  for each document that holds a card ([DECISIONS](../DECISIONS.md#documents-that-hold-cards));
-  each file a session reads first within its [size line](#size-budgets); no name of the
-  consuming project's or an older build's in any tracked file
-  ([own names](../engineering/analysis/own-names.md)); and no dated line under a card, or comment,
-  written before names that now reads as a named person's
+  recorded, like any test: `just symphony-cli docs-audit --check` (every document renders, and
+  every recipe a text of this repository names is one a project has,
+  [below](#the-recipes-a-text-names)); `just symphony-cli status --lint` (no card slug in prose,
+  nothing the plugins' prose rules refuse); and the hooks target's checks of what a text holds,
+  which `just lint-rs` does not run (`just test-rs -p symphony-app --test hooks -- owner_words::
+  card_homes:: size_lines:: own_names:: names_on_lines::`, each filter a module of that target,
+  as its `docs_check` holds): no owner's words in the shapes the guides gave them, dated or
+  straight-quoted, in a guide or a document but one under `docs/history/`, a card's own lines and
+  a register region aside (RULES.md `docs/no-ledger-in-documents`), and its reviewer reads for any
+  other shape; the register's line for each document that holds a card
+  ([DECISIONS](../DECISIONS.md#documents-that-hold-cards)); each file a session reads first within
+  its [size line](#size-budgets); no name of the consuming project's or an older build's in any
+  tracked file ([own names](../engineering/analysis/own-names.md)); and no dated line under a
+  card, or comment, written before names that now reads as a named person's
   ([how names read](../product/analysis/users-and-identity.md#how-a-persons-name-is-written)).
   For a shipped skill, `just symphony-cli init --root .` run so the installed copies and their
   stamps are current, the shipped skills' tests (`just test-rs -p symphony-app --lib init`) and
@@ -434,8 +434,8 @@ both kinds, to copy after `--`:
 | the runs page (`/runs`) | `runs::` `header::` `polish::` `projects::` `preload::` `budget` |
 | the settings page (`/settings`) | `settings::` `header::` `phone_labels::` `projects::` `preload::` `budget` |
 | document and folder pages | `document` `docs_index` `owner_` `cache_ahead` `cache_pages::` `restored::` `landmarks::` `skeleton::` `layout_shift::` `look_parity::` `polish::` `projects::` `budget` |
-| the header, on every page | `header::` `floating_controls::` `panel_open::` `persistent::` `polish::` `projects::` `budget` |
-| the panel (the chat, add task, the activity list, Appearance, toasts, the pending bar) | `panel_open::` `persistent::` `header::` `floating_controls::` `components::` `look_parity::` `server_notices::` `notice_layout::` `polish::` `projects::` `budget` |
+| the header, on every page | `header::` `floating_controls::` `panel_open::` `quick_sheet::` `persistent::` `polish::` `projects::` `budget` |
+| the panel (the chat, add task, the activity list, Appearance, toasts, the pending bar) | `panel_open::` `quick_sheet::` `persistent::` `header::` `floating_controls::` `components::` `look_parity::` `server_notices::` `notice_layout::` `polish::` `projects::` `budget` |
 | shared controls (select, menu, button, tooltip, theme) | `components::` `select` `theme` `polish::` `budget` |
 | the project switch and a project's look | `projects::` `budget` |
 | the feed and its stream | `feed` `stream` `budget` |
@@ -965,11 +965,11 @@ the reviewer reads it beside the thread's evidence.
 **The executor runs at the tip it asks review for.** A run made before the last commit is of
 another commit: the executor runs it again at the tip, and no reviewer does it in its place. A
 filter goes after `--` (`just test-rs -p PACKAGE --test TARGET -- FILTER FILTER`), as
-[step 3](#picking-the-focused-set) writes it: typed without it, Cargo refuses the command line,
-and the run is recorded as refused, no red and no green at the tip, so the command typed right
-is still to run. A command that ran and cannot pass at the commit is a red no green run of
-another command answers: only a new commit clears it
-([TASKS](TASKS.md#what-clears-a-red-run)).
+[step 3](#picking-the-focused-set) writes it: typed without it, or naming a package or a test
+target that is not there, Cargo refuses the command line, and the run is recorded as refused, no
+red and no green at the tip, so the command typed right is still to run. A command that ran and
+cannot pass at the commit is a red no green run of another command answers: only a new commit
+clears it ([TASKS](TASKS.md#what-clears-a-red-run)).
 
 **The reviewer takes a green recorded run at the tip as run.** It reads the diff against the
 record (`just tasks runs SLUG`) and judges whether those runs cover the change. It builds or

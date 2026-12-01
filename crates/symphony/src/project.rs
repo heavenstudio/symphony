@@ -275,8 +275,10 @@ impl Default for Land {
 /// besides each day's, and what a green release does then.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Releases {
-    /// A run on main's tip starts once this many landings reached the default branch since the
-    /// last release or the last run that checked something (`just release --due`); 0 starts none.
+    /// A run on main's tip starts once this many landings of tasks agents worked reached the
+    /// default branch since the last release or the last run that checked something (`just
+    /// release --due`), what the regenerator made and document saves not counted
+    /// (docs/workflow/RELEASES.md, "The count"); 0 starts none.
     pub every_landings: u32,
     /// Whether a green release refreshes the machine: the release installed, each registered
     /// project's board moved to its schema, and `current` pointed at it, which a release's server
@@ -684,6 +686,7 @@ impl Project {
             profile: String::new(),
             machine: None,
             may_quick: false,
+            may_chat: false,
         }
     }
 

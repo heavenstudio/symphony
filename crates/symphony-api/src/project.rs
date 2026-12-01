@@ -58,11 +58,16 @@ pub struct ProjectView {
     /// and their lines read `owner`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<PersonName>,
-    /// Whether who reads the page may chat and add a task from the `+` sheet every page draws: they
-    /// may write what `/api/quick-chat` and `/api/quick-task` need, and the page draws `+` for them
-    /// alone. Said only where they may not; a page served for nobody in particular says so.
+    /// Whether who reads the page may file a task from the `+` sheet every page draws: they may
+    /// write what `/api/quick-task` needs, speak, and the page draws `+` and its Add task tab for
+    /// them alone. Said only where they may not; a page served for nobody in particular says so.
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub may_quick: bool,
+    /// Whether who reads the page may chat from the `+` sheet as well: they may write what
+    /// `/api/quick-chat` needs, speak and direct agents, and the sheet draws its Chat tab for them
+    /// alone. Said only where they may not; a page served for nobody in particular says so.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub may_chat: bool,
 }
 
 /// A flag a page reads as true where it is absent.

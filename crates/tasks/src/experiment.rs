@@ -44,7 +44,7 @@ pub const ROLES: [&str; 3] = ["executor", "reviewer", "assessor"];
 /// The slugs no arm is given to: the regenerator's builds and the owner's saves, which are no
 /// agent's work, and the loop's own tasks, which would try it on itself.
 pub const LEFT_OUT: [&str; 4] = [
-    crate::land::dispatch::GENERATED,
+    crate::land::regenerate::SLUGS,
     crate::land::dispatch::OWNER_SAVES,
     "dream/",
     "refactor-review/",

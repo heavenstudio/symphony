@@ -122,15 +122,17 @@ time, never added to.
 |---|---|---|
 | a top-level task landed by an agent's work, a release red's fix among them | yes | the work the record is about |
 | a dream or a refactor review | no | they would count themselves |
-| what the regenerator filed (`generated/…`) | no | a build of main, no agent's work; 10 of the last 50 closes |
+| what the regenerator filed (`generated/outputs-at-…`) | no | a build of main, no agent's work; 10 of the last 50 closes |
 | the owner's save filed as a task (`docs/owner-save-N`) | no | the owner's own words delivered; 12 of the last 50 |
 | a cancelled task | no | nothing landed; 2 of the last 50, 19 of the last 400 |
 | a subtask | no | its parent counts once |
 | a task sent back after it closed and landed again | once | as `just tasks stats` counts done per day |
 
-The release cadence takes the same count ([its card](#dream-trigger)) once
-`tools/release-cadence-counts-agent-landings` lands; until then it counts every landing
-([RELEASES](../RELEASES.md#the-cadence)).
+Which landing is the regenerator's and which a save is one reading, the release cadence's
+([RELEASES](../RELEASES.md#the-count)), which counts the same agents' landings toward a release
+run ([its card](#dream-trigger)). This count follows it, and leaves out besides only what is its
+own to: a dream or a refactor review, which would count themselves, and a cancelled task or a
+subtask, which land nothing of their own.
 
 The dream still reads what the count leaves out. Measured over the closes of the last 11 days:
 

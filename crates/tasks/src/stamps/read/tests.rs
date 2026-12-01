@@ -321,6 +321,31 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
         never_ran.clone(),
     ];
     assert!(tests(&after_green, TIP, ours).met);
+    // A package Cargo does not find, as a reviewer typed it at a green tip on 2026-12-01, is no
+    // red there; nor does it clear a red of the command beside it.
+    let mistyped = refusal(
+        run(
+            3,
+            SLUG,
+            "just test-rs -p symphony --test hooks",
+            Test,
+            TIP,
+            Finished,
+            101,
+        ),
+        "error: package ID specification `symphony` did not match any packages",
+    );
+    let green_then = [green[0].clone(), green[1].clone(), mistyped.clone()];
+    assert!(tests(&green_then, TIP, ours).met);
+    assert_eq!(reds(&green_then, TIP, ours), []);
+    let red_then = [
+        run(1, SLUG, "just test-rs", Test, TIP, Finished, 101),
+        mistyped,
+    ];
+    assert_eq!(
+        reds(&red_then, TIP, ours),
+        [("just test-rs".to_string(), "exit 101".to_string())]
+    );
     // Alone at the tip it is no test run there, and the reading says what was typed.
     let alone = [
         run(1, SLUG, "just test-rs", Test, LATER, Finished, 0),

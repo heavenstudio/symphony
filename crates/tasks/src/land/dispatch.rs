@@ -1155,7 +1155,7 @@ impl Landing<'_> {
     /// one of the project's own makers remakes.
     fn back_to_work(&self) -> Result<(), String> {
         let slug = self.slug;
-        if slug.starts_with(GENERATED) {
+        if slug.starts_with(super::regenerate::SLUGS) {
             return Err(format!(
                 "{slug} is the regenerator's, which cancels and makes it again"
             ));
@@ -1292,5 +1292,3 @@ impl Landing<'_> {
 /// The slugs a document save is delivered under, each a task of its own (the Symphony's
 /// `commit::pending::BRANCHES`, which this crate does not link).
 pub(crate) const OWNER_SAVES: &str = "docs/owner-save-";
-/// The slugs the regenerator files what it made under ([`super::regenerate`]).
-pub(crate) const GENERATED: &str = "generated/outputs-at-";
