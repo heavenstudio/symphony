@@ -527,10 +527,11 @@ describe("the offer that gives a gate", () => {
     expect(rows(offering(APPROVE))[1]).toContain(`${BUTTON} disabled="">${CHECKING}</button>`);
   });
 
-  /** The panel of a reader who `decides` the task, or not, in a page whose server answers the
-   * gates with `gates` and the offer with `offered` (a 404 by its own `missing`). */
+  /** The panel of a reader who `decides` the task, or not, or not known yet, in a page whose server
+   * answers the gates with `gates` and the offer with `offered` (a 404 by its own `missing`);
+   * `draw` takes who reads once the page said. */
   async function page(
-    decides: boolean,
+    decides: boolean | null,
     offered: () => Response | Promise<Response>,
     gates = waiting,
   ) {
@@ -542,10 +543,10 @@ describe("the offer that gives a gate", () => {
     const parts = new Parts<TaskEvent>(mount.signal);
     const gatesRead = gatesPart("", "tools/x");
     const offerRead = offerPart("", "tools/x");
-    const draw = () =>
+    const draw = (reader = decides) =>
       renderToStaticMarkup(
         <PartsContext.Provider value={parts}>
-          <TaskGatesPanel slug="tools/x" scope="" task={IN_REVIEW} decides={decides} />
+          <TaskGatesPanel slug="tools/x" scope="" task={IN_REVIEW} decides={reader} />
         </PartsContext.Provider>,
       );
     return { parts, gatesRead, offerRead, draw, mount };
@@ -579,12 +580,52 @@ describe("the offer that gives a gate", () => {
     mount.abort();
   });
 
+  it("waits for the page to say who reads where it has a row, so one who does not decide never sees it", async () => {
+    let answerOffer: (answer: Response) => void = () => {};
+    const held = new Promise<Response>((settle) => {
+      answerOffer = settle;
+    });
+    const { parts, gatesRead, offerRead, draw, mount } = await page(null, () => held);
+    parts.open(gatesRead);
+    parts.open(offerRead);
+    await until(() => expect(parts.shown(gatesRead).answered).toBe(true));
+    expect(draw(), "the offer not answered yet").toContain('data-gates="reading"');
+    answerOffer(reply(200, APPROVE));
+    await until(() => expect(parts.shown(offerRead).answered).toBe(true));
+    expect(draw(), "an approve, the page not answered yet").toContain('data-gates="reading"');
+    const theirs = draw(false);
+    expect(theirs, "the page says they do not decide").toContain('data-gates="read"');
+    expect(theirs).not.toContain("gate-act");
+    expect(rows(draw(true))[1], "the page says they decide").toContain("✓ Approve 1a2b3c4");
+    mount.abort();
+  });
+
+  it("does not wait for the page where the offer has no row", async () => {
+    for (const offer of [
+      { ...APPROVE, action: "land", label: "Land" },
+      { action: "", label: "", branch: "tools/x", payload: null },
+    ]) {
+      const { parts, gatesRead, offerRead, draw, mount } = await page(null, () =>
+        reply(200, offer),
+      );
+      parts.open(gatesRead);
+      parts.open(offerRead);
+      await until(() => expect(parts.shown(offerRead).answered).toBe(true));
+      await until(() => expect(parts.shown(gatesRead).answered).toBe(true));
+      const drawn = draw();
+      expect(drawn, offer.action).toContain('data-gates="read"');
+      expect(drawn, offer.action).not.toContain("gate-act");
+      mount.abort();
+    }
+  });
+
   it("is waited for no longer once its read failed or found no task, the gates drawn alone", async () => {
-    for (const [status, body] of [
-      [500, { error: "Board snapshot unavailable." }],
-      [404, { error: "No such task" }],
+    for (const [reader, status, body] of [
+      [true, 500, { error: "Board snapshot unavailable." }],
+      [true, 404, { error: "No such task" }],
+      [null, 500, { error: "Board snapshot unavailable." }],
     ] as const) {
-      const { parts, gatesRead, offerRead, draw, mount } = await page(true, () =>
+      const { parts, gatesRead, offerRead, draw, mount } = await page(reader, () =>
         reply(status, body),
       );
       parts.open(gatesRead);

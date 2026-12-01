@@ -962,8 +962,9 @@ export function TaskDetail({
 }: TaskDetailProps) {
   const offer = usePart(offerPart(scope, slug)).value;
   // The landing the task offers decides it: offered to whoever decides it alone, on the row of the
-  // gate it gives (gates.tsx), else, a plugin's, under the message box.
-  const decider = decides(page?.owner);
+  // gate it gives (gates.tsx), else, a plugin's, under the message box. Who reads is not known
+  // until the page says, and taken as one who does not decide once its read failed.
+  const decider = page !== null ? decides(page.owner) : pageFailed === "" ? null : false;
   const approval =
     offer !== undefined && offer.payload !== null && decider && answers(offer) === null
       ? offer
