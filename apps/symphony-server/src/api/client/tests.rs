@@ -722,13 +722,14 @@ async fn a_page_no_board_names_the_reader_of_names_nobody_but_the_person_at_the_
     );
 }
 
-/// A page draws its `+` sheet for one who may chat and add a task alone
-/// ([`symphony_api::ProjectView::may_quick`], unsaid where it holds): the person at the machine,
-/// a person a board named holding speak and direct agents, and not one holding speak alone, nor a
-/// page served for nobody in particular, nor a named person's while the server has no board to
-/// read yet.
+/// A page draws its `+` sheet for one who may add a task alone
+/// ([`symphony_api::ProjectView::may_quick`]), and its chat for one who may chat too
+/// ([`symphony_api::ProjectView::may_chat`]), each unsaid where it holds: both for the person at the
+/// machine and a person a board named holding speak and direct agents, the task alone for one
+/// holding speak alone, and neither for one who may not speak, nor a page served for nobody in
+/// particular, nor a named person's while the server has no board to read yet.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_page_draws_its_plus_for_one_who_may_chat_and_add_a_task_alone() {
+async fn a_page_draws_its_plus_for_one_who_may_add_a_task_and_its_chat_for_one_who_may_chat() {
     use symphony_board::people::Power;
     let tree = Tree::new();
     let root = crate::testing::repository_holding(&tree, "repo", "docs/README.md", "# Docs\n");
@@ -740,6 +741,7 @@ async fn a_page_draws_its_plus_for_one_who_may_chat_and_add_a_task_alone() {
         &[
             ("ana", &[Power::Speak, Power::DirectAgents]),
             ("bo", &[Power::Speak]),
+            ("cy", &[Power::Read]),
         ],
     );
     let gate = crate::testing::open_gate();
@@ -751,6 +753,7 @@ async fn a_page_draws_its_plus_for_one_who_may_chat_and_add_a_task_alone() {
         ),
         origin: None,
     };
+    // What the page carries: whether it draws `+` and its chat, and which of the two it says.
     let served = async |admitted: Option<crate::front::Admitted>| {
         let mut request = axum::http::Request::get("/docs/README.md")
             .header("Host", "localhost:1")
@@ -765,23 +768,23 @@ async fn a_page_draws_its_plus_for_one_who_may_chat_and_add_a_task_alone() {
             .await
             .unwrap();
         let page = String::from_utf8_lossy(&body).into_owned();
-        (carried(&page).may_quick, page.contains("may_quick"))
+        let view = carried(&page);
+        (
+            (view.may_quick, view.may_chat),
+            (page.contains("may_quick"), page.contains("may_chat")),
+        )
     };
+    let both = ((true, true), (false, false));
+    let task = ((true, false), (false, true));
+    let neither = ((false, false), (true, true));
     let machine = crate::front::Admitted::Machine(symphony_board::workflow::local_actor());
-    assert_eq!(served(Some(machine.clone())).await, (true, false), "unsaid");
-    assert_eq!(served(None).await, (false, true));
-    assert_eq!(
-        served(Some(named("ana"))).await,
-        (false, true),
-        "no hub yet"
-    );
+    assert_eq!(served(Some(machine.clone())).await, both, "unsaid");
+    assert_eq!(served(None).await, neither);
+    assert_eq!(served(Some(named("ana"))).await, neither, "no hub yet");
     let hub = crate::live::Hub::new(&root, &root.join("build/client"));
     assert!(shared.api.set(std::sync::Arc::new(hub)).is_ok());
-    assert_eq!(served(Some(named("ana"))).await, (true, false));
-    assert_eq!(
-        served(Some(named("bo"))).await,
-        (false, true),
-        "speak alone"
-    );
-    assert_eq!(served(Some(machine)).await, (true, false));
+    assert_eq!(served(Some(named("ana"))).await, both);
+    assert_eq!(served(Some(named("bo"))).await, task, "speak alone");
+    assert_eq!(served(Some(named("cy"))).await, neither, "read alone");
+    assert_eq!(served(Some(machine)).await, both);
 }

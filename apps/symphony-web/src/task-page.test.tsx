@@ -549,7 +549,8 @@ describe("a task's page", () => {
     mount.abort();
   });
 
-  it("offers its owner's approve on the owner gate's row alone, never under the message box", async () => {
+  /** A page's store with its gates waiting on the owner and the approve offered, both read. */
+  async function offeringTheApprove(mount: AbortController): Promise<Parts<TaskEvent>> {
     const approve = {
       action: "owner-approve",
       label: "Approve 1a2b3c4",
@@ -565,7 +566,6 @@ describe("a task's page", () => {
       ],
     };
     serving((url) => reply(200, url.startsWith("/api/task-gates") ? gates : approve));
-    const mount = new AbortController();
     const parts = new Parts<TaskEvent>(mount.signal);
     const offered = offerPart("", "fixture/task");
     const read = gatesPart("", "fixture/task");
@@ -575,6 +575,12 @@ describe("a task's page", () => {
       expect(parts.shown(offered).answered).toBe(true);
       expect(parts.shown(read).answered).toBe(true);
     });
+    return parts;
+  }
+
+  it("offers its owner's approve on the owner gate's row alone, never under the message box", async () => {
+    const mount = new AbortController();
+    const parts = await offeringTheApprove(mount);
     const drawn = detail({}, "composer", parts);
     expect(drawn.split("✓ Approve 1a2b3c4"), "one button").toHaveLength(2);
     const owner = drawn.split('data-gate="owner"')[1]?.split("</li>")[0] ?? "";
@@ -588,6 +594,21 @@ describe("a task's page", () => {
     const owned = { name: "design", kind: "group", by: "map", said: "from the area app" };
     const others = aPage(undefined, { owner: { ...owned, decides: false } });
     expect(detail({ page: others }, "composer", parts)).not.toContain("Approve 1a2b3c4");
+    mount.abort();
+  });
+
+  it("holds the gates for the page to say who reads, and draws them with no offer once it failed", async () => {
+    const mount = new AbortController();
+    const parts = await offeringTheApprove(mount);
+    const unread = { page: null, thread: NO_THREAD };
+    const unknown = detail(unread, "composer", parts);
+    expect(unknown).toContain('data-gates="reading"');
+    expect(unknown).not.toContain("Approve 1a2b3c4");
+    const failed = detail({ ...unread, pageFailed: "The server answered 500" }, "composer", parts);
+    expect(failed).toContain('data-gates="read"');
+    expect(failed).toContain('data-gate="owner"');
+    expect(failed).not.toContain('class="gate-act"');
+    expect(failed).not.toContain("Approve 1a2b3c4");
     mount.abort();
   });
 });

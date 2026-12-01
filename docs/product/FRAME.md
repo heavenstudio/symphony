@@ -67,7 +67,9 @@ down. A toast needs no press: the item stays in **Recent activity**.
 
 ![The chat open on a page, wide](pictures/frame-sheet-wide.png)
 
-**+**, at the foot's right corner, opens a sheet with two tabs.
+**+**, at the foot's right corner, opens a sheet with two tabs. One who may file a task and not
+chat (who may speak and may not direct agents) sees **Add task** alone; one who may do neither
+sees no **+** ([REVIEW](../workflow/REVIEW.md#asking)).
 
 | Tab | Holds | **Send** |
 | --- | --- | --- |

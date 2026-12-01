@@ -901,6 +901,8 @@ describe("the calendar", () => {
     }
     expect(civil(0)).toEqual([1970, 1, 1]);
     expect(civil(-1)).toEqual([1969, 12, 31]);
+    expect(civil(-719_468), "year 0, the proleptic 1 BC").toEqual([0, 3, 1]);
+    expect(civil(2_932_897), "past four digits").toEqual([10_000, 1, 1]);
   });
 });
 

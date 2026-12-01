@@ -3,7 +3,8 @@
    tokens: met like, missing question, waived resolved, held decision, unknown muted. Wide, a gate
    is one row of bounded columns, a
    part whose words need more room wrapping within its own, so every word shows and none waits on a
-   hover; on a phone, three lines. The offer that gives a gate ends its row, after who and when.
+   hover; on a phone, three lines. The offer that gives a gate ends its row, after who and when,
+   and on a phone under them.
    Until the gates are read, the card is its own outline: the same boxes, a shadow bar for each
    text, at the height it was drawn at before when that is known. */
 
@@ -76,14 +77,20 @@
 }
 
 /* Name and who-and-when take what they need up to a bound, the detail at least 10em and the rest;
-   each wraps within its column past that, a row's parts aligned on their first line. */
+   each wraps within its column past that, a row's parts aligned on their first line. A row with an
+   offer has room for who and when beside its button, so the row is the button's height whoever
+   signed it, as its outline holds. */
 .task-gates .gates {
   list-style: none;
   margin: 12px 0 0;
   padding: 0;
+  --by: 16em;
   display: grid;
-  grid-template-columns: fit-content(14em) max-content minmax(10em, 1fr) fit-content(16em);
+  grid-template-columns: fit-content(14em) max-content minmax(10em, 1fr) fit-content(var(--by));
   column-gap: 20px;
+}
+.task-gates .gates:has(.gate-act) {
+  --by: 30em;
 }
 .task-gates .gate {
   grid-column: 1 / -1;
@@ -164,7 +171,7 @@
 }
 
 /* A phone: the eyebrow and the counts, the waits-on pill below; each gate its name and state,
-   then its detail, then who and when. */
+   then its detail, then who and when, then its offer. */
 @media (max-width: 760px) {
   .task-gates .gates-head {
     display: grid;
@@ -206,5 +213,10 @@
     grid-area: by;
     text-align: left;
     font-size: var(--fs-xs);
+  }
+  /* An offer after who and when is a line of its own, as its outline holds it. */
+  .task-gates .gate-act:not(:first-child) {
+    display: block;
+    margin: 0;
   }
 }

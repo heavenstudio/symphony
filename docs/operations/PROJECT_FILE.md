@@ -726,7 +726,7 @@ other project runs.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
-| `every_landings` | `20` | a release run starts once this many tasks have landed; `0` starts none |
+| `every_landings` | `20` | a release run starts once this many tasks agents worked have landed, what the regenerator made and document saves not counted ([RELEASES](../workflow/RELEASES.md#the-count)); `0` starts none |
 | `refresh` | `true` | whether a green release refreshes the machine |
 | `publish` | `false` | whether a green release, once pushed, publishes on crates.io each package whose version it lacks ([RELEASES](../workflow/RELEASES.md#packages-on-cratesio)) |
 | `github` | none | the command a green release, once pushed, asks for its GitHub Release, run as `COMMAND… --request FILE`: `["symphony-github", "release"]` names the GitHub adapter's; with none, no program is run ([RELEASES](../workflow/RELEASES.md#a-github-release)) |
