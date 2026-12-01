@@ -115,7 +115,11 @@ fn pictures_is_for_what_the_client_draws_never_a_documents_text() {
         "a mockup or a diagram a document draws from its source (an HTML page and its style \
          sheet, an SVG), which its diff does not show",
     ] {
-        assert!(pictures.applies.contains(applies), "{applies}: {}", pictures.applies);
+        assert!(
+            pictures.applies.contains(applies),
+            "{applies}: {}",
+            pictures.applies
+        );
     }
     assert!(
         !pictures.applies.contains("a page's words"),
@@ -127,7 +131,11 @@ fn pictures_is_for_what_the_client_draws_never_a_documents_text() {
         "the owner's own save: \"Deliver the owner's save of …\" on a `docs/owner-save-N` branch",
         "a picture file a document holds, itself the picture",
     ] {
-        assert!(pictures.skips.contains(skips), "{skips}: {}", pictures.skips);
+        assert!(
+            pictures.skips.contains(skips),
+            "{skips}: {}",
+            pictures.skips
+        );
     }
 }
 
