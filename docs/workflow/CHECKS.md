@@ -286,7 +286,8 @@ says.
   binary did not reach before): `just size-check` at the tip, its lines on the thread, every binary within its
   line ([a red at the size check](#a-red-at-the-size-check)).
 - **A change to what the client is built from**: `just client-size` at the tip, after the
-  `just client-update` its tests and pictures build, its lines on the thread, its newest build
+  `just client-update` its tests and pictures build and before the distribution is put back, its
+  lines on the thread, its newest build
   grown past no build's share of the client's line ([size budgets](#size-budgets)); no release
   build.
 - **The kit's or a helper's public items** (what a project links at the version it names,
@@ -821,7 +822,10 @@ task whose change adds weight to a shipped binary ([a red at the size check](#a-
 
 A task that changes what the client is built from reads the client's line alone, with no release
 build: `just client-size` (`symphony-build size-budget ROOT --client`), after its
-`just client-update`, from the distribution that build left. It prints the newest build's weight
+`just client-update`, from the distribution that build left, and before
+`git checkout -- apps/symphony-server/client/public` puts main's back: run after it, it reads the
+build HEAD commits, says the client builds as HEAD's does or was not built, and measures nothing
+of the change, though it records green. It prints the newest build's weight
 beside the newest build HEAD commits (the default branch's as the branch has it, since a branch
 commits no distribution), the kept builds counted as above beside the line, and the newest build
 beside a build's share of the line: the line less `index.html` and `builds.json`, over the builds
