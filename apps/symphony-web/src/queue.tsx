@@ -570,7 +570,11 @@ function TreeItem({ row }: { row: TreeRow }) {
                 )}
               </p>
               <TaskTag task={card.task} />
-              <PostponeControls path={card.doc} slug={card.slug} postponed={card.postponed === true} />
+              <PostponeControls
+                path={card.doc}
+                slug={card.slug}
+                postponed={card.postponed === true}
+              />
             </div>
           </div>
         </NearViewport>

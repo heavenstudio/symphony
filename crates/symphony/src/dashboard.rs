@@ -451,8 +451,10 @@ fn shown_why(reason: &str) -> String {
     let said: Vec<&str> = (counts.split(" and "))
         .filter(|count| !count.starts_with("0 "))
         .filter(|count| {
-            !(count.strip_suffix(" cards").or_else(|| count.strip_suffix(" card")))
-                .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+            !(count
+                .strip_suffix(" cards")
+                .or_else(|| count.strip_suffix(" card")))
+            .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
         })
         .collect();
     if said.is_empty() {
@@ -935,8 +937,14 @@ mod tests {
             ("design · gates nothing known", "design call"),
             ("design · gates 3 cards", "design"),
             ("design · gates 1 card", "design"),
-            ("design · gates 2 items and 1 card", "design · gates 2 items"),
-            ("design · gates 2 items and 0 cards", "design · gates 2 items"),
+            (
+                "design · gates 2 items and 1 card",
+                "design · gates 2 items",
+            ),
+            (
+                "design · gates 2 items and 0 cards",
+                "design · gates 2 items",
+            ),
             ("design · gates 0 items and 3 cards", "design"),
             (
                 "design · gates 1 task and 2 items and 0 cards",

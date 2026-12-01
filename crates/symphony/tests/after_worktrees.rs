@@ -318,7 +318,10 @@ fn branch_decisions_share_ranking_counts_and_navigation_with_main() {
                 (snapshot.queue.waiting.iter())
                     .map(|c| c.after.clone())
                     .collect::<Vec<_>>(),
-                [vec![], vec!["@design~policy/docs/DECISIONS.md#beta".to_string()]]
+                [
+                    vec![],
+                    vec!["@design~policy/docs/DECISIONS.md#beta".to_string()]
+                ]
             );
             let proposed = &snapshot.queue.waiting[0];
             assert_eq!(proposed.href(), "/@design~policy/docs/DECISIONS.md#beta");

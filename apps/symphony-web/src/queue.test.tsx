@@ -114,7 +114,10 @@ describe("what waits on the owner", () => {
 
 /** A card of `doc` (`docs/A.md` by default), its slug `slug`, waiting on the cards `after` names. */
 function waits(slug: string, after: string[] = [], doc = "docs/A.md"): Card {
-  return { ...card(doc, slug), after: after.map((one) => (one.includes("#") ? one : `docs/A.md#${one}`)) };
+  return {
+    ...card(doc, slug),
+    after: after.map((one) => (one.includes("#") ? one : `docs/A.md#${one}`)),
+  };
 }
 
 /** Each row of the tree of `cards` by its slug: its rank, how far in, its lines and what it says. */
@@ -252,8 +255,12 @@ describe("the tree's rows", () => {
     expect(markup).toContain('<span class="queue-rank" data-gates="true">1</span>');
     expect(markup).toContain('<span class="queue-rank" data-gates="false">2</span>');
     expect(markup.match(/Later/g)).toHaveLength(2);
-    expect(markup).toMatch(/data-card="docs\/workflow\/DREAMING.md#trigger" data-depth="1" data-joined="true"/);
-    expect(markup).toMatch(/data-card="docs\/product\/BOARD.md#board" data-depth="0" data-joined="false"/);
+    expect(markup).toMatch(
+      /data-card="docs\/workflow\/DREAMING.md#trigger" data-depth="1" data-joined="true"/,
+    );
+    expect(markup).toMatch(
+      /data-card="docs\/product\/BOARD.md#board" data-depth="0" data-joined="false"/,
+    );
     // The card of another document says its document; the one of its root's does not.
     expect(markup.match(/class="queue-doc muted"/g)).toHaveLength(1);
     expect(markup).toContain('style="--x:24px;--to:46px"');
@@ -280,6 +287,18 @@ describe("the tree's rows", () => {
     expect(markup).toContain(
       'after <a href="/docs/A.md#gone">gone</a>, <a href="/docs/B.md#far">far</a>',
     );
+  });
+
+  it("draw a card under the root a line leads from, naming beside its title one not shown", () => {
+    const markup = rows("", [
+      waits("root", [], "docs/A.md"),
+      waits("half", ["docs/A.md#root", "docs/B.md#gone"], "docs/A.md"),
+    ]);
+    expect(markup).toMatch(/data-card="docs\/A.md#half" data-depth="1" data-joined="true"/);
+    expect(markup).toContain(
+      '<a href="/docs/A.md#half">Decision half</a><span class="queue-after">after <a href="/docs/B.md#gone">gone</a></span>',
+    );
+    expect(markup.match(/class="queue-rank"/g)).toHaveLength(1);
   });
 });
 
@@ -361,7 +380,10 @@ describe("the queue read", () => {
         author: "ana",
       },
     ]);
-    expect(queue?.waiting.map((one) => one.after ?? [])).toEqual([["docs/lamps/LAMPS.md#lamp-count"], []]);
+    expect(queue?.waiting.map((one) => one.after ?? [])).toEqual([
+      ["docs/lamps/LAMPS.md#lamp-count"],
+      [],
+    ]);
     expect(readQueue(CASES.samples.emptyQueue)).toEqual(CASES.samples.emptyQueue);
     expect(readQueue(CASES.samples.emptyQueue)?.held).toBeUndefined();
   });

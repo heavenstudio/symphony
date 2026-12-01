@@ -181,7 +181,10 @@ pub(crate) fn mixed(mut waiting: Vec<Card>) -> Vec<Card> {
     }
     order.extend((0..waiting.len()).filter(|at| !placed[*at]));
     let mut cards: Vec<Option<Card>> = waiting.into_iter().map(Some).collect();
-    order.into_iter().filter_map(|at| cards[at].take()).collect()
+    order
+        .into_iter()
+        .filter_map(|at| cards[at].take())
+        .collect()
 }
 
 /// What each card of a queue waits on and what waits on it, by their places in it, in its order.
@@ -618,7 +621,12 @@ mod collection_tests {
                 "2026-11-20 06:55",
                 &["docs/workflow/A.md#first-step"],
             ),
-            waits("experiments", "workflow", "2026-11-01 08:00", &["first-step"]),
+            waits(
+                "experiments",
+                "workflow",
+                "2026-11-01 08:00",
+                &["first-step"],
+            ),
             waits("first-step", "workflow", "2026-12-01 09:21", &[]),
             waits("later-flow", "workflow", "2026-12-02 10:00", &[]),
         ];
@@ -642,7 +650,12 @@ mod collection_tests {
         let cards = vec![
             waits("names", "design", "2026-11-11 20:30", &[]),
             waits("boards", "product", "2026-11-12 10:00", &[]),
-            waits("phone", "design", "2026-11-11 20:30", &["names", "appearance"]),
+            waits(
+                "phone",
+                "design",
+                "2026-11-11 20:30",
+                &["names", "appearance"],
+            ),
             waits("other", "design", "2026-11-12 09:00", &[]),
             waits("appearance", "design", "2026-11-13 08:00", &[]),
             waits("solo", "design", "2026-11-14 08:00", &["appearance"]),
@@ -664,10 +677,7 @@ mod collection_tests {
             waits("deep", "product", "2026-11-26 08:34", &["middle"]),
             waits("both", "product", "2026-11-23 12:44", &["root", "sibling"]),
         ];
-        assert_eq!(
-            slugs(cards),
-            ["root", "middle", "deep", "sibling", "both"]
-        );
+        assert_eq!(slugs(cards), ["root", "middle", "deep", "sibling", "both"]);
     }
 
     #[test]

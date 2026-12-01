@@ -5,10 +5,7 @@ use crate::register::parse_decisions;
 
 /// The cards of `text`, one a line, each in the document `doc`.
 fn cards(doc: &'static str, text: &str) -> Vec<(&'static str, Decision)> {
-    let lines: Vec<String> = text
-        .lines()
-        .map(|line| format!("- [ ] **{line}"))
-        .collect();
+    let lines: Vec<String> = text.lines().map(|line| format!("- [ ] **{line}")).collect();
     (parse_decisions(&lines).into_iter())
         .map(|card| (doc, card))
         .collect()
@@ -115,7 +112,10 @@ fn a_cycles_cards_wait_on_none_of_it_and_keep_an_edge_out_of_it() {
 
 #[test]
 fn a_slug_names_the_card_of_its_own_branch_before_one_elsewhere() {
-    let mut open = cards("docs/A.md", "shared** — Main's.\nmain-child** — *After:* shared.");
+    let mut open = cards(
+        "docs/A.md",
+        "shared** — Main's.\nmain-child** — *After:* shared.",
+    );
     open.extend(cards(
         "@design~policy/docs/A.md",
         "shared** — The branch's.\nbranch-child** — *After:* shared, main-child.",

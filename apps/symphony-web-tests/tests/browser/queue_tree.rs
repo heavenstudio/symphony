@@ -51,19 +51,79 @@ fn waiting() -> Value {
     let boards = format!("{BOARDS}#boards-per-project");
     let projects = format!("{BOARDS}#projects-per-repository");
     json!([
-        card("docs/product/analysis/board-design.md", "A task board should say what is stuck, on whom and for how long.", "board-at-a-glance", &[]),
+        card(
+            "docs/product/analysis/board-design.md",
+            "A task board should say what is stuck, on whom and for how long.",
+            "board-at-a-glance",
+            &[]
+        ),
         card(DREAMING, "What comes first.", "dream-first-step", &[]),
-        card(DREAMING, "A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review…", "dream-trigger", &[&first]),
-        card(DREAMING, "What a dream or a refactor review may change by itself, through the ordinary review and landing, with no…", "dream-applied-kinds", &[&first]),
-        card(SETTINGS, "When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their…", "dream-experiments", &[&first]),
-        card(SETTINGS, "You asked for a Settings page that turns things on and off.", "settings-page-shape", &[]),
-        card(SETTINGS, "If the Settings page may change a preference for the whole project (a model, a limit, Herdr on or off), the…", "settings-page-project-save", &[&shape]),
-        card(HEADER, "The header names each page once, in words alone (the ⌂ ☰ ▦ ◉ icons go), and every link to a page uses the…", "header-page-names", &[]),
-        card(HEADER, "Appearance moves out of the chat sheet into the header: a round ◑ button, left of Activity, opens a small…", "header-appearance", &[]),
-        card(HEADER, "On a phone the header is two rows and never more: Projects, the ◑ Appearance button (third card) and…", "header-on-a-phone", &[&names, &appearance]),
-        card(BOARDS, "Today a project has one board because the board is kept in its repository.", "boards-per-project", &[]),
-        card(BOARDS, "If each project has one board, a repository with two kinds of work (a game and its web service, say) needs…", "projects-per-repository", &[&boards]),
-        card("docs/product/analysis/blueprints.md", "How a project remembers the blueprint it follows.", "blueprint-record", &[&projects]),
+        card(
+            DREAMING,
+            "A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review…",
+            "dream-trigger",
+            &[&first]
+        ),
+        card(
+            DREAMING,
+            "What a dream or a refactor review may change by itself, through the ordinary review and landing, with no…",
+            "dream-applied-kinds",
+            &[&first]
+        ),
+        card(
+            SETTINGS,
+            "When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their…",
+            "dream-experiments",
+            &[&first]
+        ),
+        card(
+            SETTINGS,
+            "You asked for a Settings page that turns things on and off.",
+            "settings-page-shape",
+            &[]
+        ),
+        card(
+            SETTINGS,
+            "If the Settings page may change a preference for the whole project (a model, a limit, Herdr on or off), the…",
+            "settings-page-project-save",
+            &[&shape]
+        ),
+        card(
+            HEADER,
+            "The header names each page once, in words alone (the ⌂ ☰ ▦ ◉ icons go), and every link to a page uses the…",
+            "header-page-names",
+            &[]
+        ),
+        card(
+            HEADER,
+            "Appearance moves out of the chat sheet into the header: a round ◑ button, left of Activity, opens a small…",
+            "header-appearance",
+            &[]
+        ),
+        card(
+            HEADER,
+            "On a phone the header is two rows and never more: Projects, the ◑ Appearance button (third card) and…",
+            "header-on-a-phone",
+            &[&names, &appearance]
+        ),
+        card(
+            BOARDS,
+            "Today a project has one board because the board is kept in its repository.",
+            "boards-per-project",
+            &[]
+        ),
+        card(
+            BOARDS,
+            "If each project has one board, a repository with two kinds of work (a game and its web service, say) needs…",
+            "projects-per-repository",
+            &[&boards]
+        ),
+        card(
+            "docs/product/analysis/blueprints.md",
+            "How a project remembers the blueprint it follows.",
+            "blueprint-record",
+            &[&projects]
+        ),
     ])
 }
 
@@ -118,9 +178,8 @@ fn open(chrome: &mut Chrome, site: &Site) {
         chrome.eval("document.body ? document.body.innerText.slice(0, 1000) : '(no body)'")
     );
     // Every row drawn, as a reader scrolling down the group draws it.
-    chrome.eval(
-        "document.querySelectorAll('#you li[data-card]').forEach(li => li.scrollIntoView())",
-    );
+    chrome
+        .eval("document.querySelectorAll('#you li[data-card]').forEach(li => li.scrollIntoView())");
     assert!(chrome.wait_for(
         "[...document.querySelectorAll('#you li[data-card]')].every(li => li.querySelector('.queue-row'))",
         SHOWN
@@ -198,7 +257,15 @@ fn the_queue_draws_each_root_with_the_cards_waiting_on_it_under_it() {
                 ["dream-first-step", "2", true, 0, true, 1, null],
                 ["dream-trigger", null, false, 1, false, 0, null],
                 ["dream-applied-kinds", null, false, 1, false, 0, null],
-                ["dream-experiments", null, false, 1, false, 0, "A Settings page"],
+                [
+                    "dream-experiments",
+                    null,
+                    false,
+                    1,
+                    false,
+                    0,
+                    "A Settings page"
+                ],
                 ["settings-page-shape", "3", true, 0, true, 1, null],
                 ["settings-page-project-save", null, false, 1, false, 0, null],
                 ["header-page-names", "4", true, 0, true, 1, null],
@@ -247,5 +314,9 @@ fn a_topic_holding_a_waiting_card_and_not_its_root_ranks_it_saying_what_it_waits
     );
     assert_eq!(drawn["misses"], 0, "{drawn}");
     assert_eq!(drawn["within"], true);
-    shot(&mut chrome, "queue-product", ("phone", 390, 844, true, "light"));
+    shot(
+        &mut chrome,
+        "queue-product",
+        ("phone", 390, 844, true, "light"),
+    );
 }
