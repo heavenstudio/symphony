@@ -403,7 +403,7 @@ fn a_closed_ledger_lets_its_key_go_though_a_child_started_meanwhile_holds_its_lo
     );
     let first = Ledger::open(&ledgers, "k", &transcript).unwrap();
     // What a child forked now holds until its exec closes it: the same open lock.
-    let inherited = first.lock.try_clone().unwrap();
+    let inherited = first._lock.file().try_clone().unwrap();
     first.close(true);
     append(
         &transcript,
