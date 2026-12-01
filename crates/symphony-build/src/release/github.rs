@@ -12,13 +12,13 @@
 //! releases named or every release tagged here. Nothing here changes a run's result or its exit.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::path::Path;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use symphony_board::sys::Command;
+use symphony_board::sys::{Command, FileLock};
 
 use super::group::{Bound, Failed, output_until};
 use super::record::{age, local};
@@ -31,10 +31,12 @@ const LOCK: &str = "github.lock";
 
 /// The publication's lock in a runs' folder, taken: released when it goes. Its descriptor is
 /// close-on-fork where the system has the flag, so no child another thread forks while it is held
-/// copies it. Its drop unlocks it before it closes, which releases the lock for every copy of the
-/// descriptor. A close alone releases it only with the last copy, so a child forked elsewhere,
-/// between its fork and its exec, would hold it past this drop.
-pub(crate) struct Publishing(File);
+/// copies it. Its drop unlocks it before it closes ([`FileLock`]), which releases the lock for
+/// every copy of the descriptor. A close alone releases it only with the last copy, so a child
+/// forked elsewhere, between its fork and its exec, would hold it past this drop.
+pub(crate) struct Publishing {
+    _held: FileLock,
+}
 
 impl Publishing {
     /// The lock in `folder`, made when missing and taken without waiting: none while another
@@ -46,14 +48,8 @@ impl Publishing {
         let file = process_cwd::close_on_fork(&mut options)
             .open(folder.join(LOCK))
             .ok()?;
-        file.try_lock().ok()?;
-        Some(Publishing(file))
-    }
-}
-
-impl Drop for Publishing {
-    fn drop(&mut self) {
-        let _ = self.0.unlock();
+        let held = FileLock::try_hold(file).ok().flatten()?;
+        Some(Publishing { _held: held })
     }
 }
 /// The folder beside them that keeps, for each release, the last request made for it and what

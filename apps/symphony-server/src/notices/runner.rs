@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use symphony::notices::{Key, Kind, Programs, line};
 use symphony_board::people::ownership::{Owning, told};
 use symphony_board::people::{People, Profiles};
+use symphony_board::sys::FileLock;
 
 use super::hand::Handed;
 use super::record::{Pending, Record, new_id};
@@ -100,7 +101,7 @@ pub(crate) struct Runner {
     key: Key,
     /// Held while it is open ([`symphony::notices::RECORD_LOCK`]): no other runner, of this server
     /// or another, opens the record meanwhile.
-    _held: Held,
+    _held: FileLock,
     /// None until the first look, which takes what stands then as told.
     record: Option<Record>,
 }
@@ -359,22 +360,11 @@ impl Runner {
     }
 }
 
-/// A runner's lock on its record, let go as it drops even where a copy of its descriptor lives on.
-/// The lock belongs to the open file, not to one descriptor, and a child that any thread of the
-/// server starts meanwhile holds a copy of every descriptor from its fork until its exec closes
-/// them: closing this one alone would leave the lock held for that moment, and the next runner,
-/// of this server or another, refused.
-struct Held(std::fs::File);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        // One that fails is let go by the close that follows, once the last copy closes.
-        let _ = self.0.unlock();
-    }
-}
-
-/// The lock at `path`, made where it is not there, held until what this answers drops.
-fn hold(path: &Path) -> Result<Held, String> {
+/// The lock at `path`, made where it is not there, held until what this answers drops, and let go
+/// then even where a copy of its descriptor lives on ([`FileLock`]): a child that any thread of the
+/// server starts meanwhile holds a copy of every descriptor from its fork until its exec, and the
+/// next runner, of this server or another, would be refused for that moment.
+fn hold(path: &Path) -> Result<FileLock, String> {
     use std::os::unix::fs::OpenOptionsExt as _;
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).map_err(|e| symphony::text::os_error(&e, folder))?;
@@ -387,13 +377,13 @@ fn hold(path: &Path) -> Result<Held, String> {
     .mode(0o600)
     .open(path)
     .map_err(|e| symphony::text::os_error(&e, path))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Held(file)),
-        Err(std::fs::TryLockError::WouldBlock) => Err(format!(
+    match FileLock::try_hold(file) {
+        Ok(Some(held)) => Ok(held),
+        Ok(None) => Err(format!(
             "{} is held by another server's notices, which tells this project now",
             path.display()
         )),
-        Err(std::fs::TryLockError::Error(error)) => Err(symphony::text::os_error(&error, path)),
+        Err(error) => Err(symphony::text::os_error(&error, path)),
     }
 }
 

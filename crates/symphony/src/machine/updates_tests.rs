@@ -258,3 +258,26 @@ fn the_machines_updates_lock_is_one_holder_at_a_time_and_never_makes_the_folder(
     waiting.join().unwrap();
     assert!(try_lock(&machine).unwrap().is_some(), "free again");
 }
+
+/// The updates lock is let go by name as it drops: a copy of its descriptor kept past the drop, as
+/// a child another thread forked keeps one until its exec, does not refuse the next run, and a
+/// third is refused while that one holds it.
+#[test]
+fn the_updates_lock_is_free_once_dropped_whatever_copy_of_its_descriptor_lives_on() {
+    let tree = Tree::new();
+    let machine = tree.path("machine");
+    std::fs::create_dir_all(&machine).unwrap();
+    let held = lock(&machine).unwrap();
+    let copy = held._file.file().try_clone().unwrap();
+    drop(held);
+    let next = try_lock(&machine).unwrap();
+    assert!(next.is_some(), "the copy kept the dropped lock held");
+    assert!(
+        try_lock(&machine).unwrap().is_none(),
+        "a third took the next one's lock"
+    );
+    assert!(
+        copy.try_lock().is_err(),
+        "the copy took the next one's lock"
+    );
+}

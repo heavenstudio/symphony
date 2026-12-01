@@ -31,8 +31,9 @@
 //! ([`lock`]); the retry only tries it, and does nothing while anything holds it ([`try_lock`]).
 //! The retry never takes the run's own lock, so no order of the two waits on the other.
 
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
+use symphony_board::sys::FileLock;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -263,17 +264,12 @@ pub fn path(machine: &Path) -> PathBuf {
     machine.join(FILE)
 }
 
-/// The machine's updates lock, held: let go as it drops, as its file closes. A child forked while
-/// it is held keeps no copy past its exec, as the file is opened close-on-exec.
+/// The machine's updates lock, held: let go as it drops, by name before its file closes
+/// ([`FileLock`]). A child forked while it is held keeps a copy until its exec, which a close alone
+/// would leave holding it.
 #[derive(Debug)]
 pub struct Lock {
-    file: File,
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = self.file.unlock();
-    }
+    _file: FileLock,
 }
 
 /// The lock's file in the machine folder `machine`, open: the folder is never made here.
@@ -296,9 +292,8 @@ fn lock_file(machine: &Path) -> Result<File, String> {
 /// When its file cannot be opened or locked.
 pub fn lock(machine: &Path) -> Result<Lock, String> {
     let file = lock_file(machine)?;
-    file.lock()
-        .map_err(|e| crate::text::os_error(&e, &machine.join(LOCK)))?;
-    Ok(Lock { file })
+    let file = FileLock::hold(file).map_err(|e| crate::text::os_error(&e, &machine.join(LOCK)))?;
+    Ok(Lock { _file: file })
 }
 
 /// The machine's updates lock in `machine`, taken without waiting: none while another holds it.
@@ -308,10 +303,9 @@ pub fn lock(machine: &Path) -> Result<Lock, String> {
 /// When its file cannot be opened, or the attempt fails otherwise.
 pub fn try_lock(machine: &Path) -> Result<Option<Lock>, String> {
     let file = lock_file(machine)?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(Lock { file })),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(crate::text::os_error(&e, &machine.join(LOCK))),
+    match FileLock::try_hold(file) {
+        Ok(held) => Ok(held.map(|file| Lock { _file: file })),
+        Err(e) => Err(crate::text::os_error(&e, &machine.join(LOCK))),
     }
 }
 
