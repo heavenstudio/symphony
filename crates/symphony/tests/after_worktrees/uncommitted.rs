@@ -2,7 +2,8 @@
 //! the worktree that holds the document: an approve, a dismissal, a rejection or a question, on a
 //! card whose own lines the agent is changing, on a card beside that edit in the same file, and on
 //! a draft. Each shows at once, stays through the agent's next save and commit, and reaches main
-//! with the branch.
+//! with the branch. A closing verdict keeps the words the owner read: the lint refuses the agent's
+//! rewrite under it until the agent puts them back ([`symphony::closed_words`]).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -105,11 +106,22 @@ fn waits_on_agent(state: State) -> bool {
     matches!(state, State::Rejected | State::Question)
 }
 
+/// The cards of the checkout at `wt` the lint refuses for saying other words than the owner closed.
+fn closed_changed(wt: &Path) -> Vec<String> {
+    symphony::closed_words::changed(wt)
+        .unwrap()
+        .into_iter()
+        .map(|changed| changed.slug)
+        .collect()
+}
+
 /// The owner's `state`, with `note`, on two posted cards of a branch whose agent has an edit of the
 /// document uncommitted: `own`, whose own lines that edit changes (its text rewritten and a line of
 /// the agent's added), and `beside`, which it leaves alone in the same file. Each is taken at once
 /// and shows at once, the agent's edit kept; the agent's next save and commit keep both, and the
-/// land brings them to main.
+/// land brings them to main. A closing verdict was given on the posted words, so the lint refuses
+/// the rewrite under it, and the agent's next save puts those words back and says its rewrite in
+/// its line; under a rejection or a question the card is open and its rewrite passes.
 pub(super) fn a_verdict_under_an_uncommitted_edit(state: State, note: &str) {
     let tree = repository();
     tree.write(DOC, &register(&card("main-card", ' ', "")));
@@ -163,24 +175,46 @@ pub(super) fn a_verdict_under_an_uncommitted_edit(state: State, note: &str) {
         "{:?}",
         seen.waiting
     );
+    let waiting = names.iter().filter(|slug| seen.agent.contains(*slug));
+    let waits = waits_on_agent(state);
     assert_eq!(
-        names.iter().all(|slug| seen.agent.contains(slug)),
-        waits_on_agent(state),
+        waiting.count(),
+        if waits { names.len() } else { 0 },
         "{:?}",
         seen.agent
     );
+    // The lint refuses the rewrite a closing verdict met: the owner closed the posted words.
+    assert_eq!(
+        closed_changed(&wt),
+        if waits {
+            vec![]
+        } else {
+            vec!["own".to_string()]
+        }
+    );
 
-    // The agent's next save reads the file as it is and changes its own words; its commit keeps
-    // the owner's.
+    // The agent's next save reads the file as it is and changes its own words: under a closing
+    // verdict it puts back the words the owner closed and says its rewrite in its line. Its commit
+    // keeps the owner's.
+    let (words, answer) = if waits {
+        ("Rewritten own.", "Changed it.")
+    } else {
+        (
+            "Proposal own.",
+            "Rewritten own. is said here, the words you closed kept.",
+        )
+    };
     let now = std::fs::read_to_string(wt.join(DOC)).unwrap();
     std::fs::write(
         wt.join(DOC),
-        now.replace("Still changing it.", "Changed it."),
+        now.replace("Still changing it.", answer)
+            .replace("**own** — Rewritten own.", &format!("**own** — {words}")),
     )
     .unwrap();
     commit(&wt, "the agent's rewrite", 3);
+    assert_eq!(closed_changed(&wt), Vec::<String>::new());
     let head = command(&wt, &["show", &format!("HEAD:{DOC}")], 3);
-    assert!(head.contains("agent — Changed it."), "{head}");
+    assert!(head.contains(&format!("agent — {answer}")), "{head}");
     assert_eq!(head.matches(&owner_line(state, note)).count(), 2, "{head}");
     assert_eq!(scanned(&tree.root, &branch_doc(), &slugs), [state; 2]);
 
@@ -188,7 +222,7 @@ pub(super) fn a_verdict_under_an_uncommitted_edit(state: State, note: &str) {
     land(&tree.root, 4);
     let main = std::fs::read_to_string(tree.path(DOC)).unwrap();
     assert!(
-        main.contains(&format!("- [{mark}] **own** — Rewritten own.\n")),
+        main.contains(&format!("- [{mark}] **own** — {words}\n")),
         "{main}"
     );
     assert_eq!(main.matches(&owner_line(state, note)).count(), 2, "{main}");

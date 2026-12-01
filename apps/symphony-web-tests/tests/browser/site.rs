@@ -532,10 +532,22 @@ impl Site {
     /// Serve the app's pages to `you`, as the server serves them to a reader: the view names them
     /// and where they write their profile (`ProjectView::you`, `::profile`).
     pub fn serve_to(&self, you: symphony_api::PersonName, profile: &str) {
+        self.serve_to_with(you, profile, |_| {});
+    }
+
+    /// [`Site::serve_to`], the view then changed by `change`: what they may do from the page, say
+    /// (`ProjectView::may_quick`, `::may_chat`).
+    pub fn serve_to_with(
+        &self,
+        you: symphony_api::PersonName,
+        profile: &str,
+        change: impl FnOnce(&mut symphony_api::ProjectView),
+    ) {
         let mut shared = self.shared.lock().unwrap();
         let page = crate::common::served_shell_with(&shared.shell, |view| {
             view.you = Some(you);
             view.profile = profile.into();
+            change(view);
         });
         shared.reader_page = Some(body(
             page.into_bytes(),

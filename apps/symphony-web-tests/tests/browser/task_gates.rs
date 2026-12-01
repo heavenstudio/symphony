@@ -1,7 +1,9 @@
 //! A task page's gates (apps/symphony-web/src/gates.tsx) in the release client: three lines a gate on a phone
 //! and bounded columns wide, every word of long text shown at 1280, 1000 and 820 px with none
 //! kept for a hover; the theme's colours for each state; the room the card holds before its
-//! answer, so the brief does not move, a gate with no who and when included; a read asked only
+//! answer, so the brief does not move, a gate with no who and when included, and the owner's
+//! approve's room whoever signed its row; the approve shown to none but one who decides, the gates
+//! waiting for the page to say who reads; a read asked only
 //! near the screen, again on the board events that change the gates and never for a plain post,
 //! the latest alone drawn; a read that fails, its retry saying it reads while the read it asked
 //! is out; and a task nothing gates. The task is the
@@ -716,15 +718,49 @@ fn waiting_on_the_owner() -> Value {
         {"name":"tests","state":"met","by":"nightly","at":1_794_363_240.0,"detail":"Green at 1a2b3c4"}]})
 }
 
+/// The fixture task's gates while it waits on its owner's approve of `TIP` and on its review, the
+/// owner's row signed by their approve of an older commit, `at`, and the review's by no one: the
+/// row the offer sits on is signed, the last row is not.
+fn approved_before(at: f64, commit: Option<&str>) -> Value {
+    let mut owner = json!({"name":"owner","state":"held","by":"owner","at":at,
+        "detail":"Waits on the owner's approve of 1a2b3c4"});
+    if let Some(commit) = commit {
+        owner["commit"] = json!(commit);
+    }
+    json!({"slug":SLUG,"branch":SLUG,"tip":TIP,"gates":[owner,
+        {"name":"review","state":"missing","detail":"Not reviewed yet"},
+        {"name":"tests","state":"met","by":"nightly","at":1_794_363_240.0,"detail":"Green at 1a2b3c4"}]})
+}
+
 /// The owner's approve of `TIP`, as the server offers it.
 fn approve() -> Value {
     json!({"action":"owner-approve","label":"Approve 1a2b3c4","branch":SLUG,"payload":TIP})
 }
 
+/// The fixture task's owner, a group the reader is not in.
+fn not_theirs() -> Value {
+    json!({"name":"design","kind":"group","by":"named","said":"named on it","decides":false})
+}
+
 #[test]
 fn task_page_gates_hold_the_owners_approves_room_so_the_brief_stays_put() {
-    let answer = waiting_on_the_owner();
-    let site = site(&answer);
+    // A minute ago: today's who and when, short enough to share a phone's line with the button.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    let answers = [
+        ("unsigned", waiting_on_the_owner()),
+        (
+            "signed",
+            approved_before(
+                1_794_390_000.0,
+                Some("9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"),
+            ),
+        ),
+        ("today", approved_before(now - 60.0, None)),
+    ];
+    let site = site(&answers[0].1);
     site.set_json("/api/task-offer", &approve());
     let Some(mut page) = chrome() else { return };
     page.open(&site.url("/"));
@@ -733,48 +769,50 @@ fn task_page_gates_hold_the_owners_approves_room_so_the_brief_stays_put() {
         [("phone", 390, 844, true), ("wide", 1280, 900, false)]
     {
         page.viewport(width, height, mobile);
-        // The server's count of the rows its last offer sat on, with the page; that and this
-        // browser's room; and the same count to a reader who does not decide the task.
-        for known in ["server", "browser", "not theirs"] {
-            if known != "browser" {
-                page.eval("localStorage.clear()");
-                assert_eq!(page.eval(FORGET_KEPT), json!(true));
+        for (owner, answer) in &answers {
+            site.set_json(GATES, answer);
+            // The server's count of the rows its last offer sat on, with the page; that and this
+            // browser's room; and the same count to a reader who does not decide the task.
+            for known in ["server", "browser", "not theirs"] {
+                if known != "browser" {
+                    page.eval("localStorage.clear()");
+                    assert_eq!(page.eval(FORGET_KEPT), json!(true));
+                }
+                site.set_json(
+                    "/api/task-page",
+                    &task_page(|page| {
+                        let mut said = seen(answer);
+                        said["offered"] = json!(1);
+                        page["gates"] = said;
+                        if known == "not theirs" {
+                            page["owner"] = not_theirs();
+                        }
+                    }),
+                );
+                let (before, after) = brief_while_and_after(&mut page, &site, 3);
+                let approves = page.eval(
+                    "document.querySelectorAll('.task-gates li.gate[data-gate=owner] .gate-act button').length",
+                );
+                table.push((view_name, *owner, known, before, after, approves));
             }
-            site.set_json(
-                "/api/task-page",
-                &task_page(|page| {
-                    let mut said = seen(&answer);
-                    said["offered"] = json!(1);
-                    page["gates"] = said;
-                    if known == "not theirs" {
-                        page["owner"] = json!({"name":"design","kind":"group","by":"named",
-                            "said":"named on it","decides":false});
-                    }
-                }),
-            );
-            let (before, after) = brief_while_and_after(&mut page, &site, 3);
-            let approves = page.eval(
-                "document.querySelectorAll('.task-gates li.gate[data-gate=owner] .gate-act button').length",
-            );
-            table.push((view_name, known, before, after, approves));
         }
     }
-    eprintln!("view   known       brief while read  after  moved  approves");
-    for (view_name, known, before, after, approves) in &table {
+    eprintln!("view   owner     known       brief while read  after  moved  approves");
+    for (view_name, owner, known, before, after, approves) in &table {
         eprintln!(
-            "{view_name:<6} {known:<10} {before:>16}  {after:>5}  {:>+5}  {approves}",
+            "{view_name:<6} {owner:<9} {known:<10} {before:>16}  {after:>5}  {:>+5}  {approves}",
             after - before
         );
     }
-    for (view_name, known, before, after, approves) in &table {
+    for (view_name, owner, known, before, after, approves) in &table {
         assert_eq!(
             *approves,
             json!(usize::from(*known != "not theirs")),
-            "{view_name}, {known}: the approve on the owner's row for one who decides alone"
+            "{view_name}, {owner}, {known}: the approve on the owner's row for one who decides alone"
         );
         assert!(
             (after - before).abs() <= 3,
-            "{view_name}, {known} known: the brief moved {before} → {after}"
+            "{view_name}, {owner} owner row, {known} known: the brief moved {before} → {after}"
         );
     }
 }
@@ -889,4 +927,58 @@ fn task_page_gates_wait_for_the_owners_offer_so_its_approve_comes_with_them() {
         json!([["owner", "✓ Approve 1a2b3c4"]]),
         "the approve comes with the gates"
     );
+}
+
+/// Whether an approve was ever drawn in the gates since `WATCH_APPROVES` ran on the page.
+const APPROVE_SEEN: &str = "window.approveSeen === true";
+const WATCH_APPROVES: &str = "(() => { window.approveSeen = false; const look = () => { if (document.querySelector('.task-gates .gate-act button')) window.approveSeen = true; }; new MutationObserver(look).observe(document, {subtree: true, childList: true}); look(); return true; })()";
+
+#[test]
+fn task_page_gates_wait_for_who_reads_so_one_who_does_not_decide_never_sees_the_approve() {
+    let Some(mut page) = chrome() else { return };
+    let site = site(&waiting_on_the_owner());
+    site.set_json("/api/task-offer", &approve());
+    page.open(&site.url("/"));
+    for (view, width, height, mobile) in [("phone", 390, 844, true), ("wide", 1280, 900, false)] {
+        page.viewport(width, height, mobile);
+        for theirs in [false, true] {
+            site.set_json(
+                "/api/task-page",
+                &task_page(|page| {
+                    if !theirs {
+                        page["owner"] = not_theirs();
+                    }
+                }),
+            );
+            // No page this device kept, which would say who reads before the server does.
+            assert_eq!(page.eval(FORGET_KEPT), json!(true));
+            site.hold_route("/api/task-page", true);
+            site.hold_route(GATES, true);
+            page.open(&site.url(PAGE));
+            assert_eq!(page.eval(WATCH_APPROVES), json!(true));
+            site.hold_route(GATES, false);
+            page.until(
+                "the gates and the offer answered, the page held",
+                &format!(
+                    "performance.getEntriesByName('part gates {SLUG}').length > 0 && performance.getEntriesByName('part offer {SLUG}').length > 0"
+                ),
+            );
+            page.frames();
+            assert_eq!(
+                page.eval("document.querySelector('.task-gates')?.dataset.gates"),
+                json!("reading"),
+                "{view}, theirs {theirs}: who reads not said yet, the section is its outline"
+            );
+            site.hold_route("/api/task-page", false);
+            drawn(&mut page, 3);
+            let approves = page.eval(
+                "document.querySelectorAll('.task-gates li.gate[data-gate=owner] .gate-act button').length",
+            );
+            assert_eq!(
+                (approves, page.eval(APPROVE_SEEN)),
+                (json!(usize::from(theirs)), json!(theirs)),
+                "{view}, theirs {theirs}: the approve drawn, ever, for one who decides alone"
+            );
+        }
+    }
 }

@@ -71,6 +71,7 @@ mod phone_labels;
 mod polish;
 mod preload;
 mod projects;
+mod quick_sheet;
 mod reports;
 mod reports_landed;
 mod restored;

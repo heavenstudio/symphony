@@ -145,7 +145,8 @@ options:
                         run nothing
   --schedule            print the schedule entry that runs `just release` each day; install nothing
   --at HH:MM            the time of day --schedule names (default: 03:00)
-  --due [SLUG COMMIT]   start a run only when [releases] every_landings tasks have landed since
+  --due [SLUG COMMIT]   start a run only when [releases] every_landings tasks agents worked
+                        (not the regenerator's builds or document saves) have landed since
                         the last release or the last run that checked something, and no run is
                         in progress; else say what it waits for and run nothing, counting with
                         git and building nothing. Where [releases] hosted names a command, also

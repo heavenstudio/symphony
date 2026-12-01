@@ -70,7 +70,7 @@ main's, or one main changed after the branch forked, is skipped.
   edits kept, and the agent's commit carries them. An uncommitted edit of the card that a closing
   verdict meets is a change to what the owner decided, as one made after it would be ([versions and
   waiting decisions](#versions-and-waiting-decisions)): the card keeps the words the owner closed,
-  and the change is an agent line on it or a new card. A
+  and the change is an agent line on it or a new card, which `just symphony-status --lint` holds. A
   posted card asking the owner whose pictures, in what the branch wrote on it (its
   text or its lines, not main's), are not on disk in its worktree waits until they are: the server
   checks those files on a timer and posts the card when they land. `just symphony-cli docs-audit
@@ -560,6 +560,21 @@ A question the approved choice does not answer is neither: it is a new card of
 its own, put to the owner only if no earlier verdict decides it ([before a card
 goes to the owner](#before-a-card-goes-to-the-owner)).
 
+**A closed card keeps its words.** A card whose latest verdict of the owner's
+approves or dismisses it keeps the words that verdict was given on: its line
+and the body above its first dated line, as the copy the owner read held them
+(on a branch, its last commit's). `just symphony-status --lint` refuses a
+checkout whose closed card says others, naming the commit whose copy holds the
+words to put back. It judges what the checkout adds to the default branch, its
+commits and its uncommitted files, so a rewrite a closing verdict met is
+refused before it is committed and passes once those words are back. A card
+the default branch closed is read against main's newest copy the checkout
+merged, so a change main made itself is never the checkout's. A line
+under the card, a tidy's mark, the owner's own save and a card moved with its
+words change none of them. A card the owner reopened with a question, or set
+back to pending, is open until they close it again. The save holds none of it,
+so the owner's verdict is taken at once.
+
 ## Commenting in place
 
 Anywhere in a document, next to the thing it is about, as a callout. The web
@@ -622,19 +637,21 @@ answer should change a document, say so as a comment or on a card.
 sheet with two modes. *Chat* is an ask: on a document page it hangs on that
 document and heading; from any other page (board, queue, tasks) it lands on
 `docs/README.md` and names the page it came from. The answer shows in the
-sheet. *Add task* files a task on the board as the owner, in `concept`,
-priority 2 unless you pick one, slug `inbox/<title>` unless you give one, with
-the page linked. The draft is kept in this browser, so a
+sheet. *Add task* files a task on the board under the name of whoever files
+it, in `concept`, priority 2 unless you pick one, slug `inbox/<title>` unless
+you give one, with the page linked. The draft is kept in this browser, so a
 reload loses nothing. While a task's outcome is uncertain, the sheet shows
 **Checking save…** and keeps the draft locked until it confirms the task or
 shows a refusal. After a reload, open the sheet and use **Check save** to
 resolve that same submission. A refusal keeps the text editable for another
 try; a confirmed save clears it and links to the task. The server retains
-pending task text until confirmation, then keeps only a small receipt.
-The page draws `+` only for one who may write both of its routes: the person
-at the machine, and a person a board named who holds speak and direct agents
-([TASKS](TASKS.md#people)); a page served for nobody in particular
-has none. Its routes: [storage and routes](#storage-and-routes).
+pending task text until confirmation, then keeps only a small receipt. The
+page draws `+` for one who may file a task: the person at the machine, and a
+person a board named who holds speak. Its *Chat* tab is drawn for one who may
+chat as well, holding direct agents too, so one who holds speak alone has the
+*Add task* tab alone, and the `+` says *Add a task* for them
+([TASKS](TASKS.md#people)). A page served for nobody in particular has no `+`.
+Its routes: [storage and routes](#storage-and-routes).
 
 ## Attaching files
 

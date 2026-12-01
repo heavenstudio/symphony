@@ -486,7 +486,7 @@ fn the_status_reads_the_record_and_the_tags_and_changes_nothing() {
              release candidate: off ([releases] candidate_reruns or candidate_hours is 0): a red \
              run holds none\n\
              landings: 0 on origin/main since the line's start: no release and no run on record, \
-             so every landing counts\n\
+             so the count takes the whole line\n\
              next run: after 20 more landings (0 of 20), or the scheduled run\n\
              last publish: none recorded\n\
              last refresh: none recorded\n\
