@@ -176,7 +176,7 @@ neither.
   is reached. A dream and a refactor review are each one of their kind and do not wait for each
   other.
 
-- [x] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
+- [r] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "a task that gets ran every X tickets (maybe 50?)", and the refactor one "could be less then 50".
 
     **What each means here.** Of the last 50 closes, 23 were agents' work and 3 release reds; 10 were the regenerator's client builds, 12 your document saves, 2 cancelled.
@@ -191,6 +191,7 @@ neither.
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
   [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
   [2026-12-01 10:02] agent — A it is: 50 and 25 of the tasks agents worked and landed. Your note is the board task `tools/release-cadence-counts-agent-landings`: the release cadence stops counting the regenerator's builds and your saves toward a run.
+  [2026-12-01 10:23] agent · resolved
 
 ## 3. What a proposal is
 
@@ -312,6 +313,7 @@ wants executors to mutate puts a card, and applies nothing.
 
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
   [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
+  [2026-12-01 10:22] agent — Applied on the board task `skills/orchestrator-page-counts-dreams`. "Applied outright" now says a dream files every finding as a task, whatever it changes (`RULES.md`, a shipped skill, a setting, its own template and skill among them), and each lands by its assessor's stamps and review like any task. No list of kinds is kept. "What neither touches", "5. Risks" and the first example no longer hold anything back for a card, and the dream's brief beside the orchestrator's page files by the same rule. One line stays: a finding that disagrees with a verdict you gave is a new card that links it, never a change (`RULES.md` `review/decided-is-not-asked`). Your note is about what a dream may change, not about reversing your own decisions; say so if you meant that too.
 
 ### Tried: an experiment
 
