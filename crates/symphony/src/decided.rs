@@ -9,8 +9,10 @@
 //! question) leaves the block and is told to the task's orchestrator once ([`told`]). A block on
 //! `check:owner`, the default landing's hold, ends once the land's `owner` stamp stands on the tip
 //! of its branch, by its one reader ([`symphony_board::stamps::read::owner_at`]): the owner's
-//! approve on the task's thread naming the tip, or the owner's approve of every card the branch
-//! posted with only the owner's lines and merges of the default branch after it. Either goes back
+//! approve on the task's thread naming the tip (the owner's own line, or the board's line by which
+//! the task's orchestrator recorded the owner's approve said in chat, which the line it writes
+//! names), or the owner's approve of every card the branch posted with only the owner's lines and
+//! merges of the default branch after it. Either goes back
 //! to the status its block recorded, as a `task:` block's end does.
 //!
 //! The shared server alone judges, on its board clock ([`Kept::look`]), from the cards its pages
@@ -234,7 +236,16 @@ pub fn approves(
     // A decider's approve is said as theirs, `ana approved 1a2b3c4`, and the person at the
     // machine's by how they are shown once they gave themselves a name.
     let by = reading.by.as_deref().unwrap_or(crate::postpone::OWNER);
-    (reading.met).then(|| approved_why(by, &reading.cards, tip, machine))
+    // Recorded from chat by the task's orchestrator, the line names who recorded it.
+    let recorded = (reading.recorded.as_deref()).map_or(String::new(), |recorder| {
+        format!(", recorded from chat by {recorder}")
+    });
+    (reading.met).then(|| {
+        format!(
+            "{}{recorded}",
+            approved_why(by, &reading.cards, tip, machine)
+        )
+    })
 }
 
 /// The tip of the branch of the task `slug` in the checkout at `root`, as the land reads it.

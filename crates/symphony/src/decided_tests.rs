@@ -306,7 +306,16 @@ fn the_owners_approve_counts_where_it_names_the_tip() {
         Some("ana approved 1a2b3c4")
     );
     assert_eq!(approves(&hers), None, "no decide, no approve");
+    // The owner's approve said in chat, recorded by the task's orchestrator, ends the hold as the
+    // owner's, the line naming who recorded it; recorded for another commit it ends nothing.
+    let said = |of: &str| symphony_board::stamps::read::recorded_line(of, "ship it", "orch");
+    assert_eq!(
+        approves(&[post(1, "orch", "system", &said(tip))]).as_deref(),
+        Some("the owner approved 1a2b3c4, recorded from chat by orch")
+    );
     for thread in [
+        vec![post(1, "orch", "system", &said(other))],
+        vec![post(1, "orch", "msg", &said(tip))],
         vec![post(1, "owner", "msg", &format!("approve {other}"))],
         vec![post(1, "orch", "msg", &format!("approve {tip}"))],
         vec![post(1, "owner", "system", &format!("approve {tip}"))],

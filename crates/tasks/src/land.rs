@@ -2315,7 +2315,8 @@ impl Landing<'_> {
     /// ([`Store::hold_blocked_on`], which keeps its slot, the block naming the owner's stamp,
     /// `check:owner`, which the line reads as his decision, [`crate::waits_on::OWNER_APPROVE`]),
     /// blocked or done as it is (a task its approve left done stays done, the
-    /// approve standing), the owner giving the stamp on its page.
+    /// approve standing), the owner giving the stamp on its page, or in chat for its orchestrator
+    /// to record ([`crate::Store::record_owner_approve`]).
     fn lacks(&self, task: &Task, tip: &str, missing: &[needs::Missing]) -> Stop {
         let slug = self.slug;
         let (line, to) = needs::refusal(slug, tip, missing);
@@ -2328,7 +2329,8 @@ impl Landing<'_> {
         } else {
             let waits = format!(
                 "waiting on the owner's approve of {at}, which the owner gives on the task's page \
-                 (its Approve {at}); land it again once it is given"
+                 (its Approve {at}) or in chat for its orchestrator to record (tasks owner-ok); \
+                 land it again once it is given"
             );
             // The hold names what it waits on: the owner's approve stamp of the tip.
             let thing = format!("{}:{}", crate::waits_on::CHECK, needs::OWNER);

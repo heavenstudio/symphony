@@ -306,7 +306,7 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
         (
             "tools/lamp lacks at its tip 4be91c2 what it needs: tests (no tests) and pictures (no \
              pictures), which its executor gives at that tip; owner (no owner), which the owner \
-             gives on the task's page"
+             gives on the task's page, or in chat for its orchestrator to record (tasks owner-ok)"
                 .into(),
             "@executor"
         )
@@ -315,7 +315,7 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
         refusal(SLUG, TIP, &missing(&["owner"])),
         (
             "tools/lamp lacks at its tip 4be91c2 what it needs: owner (no owner), which the owner \
-             gives on the task's page"
+             gives on the task's page, or in chat for its orchestrator to record (tasks owner-ok)"
                 .into(),
             "@orchestrator"
         )

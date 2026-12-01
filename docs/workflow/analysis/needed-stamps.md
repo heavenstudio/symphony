@@ -107,7 +107,9 @@ assessed needs, is `review`, which is today's rule.
 
 ### `owner`
 
-- **Met:** the owner's own approve naming the tip, given on the task's page.
+- **Met:** the owner's own approve naming the tip, given on the task's page, or said in chat to
+  the task's orchestrator, who records it (`just tasks owner-ok`,
+  [TASKS](../TASKS.md#needed-stamps)).
 - **Applies:** a result the owner asked, in the brief or on the thread, to see before it lands: a
   new page or look, a behaviour they will use themselves.
 - **Skips:** anything else. A fresh reviewer stands for the owner, and nothing waits on the owner
