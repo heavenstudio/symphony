@@ -3539,13 +3539,13 @@ tasks done per day, which its header says:
 
 **Arms.** A process experiment compares tasks filed on its sides. A task's
 arm is that side's label, one word of lowercase letters, digits and dashes
-(at most 32), given where the task is filed: `just tasks create SLUG TITLE
---arm control`. It is written with the task, among the board's own fields
+(at most 32), written with the task among the board's own fields
 (`fields._board.arm`, `crates/tasks/src/arm.rs`), so no table or schema
-field holds it; no command changes it after, and `tasks api`'s `create`
-takes none. `just tasks show SLUG` prints `arm: NAME` above the stages. The
-board assigns no arm, applies no rule for one and names no winner: whoever
-files the work says which side it is on.
+field holds it, and no command changes it after. While an experiment is open
+the board gives the arm itself ([Experiments](#experiments)); otherwise
+whoever files the work may say which side it is on, `just tasks create SLUG
+TITLE --arm control`, which `tasks api`'s `create` takes none of. `just tasks
+show SLUG` prints `arm: NAME` above the stages.
 
 Where a task of the window was filed on an arm, `stats` ends with each arm
 by name: its tasks, how many are done, the median lead time and the median
@@ -3553,7 +3553,7 @@ time in review of the done ones (`-` with none done, or none reviewed), and
 how often review sent the arm's tasks back, the open ones' too:
 
 ```
-Arms (the tasks filed with --arm; lead and review are the medians of the done):
+Arms (the tasks filed on an arm; lead and review are the medians of the done):
   control      tasks 2 · done 2 · lead 9.0 h · review 5.0 h · bounces 1
   no-review    tasks 2 · done 1 · lead 3.0 h · review 1.0 h · bounces 2
 ```
@@ -3569,6 +3569,84 @@ top-level tasks made since the window's start and the done ones written since
 by its own range of keys with the posts left out, never a thread at a time.
 With the read that opens the board that is two requests whatever the board
 holds (`tests/cli/stats.rs` counts them over 300 tasks).
+
+## Experiments
+
+An experiment tries one change on half the tasks filed while it is open and
+keeps the better arm by its figures, at a stated confidence, with nobody asked
+(`crates/tasks/src/experiment.rs`; the design and why each setting is what it
+is: [dreaming](analysis/dreaming.md#tried-an-experiment)). It is off until
+the project sets `[experiments] on = true`
+([PROJECT_FILE](../operations/PROJECT_FILE.md#experiments)), and one is open at
+a time.
+
+```
+just tasks experiment open NAME --from SLUG --measure cost|sent-back|lead \
+    [--model ROLE=MODEL]... [--lines TEXT | --lines-file FILE] \
+    [--keep-at-ceiling control|trial] --as HANDLE
+just tasks experiment [--json]                   # every experiment, newest first
+just tasks experiment show NAME [--json]         # its record and each arm's figures now
+just tasks experiment read --as HANDLE           # the read that is due, as a land makes it
+just tasks experiment end NAME --why TEXT --as HANDLE
+```
+
+- **The record.** One row of the table `experiment`, keyed by its name (a
+  word as an arm's is), the row whole in its `doc`: who opened it, when, and
+  from which task (`--from`, a dream's finding); its measure and that
+  measure's guard; what its trial arm changes; the arm kept at the ceiling
+  (`control` unless `--keep-at-ceiling` says, said before any figure: the
+  cheaper model or the arm without the lines); the `[experiments]` settings
+  in force when it opened, which it keeps however the file changes after;
+  every reading; and how it ended. A board without the additive step that
+  adds the table has no experiment, and an open there is refused.
+- **What the trial changes**, at least one of: a role's model, `--model
+  executor=sonnet` (executor, reviewer or assessor, never the orchestrator,
+  who serves both arms); lines added to its tasks' briefs. Control is what
+  every task gets today.
+- **Opening is refused**, nothing written, where `[experiments] on` is not
+  true in the main checkout's `symphony.toml`, an experiment is open, the
+  name was used before, `--from` names no task, the measure is none of the
+  three, or the trial changes nothing.
+- **The arm at filing.** While one is open, the board gives each top-level
+  task it files an arm in the filing's own write: `trial` where the first bit
+  of the SHA-256 of its slug is 1, else `control`, written as
+  `fields._board.arm` with `fields._board.experiment` naming the experiment.
+  It gives none to a subtask, an owner's save (a task filed with a receipt),
+  a `generated/`, `dream/` or `refactor-review/` task, and refuses `--arm`
+  given by hand. A trial task's brief gains the trial's lines in the same
+  write, under a line naming the experiment. `just tasks show SLUG` prints
+  `arm: trial (experiment NAME: reviewer on sonnet)`.
+- **The model of an arm.** While it is open, `just tasks launch` starts a
+  trial task's role on the trial's model for that role, and `just tasks
+  limits` says which role's model the trial changes, so an Agent launch
+  passes the model `show` names for the task. Once it ends every task takes
+  the settings in force.
+- **The figures.** Each landed (done) task of the experiment gives one figure
+  a measure: `cost`, the log of its cost at the board's prices with its
+  subtasks' (none where nothing was recorded); `sent-back`, 1 where review
+  sent it back at least once; `lead`, the log of its creation to its close.
+  `cost` and `lead` are guarded by `sent-back`, and `sent-back` by `cost`.
+- **The read.** A land that closes a task reads the open experiment once its
+  landed tasks reach the next multiple of `read_every` since its last
+  reading, after it starts the regenerator; `experiment read` makes the same
+  read by hand and reads nothing that is not due. A read takes the mixture
+  sequential test on the measure and on its guard
+  ([how](analysis/dreaming.md#how-it-is-decided)), with at least 10 figures
+  an arm, and ends the experiment where the guard is read worse in one arm
+  (the other kept), else where the measure is read better in one (it kept),
+  else at `ceiling` landed tasks (the arm named at opening kept, no
+  difference seen); else it runs on. Each read is a line of the record.
+- **What an end writes.** The kept arm, the end it came to and each arm's
+  figures go on the record, and a post goes to `@orchestrator` on the
+  thread of the task that opened it. A trial model kept is written at once to
+  the board's store as `agents.models.ROLE`
+  ([PROJECT_FILE](../operations/PROJECT_FILE.md#the-boards-store)); trial
+  lines kept are a committed change, which the post asks the orchestrator to
+  file as a task into the template that carries them. `experiment end` ends
+  one by hand, keeping control, with its reason on the record.
+
+`--json` carries the records as the table keeps them. The figures are read
+from the board each time, never kept beside it but in a reading's line.
 
 ## Where the tokens go
 
