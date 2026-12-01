@@ -735,9 +735,9 @@ pub struct TaskPage {
     /// screen shown ([`SessionGo::control`]).
     #[serde(default)]
     pub local: bool,
-    /// How many gates the last answer the server gave for the task had, and how many it waited on:
-    /// the room the page holds for its gates while it reads them. `None` while the server has given
-    /// none since it started.
+    /// How many gates the last answer the server gave for the task had, how many it waited on, and
+    /// how many rows its last offer sat on: the room the page holds for its gates while it reads
+    /// them. `None` while the server has given none since it started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gates: Option<GatesSeen>,
     /// How many execution attempts the task has had ([`TASK_ATTEMPTS_PATH`] reads them), left out

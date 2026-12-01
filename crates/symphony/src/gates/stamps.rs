@@ -33,6 +33,12 @@ use super::{Round, covered_close, first_line, owner, review, review_of, review_r
 pub const TESTS: &str = "tests";
 /// The Symphony's own board action: the owner's approve of a task's tip ([`owner_offer`]).
 pub const OWNER_APPROVE: &str = "owner-approve";
+
+/// The gate the board action `action` gives, by the action's name: [`OWNER_APPROVE`] gives
+/// [`OWNER`]; a plugin's action names none. A page draws the offer of it on that gate's row.
+pub fn gives(action: &str) -> Option<&'static str> {
+    (action == OWNER_APPROVE).then_some(OWNER)
+}
 /// How a stamp the task's assessment left out starts its detail, the assessment's reading after.
 const LEFT_OUT: &str = "Left out by the assessment";
 /// The detail of a stamp the catalogue does not need by default, on a task no assessment read.

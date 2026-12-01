@@ -172,13 +172,19 @@ fn a_task_page_says_the_room_its_gates_took_once_the_server_has_answered_them() 
         Some(GatesSeen {
             count: 4,
             waiting: 1,
-            unsigned: 1
+            unsigned: 1,
+            offered: 0
         })
     );
+    // No offer sat on a row: the page says nothing of it.
     assert_eq!(
         serde_json::to_value(&seen).unwrap()["gates"],
         serde_json::json!({"count": 4, "waiting": 1, "unsigned": 1})
     );
+    let offered = serde_json::json!({"count": 4, "waiting": 1, "unsigned": 1, "offered": 1});
+    let approve = page(Some(offered.clone()));
+    assert_eq!(approve.gates.map(|seen| seen.offered), Some(1));
+    assert_eq!(serde_json::to_value(&approve).unwrap()["gates"], offered);
     assert_eq!(
         page(Some(serde_json::json!({"count": 0}))).gates,
         Some(GatesSeen::default())
