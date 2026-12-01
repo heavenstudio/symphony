@@ -62,12 +62,15 @@ main's, or one main changed after the branch forked, is skipped.
 - **Posted, never drafted.** A branch's cards are read from its HEAD commit, never from the worktree's
   files: a card or a line the agent has not committed yet reaches no queue, count, navigation or banner.
   Committing it posts it. The branch's page draws such a card as a draft ("draft, not posted" where its
-  posted time goes). The owner can ask about a draft, reject it or write under it, but not approve or
-  dismiss it: its agent may still change it, and a verdict that closes a card never covers what the
-  owner has not seen, so the save says it is a draft not posted yet until its branch commits it. The
-  same holds for a posted card while its worktree's copy says anything the committed one does not
-  besides the owner's own lines (another text, an agent's line): the save says it has changes its
-  branch has not posted until its agent commits them. A
+  posted time goes). The owner's verdict on a card there is taken at once, whatever its agent has
+  uncommitted in the worktree: a draft, or a posted card whose text or lines it is changing, takes an
+  approval, a dismissal, a rejection or a question like any card. The page draws a draft as the
+  worktree holds it and a posted card as its branch posted it, so a verdict is on the words the owner
+  read. The save writes the card's mark and the owner's line into the worktree's file, the agent's own
+  edits kept, and the agent's commit carries them. An uncommitted edit of the card that a closing
+  verdict meets is a change to what the owner decided, as one made after it would be ([versions and
+  waiting decisions](#versions-and-waiting-decisions)): the card keeps the words the owner closed,
+  and the change is an agent line on it or a new card. A
   posted card asking the owner whose pictures, in what the branch wrote on it (its
   text or its lines, not main's), are not on disk in its worktree waits until they are: the server
   checks those files on a timer and posts the card when they land. `just symphony-cli docs-audit

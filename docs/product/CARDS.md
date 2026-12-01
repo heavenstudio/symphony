@@ -69,10 +69,9 @@ days. A new owner line ends Later. [The queue](QUEUE.md#later) gives the full ru
 
 ## Branch drafts and saved history
 
-Committing a branch's proposal posts it. A draft can take a question, rejection or message,
-but cannot be approved or dismissed. Uncommitted changes to a posted proposal or its agent
-replies also prevent a closing verdict. Missing required pictures hold a proposal out of the
-queue.
+Committing a branch's proposal posts it. A draft, or a posted proposal its agent is changing
+uncommitted, takes every verdict and message at once, like any card. Missing required pictures
+hold a proposal out of the queue.
 
 Main and a branch can show one card with both copies' dated lines. A page showing main's card
 saves on main; a branch's own proposal saves there. Owner history stays visible after a branch
@@ -96,7 +95,7 @@ deletes nothing.
 | Saving | the editor prevents another save while its answer is on the way |
 | Saved | the owner's entry appears on the card and its group updates; confirmed sent text clears |
 | Save response uncertain | the draft and error remain; an arriving saved verdict can confirm it, and retrying that verdict does not add a duplicate |
-| Save refused | the reason appears, such as an unposted draft, invalid note or unsafe merge position; the draft remains |
+| Save refused | the reason appears, such as an invalid note or unsafe merge position; the draft remains |
 | Card removed while editing | a warning keeps the draft for copying or discarding and disables saving to the old place |
 
 ## On a phone
