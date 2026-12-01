@@ -59,9 +59,8 @@ What the kinds share:
   draws the whole board over it, is `board-page.tsx`. The tests fake it with
   `testing.ts`'s `feeds` and `say`.
 - **Reads** (`request.ts`), **routes** (`route.ts`), **the project's base and keys**
-  (`project.ts`, `storage.ts`), **async work's signal** (`mount.ts`). A line's writer is drawn by
-  `project.ts`'s `writer`, one rule for every page: `owner`, and the short name the person at the
-  machine gave themselves, are drawn as the name they are shown by, the stored word as its title.
+  (`project.ts`, `storage.ts`), **async work's signal** (`mount.ts`). Every page draws a line's
+  writer through `project.ts`'s `writer`.
 - **The device cache** (`cache.ts`, `cache-document.ts`;
   [the client cache](../../docs/engineering/analysis/client-cache.md)) and a page's parts, each a read of its
   own (`parts.ts`;
@@ -105,9 +104,7 @@ Each is one a lint or a test does not hold by itself, or names the one that does
   field a newer server adds changes nothing; a block, span or media kind the client does not know
   is drawn as unsupported content, the rest of the page with it.
 - **A failed read is said through `failed`** (`trouble.tsx`) in a read's words, never a post's
-  `NO_ANSWER`, and is tried again through `tryAgain` (`state.ts`) while nothing is drawn. Such a
-  part looks on this device again (`parts.ts`), so a database that opened after the store's
-  500 ms deadline still gives the copy when the server does not answer.
+  `NO_ANSWER`, and is tried again through `tryAgain` (`state.ts`) while nothing is drawn.
 - **A page explains nothing of itself** (RULES.md `code/pages-explain-nothing`): no lead, legend
   or note says what it shows, a heading is a short label, and a control that cannot act is not
   drawn.

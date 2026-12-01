@@ -78,12 +78,12 @@ impl Store {
         Ok(self.people()?.powers_of(name).holds(Power::DirectAgents))
     }
 
-    /// `author`'s message `text` on `slug`'s thread, to `to` (a role, a session or nobody), held for
-    /// people: the row, and the board's line to `owner` saying a message is held, whose number is
-    /// the row's ([`crate::held`]). No agent is handed the words. Refused, with nothing written: an
-    /// author who is not a person this store writes for ([`Store::for_person`]; the person at the
-    /// machine's words are never held, [`Store::is_machine`]), an empty text, a task, role or session that is not there, and a board
-    /// without the step.
+    /// `author`'s message `text` on `slug`'s thread, to `to` (a role, a session or nobody), held
+    /// for people: the row, and the board's line to `owner` saying a message is held, whose number
+    /// is the row's ([`crate::held`]). No agent is handed the words. Refused, with nothing written:
+    /// an author who is not a person this store writes for ([`Store::for_person`]; the person at
+    /// the machine's words are never held, [`Store::is_machine`]), an empty text, a task, role or
+    /// session that is not there, and a board without the step.
     pub fn hold_words(
         &self,
         slug: &str,
@@ -251,11 +251,11 @@ impl Store {
         self.retrying(|| self.transact(body(), vars.clone()))
     }
 
-    /// The held comment `id` marked passed on by `by`, the owner or the person this store writes for,
-    /// once the Symphony's save wrote its words into the document's file: its row as it now stands.
-    /// Refused, with nothing written: no comment held by that number, one passed already (naming
-    /// who passed it), and a board without the step. Whether `by` may direct agents is its caller's
-    /// to have checked, as every power is (`apps/symphony-server/src/powers.rs`).
+    /// The held comment `id` marked passed on by `by`, the owner or the person this store writes
+    /// for, once the Symphony's save wrote its words into the document's file: its row as it now
+    /// stands. Refused, with nothing written: no comment held by that number, one passed already
+    /// (naming who passed it), and a board without the step. Whether `by` may direct agents is its
+    /// caller's to have checked, as every power is (`apps/symphony-server/src/powers.rs`).
     pub fn pass_on_document(&self, id: i64, by: &str) -> Result<OnDocument, Error> {
         self.mark_on_document(id, by, None)
     }

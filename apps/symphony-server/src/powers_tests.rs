@@ -189,12 +189,114 @@ fn one_may_pass_a_held_message_holding_speak_and_direct_agents_by_themselves_or_
     assert_eq!(those_who(may_pass), ["ana", "di", "ed"]);
 }
 
+/// A person a board named, `name`, as a gate admits them.
+fn named(name: &str) -> Writer {
+    use symphony_plugin::execution::{Principal, PrincipalKind};
+    use symphony_plugin::{Actor, Sender};
+    let principal = Principal::new(
+        PrincipalKind::Human,
+        "test-host".into(),
+        format!("u-{name}"),
+    );
+    Writer::Named(Actor::new(Sender::new(name, name, Vec::new()), principal))
+}
+
 /// Who may ask about a document and follow an ask up, by what the ask needs: speak and direct
 /// agents, their own or a group's. Speaking alone, or directing agents alone, is not asking, and a
 /// name the board holds no person by never may. The follow-up needs what the ask does, so one
 /// word says both.
 #[test]
 fn one_may_ask_and_follow_up_holding_speak_and_direct_agents_by_themselves_or_a_group() {
+    let may_ask = |people: &symphony_board::people::People, name: &str| {
+        named(name).may("/api/ask", || Ok::<_, ()>(people.clone()))
+    };
     assert_eq!(those_who(may_ask), ["ana", "di", "ed"]);
     assert_eq!(needs("/api/ask-reply"), needs("/api/ask"));
+}
+
+/// What a write's control is drawn by is what the write answers: the person at the machine may
+/// write anything, the board unread; a hosted visitor and a request no gate marked nothing, the
+/// board unread; a person a board named what their powers give them, and nothing where the
+/// board's people cannot be read, as the write is then refused.
+#[test]
+fn a_writer_may_write_where_its_write_is_answered() {
+    let unread = || -> Result<symphony_board::people::People, ()> {
+        panic!("the board's people are read for a person a board named alone")
+    };
+    let machine = Writer::Machine(symphony_board::workflow::local_actor());
+    for route in [
+        "/api/ask",
+        "/api/quick-task",
+        symphony_api::PEOPLE_CHANGE_PATH,
+        "/api/elsewhere",
+    ] {
+        assert!(machine.may(route, unread), "{route}");
+        assert!(!Writer::Hosted.may(route, unread), "{route}");
+        assert!(!Writer::Unmarked.may(route, unread), "{route}");
+    }
+    let board = || Ok::<_, ()>(people());
+    assert!(named("ana").may("/api/ask", board));
+    assert!(!named("bo").may("/api/ask", board), "speak alone");
+    assert!(named("bo").may("/api/comment", board));
+    assert!(
+        !named("ana").may("/api/elsewhere", board),
+        "the machine's alone"
+    );
+    assert!(
+        !named("zed").may("/api/comment", board),
+        "no person by that name"
+    );
+    assert!(
+        !named("ana").may("/api/ask", || Err(())),
+        "the board's people unread"
+    );
+}
+
+/// One may write every one of several routes where they may write each, the board's people read
+/// once for them all, and never for one whose writes need no board.
+#[test]
+fn a_writer_may_write_every_route_each_of_which_they_may_the_board_read_once() {
+    let reads = std::cell::Cell::new(0);
+    let board = || {
+        reads.set(reads.get() + 1);
+        Ok::<_, ()>(people())
+    };
+    let quick = ["/api/quick-chat", "/api/quick-task"];
+    assert!(named("ana").may_every(&quick, board));
+    assert!(!named("bo").may_every(&quick, board), "speak alone");
+    assert!(
+        !named("bo").may_every(&["/api/comment", "/api/ask"], board),
+        "one of two"
+    );
+    assert!(named("bo").may_every(&["/api/comment"], board));
+    assert_eq!(reads.get(), 4, "once a call");
+    let unread = || -> Result<symphony_board::people::People, ()> {
+        panic!("the board's people are read for a person a board named alone")
+    };
+    let machine = Writer::Machine(symphony_board::workflow::local_actor());
+    assert!(machine.may_every(&quick, unread));
+    assert!(!Writer::Unmarked.may_every(&quick, unread));
+    assert!(
+        !named("ana").may_every(&quick, || Err(())),
+        "the board's people unread"
+    );
+}
+
+/// The mark a gate put on a request is who asks it, and a request with none is no one's.
+#[test]
+fn a_writer_is_who_the_gate_marked() {
+    let mut extensions = axum::http::Extensions::new();
+    assert!(matches!(Writer::of(&extensions), Writer::Unmarked));
+    let ana = match named("ana") {
+        Writer::Named(actor) => actor,
+        _ => unreachable!(),
+    };
+    extensions.insert(crate::front::Admitted::Named {
+        actor: ana,
+        origin: None,
+    });
+    assert!(matches!(Writer::of(&extensions), Writer::Named(actor) if actor.name() == "ana"));
+    let local = symphony_board::workflow::local_actor();
+    extensions.insert(crate::front::Admitted::Machine(local));
+    assert!(matches!(Writer::of(&extensions), Writer::Machine(_)));
 }

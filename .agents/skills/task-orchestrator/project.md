@@ -33,6 +33,9 @@ This repository's own standing instructions for an orchestrator, beside the ship
   else, hold its last stamp and its reviewer's start. Once the board's landed line is on its
   thread, run `just release` at once, without asking, unless the land's own `--due` started one
   ([the cadence](../../../docs/workflow/RELEASES.md#the-cadence)).
+- A task waiting on the owner's approve alone holds no other: conflicting work lands first, and
+  it is "left as it is until you approve, and merged once after" (the owner's A on
+  `owner-approve-outlasts-merge`).
 - Bending a rule here that holds development back for no gain the task needs (a size or
   first-visit budget at its line once the cut came first, a wait the work does not need) is your
   decision, without a card or asking: say on the task's thread which rule gave way, why, and what
@@ -44,30 +47,5 @@ This repository's own standing instructions for an orchestrator, beside the ship
 
 ## Dreams
 
-A dream is a task that reads the tasks closed since the last one and files what they show should
-change ([the dream](../../../docs/workflow/analysis/dreaming.md#the-dream)). It is counted and
-filed from here, by hand, until the count is built into the land.
-
-- At each pass, before staffing, count the tasks agents worked and landed since the newest
-  `dream/` task was filed: top-level, `done`, closed after that task's `created`, and none of the
-  regenerator's (`generated/…`), the owner's saves (`docs/owner-save-N`) or a dream. A release
-  red's fix counts; a cancelled task or a subtask does not
-  ([what counts](../../../docs/workflow/analysis/dreaming.md#what-counts),
-  [its card](../../../docs/workflow/analysis/dreaming.md#dream-trigger)):
-
-  ```sh
-  just tasks list --all --json --as HANDLE | jq '.tasks as $t
-    | ([$t[] | select(.slug | startswith("dream/")) | .created] | max) as $since
-    | [$t[] | select(.parent == null and .status == "done" and .in_status_since > $since
-        and (.slug | test("^(generated|dream)/|^docs/owner-save-") | not))] | length'
-  ```
-
-- At 50, file `dream/DATE` from [the dream's brief](dream-brief.md), its blanks filled, and staff
-  it as any task. While a `dream/` task is open no second is filed: the count goes on from its
-  filing, and the next is filed once it has closed and the count is reached.
-- Once the second dream has landed, put the owner a card at
-  [then judged](../../../docs/workflow/analysis/dreaming.md#6-a-smallest-first-step) for each
-  step it names: whether to build the count into the land, and whether to add the refactor
-  review, each with what the two dreams found, what of it landed, what they cost and what moved.
-- The refactor review (25 by the same count) is not built and nothing files one. Experiments are
-  `tools/experiments-decided-by-their-figures`'s: a dream opens none.
+At each pass, before staffing, count the tasks landed since the newest `dream/` task was filed,
+and at 50 file the next dream, as [the dream's brief](dream-brief.md#when-a-dream-is-filed) says.

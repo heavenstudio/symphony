@@ -91,6 +91,16 @@ const draw = (draft: Partial<Draft>) =>
   );
 
 describe("the sheet", () => {
+  it("draws nothing for one who may not chat or add a task, though a draft left it open", async () => {
+    page();
+    vi.resetModules();
+    const view = { name: "", register: "", nav: [], entrypoints: [], may_quick: false };
+    vi.stubGlobal("document", { getElementById: () => ({ textContent: JSON.stringify(view) }) });
+    const { QuickPanel: Served } = await import("./quick");
+    const open = { ...NEW_DRAFT, open: true, text: "kept" };
+    expect(renderToStaticMarkup(<Served route={route} draft={open} change={() => {}} />)).toBe("");
+  });
+
   it("is hidden while closed, on the chat's tab, its empty thread quiet", () => {
     page();
     const markup = draw({});

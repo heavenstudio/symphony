@@ -77,13 +77,13 @@ pub(crate) async fn answer(shared: &Arc<Shared>, request: Request) -> Response {
     let (scope, route) = crate::api::scope_path(request.uri().path());
     let scope = scope.to_string();
     let route = route.to_string();
-    if crate::hosted::admission(&request).is_some() {
-        return error(StatusCode::FORBIDDEN, HOSTED_SAVE);
-    }
-    let Some(actor) = crate::front::Admitted::actor(request.extensions()) else {
-        return crate::front::unmarked();
+    // The branches every control drawn for a write takes too (`Writer::may`).
+    let (actor, machine) = match crate::powers::Writer::of(request.extensions()) {
+        crate::powers::Writer::Hosted => return error(StatusCode::FORBIDDEN, HOSTED_SAVE),
+        crate::powers::Writer::Unmarked => return crate::front::unmarked(),
+        crate::powers::Writer::Machine(actor) => (actor, true),
+        crate::powers::Writer::Named(actor) => (actor, false),
     };
-    let machine = crate::front::Admitted::machine(request.extensions());
     if let Err(why) = allowed(shared, &request).await {
         eprintln!("{}", refusal(request.uri().path(), why, request.headers()));
         return error(

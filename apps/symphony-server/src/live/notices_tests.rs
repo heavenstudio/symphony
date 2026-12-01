@@ -5,9 +5,10 @@
 //! group else of the board, never its author, and its pass, a person's line, tells no one, and a
 //! look that cannot read its held row tells it at the next that can; a comment held on a document
 //! tells who of its group may pass it on, with no word of it, as long as it waits; a board that
-//! names nobody tells no one; and the worker hands what a wake finds and ends at the stop. A pass
-//! tells by the tick's look at the board's people, none while the board does not read, and one
-//! that cannot look still hands what is due; one that can hand nothing waits for a wake.
+//! names nobody tells no one but the person at the machine, once named, of what is theirs; and the
+//! worker hands what a wake finds and ends at the stop. A pass tells by the tick's look at the
+//! board's people, none while the board does not read, and one that cannot look still hands what is
+//! due; one that can hand nothing waits for a wake.
 
 use super::super::Hub;
 use super::{Said, Turns};
@@ -659,35 +660,35 @@ fn who_is_told_of_a_held_message_is_who_may_pass_it_of_its_owner_else_of_the_boa
         unheld: None,
     };
     let design = owning("design", Kind::Group);
-    assert_eq!(passers(&people, &design, "bo"), ["ana", "dee"]);
+    assert_eq!(passers(&people, &design, "bo", None), ["ana", "dee"]);
     assert_eq!(
-        passers(&people, &design, "ana"),
+        passers(&people, &design, "ana", None),
         ["dee"],
         "never its author"
     );
     let engineering = owning("engineering", Kind::Group);
-    assert_eq!(passers(&people, &engineering, "bo"), ["cy"]);
+    assert_eq!(passers(&people, &engineering, "bo", None), ["cy"]);
     assert_eq!(
-        passers(&people, &engineering, "cy"),
+        passers(&people, &engineering, "cy", None),
         ["ana", "dee"],
         "none of engineering but its author: the board's"
     );
     assert_eq!(
-        passers(&people, &owning("dee", Kind::Person), "bo"),
+        passers(&people, &owning("dee", Kind::Person), "bo", None),
         ["dee"]
     );
     assert_eq!(
-        passers(&people, &owning("dee", Kind::Person), "dee"),
+        passers(&people, &owning("dee", Kind::Person), "dee", None),
         ["ana", "cy"],
         "its owner wrote it: the board's"
     );
     assert_eq!(
-        passers(&people, &owning("bo", Kind::Person), "dee"),
+        passers(&people, &owning("bo", Kind::Person), "dee", None),
         ["ana", "cy"],
         "bo may not pass it: the board's"
     );
     let machine = owning("owner", Kind::Machine);
-    assert_eq!(passers(&people, &machine, "bo"), ["ana", "cy", "dee"]);
+    assert_eq!(passers(&people, &machine, "bo", None), ["ana", "cy", "dee"]);
     let alone = People {
         members: vec![
             member("ana", "design", &passes),
@@ -696,10 +697,37 @@ fn who_is_told_of_a_held_message_is_who_may_pass_it_of_its_owner_else_of_the_boa
         ..people.clone()
     };
     assert!(
-        passers(&alone, &design, "ana").is_empty(),
+        passers(&alone, &design, "ana", None).is_empty(),
         "the page tells the machine's person"
     );
-    assert!(passers(&People::default(), &machine, "ana").is_empty());
+    assert!(passers(&People::default(), &machine, "ana", None).is_empty());
+    // The person at the machine, named, is told of a task of theirs beside the board's, who keep
+    // theirs; and of no other's.
+    assert_eq!(
+        passers(&people, &machine, "bo", Some("stefano")),
+        ["ana", "cy", "dee", "stefano"]
+    );
+    assert_eq!(
+        passers(&People::default(), &machine, "ana", Some("stefano")),
+        ["stefano"],
+        "a board that names nobody"
+    );
+    assert_eq!(
+        passers(&people, &design, "bo", Some("stefano")),
+        ["ana", "dee"]
+    );
+    assert!(passers(&alone, &design, "ana", Some("stefano")).is_empty());
+    // A name the board holds a person who may pass by is told once, and never to its author.
+    assert_eq!(
+        passers(&people, &machine, "bo", Some("dee")),
+        ["ana", "cy", "dee"],
+        "the board's dee, named at the machine"
+    );
+    assert_eq!(
+        passers(&People::default(), &machine, "stefano", Some("stefano")),
+        Vec::<String>::new(),
+        "its author"
+    );
 }
 
 #[test]
@@ -711,6 +739,45 @@ fn a_board_that_names_nobody_tells_no_one() {
     passes.pass(&telling.hub);
     assert!(telling.told().is_empty());
     assert_eq!(passes.runner.as_ref().and_then(Runner::next_due), None);
+}
+
+#[test]
+fn the_person_at_the_machine_named_is_told_of_what_is_theirs_by_their_way() {
+    const STEFANO_SLACK: &str = "U07STEFANO";
+    let telling = Telling::new(true);
+    let mut named = profiles();
+    let mut chat = serde_json::Map::new();
+    chat.insert("slack".into(), json!(STEFANO_SLACK));
+    let preferences = (["card", "question", "verdict"].into_iter())
+        .map(|kind| (kind.to_string(), json!("slack")))
+        .collect();
+    named.people.push(Profile {
+        name: "stefano".into(),
+        chat,
+        preferences,
+        ..Profile::default()
+    });
+    named.machine = Some("stefano".into());
+    named.write(&telling.tree.path("machine")).unwrap();
+    let mut passes = turns();
+    passes.pass(&telling.hub);
+    ask_everything(&telling);
+    passes.pass(&telling.hub);
+    let task = format!("{ORIGIN}/symphony/task/app/x");
+    let card = format!("{ORIGIN}/symphony/{DOC}#new-palette");
+    let to = |kind: &str, link: &str| {
+        let (way, address) = ("slack".to_string(), STEFANO_SLACK.to_string());
+        (kind.to_string(), way, address, link.to_string())
+    };
+    assert_eq!(
+        telling.told(),
+        [
+            to("question", &task),
+            to("verdict", &task),
+            to("card", &card)
+        ],
+        "on a board that names nobody every thing is theirs"
+    );
 }
 
 #[test]

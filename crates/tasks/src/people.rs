@@ -660,10 +660,10 @@ pub fn machine_person_in(
     machine_person(&dir)
 }
 
-/// `deciders`, the people who hold decide on a board, and the person at the machine (`machine`,
-/// [`machine_person`]) where they gave themselves a name: they hold every power on every board,
-/// and no row says so, so an approve of theirs under that name meets the `owner` stamp as one
-/// under `owner` does.
+/// `deciders`, the people whose approve a task's `owner` stamp takes
+/// ([`crate::Store::task_deciders`]), and the person at the machine (`machine`, [`machine_person`])
+/// where they gave themselves a name: they hold every power on every board, and no row says so, so
+/// an approve of theirs under that name meets the `owner` stamp as one under `owner` does.
 pub fn with_machine(mut deciders: Vec<String>, machine: Option<&MachinePerson>) -> Vec<String> {
     if let Some(machine) = machine
         && !deciders.contains(&machine.name)

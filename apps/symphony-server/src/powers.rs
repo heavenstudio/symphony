@@ -79,11 +79,54 @@ pub(crate) fn may_pass(people: &People, name: &str) -> bool {
     may(people, name, symphony_api::TASK_PASS_ROUTE)
 }
 
-/// Whether `name`, a person of the board `people`, may ask about a document and follow an ask up:
-/// they hold what `/api/ask` needs, as `/api/ask-reply` needs the same. A page draws its Ask and
-/// Follow up for them alone. Filing a task (`/api/quick-task`) is not this, whatever it needs.
-pub(crate) fn may_ask(people: &People, name: &str) -> bool {
-    may(people, name, "/api/ask")
+/// Who asks, by the mark the gate put on their request ([`crate::front::Admitted`]): one reading of
+/// it that every write ([`crate::write::answer`]) and every control a page draws for a write
+/// ([`Writer::may`]) take their branches from, so a control is drawn where its write is answered.
+#[derive(Clone)]
+pub(crate) enum Writer {
+    /// A visitor hosted admission let in, who saves nothing here.
+    Hosted,
+    /// A request no gate marked, which is no one's ([`crate::front::unmarked`]).
+    Unmarked,
+    /// The person at the machine, who holds every power and is never asked.
+    Machine(symphony_plugin::Actor),
+    /// A person a board named, whose powers are the board's rows, read when they write.
+    Named(symphony_plugin::Actor),
+}
+
+impl Writer {
+    /// Who asks a request whose extensions are `extensions`.
+    pub(crate) fn of(extensions: &axum::http::Extensions) -> Writer {
+        match extensions.get::<crate::front::Admitted>() {
+            None => Writer::Unmarked,
+            Some(crate::front::Admitted::Hosted(_)) => Writer::Hosted,
+            Some(crate::front::Admitted::Machine(actor)) => Writer::Machine(actor.clone()),
+            Some(crate::front::Admitted::Named { actor, .. }) => Writer::Named(actor.clone()),
+        }
+    }
+
+    /// Whether they may write to `route` (unscoped: `/api/…`), as its write answers them: the
+    /// person at the machine always; a person a board named where the board's people, read by
+    /// `people` for them alone, give them what it needs, and not where they cannot be read, as the
+    /// write is then refused; never a hosted visitor, nor a request no gate marked.
+    pub(crate) fn may<E>(&self, route: &str, people: impl FnOnce() -> Result<People, E>) -> bool {
+        self.may_every(&[route], people)
+    }
+
+    /// Whether they may write to every one of `routes` ([`Writer::may`]), the board's people read
+    /// once at most.
+    pub(crate) fn may_every<E>(
+        &self,
+        routes: &[&str],
+        people: impl FnOnce() -> Result<People, E>,
+    ) -> bool {
+        match self {
+            Writer::Hosted | Writer::Unmarked => false,
+            Writer::Machine(_) => true,
+            Writer::Named(actor) => people()
+                .is_ok_and(|people| (routes.iter()).all(|route| may(&people, actor.name(), route))),
+        }
+    }
 }
 
 #[cfg(test)]
