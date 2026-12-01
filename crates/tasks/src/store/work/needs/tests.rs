@@ -137,3 +137,44 @@ fn it_is_held_to_what_any_assessment_is_a_reason_a_known_stamp_and_an_open_task(
         )
     );
 }
+
+#[test]
+fn an_assessment_of_the_head_is_read_in_the_write_and_never_written_over() {
+    let (f, filer) = filed("app/other");
+    let catalogue = Catalogue::symphony();
+    let assessor = f.session("reviewer");
+    let assessed = |tip: &str| Needs {
+        stamps: vec!["tests".into(), "review".into()],
+        tip: Some(tip.into()),
+        by: assessor.clone(),
+        why: "review: read it".into(),
+        import: None,
+    };
+    // An assessment of another commit is no reading of this head: the regenerator writes its own.
+    f.store.set_needs(SLUG, &catalogue, &assessed(TIP)).unwrap();
+    let task = (f.store)
+        .set_needs_made(SLUG, &catalogue, &made(), &filer, WHY)
+        .unwrap();
+    assert_eq!(
+        task.needs().map(|needs| needs.stamps),
+        Some(vec!["tests".into()])
+    );
+    // One of the head, written after the regenerator read the task, stands.
+    f.store
+        .set_needs(SLUG, &catalogue, &assessed(HEAD))
+        .unwrap();
+    let said = f.said(SLUG).len();
+    let error = refused(
+        f.store
+            .set_needs_made(SLUG, &catalogue, &made(), &filer, WHY),
+    );
+    assert_eq!(
+        error,
+        format!(
+            "{assessor} assessed {SLUG} at c1572f6 already: an assessment of its head is never \
+             written over"
+        )
+    );
+    assert_eq!(f.store.get(SLUG).unwrap().needs(), Some(assessed(HEAD)));
+    assert_eq!(f.said(SLUG).len(), said);
+}

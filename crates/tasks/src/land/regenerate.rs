@@ -63,6 +63,7 @@ use super::{
     changed, clear, hold, on_paths, owns, run_git, same, short, signal_name, started, worktree,
 };
 use crate::cli::Env;
+use crate::cli::machine_work::recorded;
 use crate::stamps::Catalogue;
 use crate::sweep::git::{ancestor, rev, worktrees};
 use crate::sweep::trigger;
@@ -1132,7 +1133,9 @@ impl Regenerator<'_, '_> {
     /// The needs of the task `pending` names, in review with no assessment of the head, written
     /// at the head as [`assessed`] decides, by a session the regenerator registers for it; else
     /// left as they are, the catalogue's defaults or an assessor's, which the regenerator never
-    /// overwrites. One it cannot write is said, and left to an assessor.
+    /// overwrites: the store reads that in the write itself ([`Store::set_needs_made`]), and the
+    /// read here only spares a round the session. One it cannot write is said, and left to an
+    /// assessor.
     fn assess(&mut self, pending: &Pending) {
         let slug = &pending.slug;
         let store = self.landing.store;
@@ -1152,7 +1155,8 @@ impl Regenerator<'_, '_> {
             let generators = &self.landing.settings.generators;
             let Some(why) = assessed(pending, slug, &head, &changed, generators) else {
                 return Err(format!(
-                    "its head {} is not the regenerator's commit of its outputs alone",
+                    "its head {} is not the regenerator's commit of its outputs alone, so an \
+                     assessor reads it",
                     short(&head)
                 ));
             };
@@ -1167,9 +1171,7 @@ impl Regenerator<'_, '_> {
                 self.say(&format!("{slug} needs tests alone at {}", short(&head)));
             }
             Ok(None) => {}
-            Err(why) => self.say(&format!(
-                "{slug}'s needs were not written ({why}): an assessor reads its head"
-            )),
+            Err(why) => self.say(&format!("{slug}'s needs were not written: {why}")),
         }
     }
 
@@ -1266,7 +1268,7 @@ impl Regenerator<'_, '_> {
         // Named by the tip and by the commit made of it, so no two generations share a name.
         let slug = format!("{SLUGS}{}-{}", &tip[..tip.len().min(12)], short(built));
         let path = (self.worktree.clone()).ok_or("the regenerator has no worktree")?;
-        if let Some(line) = self.again(&path, tip, &slug, made_by)? {
+        if let Some(line) = self.again(&path, (tip, built), &slug, made_by)? {
             return Ok(Round::Red {
                 tip: tip.into(),
                 line,
@@ -1297,16 +1299,17 @@ impl Regenerator<'_, '_> {
         })
     }
 
-    /// Each generator of `made_by` made again in the worktree at `path`, at the commit made of
-    /// `tip`, recorded for the task `slug` that delivers it ([`Landing::logged_for`]): what the
+    /// Each generator of `made_by` made again in the worktree at `path`, at `head`, the commit made
+    /// of `tip`, recorded for the task `slug` that delivers it ([`Landing::logged_for`]): what the
     /// generator records there (here `just client-check`, a fresh build compared with the commit)
-    /// is that task's `tests` ([`assessed`]). None once each passed and changed nothing; else the
-    /// red round's line, as a generator that does not make again what it made is red on the
-    /// default branch, and nothing is filed. Stopped where it could not run.
+    /// is that task's `tests` ([`assessed`]). None once each passed and changed nothing, and a
+    /// green test of the task stands at `head` ([`Self::tested`]); else the red round's line, as a
+    /// generator that does not make again what it made is red on the default branch, and nothing
+    /// is filed. Stopped where it could not run.
     fn again(
         &mut self,
         path: &Path,
-        tip: &str,
+        (tip, head): (&str, &str),
         slug: &str,
         made_by: &[(Generator, Option<String>)],
     ) -> Result<Option<String>, String> {
@@ -1338,7 +1341,36 @@ impl Regenerator<'_, '_> {
                 )));
             }
         }
-        Ok(None)
+        Ok(self.tested(slug, head, &at))
+    }
+
+    /// None once a green test of `slug` stands at `head`, as the generators made again there
+    /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
+    /// else the red round's line. A command whose recorder did not answer in time runs unrecorded
+    /// (`tools/record.sh`'s probe), and a task filed with no test of its head would wait in review
+    /// on `tests` with nobody staffed to run one.
+    fn tested(&self, slug: &str, head: &str, at: &str) -> Option<String> {
+        let env = self.landing.env;
+        let folder = recorded::folder(env);
+        let ended = folder.as_ref().is_none_or(|folder| {
+            let within = crate::cli::recorder::ended_within(env);
+            recorded::ended(folder, |run| run.task.as_deref() == Some(slug), within)
+        });
+        let runs = (folder.as_deref()).map(recorded::runs).unwrap_or_default();
+        let reading = crate::stamps::read::tests(&runs, head, |task| task == slug);
+        if reading.met {
+            return None;
+        }
+        let still = if ended {
+            ""
+        } else {
+            "; a recorder of it had not written its end"
+        };
+        Some(format!(
+            "the generators made again at {at} recorded no green test of {slug} there ({}{still}): \
+             its tests would never stand, and nothing was filed",
+            reading.detail
+        ))
     }
 
     /// The regenerator's worktree at `path`, made when missing, checked out at `tip` with nothing

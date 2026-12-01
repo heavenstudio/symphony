@@ -48,7 +48,8 @@ impl Store {
     /// `tests` alone, as [`crate::land::regenerate::assessed`] decided in code from what that
     /// commit changes, never by a reading of it. The same write and line as [`Store::set_needs`],
     /// without the assessor's rule, as the regenerator filed and executed the task; refused for any
-    /// task the record does not name, and to a writer of another kind.
+    /// task the record does not name, to a writer of another kind, and where an assessment of the
+    /// head stands already, read in the same write, so none is ever written over.
     pub(crate) fn set_needs_made(
         &self,
         slug: &str,
@@ -135,12 +136,24 @@ impl Store {
                 )));
             }
             let orchestrates = view.holds(handle, "orchestrator");
-            if made.is_some() {
+            if let Some(made) = made {
                 let kind = view.session(handle).map(|row| row.kind.as_str());
                 if kind != Some(crate::red::FILER) {
                     return Err(refused(format!(
                         "{handle} is no session of the regenerator's: the needs of what it made \
                          are its own, else an assessor's"
+                    )));
+                }
+                // Read in the write itself, so an assessment that came while the regenerator read
+                // the head is never written over.
+                if let Some(read) = Needs::of(&task.fields)
+                    .filter(|read| read.tip.as_deref() == Some(made.head.as_str()))
+                {
+                    return Err(refused(format!(
+                        "{} assessed {slug} at {} already: an assessment of its head is never \
+                         written over",
+                        read.by,
+                        crate::stamps::short(&made.head)
                     )));
                 }
             } else if let Some(why) = held.unfresh(handle, &task.created_by, orchestrates) {
