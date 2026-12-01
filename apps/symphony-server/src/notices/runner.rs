@@ -29,21 +29,32 @@ pub(crate) fn again_after(hands: u32) -> f64 {
 
 /// What the key of a comment held on a document begins with, `held:N` ([`Waiting::key`]).
 pub(crate) const HELD: &str = "held:";
+/// What the key of a task held for people begins with, `held-task:N` ([`Waiting::key`]).
+pub(crate) const HELD_TASK: &str = "held-task:";
 
 /// A thing waiting now, as a look sees it: a card waiting on its group, or a comment held on a
-/// document waiting for someone to pass it on.
+/// document or a task held for people, waiting for someone to pass it on.
 #[derive(Clone, Debug)]
 pub(crate) struct Waiting {
-    /// `DOC#SLUG` for a card, `held:N` ([`HELD`]) for a held comment, as the record keeps it.
+    /// `DOC#SLUG` for a card, `held:N` ([`HELD`]) for a held comment and `held-task:N`
+    /// ([`HELD_TASK`]) for a held task, as the record keeps it.
     pub key: String,
-    /// Its page under the project: `/DOC#SLUG`, a held comment's `/DOC#held-N`.
+    /// Its page under the project: `/DOC#SLUG`, a held comment's `/DOC#held-N`, a held task's
+    /// `/tasks#held-task-N`.
     pub page: String,
-    pub owning: Owning,
     /// [`Kind::Card`], or [`Kind::Held`].
     pub kind: Kind,
-    /// Who is told of it where that is not whose it is ([`told_with`]): of a held comment, those
-    /// who may pass it on.
-    pub told: Option<Vec<String>>,
+    pub told: Told,
+}
+
+/// Who is told of a thing waiting.
+#[derive(Clone, Debug)]
+pub(crate) enum Told {
+    /// Whose it is ([`told_with`]): a card's group, the person it is written to, or the person at
+    /// the machine.
+    Whose(Owning),
+    /// These people, by short name: of a held comment or a held task, those who may pass it on.
+    These(Vec<String>),
 }
 
 impl Waiting {
@@ -52,16 +63,28 @@ impl Waiting {
         Waiting {
             key,
             page,
-            owning,
             kind: Kind::Card,
-            told: None,
+            told: Told::Whose(owning),
+        }
+    }
+
+    /// The held thing `key` at `page`, waiting for `told` to pass it on.
+    pub(crate) fn held(key: String, page: String, told: Vec<String>) -> Waiting {
+        Waiting {
+            key,
+            page,
+            kind: Kind::Held,
+            told: Told::These(told),
         }
     }
 
     /// Who on `people` is told of it, `machine` the name the person at the machine gave
     /// themselves.
     fn told(&self, people: &People, machine: Option<&str>) -> Vec<String> {
-        (self.told.clone()).unwrap_or_else(|| told_with(people, &self.owning, machine))
+        match &self.told {
+            Told::Whose(owning) => told_with(people, owning, machine),
+            Told::These(told) => told.clone(),
+        }
     }
 }
 
@@ -83,11 +106,12 @@ pub(crate) struct Line {
 /// What one look reads.
 pub(crate) struct Look<'a> {
     pub people: &'a People,
-    /// The cards waiting now; none where the documents are not read yet, and the spells stand.
+    /// The cards and the held things waiting now; none where the documents are not read yet, and
+    /// the spells stand.
     pub cards: Option<Vec<Waiting>>,
-    /// Whether `cards` holds the comments held on documents: where they did not read, it holds
-    /// none of them, and theirs stand as the record has them.
-    pub held_read: bool,
+    /// What the keys of the held things that did not read begin with ([`HELD`], [`HELD_TASK`]):
+    /// `cards` holds none of them, and theirs stand as the record has them.
+    pub unread: Vec<&'static str>,
     /// The lines after [`Runner::cursor`], through `latest`.
     pub lines: Vec<Line>,
     /// The board's newest line now.
@@ -167,7 +191,7 @@ impl Runner {
     /// `programs` names a program for; `origin` (`http://HOST:PORT`) begins each link, asked once
     /// by a look that makes one and never by one that makes none. The first look makes none: what
     /// waits then, and the lines before it, are told already. A first look with no cards read, or
-    /// no held comments, waits for one that has them. The first look with cards after the person
+    /// a kind of held thing unread, waits for one that has them all. The first look with cards after the person
     /// at the machine gave themselves a name ([`Record::machine`]) takes them as told of every card
     /// that stood at the last look.
     ///
@@ -184,7 +208,7 @@ impl Runner {
     ) -> Result<(), String> {
         let machine = profiles.machine().map(|profile| profile.name.as_str());
         let Some(before) = &self.record else {
-            let Some(cards) = look.cards.as_ref().filter(|_| look.held_read) else {
+            let Some(cards) = look.cards.as_ref().filter(|_| look.unread.is_empty()) else {
                 return Ok(());
             };
             let mut told = std::collections::BTreeMap::new();
@@ -253,16 +277,15 @@ impl Runner {
                 spells.insert(card.key.clone(), spell);
             }
             record.machine = machine.map(str::to_string);
-            // The held comments did not read: each stands as told, so none is told again once
-            // they read.
-            if !look.held_read {
+            // The held things of a kind that did not read: each stands as told, so none is told
+            // again once they read.
+            if !look.unread.is_empty() {
+                let unread = |key: &String| look.unread.iter().any(|kind| key.starts_with(kind));
                 let held = std::mem::take(&mut record.cards).into_iter();
-                spells.extend(held.filter(|(key, _)| key.starts_with(HELD)).map(
-                    |(key, mut spell)| {
-                        spell.extend(named.map(str::to_string));
-                        (key, spell)
-                    },
-                ));
+                spells.extend(held.filter(|(key, _)| unread(key)).map(|(key, mut spell)| {
+                    spell.extend(named.map(str::to_string));
+                    (key, spell)
+                }));
             }
             record.cards = spells;
         }

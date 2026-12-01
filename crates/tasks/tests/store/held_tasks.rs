@@ -320,6 +320,36 @@ fn a_pass_takes_the_asked_slug_or_the_titles_and_numbers_past_one_taken() {
     assert!(!task.fields.contains_key("_symphony"), "{:?}", task.fields);
 }
 
+/// A pass finds no free slug once the asked one and the 49 numbered after it (`-2` to `-50`) are
+/// all taken: refused, naming them, with nothing written; the held task stays held.
+#[test]
+fn a_pass_whose_slug_and_every_numbered_one_are_taken_is_refused() {
+    let b = board();
+    numbered_through_fifty(&b, "tools/lamps");
+    let held = b.held(
+        &AskedTask {
+            slug: Some("tools/lamps".into()),
+            ..asked()
+        },
+        None,
+    );
+    let tasks = b.f.store.tasks(None).unwrap().len();
+    assert_eq!(
+        refused(b.f.store.pass_task(held.id, "owner")),
+        "tools/lamps and the 49 slugs numbered after it are taken: nothing was written"
+    );
+    assert_eq!(b.f.store.tasks(None).unwrap().len(), tasks, "nothing filed");
+    assert_eq!(b.f.store.held_tasks().unwrap(), [held]);
+}
+
+/// The task `base` and those numbered after it, `-2` to `-50`, on `b`'s board.
+fn numbered_through_fifty(b: &Board, base: &str) {
+    b.f.task(base);
+    for n in 2..=50 {
+        b.f.task(&format!("{base}-{n}"));
+    }
+}
+
 #[test]
 fn a_hold_or_a_pass_that_cannot_be_made_writes_nothing() {
     let b = board();

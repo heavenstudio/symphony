@@ -487,7 +487,8 @@ impl Store {
             }
         }
         Err(refused(format!(
-            "{base} and the {TRIES} slugs after it are taken: nothing was written"
+            "{base} and the {} slugs numbered after it are taken: nothing was written",
+            TRIES - 1
         )))
     }
 
