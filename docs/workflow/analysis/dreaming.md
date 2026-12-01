@@ -173,7 +173,7 @@ neither.
   is reached. A dream and a refactor review are each one of their kind and do not wait for each
   other.
 
-- [ ] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
+- [x] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "a task that gets ran every X tickets (maybe 50?)", and the refactor one "could be less then 50".
 
     **What each means here.** Of the last 50 closes, 23 were agents' work and 3 release reds; 10 were the regenerator's client builds, 12 your document saves, 2 cancelled.
@@ -186,6 +186,7 @@ neither.
     **Off unless set.** `[dreams] every` and `refactor_every` are 0 when a project writes nothing, and this repository sets its numbers. A consuming project's board is its own data and its own choice.
 
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
+  [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
 
 ## 3. What a proposal is
 
