@@ -512,11 +512,40 @@ fn the_file_names_its_key_and_origin_and_nothing_else_said_by_the_rule_never_the
         format!("{text}audience = \"{ORIGIN}\"\n"),
         format!("key = \"{}\"\norigin = 7\n", public(1)),
         format!("key = \"{}", public(1)),
+        format!("key = {}\norigin = \"{ORIGIN}\"\n", public(1)),
+        format!("key = \"{}\"\norigin = {ORIGIN}\n", public(1)),
     ] {
         let why = Settings::parse(&bad).unwrap_err();
         assert!(!why.contains(&public(1)), "{why}");
         assert!(!why.contains("board.example.com"), "{why}");
     }
+}
+
+#[test]
+fn a_key_or_origin_that_is_no_string_is_refused_by_its_name_never_its_value() {
+    let key = format!("key = \"{}\"\n", public(1));
+    let origin = format!("origin = \"{ORIGIN}\"\n");
+    for value in [
+        "7",
+        "-12345",
+        "1.5e3",
+        "inf",
+        "true",
+        "1979-05-27T07:32:00Z",
+        "08:15:00",
+        "[\"secret\", 2]",
+        "{ secret = 9 }",
+    ] {
+        let as_key = Settings::parse(&format!("key = {value}\n{origin}")).unwrap_err();
+        assert_eq!(as_key, "`key` is not a string", "{value}");
+        let as_origin = Settings::parse(&format!("{key}origin = {value}\n")).unwrap_err();
+        assert_eq!(as_origin, "`origin` is not a string", "{value}");
+    }
+    // Both wrong: the key is said first, as it is read first.
+    assert_eq!(
+        Settings::parse("key = 1\norigin = 2\n"),
+        Err("`key` is not a string".into())
+    );
 }
 
 /// A machine folder whose sign-in file holds `text`, mode `mode`.
