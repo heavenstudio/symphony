@@ -287,6 +287,11 @@ says.
 - **Weight added to a shipped binary** (a dependency or a dependency's feature, a library the
   binary did not reach before): `just size-check` at the tip, its lines on the thread, every binary within its
   line ([a red at the size check](#a-red-at-the-size-check)).
+- **A change to what the client is built from**: `just client-size` at the tip, after the
+  `just client-update` its tests and pictures build and before the distribution is put back, its
+  lines on the thread, its newest build
+  grown past no build's share of the client's line ([size budgets](#size-budgets)); no release
+  build.
 - **The kit's or a helper's public items** (what a project links at the version it names,
   [RELEASES](RELEASES.md#packages-on-cratesio)): the package's own tests, and the packages test
   (`crates/symphony/tests/packages.rs`), which fails a kit package that builds with a member
@@ -303,24 +308,24 @@ says.
   still need the package tests, typed consumer guards and review. Review also checks that a new
   vocabulary variant moves the kit's minor: the tool allows an addition to a non-exhaustive enum
   even in a patch, while this project's contract requires a minor.
-- **A doc** (a document, guide, skill or rule): `just symphony-cli docs-audit --check` (every
-  document renders, and every recipe a text of this repository names is one a project has,
-  [below](#the-recipes-a-text-names)) and `just symphony-cli status --lint` (no card slug in prose,
-  nothing the plugins' prose rules refuse) clean, both run at the branch's final tip, after its
-  last edit: a run before an edit is evidence of the text before it. Typed so, each is a test
-  run the recorder keeps with its commit
+- **A doc** (a document, guide, skill or rule): `just docs-check` clean, run at the branch's
+  final tip, after its last edit: a run before an edit is evidence of the text before it. It runs
+  three checks, each a test run the recorder keeps with its commit
   ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests)), so its reviewer reads it as
-  recorded, like any test. Every doc also runs the hooks target's checks of what a text holds,
-  which neither of those nor `just lint-rs` runs (`just test-rs -p symphony-app --test hooks --
-  owner_words card_homes size_lines own_names names_on_lines`): no owner's words in the shapes
-  the guides gave them, dated or straight-quoted, in a guide or a document but one under
-  `docs/history/`, a card's own lines and a register region aside (RULES.md
-  `docs/no-ledger-in-documents`), and its reviewer reads for any other shape; the register's line
-  for each document that holds a card ([DECISIONS](../DECISIONS.md#documents-that-hold-cards));
-  each file a session reads first within its [size line](#size-budgets); no name of the
-  consuming project's or an older build's in any tracked file
-  ([own names](../engineering/analysis/own-names.md)); and no dated line under a card, or comment,
-  written before names that now reads as a named person's
+  recorded, like any test: `just symphony-cli docs-audit --check` (every document renders, and
+  every recipe a text of this repository names is one a project has,
+  [below](#the-recipes-a-text-names)); `just symphony-cli status --lint` (no card slug in prose,
+  nothing the plugins' prose rules refuse); and the hooks target's checks of what a text holds,
+  which `just lint-rs` does not run (`just test-rs -p symphony-app --test hooks -- owner_words::
+  card_homes:: size_lines:: own_names:: names_on_lines::`, each filter a module of that target,
+  as its `docs_check` holds): no owner's words in the shapes the guides gave them, dated or
+  straight-quoted, in a guide or a document but one under `docs/history/`, a card's own lines and
+  a register region aside (RULES.md `docs/no-ledger-in-documents`), and its reviewer reads for any
+  other shape; the register's line for each document that holds a card
+  ([DECISIONS](../DECISIONS.md#documents-that-hold-cards)); each file a session reads first within
+  its [size line](#size-budgets); no name of the consuming project's or an older build's in any
+  tracked file ([own names](../engineering/analysis/own-names.md)); and no dated line under a
+  card, or comment, written before names that now reads as a named person's
   ([how names read](../product/analysis/users-and-identity.md#how-a-persons-name-is-written)).
   For a shipped skill, `just symphony-cli init --root .` run so the installed copies and their
   stamps are current, the shipped skills' tests (`just test-rs -p symphony-app --lib init`) and
@@ -817,6 +822,25 @@ It is a step of `just verify` (`size-check`), so [the release run](#the-release-
 main's tip. No task's gate runs it, as it costs a release build of the whole workspace, except a
 task whose change adds weight to a shipped binary ([a red at the size check](#a-red-at-the-size-check)).
 
+A task that changes what the client is built from reads the client's line alone, with no release
+build: `just client-size` (`symphony-build size-budget ROOT --client`), after its
+`just client-update`, from the distribution that build left, and before
+`git checkout -- apps/symphony-server/client/public` puts main's back: run after it, it reads the
+build HEAD commits, says the client builds as HEAD's does or was not built, and measures nothing
+of the change, though it records green. It prints the newest build's weight
+beside the newest build HEAD commits (the default branch's as the branch has it, since a branch
+commits no distribution), the kept builds counted as above beside the line, and the newest build
+beside a build's share of the line: the line less `index.html` and `builds.json`, over the builds
+the folder keeps. Landings that each add a little cross the line together, once the folder keeps
+only builds as heavy as theirs, so the share is what one build may weigh. The kept builds past the
+line are no red of the reading, which the builds before the newest put there and the release
+run's check judges. A newest build heavier than both its share and the build HEAD commits is red,
+by the bytes past the heavier of the two: a build past its share as main's already was is red only
+by what it grew. The build HEAD commits is the one the regenerator last committed, so a branch
+that merged main after a client landing and before its regeneration reads that landing's growth
+as its own; the landings since the distribution's last commit
+(`git log -- apps/symphony-server/client/public`) that changed `apps/symphony-web` say whose it is.
+
 What every agent reads at the start of a session has lines as well, in bytes, in
 `crates/symphony/tests/hooks/size_lines.toml`: `RULES.md`, the root guide and the three package
 guides (`apps/symphony-web`, `apps/symphony-desktop`, `crates/tasks`), each file under
@@ -862,7 +886,9 @@ SLUG tools/size-budget.toml:NAME --raise NEW --why WHY --as HANDLE`
 ([gate decisions](TASKS.md#gate-decisions)), then made in a commit of its own that names the
 growth, with the task's thread saying why no reduction will do, landed only on a fresh reviewer's
 approve ([the default landing](TASKS.md#the-default-landing)) and only at the number decided, or
-below the default branch's should a further cut lower it.
+below the default branch's should a further cut lower it. A client build grown past its share at
+`just client-size` is the same: the task's own, a reduction first, and a raise of the client's
+line the orchestrator's decision naming `tools/size-budget.toml:client`.
 `NEW` is the caller's number, which the command does not check: for a size line the house form is
 [the rule above](#where-a-line-stands), the binary's size as `just size-check` measures it at the
 task's tip plus 4 %, rounded down to a multiple of 10,000 bytes, never higher. A first-visit cap

@@ -53,27 +53,24 @@ edit the owner's words or an earlier line. Write it with
 `just symphony-reply PATH SLUG "<reply>" --as HANDLE`, which appends
 `  [YYYY-MM-DD HH:MM] agent — <reply>` under the right card and credits your session, so the
 owner's ask on the card closes. Keep it short and plain: the app is a chat, not a report. A reply
-may use markdown, links, `[[FILE#Heading]]` and pictures; a card's picture is a file committed
-beside its document under `docs/`, never a path into the ignored `artifacts/` folder or an
-owner's upload (`just symphony-cli docs-audit --check` refuses one git does not track).
+may use markdown, links, `[[FILE#Heading]]` and pictures, a picture committed beside its
+document under `docs/`, never in the ignored `artifacts/` folder or an owner's upload, which
+`just symphony-cli docs-audit --check` refuses.
 
-Where the project delivers by pull request (`[land] delivery`), the checkout on its default
-branch is the host's to write, and a file edited there stops every land. There
-`just symphony-reply` and `just symphony-status --tidy` write no file: each keeps what it changes
-as a save, the way the app keeps the owner's. The app shows it within seconds, and a pull request
-delivers it, with your other saves, after any earlier save of that document. Run them there as
-anywhere.
-Anything else a document needs (a rewrite, a new card, a picture) is made in a task's worktree,
-and that task's pull request delivers it.
+Where the project delivers by pull request (`[land] delivery`), its default branch's checkout is
+the host's to write, and a file edited there stops every land. There `just symphony-reply` and
+`just symphony-status --tidy` write no file but keep what they change as a save, as the app keeps
+the owner's: the app shows it within seconds, and a pull request delivers it with your other
+saves, after any earlier save of that document. Run them there as anywhere. Anything else a
+document needs (a rewrite, a new card, a picture) is made in a task's worktree, whose pull
+request delivers it.
 
 - **Chat message**: reply in conversation. If it asks for something (a picture, a rewrite, a new
   option), do it, then reply with the result. Do not change the card's verdict.
-- **Verdict with a note**: the note is an instruction. Follow the apply-review skill for what it
-  changes (replies, replacement cards, document rewrites).
+- **Verdict with a note**: the note is an instruction, applied by the apply-review skill.
 - **Plain approval**: nothing to reply; `just symphony-status --tidy` resolves it. Update any
-  document that still calls the card pending. After an approval never ask again on that card:
-  what follows from the choice is a plain line on it, and a new question is a new card
-  (apply-review, step 4).
+  document that still calls the card pending. Never ask again on an approved card: what follows
+  from the choice is a plain line on it, a new question a new card (apply-review, step 4).
 - **Plain rejection or question**: reply with what you will do next, or ask what the owner wants
   when it is not clear.
 - **Dismissed**: nothing to do unless the owner added a note; a document citing the card as
