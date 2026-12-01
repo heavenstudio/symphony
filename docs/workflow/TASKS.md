@@ -119,7 +119,7 @@ A task's **kind** says what its work is: `feature`, `fix`, `red`, `tests` or `do
 (`crates/tasks/src/kind.rs`). `just tasks create --kind KIND` names it, as the api's `create`
 does (`kind`, api 2.7, [BOARD_API](../engineering/BOARD_API.md)) and the create-task skill asks
 a filer to; `just tasks kind SLUG KIND [--as HANDLE]` gives an open task one or changes it, as an
-orchestrator does for a task the owner filed from a page as it briefs it, and says on the
+orchestrator does for a task a person filed from a page as it briefs it, and says on the
 task's thread the kind it gave and the one it replaced. A word not of the list is refused,
 naming the list, and a done or cancelled task keeps the kind it was filed with. A task filed red
 ([Slots](#slots)) with no kind is given `red` in the same write. A task
@@ -488,9 +488,9 @@ again. The board records these writes as `owner`. In the shared app, cancellatio
 also closes the task's sessions and starts the worktree sweep, as the CLI does.
 An agent message addressed to `owner` rings the app's 🔔. Creating, claiming,
 other moves and verdicts go through agents. The app's **+** files a task from a
-line the owner writes, in `concept` under `inbox/`, for an orchestrator to brief
-([REVIEW](REVIEW.md#asking)); anything else the owner says that waits on an agent
-is an [ask](#asks).
+line anyone who may speak writes ([People](#people)), under their name, in `concept`
+under `inbox/`, for an orchestrator to brief ([REVIEW](REVIEW.md#asking)); anything
+else the owner says that waits on an agent is an [ask](#asks).
 
 ## The default landing
 
