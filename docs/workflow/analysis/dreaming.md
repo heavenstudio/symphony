@@ -322,6 +322,7 @@ What needs the owner, as a card, whatever a dream finds:
 
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
   [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
+  [2026-12-01 10:02] agent — Taken as decided by your words: no list of kinds. A dream files every finding as a task, whatever it changes, and each lands by the ordinary review and stamps. The first dream (`dream/2026-12-01`) has been told, and this document is being rewritten to say so (`skills/orchestrator-page-counts-dreams`).
 
 ### Tried: an experiment
 
@@ -414,6 +415,7 @@ mix beside it, since before and after differ in more than the change.
 
     **Earlier verdicts checked.** **process-ab-experiments** (approved B, 2026-11-08, on the board task `tools/board-experiments`) gave the board its arm label and each arm's figures; the build was then shrunk to the label alone, its assignment by slug hash and its winning rule dropped. A and B bring the assignment back, which that shrink took out, so this is asked. No rule picks a winner under any option: you decide.
   [2026-12-01 10:02] owner · rejected — a human deciding goes against the principles of self improvement. The ideal scenario is that those changes can be ideally measured or compared, and if reasonable confidence arrives a given version should be kept. If no answer can be derived, the experiment can be kept for a bit longer for more data to be conclusive.
+  [2026-12-01 10:06] agent — Taken as decided by your words: nobody decides an experiment. It is read at set points, kept when the gap is beyond chance at a stated confidence, run on when it is not, and ended as no difference at a ceiling. The build is the board task `tools/experiments-decided-by-their-figures`; you can read each experiment's figures and end one by hand.
 
 ## 5. Risks
 
