@@ -224,7 +224,7 @@ fn run(id: u8, label: &str, phase: Phase, exit: Option<i32>) -> Record {
         parent_id: None,
         phase,
         label: label.into(),
-        state: if exit.is_some() { Step::Finished } else { Step::Running },
+        state: exit.map_or(Step::Running, |_| Step::Finished),
         handle: None,
         task: Some(SLUG.into()),
         checkout: "/regenerate".into(),
