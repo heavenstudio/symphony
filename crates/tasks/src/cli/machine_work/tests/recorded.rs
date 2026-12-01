@@ -721,8 +721,7 @@ fn a_run_of_the_task_is_waited_for_until_its_recorder_lets_go_and_no_other_work_
     assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
     // A lease held before its first record may be the task's: waited for, past a bound of none.
     let early = path(&dir, FIVE).with_extension("lease");
-    let held = File::create(&early).unwrap();
-    held.lock().unwrap();
+    let held = FileLock::hold(File::create(&early).unwrap()).unwrap();
     assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
     gone(held);
     assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));

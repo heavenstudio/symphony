@@ -432,10 +432,8 @@ pub fn ended(folder: &Path, ours: impl Fn(&Record) -> bool, within: Duration) ->
         };
         let (tell, heard) = crate::channel::channel();
         std::thread::spawn(move || {
-            if file.lock_shared().is_ok() {
-                // A forked child may still hold this description after our file closes.
-                let _ = file.unlock();
-            }
+            // Let go by name as it drops: a forked child may still hold this description.
+            let _ = FileLock::hold_shared(file);
             let _ = tell.send(());
         });
         let left = deadline.saturating_duration_since(Instant::now());

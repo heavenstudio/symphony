@@ -89,6 +89,21 @@ impl FileLock {
         Ok(FileLock(file))
     }
 
+    /// `file`'s lock shared with other shared holders, waited for while another holds it
+    /// exclusively: for a waiter that lets it go at once, once its holder has.
+    ///
+    /// # Errors
+    ///
+    /// When the lock cannot be taken.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the guard's own blocking shared take"
+    )]
+    pub fn hold_shared(file: File) -> io::Result<FileLock> {
+        file.lock_shared()?;
+        Ok(FileLock(file))
+    }
+
     /// The file whose lock it holds.
     pub fn file(&self) -> &File {
         &self.0
@@ -210,6 +225,30 @@ mod tests {
             FileLock::attempt_shared(open(&scratch.lock())),
             Err((_, TryLockError::WouldBlock))
         ));
+        drop(copy);
+    }
+
+    /// A shared holder waited for its exclusive holder and holds beside another shared one; let
+    /// go, a copy of its descriptor kept or not, it leaves the lock to an exclusive taker.
+    #[test]
+    fn a_shared_hold_waits_out_an_exclusive_one_and_lets_go_whatever_copy_lives_on() {
+        let scratch = Scratch::new("hold-shared");
+        let exclusive = FileLock::hold(open(&scratch.lock())).unwrap();
+        let waiter = std::thread::spawn({
+            let path = scratch.lock();
+            move || FileLock::hold_shared(open(&path)).unwrap()
+        });
+        drop(exclusive);
+        let shared = waiter.join().unwrap();
+        let beside = FileLock::attempt_shared(open(&scratch.lock()))
+            .expect("a shared holder holds beside another");
+        let copy = shared.file().try_clone().unwrap();
+        assert!(FileLock::try_hold(open(&scratch.lock())).unwrap().is_none());
+        drop((shared, beside));
+        assert!(
+            FileLock::try_hold(open(&scratch.lock())).unwrap().is_some(),
+            "the copy kept the dropped shared lock held"
+        );
         drop(copy);
     }
 

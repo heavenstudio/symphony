@@ -73,7 +73,7 @@ reason = "a file's lock is taken through symphony_board::sys::FileLock (FileLock
 
 [[disallowed-methods]]
 path = "std::fs::File::lock_shared"
-reason = "a file's lock is taken through symphony_board::sys::FileLock, which lets it go as it drops; a holder it cannot be says why in an #[expect]"
+reason = "a file's lock is taken through symphony_board::sys::FileLock (FileLock::hold_shared), which lets it go as it drops; a holder it cannot be says why in an #[expect]"
 
 [[disallowed-methods]]
 path = "std::fs::File::try_lock_shared"
