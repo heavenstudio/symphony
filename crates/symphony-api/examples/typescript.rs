@@ -1433,6 +1433,7 @@ fn queue_samples() -> serde_json::Map<String, Value> {
             waiting: true,
         }],
         task: Some("app/lamps".into()),
+        after: vec!["docs/lamps/LAMPS.md#lamp-count".into()],
     };
     let bare = api::Card {
         postponed: false,
@@ -1445,6 +1446,7 @@ fn queue_samples() -> serde_json::Map<String, Value> {
         posted: None,
         pictures: vec![],
         task: None,
+        after: vec![],
     };
     let item = |branch: Option<&str>| api::QueueItem {
         href: "/docs/A.md#s".into(),

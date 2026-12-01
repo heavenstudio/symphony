@@ -34,6 +34,8 @@ use moves::Moving;
 
 mod needs;
 
+mod owner_approve;
+
 mod owner_task;
 pub(in crate::store) use owner_task::Passing;
 

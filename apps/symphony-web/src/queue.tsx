@@ -54,10 +54,12 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const isOptionalText = (value: unknown) => value === undefined || value === null || isText(value);
 
 function isCard(value: unknown): value is Card {
+  const after = field(value, "after");
   return (
     ["slug", "doc", "doc_title", "title", "why"].every((key) => isText(field(value, key))) &&
     ["posted", "task"].every((key) => isOptionalText(field(value, key))) &&
-    [undefined, true, false].includes(field(value, "postponed") as boolean | undefined)
+    [undefined, true, false].includes(field(value, "postponed") as boolean | undefined) &&
+    (after === undefined || (Array.isArray(after) && after.every(isText)))
   );
 }
 
@@ -176,6 +178,131 @@ export function visible(items: Card[], selected: string): Card[] {
   return items.filter((card) => topic === "" || queueCategory(card.doc) === topic);
 }
 
+/** A card among those waiting: its document and its anchor, as another's `after` names it. */
+export const cardKey = (card: Card): string => `${card.doc}#${card.slug}`;
+
+/**
+ * Where the tree's lines run, in px from a row's left (queue.css draws the rows to them): the
+ * middle of a root's rank, where a card under another starts its title at each step in (one step
+ * further a level), how far past that start the line to the cards under it runs, and the lanes
+ * outside the ranks a root's line takes when another root stands between it and a card under it.
+ */
+const RANK_MIDDLE = 24;
+const TITLE = 46;
+const STEP = 30;
+const UNDER_TITLE = 9;
+const OUTSIDE = 6;
+const OUTSIDE_STEP = 4;
+
+/** Where the title of a card `depth` steps in starts: a root's, and one a step in, both at TITLE. */
+export const titleAt = (depth: number): number => TITLE + STEP * Math.max(0, depth - 1);
+
+/** The lane the lines from a card `depth` steps in run down. */
+const laneOf = (depth: number): number =>
+  depth === 0 ? RANK_MIDDLE : titleAt(depth) + UNDER_TITLE;
+
+/**
+ * A stretch of line in a row: from a root's rank down (`rank`), from beside it out to a lane
+ * outside the ranks and down (`outside`), from under a card's words down (`under`), through
+ * the row (`through`), or down to its first line and across to its title (`into`).
+ */
+export interface Rail {
+  kind: "rank" | "outside" | "under" | "through" | "into";
+  /** The lane, in px from the row's left. */
+  x: number;
+}
+
+/** A card of what waits on the owner as the queue draws it, in the tree its `after` makes. */
+export interface TreeRow {
+  card: Card;
+  /** Its number among the roots shown; none for a card drawn under another. */
+  rank: number | null;
+  /** How many steps in it is drawn: none for a root, one under a root, one more a level. */
+  depth: number;
+  /** Whether lines leave it to cards drawn under it: a root's rank is filled. */
+  gates: boolean;
+  /** Whether it is drawn under a card of another document, whose title it then says. */
+  elsewhere: boolean;
+  /** The cards it waits on that no line of its leads to, by key: not shown, or past another. */
+  after: string[];
+  rails: Rail[];
+}
+
+/**
+ * The cards shown (`cards`, in the queue's order) as the tree their `after` makes. A card is drawn
+ * under the last of the cards it waits on whose line reaches it, a step further in than that one,
+ * and takes a line from each: a root's from its rank, by a lane outside the ranks when another root
+ * stands between them; another's from under its title, unless a card no further in stands between
+ * them, when the card says it waits on it instead, as it does for one that is not shown or comes
+ * after it. A card no line reaches is a root, numbered in its turn.
+ */
+export function tree(cards: Card[]): TreeRow[] {
+  const at = new Map(cards.map((card, index) => [cardKey(card), index]));
+  const rows: TreeRow[] = [];
+  /** Each line: from the card at `from` to the card at `to`, outside the ranks or not. */
+  const lines: { from: number; to: number; outside: boolean }[] = [];
+  for (const [index, card] of cards.entries()) {
+    const after: string[] = [];
+    const reached: number[] = [];
+    for (const key of new Set(card.after ?? [])) {
+      const from = at.get(key);
+      if (from === undefined || from >= index) {
+        after.push(key);
+        continue;
+      }
+      const depth = rows[from]?.depth ?? 0;
+      const between = rows.slice(from + 1, index);
+      if (depth === 0) {
+        lines.push({ from, to: index, outside: between.some((row) => row.depth === 0) });
+        reached.push(from);
+      } else if (between.every((row) => row.depth > depth)) {
+        lines.push({ from, to: index, outside: false });
+        reached.push(from);
+      } else {
+        after.push(key);
+      }
+    }
+    const parent = reached.length === 0 ? null : Math.max(...reached);
+    const under = parent === null ? null : (rows[parent] ?? null);
+    rows.push({
+      card,
+      rank: under === null ? rows.filter((row) => row.rank !== null).length + 1 : null,
+      depth: under === null ? 0 : under.depth + 1,
+      gates: false,
+      elsewhere: under !== null && under.card.doc !== card.doc,
+      after,
+      rails: [],
+    });
+  }
+  // A root's lane outside the ranks runs from it to the last card under it that takes one; a lane
+  // that starts inside another's span is nearer the ranks, so no two cross.
+  const spans = new Map<number, number>();
+  for (const line of lines.filter((one) => one.outside)) {
+    spans.set(line.from, Math.max(spans.get(line.from) ?? 0, line.to));
+  }
+  const outside = (from: number): number => {
+    const end = spans.get(from) ?? from;
+    const inside = [...spans.keys()].filter((other) => other > from && other <= end).length;
+    return OUTSIDE - OUTSIDE_STEP * inside;
+  };
+  const rail = (index: number, kind: Rail["kind"], x: number) => {
+    const row = rows[index];
+    if (row && !row.rails.some((one) => one.kind === kind && one.x === x)) {
+      row.rails.push({ kind, x });
+    }
+  };
+  for (const { from, to, outside: out } of lines) {
+    const parent = rows[from];
+    if (!parent) continue;
+    parent.gates = parent.depth === 0;
+    const x = out ? outside(from) : laneOf(parent.depth);
+    rail(from, out ? "outside" : parent.depth === 0 ? "rank" : "under", x);
+    for (let through = from + 1; through < to; through++) rail(through, "through", x);
+    rail(to, "into", x);
+  }
+  return rows;
+}
+
 /** Where this device keeps the topic chosen in what waits on the owner. */
 const CATEGORY = "review:queue:you:category";
 
@@ -220,8 +347,18 @@ const GROUPS: [string, number][] = [
   ["agent", 2],
 ];
 
-/** A row of the queue while it loads; a card waiting on the owner has its rank and Later too. */
-function GhostRow({ ranked = false }: { ranked?: boolean }) {
+/**
+ * A row of the queue while it loads; a card waiting on the owner has its rank and Later too, and
+ * one drawn under another (`waits`) is its title's line alone.
+ */
+function GhostRow({ ranked = false, waits = false }: { ranked?: boolean; waits?: boolean }) {
+  if (waits) {
+    return (
+      <div className="ghost-row ghost-waits">
+        <span className="bone" style={{ "--w": "50%" } as React.CSSProperties} />
+      </div>
+    );
+  }
   return (
     <div className="ghost-row">
       {ranked && <span className="ghost-rank">{" "}</span>}
@@ -357,27 +494,92 @@ export function WaitingQueue({
       )}
       <ol className="queue-list ranked">
         {items.length === 0 && <li className="muted">nothing to decide</li>}
-        {shown.map((card, index) => (
-          <li key={`${card.doc}#${card.slug}`} data-card={`${card.doc}#${card.slug}`}>
-            <NearViewport height={64} ghost={<GhostRow ranked />}>
-              <div className="queue-row">
-                <span className="queue-rank">{index + 1}</span>
-                <div>
-                  <a href={href(`/${card.doc}#${card.slug}`)}>{card.title}</a>
-                  <p className="muted">{`${card.doc_title} · ${card.why}`}</p>
-                  <TaskTag task={card.task} />
-                  <PostponeControls
-                    path={card.doc}
-                    slug={card.slug}
-                    postponed={card.postponed === true}
-                  />
-                </div>
-              </div>
-            </NearViewport>
-          </li>
+        {tree(shown).map((row) => (
+          <TreeItem key={cardKey(row.card)} row={row} />
         ))}
       </ol>
     </section>
+  );
+}
+
+/** The cards `keys` names, each its slug linked to it, after the word "after". */
+function After({ keys }: { keys: string[] }) {
+  return (
+    <span className="queue-after">
+      {"after "}
+      {keys.map((key, at) => (
+        <Fragment key={key}>
+          {at > 0 && ", "}
+          <a href={href(`/${key}`)}>{key.slice(key.lastIndexOf("#") + 1)}</a>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A card of the tree: a root ranked, with its document, the triage's reason and its Later, which
+ * takes the cards under it along; a card under another its title alone, its document where that is
+ * not the other's, and the lines that lead to it.
+ */
+function TreeItem({ row }: { row: TreeRow }) {
+  const { card, rank, depth } = row;
+  const key = cardKey(card);
+  const link = <a href={href(`/${key}`)}>{card.title}</a>;
+  return (
+    <li
+      data-card={key}
+      data-depth={depth}
+      data-joined={row.rails.some((one) => one.kind === "through" || one.kind === "into")}
+    >
+      {row.rails.map((one) => (
+        <span
+          key={`${one.kind}${one.x}`}
+          className="queue-rail"
+          data-kind={one.kind}
+          style={{ "--x": `${one.x}px`, "--to": `${titleAt(depth)}px` } as React.CSSProperties}
+          aria-hidden="true"
+        />
+      ))}
+      {rank === null ? (
+        <NearViewport height={28} ghost={<GhostRow waits />}>
+          <div className="queue-row queue-waits" style={{ paddingLeft: `${titleAt(depth)}px` }}>
+            <div>
+              {link}
+              {row.elsewhere && <span className="queue-doc muted">{card.doc_title}</span>}
+              {row.after.length > 0 && <After keys={row.after} />}
+              <TaskTag task={card.task} />
+            </div>
+          </div>
+        </NearViewport>
+      ) : (
+        <NearViewport height={64} ghost={<GhostRow ranked />}>
+          <div className="queue-row">
+            <span className="queue-rank" data-gates={row.gates}>
+              {rank}
+            </span>
+            <div>
+              {link}
+              <p className="muted">
+                {`${card.doc_title} · ${card.why}`}
+                {row.after.length > 0 && (
+                  <>
+                    {" · "}
+                    <After keys={row.after} />
+                  </>
+                )}
+              </p>
+              <TaskTag task={card.task} />
+              <PostponeControls
+                path={card.doc}
+                slug={card.slug}
+                postponed={card.postponed === true}
+              />
+            </div>
+          </div>
+        </NearViewport>
+      )}
+    </li>
   );
 }
 

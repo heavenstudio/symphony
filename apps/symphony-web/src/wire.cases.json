@@ -2803,7 +2803,8 @@
           "why": "design · gates 2 items",
           "posted": "2026-11-14 08:32",
           "pictures": [{ "src": "/thumb/a.png", "caption": "A", "waiting": true }],
-          "task": "app/lamps"
+          "task": "app/lamps",
+          "after": ["docs/lamps/LAMPS.md#lamp-count"]
         },
         {
           "slug": "s",
@@ -2878,7 +2879,8 @@
           "why": "design · gates 2 items",
           "posted": "2026-11-14 08:32",
           "pictures": [{ "src": "/thumb/a.png", "caption": "A", "waiting": true }],
-          "task": "app/lamps"
+          "task": "app/lamps",
+          "after": ["docs/lamps/LAMPS.md#lamp-count"]
         },
         {
           "slug": "s",

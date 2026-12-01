@@ -18,7 +18,8 @@ verdict.
    changes as saves, and a document's own change waits for a task's worktree: the chat-doc
    skill's Answer). Then `just symphony-status --open` and `--json`, which names each
    card's file and line. Read each open card in its document, with the prose around it: a card
-   sits where the thing it decides is said, the register holding only those no document says.
+   sits where the thing it decides is said, and the register holds only cards whose subject no
+   document says.
 2. **List every owner note or callout with no agent reply after it, whatever the card's
    verdict**: the `--open` list and each card's `unanswered` field in `--json`. An approval with a
    comment is an instruction, not a sign-off: a change request for the documents in step 5.
@@ -31,14 +32,14 @@ verdict.
    `docs/`, never in the ignored `artifacts/` folder or an owner's upload, which
    `just symphony-cli docs-audit --check` refuses.
 
-   Then, on each card naming an answered card in its `*After:*` line that the answer changed,
-   write a dated line naming the answered card and quoting the answer: never change another card
-   silently, nor ever the owner's verdict on it. On one still asking the owner, an answer that
-   settles it auto-approves it by the project's command, the answer its basis; one that leaves
-   some options is a new card with those, naming it in `*Replaces:*`; one that empties it
-   dismisses it (`[~]`, its line `agent · dismissed — ` quoting the answer and naming the card
-   waited on) only where its own line said so beforehand, else the line says so and the owner
-   dismisses it. One that only sets the order needs nothing. Any word of the owner's on a card so
+   Then read each card whose `*After:*` line names an answered card, and on each the answer
+   changed write a dated line naming the answered card and quoting the answer: never change
+   another card silently, nor the owner's verdict on it. On one still asking the owner, an
+   answer that settles it auto-approves it by the project's command, the answer its basis; one
+   that leaves some options is a new card with those, naming it in `*Replaces:*`; one that
+   empties it dismisses it (`[~]`, its line `agent · dismissed — ` quoting the answer and naming
+   the card waited on) only where its own line said so beforehand, else the line says so and the
+   owner dismisses it. One that only sets the order needs nothing. Any word of the owner's on a card so
    closed reopens it. A changed answer is read the same way: a card the old one closed is asked
    again as a new card naming it, never reopened.
 4. **Turn rejections into proposals, and only real choices into cards.**

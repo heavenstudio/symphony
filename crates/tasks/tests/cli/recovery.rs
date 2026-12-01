@@ -121,7 +121,8 @@ fn a_board_is_bound_revoked_and_bound_again_and_its_bound_writes_follow() {
         store().amend_bound("a/one", &at, "Stale", &[], "owner"),
         Err(Error::Refused(_))
     ));
-    alpha.run(&["recovery", "rebind"]);
+    let (code, _, err) = alpha.run(&["recovery", "rebind"]);
+    assert_eq!(code, 0, "{err}");
     let now = store().bound("a/one").unwrap().bound;
     assert_ne!(now.generation, at.generation);
     store()
@@ -157,7 +158,8 @@ fn a_scratch_database_has_a_binding_of_its_own() {
 #[test]
 fn the_projects_own_board_is_rebound_and_revoked_only_from_its_main_checkout() {
     let alpha = Alpha::new("recovery-main");
-    alpha.run(&["recovery", "rebind"]);
+    let (code, _, err) = alpha.run(&["recovery", "rebind"]);
+    assert_eq!(code, 0, "{err}");
     let bound = alpha.home().recovery("tasks").bound().unwrap();
     let linked = alpha.root.parent().unwrap().join("linked");
     git(

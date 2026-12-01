@@ -333,6 +333,63 @@ pub fn gates(
     (plugins.gates(doc, card), waiting.len())
 }
 
+/// The branch a document path is proposed on (`@scope/…`), none for main's own.
+fn scope_of(doc: &str) -> &str {
+    doc.strip_prefix('@')
+        .and_then(|rest| rest.split_once('/'))
+        .map_or("", |(scope, _)| scope)
+}
+
+/// What each of the `open` cards waits on, by their places in `open`, in that order: the cards its
+/// `*After:*` or `*Depends:*` line names and those whose `*Blocks:*` or `*Gates:*` line names it,
+/// the same lines [`gates`] counts. A slug names the card of its own branch, or of main for main's,
+/// before one elsewhere; one naming none of `open` is no edge. Cards that wait on one another, at
+/// once or through others, keep no edge among them, so a cycle's cards wait on nothing of it.
+pub(crate) fn waits_on(open: &[(&str, &Decision)]) -> Vec<Vec<usize>> {
+    let named = |slug: &str, from: &str| {
+        let found: Vec<usize> = (0..open.len())
+            .filter(|at| open[*at].1.slug == slug)
+            .collect();
+        (found.iter().copied())
+            .find(|at| scope_of(open[*at].0) == scope_of(from))
+            .or_else(|| found.first().copied())
+    };
+    let mut edges: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); open.len()];
+    for (at, (doc, card)) in open.iter().enumerate() {
+        for slug in slugs_in(&DEPENDS, &card.text) {
+            if let Some(parent) = named(&slug, doc).filter(|parent| *parent != at) {
+                edges[at].insert(parent);
+            }
+        }
+        for slug in slugs_in(&BLOCKS, &card.text) {
+            if let Some(child) = named(&slug, doc).filter(|child| *child != at) {
+                edges[child].insert(at);
+            }
+        }
+    }
+    // An edge stays unless the card it leads to waits, in turn, on the card it leaves.
+    let reaches = |from: usize, to: usize| {
+        let mut seen = vec![false; open.len()];
+        let mut next = vec![from];
+        while let Some(at) = next.pop() {
+            if at == to {
+                return true;
+            }
+            if !std::mem::replace(&mut seen[at], true) {
+                next.extend(edges[at].iter().copied());
+            }
+        }
+        false
+    };
+    (0..open.len())
+        .map(|at| {
+            (edges[at].iter().copied())
+                .filter(|parent| !reaches(*parent, at))
+                .collect()
+        })
+        .collect()
+}
+
 fn link(doc: &str, slug: &str, app: &str) -> String {
     format!("{app}/{doc}#{slug}")
 }
@@ -459,3 +516,7 @@ pub fn app_url(root: &Path) -> String {
         .unwrap_or(DEFAULT_PORT);
     format!("http://127.0.0.1:{port}")
 }
+
+#[cfg(test)]
+#[path = "triage_tests.rs"]
+mod tests;

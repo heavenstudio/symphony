@@ -73,11 +73,13 @@ assessed needs, is `review`, which is today's rule.
   gives settings the Symphony already reads (a model, an agent, a limit, a count, a name),
   written, changed or removed, with the guide's and the rules' words that repeat those values and
   nothing else: the settings check green at the tip stands in the reviewer's place, as `tests`; a
-  fix of a few lines that
-  leaves the failing test its task names unchanged; a hotfix restoring
-  something wholly broken, read afterwards as its postmortem.
+  commit of a generator's outputs alone (the client distribution rebuilt from main), which the
+  regenerator checks and assesses itself as `tests` alone, met by its generators made again at
+  the commit, as the card **generated-outputs-without-review** decided; a fix of a few lines that
+  leaves the failing test its task names unchanged; a hotfix restoring something wholly broken,
+  read afterwards as its postmortem.
 
-- [x] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+- [r] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 7).
 
     **What the reviewer reads.** That the commit changes the client's built files alone, on main's tip. The regenerator builds them from main's own sources and cancels a build main has moved past.
@@ -87,6 +89,7 @@ assessed needs, is `review`, which is today's rule.
     **Earlier verdicts checked.** **needed-stamps** (approved) put `review` on "what every agent runs or every client reads", which a rebuilt client is, so this would change it and is asked. **pin-waits-for-current-client** (approved A) makes a pin wait for main's client to be current; A shortens that wait and leaves the rule as it is.
   [2026-12-01 10:41] owner · approved — A
   [2026-12-01 10:44] agent — A it is: filed as the board task tools/generated-outputs-land-without-review. A rebuilt client keeps its tests stamp (the comparison with a fresh build) and lands without a reviewer; a commit that touches anything else is reviewed as today.
+  [2026-12-01 16:39] agent · resolved
 
 ### `pictures`
 
@@ -106,7 +109,9 @@ assessed needs, is `review`, which is today's rule.
 
 ### `owner`
 
-- **Met:** the owner's own approve naming the tip, given on the task's page.
+- **Met:** the owner's own approve naming the tip, given on the task's page, or said in chat to
+  the task's orchestrator, who records it (`just tasks owner-ok`,
+  [TASKS](../TASKS.md#needed-stamps)).
 - **Applies:** a result the owner asked, in the brief or on the thread, to see before it lands: a
   new page or look, a behaviour they will use themselves.
 - **Skips:** anything else. A fresh reviewer stands for the owner, and nothing waits on the owner
@@ -134,7 +139,7 @@ assessed needs, is `review`, which is today's rule.
   [2026-11-15 11:13] agent — Recorded, and built as approved: a land requires the stamps a task's assessor wrote from the catalogue, and a task nobody assessed still needs a reviewer. [[TASKS#Needed stamps]] says how it works today.
   [2026-11-15 11:14] agent · resolved
 
-- [x] **owner-approve-outlasts-merge** — When you approve a task on its page and main then conflicts with it, the merge that settles the conflict is a new tip, and your approve does not count there: you are asked again. So a task waiting on your approve is kept merged with main while it waits, and each merge goes back to its reviewer. Should your approve carry over a merge of main made after it? A: yes, once a fresh reviewer approves that merge; a task waiting on you alone is then left as it is until you approve, and merged once after. B: no, each new tip waits for you, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+- [r] **owner-approve-outlasts-merge** — When you approve a task on its page and main then conflicts with it, the merge that settles the conflict is a new tip, and your approve does not count there: you are asked again. So a task waiting on your approve is kept merged with main while it waits, and each merge goes back to its reviewer. Should your approve carry over a merge of main made after it? A: yes, once a fresh reviewer approves that merge; a task waiting on you alone is then left as it is until you approve, and merged once after. B: no, each new tip waits for you, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 1).
 
     **What it cost.** `app/machine-person-name` waited on your approve alone from 2026-11-25 to 12-01. Main conflicted with it nine times meanwhile; each merge went back to its reviewer, ten more verdicts at $40.93. One of them found a real break a merge made: the People page lost a sign-in field.
@@ -144,6 +149,7 @@ assessed needs, is `review`, which is today's rule.
     **Earlier verdicts checked.** **needed-stamps** (approved) made your stamp "your approve on the task's page: only what you asked to see before it lands", and said nothing of a merge after it. Your approve of the cards a task posted already outlasts a merge git makes on its own. No card decides a merge you did not see, so this is asked.
   [2026-12-01 10:42] owner · approved — A
   [2026-12-01 10:47] agent — A it is: filed as the board task app/owner-approve-outlasts-merge, built once the approve-through-the-orchestrator command lands (same code). Until it is built I hold to the second half already: a task waiting on you alone is left as it is and merged once after your approve.
+  [2026-12-01 16:39] agent · resolved
 
 ## The field
 
@@ -223,6 +229,7 @@ information the land does not read.
 | A release red: a test fails, the fix is in code and the test unchanged | `tests` | The fix leaves its test alone. The stamp asks that the task's test runs at the tip are green, not that the red's own test is among them ([left out](#left-out)). |
 | The same red, its fix changing the test | `tests`, `review` | The test is a check path: a loosened test needs a reader that did not ask for it. |
 | A role's model changed in the project file, with the guide's words for it | `tests` | Values of settings the Symphony already reads: the settings check green at the tip, and no reviewer. |
+| The regenerator's rebuilt client, `generated/outputs-at-TIP-COMMIT` | `tests` | Written by the regenerator, not an assessor, once code finds the commit changes its outputs alone: `just client-check` green at the commit, recorded for the task as the generator ran again there. Anything else on its branch brings the defaults back, and the land refuses it. |
 | A board command's refusal reworded | `tests`, `review` | A board command every agent runs. |
 | A row added to the home queue | `tests`, `review`, `pictures` | A page's look and the client's tests. |
 | A new page the owner asked to see before it lands | `tests`, `review`, `pictures`, `owner` | The owner asked. |
@@ -234,7 +241,10 @@ land`.
 
 ## What stops an executor waiving its own review
 
-- The board refuses the needs to any session that executed the task or work under it.
+- The board refuses the needs to any session that executed the task or work under it. The one
+  exception is the regenerator's own task. No command reaches that write: the regenerator's code
+  makes it, only for the task its record names, only at the commit it made, and only once code
+  finds that commit changes its outputs alone. It writes `tests` and nothing less.
 - The assessor's instructions are the Symphony's skill. The executor's posts are data it checks
   against the diff.
 - A waiver stands only on the tip the assessor read: a commit after it brings the defaults back.
