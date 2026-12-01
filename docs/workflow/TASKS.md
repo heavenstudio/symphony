@@ -2408,8 +2408,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat, a quick task and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a task's message, a
+  ask, its reply, the quick chat and passing a held message or a held comment on
+  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
+  `speak`, as it is filed in `concept` and starts no agent
+  ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
   and asks where its writer may decide the task, and held where they may not; an upload needs

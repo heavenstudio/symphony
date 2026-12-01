@@ -418,12 +418,13 @@ export function Frame({ route, children }: FrameProps) {
               <a href="#top">↑ top</a>
             </nav>
           )}
-          {/* For one who may chat and add a task alone (`ProjectView.may_quick`). */}
+          {/* Only for one who may add a task (`ProjectView.may_quick`); named for the chat too only
+              where they may chat (`may_chat`). */}
           {view.may_quick !== false && (
             <Button
               id="quick-open"
               type="button"
-              aria-label="Chat or add a task"
+              aria-label={view.may_chat === false ? "Add a task" : "Chat or add a task"}
               aria-controls="quick-sheet"
               aria-expanded={open}
               onClick={quickOpen}
