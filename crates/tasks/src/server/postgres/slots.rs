@@ -18,25 +18,28 @@
 //! counts against the limit. A start counts and takes under the folder's own lock ([`TAKING`]), so
 //! two never both take the last: it takes the lowest free slot while fewer are held than there is
 //! room for. Otherwise it says so once and waits on the held slots' locks themselves, a thread
-//! blocked on each ([`first_granted`]), until the kernel grants one, then decides again with that
-//! one in hand: never a poll. A start with no slot held and no room is refused at once, as nothing
-//! it could wait for makes room.
+//! blocked on each ([`Waits`]), until the kernel grants one, then decides again with that one in
+//! hand: never a poll. A start with no slot held and no room is refused at once, as nothing it could
+//! wait for makes room.
 //!
 //! A wait that reaches its backstop ([`BACKSTOP`]) reads the slots again, and goes on for another
 //! while any it waited on changed hands since its backstop began ([`moved`]): under contention a
 //! slot let go is granted to one of many waiters, and a start that loses every race is starved, not
 //! stalled. It is refused once a whole backstop passed with none changing hands, which only a stall
 //! or holders that live for hours reach, naming each held slot's holder and how long it has held.
+//! A thread blocked in `flock` cannot be called back, so each round waits on a slot with the thread
+//! an earlier round left blocked on it and starts one only for a slot none waits on: however many
+//! rounds a wait lasts, it holds one thread and one descriptor a slot at most.
 //!
 //! A slot's file says who holds it, a pid on one line: its starter's while it starts the server,
 //! then the server's once it is ready ([`Handed::serving`]). The count takes a segment whose
 //! creator is that pid for the slot's own.
 
 use crate::board_health::ago;
-use crate::channel::{RecvTimeoutError, channel};
+use crate::channel::{Receiver, RecvTimeoutError, Sender, channel};
 use crate::server::{ServerError, io};
 use crate::sys::{command, load_said, output, pid_alive};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Read as _};
 use std::os::fd::{AsRawFd as _, FromRawFd as _, OwnedFd};
@@ -44,6 +47,7 @@ use std::os::unix::fs::{DirBuilderExt as _, FileExt as _, MetadataExt as _, Perm
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
 /// Where the machine's folder of slots is made, beside the boards' socket folders.
@@ -117,6 +121,7 @@ impl Slots {
         self.made()?;
         let mut granted: Option<Locked> = None;
         let mut wait: Option<Wait> = None;
+        let mut waits = Waits::new();
         loop {
             let taking = self.taking()?;
             let seen = self.seen(granted.as_ref().map(|locked| locked.index))?;
@@ -172,7 +177,7 @@ impl Slots {
                 .held
                 .into_iter()
                 .map(|held| (held.holder.index, held.file));
-            match first_granted(files.collect(), until) {
+            match waits.first(files.collect(), until) {
                 Ok(Some(locked)) => granted = Some(locked),
                 // The backstop passed: the slots are read again, and the wait goes on only where
                 // one of them changed hands.
@@ -242,7 +247,7 @@ impl Slots {
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(problem)) => return Err(io("could not lock", &path)(problem)),
         }
-        match first_granted(vec![(0, file)], until) {
+        match Waits::new().first(vec![(0, file)], until) {
             Ok(Some(locked)) => Ok(locked),
             Ok(None) => Err(ServerError::NotUp(format!(
                 "{} was held for the {} s this start waited for it, by another start counting the \
@@ -508,18 +513,141 @@ fn said(file: &File, pid: i64) {
         .and_then(|()| file.write_all_at(format!("{pid}\n").as_bytes(), 0));
 }
 
-/// The first of `files` whose lock the kernel grants, each waited on by a thread of its own
-/// blocked in `flock`, by `until` at most: none once that passes. A grant after the first, or
-/// after `until`, is let go at once, so a thread left blocked holds nothing but its wait. An error
-/// is the answer only when every lock failed.
-fn first_granted(files: Vec<(usize, File)>, until: Instant) -> std::io::Result<Option<Locked>> {
-    let (said, heard) = channel();
-    let claimed = Arc::new(AtomicBool::new(false));
-    let waits = files.len();
-    for (index, file) in files {
-        let said = said.clone();
-        let first = Arc::clone(&claimed);
-        let spawned = std::thread::Builder::new()
+/// A start's wait on the held slots' locks, kept from one round of it to the next: a thread blocked
+/// in `flock` on each slot it waits on, started the first round that slot is held and waiting on it
+/// until the kernel answers, so the wait holds one thread and one descriptor a slot at most however
+/// many rounds it lasts. A round's answer is the first grant ([`Waits::first`]); a grant after it,
+/// between two rounds or once the wait has gone is let go at once, so a thread left blocked holds
+/// nothing but its wait, and a slot let go between rounds is free for whichever start reads next.
+struct Waits {
+    said: Sender<Answer>,
+    heard: Receiver<Answer>,
+    /// Whether the round's answer is taken, by its first grant or by its end: only while a round
+    /// is waited out is it not.
+    claimed: Arc<AtomicBool>,
+    /// The thread waiting on each slot, by the slot's index.
+    waiting: BTreeMap<usize, Waiter>,
+    /// How many threads the wait has started, each numbered by its start.
+    started: u64,
+}
+
+/// What a waiting thread answers: its number and the lock granted to it, or why that failed.
+type Answer = (u64, std::io::Result<Locked>);
+
+/// A thread blocked on one slot's lock.
+struct Waiter {
+    number: u64,
+    /// Set as the kernel answers its lock, before the thread claims the round or lets it go.
+    answered: Arc<AtomicBool>,
+    /// Whether it claimed a round, its grant sent as that round's answer.
+    thread: JoinHandle<bool>,
+}
+
+impl Waits {
+    fn new() -> Waits {
+        let (said, heard) = channel();
+        Waits {
+            said,
+            heard,
+            claimed: Arc::new(AtomicBool::new(true)),
+            waiting: BTreeMap::new(),
+            started: 0,
+        }
+    }
+
+    /// A round: the first lock the kernel grants of the held slots `files` names, by `until` at
+    /// most, none once that passes. A slot a thread of an earlier round still waits on is waited on
+    /// by that thread, its file here closed; any other gets a thread of its own. An error is the
+    /// answer only when every thread the round waits on failed.
+    fn first(
+        &mut self,
+        files: Vec<(usize, File)>,
+        until: Instant,
+    ) -> std::io::Result<Option<Locked>> {
+        // The round opens before its threads are read, all in one order (SeqCst): a thread that
+        // claims after this is this round's answer, and one not yet answered as it is read below
+        // claims after it. An answered one is ended and replaced, but where its claim is this
+        // round's, made as it opened (a claim heard ended its thread then), as the slot its grant
+        // holds is no other's to wait on.
+        self.claimed.store(false, Ordering::SeqCst);
+        let mut answer = None;
+        let answered = self
+            .waiting
+            .extract_if(.., |_, waiter| waiter.answered.load(Ordering::SeqCst));
+        for (index, waiter) in answered {
+            // Answered, it only sends its grant or lets it go before it ends.
+            if waiter.thread.join().unwrap_or(false) {
+                answer = Some(index);
+            }
+        }
+        for (index, file) in files {
+            if Some(index) != answer
+                && !self.waiting.contains_key(&index)
+                && let Err(problem) = self.start(index, file)
+            {
+                self.claimed.store(true, Ordering::SeqCst);
+                return Err(problem);
+            }
+        }
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.heard.recv_timeout(left) {
+                // Only an open round is claimed, and each claim is heard in its own round.
+                Ok((number, Ok(locked))) => {
+                    self.ended(number);
+                    return Ok(Some(locked));
+                }
+                // A thread answered before the round opened was replaced already, and its
+                // failure is not this round's; nor is a failure the answer where a grant claimed
+                // the round as it opened and is still to be heard.
+                Ok((number, Err(problem))) => {
+                    if self.ended(number) && self.waiting.is_empty() && answer.is_none() {
+                        self.claimed.store(true, Ordering::SeqCst);
+                        return Err(problem);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if !self.claimed.swap(true, Ordering::SeqCst) {
+                        return Ok(None);
+                    }
+                    // A thread claimed just before this and is sending its grant: it is the
+                    // answer, whatever failed lock comes before it.
+                    while let Ok((number, answer)) = self.heard.recv() {
+                        if let Ok(locked) = answer {
+                            self.ended(number);
+                            return Ok(Some(locked));
+                        }
+                    }
+                    return Ok(None);
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(std::io::Error::other("no slot's wait answered"));
+                }
+            }
+        }
+    }
+
+    /// The thread numbered `number`, heard from, taken off the slots waited on once it has ended:
+    /// whether it was still one of them.
+    fn ended(&mut self, number: u64) -> bool {
+        let ended = self
+            .waiting
+            .extract_if(.., |_, waiter| waiter.number == number)
+            .next();
+        // It sent its last: what remains is its end.
+        ended.map(|(_, waiter)| waiter.thread.join()).is_some()
+    }
+
+    /// A thread of its own blocked on `file`'s lock, slot `index`'s, until the kernel answers it:
+    /// a grant claims the round where it is open, and is let go at once where it is not.
+    fn start(&mut self, index: usize, file: File) -> std::io::Result<()> {
+        self.started += 1;
+        let number = self.started;
+        let said = self.said.clone();
+        let claimed = Arc::clone(&self.claimed);
+        let answered = Arc::new(AtomicBool::new(false));
+        let answer = Arc::clone(&answered);
+        let thread = std::thread::Builder::new()
             .name(format!("slot {index}"))
             .spawn(move || {
                 #[expect(
@@ -532,54 +660,35 @@ fn first_granted(files: Vec<(usize, File)>, until: Instant) -> std::io::Result<O
                         granted => break granted,
                     }
                 };
+                answer.store(true, Ordering::SeqCst);
                 match granted {
                     Ok(()) => {
                         let locked = Locked::new(index, file);
-                        if !first.swap(true, Ordering::AcqRel) {
-                            let _ = said.send(Ok(locked));
-                        }
+                        !claimed.swap(true, Ordering::SeqCst)
+                            && said.send((number, Ok(locked))).is_ok()
                     }
                     Err(problem) => {
-                        let _ = said.send(Err(problem));
+                        let _ = said.send((number, Err(problem)));
+                        false
                     }
                 }
-            });
-        if let Err(problem) = spawned {
-            claimed.store(true, Ordering::Release);
-            return Err(problem);
-        }
+            })?;
+        self.waiting.insert(
+            index,
+            Waiter {
+                number,
+                answered,
+                thread,
+            },
+        );
+        Ok(())
     }
-    drop(said);
-    let mut failed = Vec::new();
-    loop {
-        let left = until.saturating_duration_since(Instant::now());
-        match heard.recv_timeout(left) {
-            Ok(Ok(locked)) => return Ok(Some(locked)),
-            Ok(Err(problem)) => {
-                failed.push(problem);
-                if failed.len() == waits {
-                    return Err(failed.remove(0));
-                }
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                if !claimed.swap(true, Ordering::AcqRel) {
-                    return Ok(None);
-                }
-                // A thread claimed just before this and is sending its grant: it is the answer,
-                // whatever failed lock comes before it.
-                while let Ok(answer) = heard.recv() {
-                    if let Ok(locked) = answer {
-                        return Ok(Some(locked));
-                    }
-                }
-                return Ok(None);
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                return Err(failed
-                    .pop()
-                    .unwrap_or_else(|| std::io::Error::other("no slot's wait answered")));
-            }
-        }
+}
+
+impl Drop for Waits {
+    /// The wait gone, a grant to a thread it leaves blocked is let go at once.
+    fn drop(&mut self) {
+        self.claimed.store(true, Ordering::SeqCst);
     }
 }
 
