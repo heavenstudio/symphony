@@ -33,7 +33,7 @@ const OWNER: &str = "owner";
 const APPROVE: &str = "approve";
 /// How the board's line recording the owner's approve said in chat starts, the whole tip after it
 /// ([`recorded_line`], [`recorded`]).
-pub const RECORDED: &str = "owner approved ";
+const RECORDED: &str = "owner approved ";
 /// What follows the tip on such a line, the owner's words quoted after it.
 const IN_CHAT: &str = " in chat: ";
 
@@ -408,8 +408,8 @@ pub fn recorded_line(tip: &str, words: &str, by: &str) -> String {
 
 /// The whole tip the line `post` records the owner's approve of, said in chat ([`recorded_line`]):
 /// the board's own line (`system`, which no session and no person writes as it likes) under a
-/// session's handle, never the owner's, whose text starts [`RECORDED`], a whole commit's id after
-/// it and then [`IN_CHAT`]. None for any other line. The tip is that word alone: a commit the
+/// session's handle, never the owner's, whose text starts `owner approved `, a whole commit's id
+/// after it and then ` in chat: `. None for any other line. The tip is that word alone: a commit the
 /// owner's quoted words name is none it records.
 pub fn recorded(post: &Message) -> Option<&str> {
     if post.kind != "system" || post.sender == OWNER {
