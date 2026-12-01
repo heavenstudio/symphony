@@ -1223,8 +1223,10 @@ fn the_land_waits_for_a_regenerator_that_runs_when_it_must_read_a_key() {
     let (r, bare) = generating(true);
     let (made_as, orch) = assessed(&r);
     on_main(&r, "sim/other.gd", "extends Node\n");
-    let lock = fs::File::open(lands(&r).join("regenerate.lock")).unwrap();
-    lock.try_lock().unwrap();
+    let lock = symphony_board::sys::FileLock::attempt(
+        fs::File::open(lands(&r).join("regenerate.lock")).unwrap(),
+    )
+    .unwrap();
     let host = Host::new(&r, &bare);
     let refused = landed(&r, &made_as.slug, &orch, &host).1.unwrap_err();
     assert!(

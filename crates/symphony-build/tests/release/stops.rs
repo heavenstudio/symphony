@@ -429,6 +429,10 @@ fn held_by_a_stranger(fixture: &Fixture) -> (Child, Process) {
         .truncate(false)
         .open(fixture.records().join("run.lock"))
         .unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a lock handed to a child as its stdin, which keeps it: held by no FileLock, whose drop would let the child's go too"
+    )]
     lock.lock().unwrap();
     let holder = Command::new("sleep")
         .arg("1000")
@@ -551,8 +555,10 @@ fn a_refused_run_whose_record_cannot_be_written_says_so_and_the_board_still_hear
 fn a_lock_held_while_a_killed_runs_check_runs_on_is_refused_as_that_checks_run() {
     let fixture = Fixture::new();
     fs::create_dir_all(fixture.records()).unwrap();
-    let lock = fs::File::create(fixture.records().join("run.lock")).unwrap();
-    lock.lock().unwrap();
+    let lock = symphony_board::sys::FileLock::hold(
+        fs::File::create(fixture.records().join("run.lock")).unwrap(),
+    )
+    .unwrap();
     // What a run that ended without releasing it left: its process is gone.
     let mut gone = Command::new("true").spawn().unwrap();
     gone.wait().unwrap();
@@ -971,8 +977,10 @@ fn a_run_told_to_stop_stops_its_check_releases_the_lock_and_says_so() {
             "{name}: no run says it holds the lock"
         );
         let lock = fs::File::open(fixture.records().join("run.lock")).unwrap();
-        assert!(lock.try_lock().is_ok(), "{name}: the lock is free");
-        drop(lock);
+        assert!(
+            symphony_board::sys::FileLock::attempt(lock).is_ok(),
+            "{name}: the lock is free"
+        );
         let run = fixture.runs().pop().unwrap();
         assert_eq!(run["result"], "error", "{name}: {run}");
         let said = run["error"].as_str().unwrap();

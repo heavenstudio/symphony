@@ -16,7 +16,7 @@ use crate::cli::Env;
 use crate::git::common_dir;
 use crate::server::FOLDER;
 use crate::sys::{self, Stdio};
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -92,12 +92,7 @@ fn fresh(text: &str, now: f64) -> bool {
 /// explicit unlock a [`sys::FileLock`] gives, the next claim under load found the stamp locked by
 /// nobody's claim (the test of two claims below, red at a load of 260 on 16 cores).
 fn lock_stamp(path: &Path) -> std::io::Result<Option<sys::FileLock>> {
-    let file = open_stamp(path)?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(sys::FileLock(file))),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(problem)) => Err(problem),
-    }
+    sys::FileLock::try_hold(open_stamp(path)?)
 }
 
 /// Write `now` into the stamp at `path` if it is not fresh, under its lock, not waited for: whether
@@ -146,17 +141,11 @@ pub fn hold(common: &Path) -> Result<Option<sys::FileLock>, String> {
                 .open(&path)
         })
         .map_err(|e| format!("cannot take the sweep's lock {}: {e}", path.display()))?;
-    match lock.try_lock() {
-        Err(TryLockError::WouldBlock) => return Ok(None),
-        Err(TryLockError::Error(e)) => {
-            return Err(format!(
-                "cannot take the sweep's lock {}: {e}",
-                path.display()
-            ));
-        }
-        Ok(()) => {}
-    }
-    let lock = sys::FileLock(lock);
+    let Some(lock) = sys::FileLock::try_hold(lock)
+        .map_err(|e| format!("cannot take the sweep's lock {}: {e}", path.display()))?
+    else {
+        return Ok(None);
+    };
     let stamp = dir.join(STAMP);
     let _ = lock_stamp(&stamp).and_then(|held| {
         if let Some(mut held) = held {
@@ -367,8 +356,7 @@ mod tests {
         assert!(claim(&stamp, 1000.0).unwrap()); // none yet: old
         assert!(!claim(&stamp, 1001.0).unwrap()); // written just now
         assert!(claim(&stamp, 1000.0 + HOURLY_SECONDS).unwrap());
-        let held = open_stamp(&stamp).unwrap();
-        held.lock().unwrap();
+        let held = sys::FileLock::hold(open_stamp(&stamp).unwrap()).unwrap();
         assert!(!claim(&stamp, 9.0e9).unwrap()); // another holds it: not waited for
         drop(held);
         fs::remove_dir_all(&dir).unwrap();

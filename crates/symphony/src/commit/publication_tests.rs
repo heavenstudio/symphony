@@ -132,7 +132,7 @@ fn lock_is_free(root: &Path, name: &str) -> bool {
         .append(true)
         .open(home(root).unwrap().join(name))
         .unwrap();
-    file.try_lock().is_ok()
+    FileLock::attempt(file).is_ok()
 }
 
 #[test]

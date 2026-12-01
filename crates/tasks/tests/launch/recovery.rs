@@ -415,22 +415,23 @@ fn automatic_recovery_respects_a_successor_running_a_test_without_a_recent_heart
         "[board]\nslot_locks = 'slots'\n",
     )
     .unwrap();
-    let mut held = fs::File::options()
+    let held = fs::File::options()
         .create(true)
         .read(true)
         .write(true)
         .truncate(true)
         .open(slots.join("slot-1.lock"))
         .unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(held).unwrap();
+    let mut written = held.file();
     write!(
-        held,
+        written,
         "{}",
         serde_json::json!({"pid":std::process::id(),"handle":next,
         "worktree":w.repo,"recipe":"test-rs"})
     )
     .unwrap();
-    held.flush().unwrap();
+    written.flush().unwrap();
     let mut warnings = Vec::new();
     assert!(
         restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings)
@@ -438,7 +439,7 @@ fn automatic_recovery_respects_a_successor_running_a_test_without_a_recent_heart
             .is_empty()
     );
     assert_eq!(w.calls_of(&["run"]).len(), 1);
-    held.unlock().unwrap();
+    drop(held);
     assert_eq!(
         restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings)
             .unwrap()

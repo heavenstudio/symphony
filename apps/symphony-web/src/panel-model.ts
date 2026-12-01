@@ -6,6 +6,7 @@ import {
   absentOr,
   type Check,
   isBlocks,
+  isCount,
   isFlag,
   isRecord,
   isText,
@@ -160,17 +161,23 @@ export function titleLength(text: string): number {
   return [...trimmed(text)].length;
 }
 
-/** What a task save's reply says: saved under its slug, or still being checked, and why. */
-export type Saved = { saved: string } | { checking: string };
+/** What a task save's reply says: saved under its slug, held for people under its number until
+ * someone who may direct agents passes it on, or still being checked, and why. */
+export type Saved = { saved: string } | { held: number } | { checking: string };
+
+/** A held task's number: a whole number above zero. */
+const isNumber: Check = (value) => isCount(value) && value !== 0;
 
 /**
- * A task save's reply read: a slug confirms the task, a pending reply is still being checked. Only
- * a confirmed task clears a draft, so a reply that confirms none fails with an unknown outcome.
+ * A task save's reply read: a slug confirms the task, a number confirms it held for people, a
+ * pending reply is still being checked. Only a confirmed task clears a draft, so a reply that
+ * confirms none fails with an unknown outcome.
  */
 export function saveOutcome(reply: unknown): Saved {
   if (
     !isRecord(reply) ||
     !maybe(isText)(reply.slug) ||
+    !absentOr(isNumber)(reply.held) ||
     !absentOr(isFlag)(reply.pending) ||
     !maybe(isText)(reply.error)
   ) {
@@ -183,6 +190,7 @@ export function saveOutcome(reply: unknown): Saved {
     };
   }
   if (typeof reply.slug === "string" && trimmed(reply.slug) !== "") return { saved: reply.slug };
+  if (typeof reply.held === "number") return { held: reply.held };
   throw new Failure("uncertain", "The server did not confirm a saved task");
 }
 

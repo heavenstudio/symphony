@@ -602,8 +602,10 @@ fn a_second_regenerator_ends_at_once_while_one_runs() {
     let r = Repo::new();
     generating(&r, &[&index(&r)]);
     fs::create_dir_all(lands(&r)).unwrap();
-    let held = fs::File::create(lands(&r).join(REGENERATING)).unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(
+        fs::File::create(lands(&r).join(REGENERATING)).unwrap(),
+    )
+    .unwrap();
     let before = head(&r.root, "main");
     let (said, result) = regenerated(&r);
     assert_eq!(
@@ -621,9 +623,8 @@ fn a_second_regenerator_ends_at_once_while_one_runs() {
     assert_eq!(made(&r), 0);
     assert!(State::read(&lands(&r)).is_none());
     assert_eq!(logged(&r), "");
-    // Let go as the regenerator lets go of its own, by itself: a close alone leaves it held by any
-    // child another test's thread forked meanwhile, until that child's exec.
-    held.unlock().unwrap();
+    // Let go by name as it drops, as the regenerator lets go of its own: a close alone leaves it
+    // held by any child another test's thread forked meanwhile, until that child's exec.
     drop(held);
     regenerated(&r).1.unwrap();
     assert_eq!(made(&r), 1);
@@ -953,7 +954,7 @@ fn logged(r: &Repo) -> String {
 /// Whether no process holds the regenerator's lock.
 fn lock_free(r: &Repo) -> bool {
     match fs::File::open(lands(r).join(REGENERATING)) {
-        Ok(file) => file.try_lock().is_ok(),
+        Ok(file) => symphony_board::sys::FileLock::attempt(file).is_ok(),
         Err(_) => true,
     }
 }
@@ -1218,8 +1219,10 @@ fn a_start_sets_its_log_aside_past_its_bound_and_never_under_one_that_runs() {
     let full = format!("{}\n", "x".repeat(LOG_LIMIT as usize));
     fs::write(&log, &full).unwrap();
     fs::write(&aside, "the one before\n").unwrap();
-    let held = fs::File::create(lands(&r).join(REGENERATING)).unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(
+        fs::File::create(lands(&r).join(REGENERATING)).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         trigger(&r),
         "another regenerator: it makes main's newest tip once it ends; nothing started"
@@ -1227,7 +1230,6 @@ fn a_start_sets_its_log_aside_past_its_bound_and_never_under_one_that_runs() {
     assert_eq!(fs::read_to_string(&log).unwrap(), full);
     assert_eq!(fs::read_to_string(&aside).unwrap(), "the one before\n");
     // Let go as the regenerator lets go of its own (`a_second_regenerator_ends_at_once_while_one_runs`).
-    held.unlock().unwrap();
     drop(held);
     let tip = head(&r.root, "main");
     let started = trigger(&r);

@@ -101,21 +101,23 @@ impl Home {
             .append(true)
             .open(&path)
             .map_err(io("could not open", &path))?;
-        match file.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => self.wait_for(&file, &path)?,
-            Err(TryLockError::Error(problem)) => return Err(io("could not lock", &path)(problem)),
-        }
+        let lock = match FileLock::attempt(file) {
+            Ok(held) => held,
+            Err((file, TryLockError::WouldBlock)) => self.wait_for(file, &path)?,
+            Err((_, TryLockError::Error(problem))) => {
+                return Err(io("could not lock", &path)(problem));
+            }
+        };
         let starters = Starters {
             note: self.dir.join(NOTE),
-            _lock: FileLock(file),
+            _lock: lock,
         };
         starters.doing(doing);
         Ok(starters)
     }
 
     /// Wait until `file`, the starters' lock at `path`, is this process's, saying what holds it.
-    fn wait_for(&self, file: &File, path: &Path) -> Result<(), ServerError> {
+    fn wait_for(&self, mut file: File, path: &Path) -> Result<FileLock, ServerError> {
         let began = Instant::now();
         let mut said: Option<Instant> = None;
         loop {
@@ -124,13 +126,13 @@ impl Home {
                 reason = "no-timed-waits baseline: looks again for another starter's file, where its lock is the event"
             )]
             std::thread::sleep(POLL);
-            match file.try_lock() {
-                Ok(()) => return Ok(()),
-                Err(TryLockError::WouldBlock) => {}
-                Err(TryLockError::Error(problem)) => {
+            file = match FileLock::attempt(file) {
+                Ok(held) => return Ok(held),
+                Err((file, TryLockError::WouldBlock)) => file,
+                Err((_, TryLockError::Error(problem))) => {
                     return Err(io("could not lock", path)(problem));
                 }
-            }
+            };
             let waited = began.elapsed();
             if let Some(bound) = self.lock_wait {
                 if waited >= bound {

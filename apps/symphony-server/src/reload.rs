@@ -247,6 +247,10 @@ pub(crate) fn setup(serve: &Serve) -> Result<Setup, String> {
                 .append(true)
                 .open(&path)
                 .map_err(|e| e.to_string())?;
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the reload lease (symphony_board::sys::file_lock): handed to the replacement server, which inherits this very open file, so an unlock as a guard drops would free the replacement's lease"
+            )]
             lease
                 .try_lock()
                 .map_err(|e| format!("{} is held by another server: {e}", path.display()))?;

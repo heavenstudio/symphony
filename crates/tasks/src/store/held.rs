@@ -9,8 +9,10 @@ use super::messages::{BOARD, Poster};
 use super::postgres::held as pg;
 use super::statement::Statement;
 use super::work::{OWNER, ROLES};
-use super::{Error, Failure, REFUSED, Store, refused, repr};
-use crate::held::{Held, MARKER, MESSAGE, OnDocument, Place, Said, passed_text};
+use super::{Error, Failure, NewTask, REFUSED, Store, Task, refused, repr};
+use crate::held::{
+    AskedTask, Held, HeldTask, MARKER, MESSAGE, OnDocument, Place, Said, passed_text, slug_of,
+};
 use crate::people::Power;
 use serde_json::{Value, json};
 
@@ -372,4 +374,165 @@ fn misplaced(place: &Place) -> Option<&'static str> {
 
 fn none_on_document_text(id: i64) -> String {
     format!("no comment #{id} is held on a document: nothing was written")
+}
+
+impl Store {
+    /// `author`'s task `task`, filed from the `+` sheet under the save `receipt` (none: no save
+    /// receipt), held for people ([`crate::held::HeldTask`]): its row alone, no task, so no
+    /// agent's read finds it, its slug included, as none is made until its pass
+    /// ([`Store::pass_task`]). A receipt `author` holds a task under already answers that one and
+    /// holds nothing again, so a save tried again after an answer it never had holds it once.
+    /// Refused, with nothing written: an author who is not a person this store writes for (the
+    /// person at the machine's tasks are never held: [`Store::is_machine`]), an empty title, a
+    /// priority outside 0 to 4, an asked slug that is no task's form, and a board without the
+    /// step. Whether `author` may direct agents is its caller's to have checked: one who may files
+    /// the task ([`Store::persist_owner_task`]).
+    pub fn hold_task(
+        &self,
+        author: &str,
+        task: &AskedTask,
+        receipt: Option<&str>,
+    ) -> Result<HeldTask, Error> {
+        if self.is_machine(author) || !self.is_person(author) {
+            return Err(refused(format!(
+                "only a person's words are held, and {} writes as no person here: nothing was \
+                 written",
+                repr(author)
+            )));
+        }
+        let mut task = task.clone();
+        task.title = task.title.trim().to_string();
+        task.body = task.body.trim().to_string();
+        task.slug = task.slug.filter(|slug| !slug.trim().is_empty());
+        if task.title.is_empty() {
+            return Err(refused("a task needs a title: nothing was written".into()));
+        }
+        if !(0..=4).contains(&task.priority) {
+            return Err(refused(
+                "priority runs 0 (most urgent) to 4: nothing was written".into(),
+            ));
+        }
+        if let Some(slug) = task
+            .slug
+            .as_deref()
+            .filter(|slug| !super::work::plain_slug(slug))
+        {
+            return Err(refused(format!(
+                "slug {} must look like area/short-name (lowercase, digits, dashes): nothing was \
+                 written",
+                repr(slug)
+            )));
+        }
+        let receipt = receipt.filter(|receipt| !receipt.is_empty());
+        let vars = self.acting(
+            author,
+            self.now(),
+            json!({"author": author, "task": task, "receipt": receipt}),
+        );
+        let body = || Statement::from(pg::hold_task()).naming(&pg::TABLES);
+        self.retrying(|| self.transact(body(), vars.clone()))
+    }
+
+    /// The held task `id` passed on by `by`, the owner or the person this store writes for, filed
+    /// in one write ([`crate::held`]): the task, its author's, as their quick task is
+    /// ([`Store::persist_owner_task`]), in `concept`, keeping the receipt it was held under, under
+    /// the slug its author asked for or one made from its title ([`slug_of`]), a dash and a number
+    /// after it where a task has it; the line that says its author created it and the passer's
+    /// after it; and the row marked passed with that slug. Its orchestrator is given as the quick
+    /// task's is, by the board's next read of the whole board ([`Store::give_if_due`]). Refused,
+    /// with nothing written: no task held by that number, one passed already (naming who passed
+    /// it), a passer who is not a person this store writes for, and a board without the step.
+    /// Whether `by` may direct agents is its caller's to have checked, as every power is
+    /// (`apps/symphony-server/src/powers.rs`).
+    pub fn pass_task(&self, id: i64, by: &str) -> Result<Task, Error> {
+        if !self.is_person(by) {
+            return Err(refused(format!(
+                "a held task is passed on by a person, and {} writes as no person here: nothing \
+                 was written",
+                repr(by)
+            )));
+        }
+        let held = self
+            .held_task(id)?
+            .ok_or_else(|| refused(crate::held::none_held_task(id)))?;
+        if let Some(passed) = &held.passed {
+            return Err(refused(format!(
+                "task #{id} was passed on already, by {}: nothing was written",
+                passed.by
+            )));
+        }
+        let asked = &held.task;
+        let base = (asked.slug.clone()).unwrap_or_else(|| slug_of(&asked.title));
+        let passing = super::work::Passing { id, by };
+        for n in 1..=TRIES {
+            let slug = if n == 1 {
+                base.clone()
+            } else {
+                format!("{base}-{n}")
+            };
+            let new = NewTask {
+                slug,
+                title: asked.title.clone(),
+                body: asked.body.clone(),
+                by: held.author.clone(),
+                priority: asked.priority,
+                status: "concept".into(),
+                links: asked.links.clone(),
+                ..NewTask::default()
+            };
+            let receipt = held.receipt.as_deref();
+            match self.create_with_receipt(&new, receipt, None, false, Some(&passing)) {
+                Err(Error::Refused(why)) if why == taken(&new.slug) => {}
+                filed => return filed,
+            }
+        }
+        Err(refused(format!(
+            "{base} and the {TRIES} slugs after it are taken: nothing was written"
+        )))
+    }
+
+    /// The held tasks not passed on, oldest first: none on a board without the step. A person's
+    /// read alone: no agent is handed what it answers.
+    pub fn held_tasks(&self) -> Result<Vec<HeldTask>, Error> {
+        self.held_task_rows(pg::unpassed_tasks(), json!({}))
+    }
+
+    /// The held task `id`, passed on or not: none where no task is held by that number.
+    pub fn held_task(&self, id: i64) -> Result<Option<HeldTask>, Error> {
+        Ok(self
+            .held_task_rows(pg::held_task(), json!({"id": id}))?
+            .pop())
+    }
+
+    /// The task `author` holds under the save `receipt`, passed on or not: none where they hold
+    /// none under it. What a save tried again reads ([`Store::hold_task`]).
+    pub fn held_task_saved(&self, author: &str, receipt: &str) -> Result<Option<HeldTask>, Error> {
+        let vars = json!({"author": author, "receipt": receipt});
+        let mut saved = self.held_task_rows(pg::saved_tasks(), vars)?;
+        Ok((!saved.is_empty()).then(|| saved.remove(0)))
+    }
+
+    /// The held tasks the read `statement` answers with `vars`.
+    fn held_task_rows(
+        &self,
+        statement: super::postgres::Pg<'static>,
+        vars: Value,
+    ) -> Result<Vec<HeldTask>, Error> {
+        self.retrying(|| {
+            let answer = self.request(Statement::from(statement.clone()), vars.clone());
+            let answer = answer.map_err(Failure::from)?;
+            let answer = answer.last().cloned().unwrap_or(Value::Null);
+            crate::objects::read(&answer)
+                .map_err(|e| Failure::Stop(Error::Db(format!("the held tasks: {e}"))))
+        })
+    }
+}
+
+/// How many slugs a held task's pass tries, its own and those numbered after it, before it is
+/// refused.
+const TRIES: usize = 50;
+
+/// What the board says where the task `slug` stands already, which a pass tries the next slug on.
+fn taken(slug: &str) -> String {
+    format!("task {slug} already exists")
 }

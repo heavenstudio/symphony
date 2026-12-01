@@ -363,7 +363,8 @@
   color: var(--muted-foreground);
 }
 .blocked-mark,
-.review-mark {
+.review-mark,
+.held-mark {
   display: inline-block;
   font-size: 0.66rem;
   font-weight: 700;
@@ -382,6 +383,20 @@
 .review-mark {
   color: var(--question);
   background: color-mix(in srgb, var(--question) 14%, transparent);
+}
+/* A task held for people (board-held.tsx): no task yet, its brief drawn as written once opened. */
+.held-mark {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.held-task .held-text {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+.held-task .task-wait {
+  margin-top: 4px;
 }
 .waiting-card.k-queued,
 .waiting-card.k-parked {

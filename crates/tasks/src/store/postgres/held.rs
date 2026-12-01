@@ -198,3 +198,91 @@ GET DIAGNOSTICS sid_ = ROW_COUNT;
 board_answer := to_jsonb(sid_);"
     ))
 }
+
+/// The key of the held task numbered `n` (a SQL expression): `["task", N]`, never a task's held
+/// message's, whose key is a number, nor a comment's on a document.
+fn task_key(n: &str) -> String {
+    format!("jsonb_build_array('task', ({n})::bigint)")
+}
+
+/// `v ->> 'author'`'s task `v -> 'task'`, held under the save receipt `v ->> 'receipt'`: its row,
+/// numbered by the counter `held_task`, its answer. A receipt one of theirs already holds a task
+/// under answers that one, and holds nothing again.
+pub(in crate::store) fn hold_task() -> Pg<'static> {
+    let key = task_key("sid_");
+    Pg::script(format!(
+        "IF v ? 'receipt' THEN
+    board_answer := (SELECT doc FROM held_message WHERE doc ? 'task'
+        AND doc ->> 'receipt' = v ->> 'receipt' AND doc ->> 'author' = v ->> 'author'
+        ORDER BY (doc ->> 'id')::bigint LIMIT 1);
+END IF;
+IF board_answer IS NULL THEN
+    INSERT INTO counter (id, last, ts)
+        VALUES ('\"held_task\"', 1, (v ->> 'now')::double precision)
+        ON CONFLICT (id) DO UPDATE SET last = counter.last + 1 RETURNING last INTO sid_;
+    INSERT INTO held_message (id, doc) VALUES ({key}, jsonb_strip_nulls(jsonb_build_object(
+        'id', sid_, 'task', v -> 'task', 'author', v ->> 'author', 'receipt', v -> 'receipt',
+        'at', (v ->> 'now')::double precision)));
+    board_answer := (SELECT doc FROM held_message WHERE id = {key});
+END IF;"
+    ))
+}
+
+/// The pass of the held task `v ->> 'held'` by `v ->> 'passer'`, which files it as the task
+/// `v ->> 'slug'` in the same write (`super::work::create`): refused where none is held by that
+/// number or it was passed already, naming who passed it; else the row marked passed with the
+/// slug.
+pub(in crate::store) fn passing_task() -> String {
+    let key = task_key("v ->> 'held'");
+    format!(
+        "DECLARE held_ jsonb; BEGIN
+SELECT doc INTO held_ FROM held_message WHERE id = {key} FOR UPDATE;
+IF held_ IS NULL THEN RAISE EXCEPTION '%', v ->> 'none_held'; END IF;
+IF held_ ? 'passed' THEN
+    RAISE EXCEPTION '%', format(v ->> 'passed_already', held_ #>> '{{passed,by}}');
+END IF;
+UPDATE held_message SET doc = held_ || jsonb_build_object('passed', jsonb_build_object(
+        'by', v ->> 'passer', 'at', (v ->> 'now')::double precision, 'slug', v ->> 'slug'))
+    WHERE id = {key};
+END;"
+    )
+}
+
+/// The passer's line on the task a held task's pass files, after the one that says who created
+/// it: `passed on by` and their name.
+pub(in crate::store) fn passed_task_line() -> String {
+    logged(
+        "v ->> 'slug'",
+        "v ->> 'passer'",
+        "'system'",
+        "(v ->> 'passed_line') || (v ->> 'passer')",
+        "NULL",
+    )
+}
+
+/// The held tasks that `filter` (a condition on `doc`) keeps, oldest first: none on a board
+/// without the step.
+fn on_tasks(filter: &str) -> Pg<'static> {
+    Pg::script(format!(
+        "board_answer := '[]'::jsonb;
+IF to_regclass('held_message') IS NOT NULL THEN
+    board_answer := coalesce((SELECT jsonb_agg(doc ORDER BY (doc ->> 'id')::bigint)
+        FROM held_message WHERE doc ? 'task' AND ({filter})), '[]'::jsonb);
+END IF;"
+    ))
+}
+
+/// The held tasks not passed on.
+pub(in crate::store) fn unpassed_tasks() -> Pg<'static> {
+    on_tasks("NOT doc ? 'passed'")
+}
+
+/// The held task `v ->> 'id'`, in a list of one or none.
+pub(in crate::store) fn held_task() -> Pg<'static> {
+    on_tasks("(doc ->> 'id')::bigint = (v ->> 'id')::bigint")
+}
+
+/// The tasks `v ->> 'author'` holds under the save receipt `v ->> 'receipt'`, passed on or not.
+pub(in crate::store) fn saved_tasks() -> Pg<'static> {
+    on_tasks("doc ->> 'receipt' = v ->> 'receipt' AND doc ->> 'author' = v ->> 'author'")
+}

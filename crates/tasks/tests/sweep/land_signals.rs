@@ -192,9 +192,10 @@ fn a_terminate_to_a_land_waiting_for_another_ends_its_wait_and_lands_nothing() {
     let people = approved(&r, SLUG, "good");
     let path = r.root.join(".git/symphony/tasks/land.lock");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut held = fs::File::create(&path).unwrap();
-    held.lock().unwrap();
-    held.write_all(b"the land of sim/fall (pid 4242)").unwrap();
+    let held = sys::FileLock::hold(fs::File::create(&path).unwrap()).unwrap();
+    held.file()
+        .write_all(b"the land of sim/fall (pid 4242)")
+        .unwrap();
     let before = head(&r.root, "main");
     let mut land = started(&r, &people.orch);
     wait_for(|| {

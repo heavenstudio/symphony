@@ -159,6 +159,16 @@ impl Hub {
         (held.as_deref()).map_or_else(Vec::new, |held| passing(people, map, &self.root, held))
     }
 
+    /// Every page hears that a task held for people moved: held, or passed on. The feed's
+    /// `held-tasks` region carries nothing of it, and a board's page reads them again
+    /// ([`symphony_api::HELD_TASKS_PATH`]), as a hold writes no task for the board's read to find.
+    pub(crate) fn held_tasks_moved(&self) {
+        let mut pages = self.pages.write().recover();
+        for page in pages.values_mut() {
+            self.publish(page, vec![json!({"region": "held-tasks", "data": {}})]);
+        }
+    }
+
     /// Whether the hub holds a comment held on a document: a change of the board's people or map
     /// may move who it waits on.
     pub(super) fn holds_held(&self) -> bool {

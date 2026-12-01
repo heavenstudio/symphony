@@ -517,8 +517,7 @@ fn two_adds_of_one_sign_in_waiting_on_the_lock_give_it_one_person_and_nothing_to
     let (c, me, machine) = case("people-at-once");
     std::fs::create_dir_all(&machine).unwrap();
     let lock = machine.join(symphony_board::people::LOCK);
-    let held = std::fs::File::create(&lock).unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(std::fs::File::create(&lock).unwrap()).unwrap();
     let mode = |mode| std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(mode));
     let ran = std::thread::scope(|scope| {
         let mut adds = Vec::new();
@@ -544,11 +543,11 @@ fn two_adds_of_one_sign_in_waiting_on_the_lock_give_it_one_person_and_nothing_to
                 },
             );
             if let Err(stall) = waiting {
-                held.unlock().unwrap();
+                drop(held);
                 panic!("{stall}");
             }
         }
-        held.unlock().unwrap();
+        drop(held);
         adds.into_iter()
             .map(|add| add.join().unwrap())
             .collect::<Vec<_>>()

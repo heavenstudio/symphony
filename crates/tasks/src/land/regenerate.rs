@@ -475,37 +475,33 @@ pub(super) fn lock_file(folder: &Path) -> Result<File, String> {
 /// leaves the file naming it, and the lock free. The name is written in place, as the lock is the
 /// file's, in one write: a land reading it meanwhile finds it empty ([`holder`]) or whole.
 pub(super) fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
-    let file = lock_file(folder)?;
-    match file.try_lock() {
-        Ok(()) => {
-            let pid = std::process::id();
-            let name = match started(i64::from(pid)) {
-                Some(start) => format!("the regenerator (pid {pid}, started {start})"),
-                None => format!("the regenerator (pid {pid})"),
-            };
-            let mut named = &file;
-            let _ = named.set_len(0);
-            let _ = named.seek(SeekFrom::Start(0));
-            let _ = named.write_all(name.as_bytes());
-            Ok(Some(sys::FileLock(file)))
-        }
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
-    }
+    let Some(held) =
+        sys::FileLock::try_hold(lock_file(folder)?).map_err(|e| at(&folder.join(LOCK), &e))?
+    else {
+        return Ok(None);
+    };
+    let pid = std::process::id();
+    let name = match started(i64::from(pid)) {
+        Some(start) => format!("the regenerator (pid {pid}, started {start})"),
+        None => format!("the regenerator (pid {pid})"),
+    };
+    let mut named = held.file();
+    let _ = named.set_len(0);
+    let _ = named.seek(SeekFrom::Start(0));
+    let _ = named.write_all(name.as_bytes());
+    Ok(Some(held))
 }
 
 /// Who holds the regenerator's lock in the lands' `folder`, its `file` opened there ([`lock_file`]),
 /// in words, and what it makes since when; none when no process holds it, one that died included.
 /// A lock taken and not yet named is another regenerator's.
-pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, String> {
-    match file.try_lock() {
-        // Let go by name, not by the close alone: a child another thread started meanwhile holds
-        // the same open lock until its exec, and a regenerator starting then would be refused.
-        Ok(()) => {
-            let _ = file.unlock();
-            Ok(None)
-        }
-        Err(TryLockError::WouldBlock) => {
+pub(super) fn holder(file: File, folder: &Path) -> Result<Option<String>, String> {
+    match sys::FileLock::attempt(file) {
+        // Let go by name as it drops, not by the close alone: a child another thread started
+        // meanwhile holds the same open lock until its exec, and a regenerator starting then would
+        // be refused.
+        Ok(_free) => Ok(None),
+        Err((mut file, TryLockError::WouldBlock)) => {
             let mut named = String::new();
             let _ = file.read_to_string(&mut named);
             let named = match named.trim() {
@@ -524,7 +520,7 @@ pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, St
                 .unwrap_or_default();
             Ok(Some(format!("{named}{making}")))
         }
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
+        Err((_, TryLockError::Error(e))) => Err(at(&folder.join(LOCK), &e)),
     }
 }
 
