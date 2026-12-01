@@ -19,6 +19,7 @@ import {
   queueCategory,
   readQueue,
   recallRows,
+  rootWhy,
   type TreeRow,
   titleAt,
   tree,
@@ -132,6 +133,23 @@ function shape(cards: Card[]) {
   ]);
 }
 
+describe("a root's reason", () => {
+  it.each([
+    ["design · gates 3 cards", "design"],
+    ["design · gates 1 card", "design"],
+    ["design · gates 2 items and 1 card", "design · gates 2 items"],
+    ["design · gates 1 task and 2 items and 12 cards", "design · gates 1 task and 2 items"],
+    ["design · gates 2 items", "design · gates 2 items"],
+    ["design · gates 4 discards", "design · gates 4 discards"],
+    ["design · gates some cards", "design · gates some cards"],
+    ["design call", "design call"],
+    ["design · an agent asks you", "design · an agent asks you"],
+    ["your question, answered by an agent", "your question, answered by an agent"],
+  ])("%j reads %j, its cards drawn under it", (why, said) => {
+    expect(rootWhy(why)).toBe(said);
+  });
+});
+
 describe("the tree of what waits on the owner", () => {
   it("ranks every card of a queue no card waits in, and draws no line", () => {
     expect(shape([waits("a"), waits("b")])).toEqual([
@@ -174,6 +192,88 @@ describe("the tree of what waits on the owner", () => {
       ["through 2", "through 6", "rank 24"],
       ["into 2", "into 6", "into 24"],
     ]);
+  });
+
+  it("draws a card under four roots from the nearest three, saying the farthest past the lanes", () => {
+    const rows = tree([
+      waits("a"),
+      waits("b"),
+      waits("c"),
+      waits("d"),
+      waits("e", ["a", "b", "c", "d"]),
+    ]);
+    expect(rows.map((row) => row.rails.map((one) => `${one.kind} ${one.x}`))).toEqual([
+      [],
+      ["outside 2"],
+      ["through 2", "outside 6"],
+      ["through 2", "through 6", "rank 24"],
+      ["into 2", "into 6", "into 24"],
+    ]);
+    expect(rows.map((row) => [row.gates, row.after])).toEqual([
+      [false, []],
+      [true, []],
+      [true, []],
+      [true, []],
+      [false, ["docs/A.md#a"]],
+    ]);
+    expect(rows[4]?.from).toEqual(["Decision b", "Decision c", "Decision d"]);
+  });
+
+  it("gives two roots' lanes that part inside a third's one lane, the third's the next", () => {
+    const rails = tree([
+      waits("a"),
+      waits("b"),
+      waits("c"),
+      waits("bc", ["b", "c"]),
+      waits("d"),
+      waits("e"),
+      waits("de", ["d", "e"]),
+      waits("ae", ["a", "e"]),
+    ]).map((row) => row.rails.map((one) => `${one.kind} ${one.x}`));
+    expect(rails[0]).toEqual(["outside 2"]);
+    expect(rails[1]).toEqual(["outside 6", "through 2"]);
+    expect(rails[4]).toEqual(["outside 6", "through 2"]);
+    expect(rails[7]).toEqual(["into 2", "into 24"]);
+  });
+
+  it("says a root whose line outside the ranks would cross another's, the earlier card's drawn", () => {
+    // c1's line from a ends inside b's to c2.
+    expect(
+      shape([waits("a"), waits("b"), waits("c"), waits("c1", ["a", "c"]), waits("c2", ["b", "c"])]),
+    ).toEqual([
+      ["a", 1, 0, true, ["outside 6"], []],
+      ["b", 2, 0, false, ["through 6"], []],
+      ["c", 3, 0, true, ["through 6", "rank 24"], []],
+      ["c1", null, 1, false, ["into 6", "into 24", "through 24"], []],
+      ["c2", null, 1, false, ["into 24"], ["docs/A.md#b"]],
+    ]);
+    // a's line to a later card would hold b's, and its arrow into c1 would still cross it.
+    const held = tree([
+      waits("a"),
+      waits("b"),
+      waits("c"),
+      waits("c1", ["a", "c"]),
+      waits("c2", ["b", "c"]),
+      waits("c3", ["a", "c"]),
+    ]);
+    expect(held.map((row) => row.after)).toEqual([[], [], [], [], ["docs/A.md#b"], []]);
+    expect(held[1]?.gates).toBe(false);
+  });
+
+  it("says a root whose arrow into a card two steps in would cross a rank's line running on", () => {
+    const crossed = shape([
+      waits("a"),
+      waits("b"),
+      waits("p", ["b"]),
+      waits("t", ["p", "a"]),
+      waits("q", ["b"]),
+    ]);
+    expect(crossed[0]).toEqual(["a", 1, 0, false, [], []]);
+    expect(crossed[3]).toEqual(["t", null, 2, false, ["into 55", "through 24"], ["docs/A.md#a"]]);
+    // With the rank's line ending above it, the arrow crosses nothing and is drawn.
+    const last = shape([waits("a"), waits("b"), waits("p", ["b"]), waits("t", ["p", "a"])]);
+    expect(last[0]).toEqual(["a", 1, 0, true, ["outside 6"], []]);
+    expect(last[3]).toEqual(["t", null, 2, false, ["into 55", "into 6"], []]);
   });
 
   it("steps a chain in once a level, its line from under the title of the card it waits on", () => {
@@ -289,6 +389,30 @@ describe("the tree's rows", () => {
     );
   });
 
+  it("say a root's reason without the count of the cards drawn under it", () => {
+    const markup = rows("", [
+      { ...waits("root"), why: "design · gates 2 items and 1 card" },
+      waits("under", ["root"]),
+      { ...waits("alone"), why: "design · gates 3 cards" },
+    ]);
+    expect(markup).toContain('<p class="muted">D · design · gates 2 items</p>');
+    expect(markup).toContain('<p class="muted">D · design</p>');
+    expect(markup).not.toContain("card</p>");
+  });
+
+  it("name a card under others after each card a line leads to it from, and a root by its title", () => {
+    const markup = rows("", [
+      waits("names"),
+      waits("appearance"),
+      waits("phone", ["names", "appearance", "docs/B.md#gone"]),
+    ]);
+    expect(markup).toContain(
+      '<a href="/docs/A.md#phone" aria-label="Decision phone, after Decision names, Decision appearance">Decision phone</a>',
+    );
+    expect(markup).toContain('<a href="/docs/A.md#names">Decision names</a>');
+    expect(markup.match(/aria-label="Decision/g)).toHaveLength(1);
+  });
+
   it("draw a card under the root a line leads from, naming beside its title one not shown", () => {
     const markup = rows("", [
       waits("root", [], "docs/A.md"),
@@ -296,7 +420,7 @@ describe("the tree's rows", () => {
     ]);
     expect(markup).toMatch(/data-card="docs\/A.md#half" data-depth="1" data-joined="true"/);
     expect(markup).toContain(
-      '<a href="/docs/A.md#half">Decision half</a><span class="queue-after">after <a href="/docs/B.md#gone">gone</a></span>',
+      '<a href="/docs/A.md#half" aria-label="Decision half, after Decision root">Decision half</a><span class="queue-after">after <a href="/docs/B.md#gone">gone</a></span>',
     );
     expect(markup.match(/class="queue-rank"/g)).toHaveLength(1);
   });
