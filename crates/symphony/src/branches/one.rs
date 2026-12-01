@@ -315,7 +315,7 @@ fn said_key(chunk: &Chunk) -> Vec<String> {
 
 /// Whether `card` rewrites the heading or an existing part of the body in `text` and `raw`.
 /// Appending thread history alone keeps the proposal it replies to: every existing chunk stays
-/// at the beginning, with blank padding and unseen-reply markers ignored as in [`changed_since`].
+/// at the beginning, with blank padding and unseen-reply markers ignored ([`said_key`]).
 pub(crate) fn rewrites(card: &Decision, text: &str, raw: &[String]) -> bool {
     let body = |raw: &[String]| {
         chunks(raw)
@@ -325,20 +325,6 @@ pub(crate) fn rewrites(card: &Decision, text: &str, raw: &[String]) -> bool {
             .collect::<Vec<_>>()
     };
     card.text != text || !body(&card.raw).starts_with(&body(raw))
-}
-
-/// Whether `worktree`, a card's copy in its worktree, says anything its posted copy `posted` does
-/// not besides the owner's dated lines: another text, a line of an agent's, or a line taken out.
-/// Its agent is changing it, so a verdict on it would cover what the owner has not seen.
-pub(crate) fn changed_since(worktree: &Decision, posted: &Decision) -> bool {
-    let here: HashSet<Vec<String>> = chunks(&worktree.raw).iter().map(said_key).collect();
-    let there = chunks(&posted.raw);
-    let posted_keys: HashSet<Vec<String>> = there.iter().map(said_key).collect();
-    worktree.text != posted.text
-        || there.iter().any(|c| !here.contains(&said_key(c)))
-        || chunks(&worktree.raw)
-            .iter()
-            .any(|c| !(c.owner() && c.ts.is_some()) && !posted_keys.contains(&said_key(c)))
 }
 
 /// Every line `copies` hold, as [`Chunk::key`]s.
