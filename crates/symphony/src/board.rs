@@ -665,7 +665,7 @@ fn tidied(
     let kept = crate::commit::on_main(root) && crate::commit::delivers(root);
     let _held = if kept {
         match crate::commit::write_lock(root) {
-            Ok(held) => held.map(crate::commit::Held),
+            Ok(held) => held.map(symphony_board::sys::FileLock::held),
             Err(problem) => {
                 let _ = writeln!(err, "✖ not tidied: {problem}");
                 return 1;

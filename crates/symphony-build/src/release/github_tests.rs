@@ -141,7 +141,7 @@ fn status_counts_what_is_published_names_each_pending_release_and_the_newest_pub
 fn a_copy_of_the_lock_left_after_a_publication_holds_nothing() {
     let folder = folder("copied");
     let publishing = Publishing::take(&folder).expect("the lock is free");
-    let copy = publishing.0.try_clone().unwrap();
+    let copy = publishing._held.file().try_clone().unwrap();
     drop(publishing);
     let next = Publishing::take(&folder);
     assert!(next.is_some(), "the copy kept the lock");
