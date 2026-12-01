@@ -150,7 +150,7 @@ The upstream bridge's [issue #118](https://github.com/elidickinson/pi-claude-bri
 plan, with no reason given and the appeal refused; a later comment posts a support reply calling
 such bridges allowed. Neither is a published term.
 
-- [ ] **pi-claude-subscription** — May a trial, and a Pi agent after it, use your Claude subscription, and through which sign-in? Today nothing of Pi touches it: the trial ran on a stand-in model. Anthropic's pages leave it unclear: the Agent SDK help page says Agent SDK and "third-party app usage still draw from your subscription limits" (its note of 2026-06-15), while the Claude Code legal page keeps plan sign-in for "ordinary use of Claude Code and other native Anthropic applications" and says developers "may not collect, store, or intermediate Claude.ai credentials or session tokens". A: the extension you named: you sign in once with Pi's `/login`, into a scratch Pi folder, and Pi keeps that token in its own file, which the "may not … store" line speaks of. B: its upstream, which runs Claude Code on the sign-in this machine already has: nothing new kept anywhere, but one more program on the credential every agent here uses. C: no model turns; this document stands on the stand-in trial. A and B risk the same account. Recommended: B, for one scratch task. Approve and say A, B or C in the note, or comment. [[analysis/pi-as-a-board-agent#The Claude subscription]]
+- [x] **pi-claude-subscription** — May a trial, and a Pi agent after it, use your Claude subscription, and through which sign-in? Today nothing of Pi touches it: the trial ran on a stand-in model. Anthropic's pages leave it unclear: the Agent SDK help page says Agent SDK and "third-party app usage still draw from your subscription limits" (its note of 2026-06-15), while the Claude Code legal page keeps plan sign-in for "ordinary use of Claude Code and other native Anthropic applications" and says developers "may not collect, store, or intermediate Claude.ai credentials or session tokens". A: the extension you named: you sign in once with Pi's `/login`, into a scratch Pi folder, and Pi keeps that token in its own file, which the "may not … store" line speaks of. B: its upstream, which runs Claude Code on the sign-in this machine already has: nothing new kept anywhere, but one more program on the credential every agent here uses. C: no model turns; this document stands on the stand-in trial. A and B risk the same account. Recommended: B, for one scratch task. Approve and say A, B or C in the note, or comment. [[analysis/pi-as-a-board-agent#The Claude subscription]]
   [2026-12-01 12:40] agent — Posted for the board task `docs/pi-as-a-board-agent`. Until this is answered, nothing signs in and no second program runs on the existing `claude` sign-in. What each choice reads and writes on this machine:
 
     | | reads | writes |
@@ -166,6 +166,7 @@ such bridges allowed. Neither is a published term.
     **The risk under A and B.** One report of an account banned while using the upstream bridge on its plan (its issue #118, 2026-09-22, cause unknown); this machine's agents all use the same account.
 
     **Earlier verdicts checked.** No card decides how a plan is signed in to or billed.
+  [2026-12-01 16:38] owner · approved — B
 
 ## The trial
 
