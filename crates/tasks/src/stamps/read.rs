@@ -1,6 +1,8 @@
 //! Where each stamp stands at a tip, by its reader (docs/workflow/analysis/needed-stamps.md, "The default
 //! catalogue"): [`tests`] from the recorder's runs, [`pictures`] from the task's thread, [`owner_at`]
-//! from the thread and the cards the task's branch posted ([`super::posted`]), and [`names`], by
+//! from the thread (the owner's approve, or the board's line by which the task's orchestrator
+//! recorded it from chat, [`recorded`]) and the cards the task's branch posted ([`super::posted`]),
+//! and [`names`], by
 //! which each of them, and the task page's review gate, knows that a line names the tip. A stamp stands on the commit its evidence names alone: evidence naming another,
 //! a merge of the default branch included, is stale and reads not met, naming the commit it
 //! stood on. [`needed`] says which stamps a task needs at a tip, from its assessment and the
@@ -29,6 +31,11 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 const OWNER: &str = "owner";
 /// The word an approve starts with.
 const APPROVE: &str = "approve";
+/// How the board's line recording the owner's approve said in chat starts, the whole tip after it
+/// ([`recorded_line`], [`recorded`]).
+const RECORDED: &str = "owner approved ";
+/// What follows the tip on such a line, the owner's words quoted after it.
+const IN_CHAT: &str = " in chat: ";
 
 /// Where a stamp stands at a tip, by its reader: met or not, and what it read.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -48,6 +55,9 @@ pub struct Reading {
     /// The cards whose owner's approve it stood on, by name, where it stands on cards the task's
     /// branch posted rather than a line of the thread ([`owner_at`]).
     pub cards: Vec<String>,
+    /// The session that recorded the owner's approve it read, said in chat to the task's
+    /// orchestrator ([`recorded`]): none for a line the owner, or a decider, wrote.
+    pub recorded: Option<String>,
 }
 
 /// Whether `text` names `tip`, a whole commit id: one of its words that may name a commit
@@ -327,7 +337,8 @@ pub fn pictures(thread: &[Message], tip: &str, folder: &str) -> Reading {
     let shown =
         (thread.iter()).filter(|post| post.kind != "system" && shows_picture(&post.text, folder));
     let at_tip = short(tip);
-    let Some((post, reading)) = newest(shown, tip, |post| post.sender.clone()) else {
+    let Some((post, reading)) = newest(shown, tip, |post| &post.text, |post| post.sender.clone())
+    else {
         return Reading {
             commit: Some(tip.to_string()),
             detail: format!("No picture posted at {at_tip}"),
@@ -344,17 +355,19 @@ pub fn pictures(thread: &[Message], tip: &str, folder: &str) -> Reading {
 
 /// A stamp's evidence among `posts`, a thread's oldest first, at `tip`: the newest post naming the
 /// tip, met; else the newest of them, not met, its commit the one it names (none when it names
-/// none); `None` with no post. `by` says who gave it; the caller words the detail.
+/// none); `None` with no post. `naming` is the part of a post that names its commit, `by` says who
+/// gave it; the caller words the detail.
 fn newest<'a>(
     mut posts: impl DoubleEndedIterator<Item = &'a Message> + Clone,
     tip: &str,
+    naming: impl Fn(&'a Message) -> &'a str,
     by: impl Fn(&Message) -> String,
 ) -> Option<(&'a Message, Reading)> {
-    let (post, met) = match posts.clone().rfind(|post| names(&post.text, tip)) {
+    let (post, met) = match posts.clone().rfind(|post| names(naming(post), tip)) {
         Some(post) => (post, true),
         None => (posts.next_back()?, false),
     };
-    let commit = if met { Some(tip) } else { named(&post.text) };
+    let commit = if met { Some(tip) } else { named(naming(post)) };
     let reading = Reading {
         met,
         by: Some(by(post)),
@@ -363,6 +376,7 @@ fn newest<'a>(
         detail: String::new(),
         line: Some(post.id),
         cards: Vec::new(),
+        recorded: None,
     };
     Some((post, reading))
 }
@@ -384,6 +398,28 @@ pub fn owner_approves(post: &Message) -> bool {
 pub fn approves_by(post: &Message, deciders: &[String]) -> bool {
     let whose = post.sender == OWNER || deciders.contains(&post.sender);
     whose && post.kind != "system" && reads_as_approve(&post.text)
+}
+
+/// The board's line recording the owner's approve of `tip`, a whole commit, said in chat to the
+/// task's orchestrator `by`, the owner's `words` quoted as given: `owner approved TIP in chat:
+/// "WORDS"; recorded by HANDLE` (`crate::Store::record_owner_approve`), which [`recorded`] reads.
+pub fn recorded_line(tip: &str, words: &str, by: &str) -> String {
+    format!("{RECORDED}{tip}{IN_CHAT}\"{words}\"; recorded by {by}")
+}
+
+/// The whole tip the line `post` records the owner's approve of, said in chat ([`recorded_line`]):
+/// the board's own line (`system`, which no session and no person writes as it likes) under a
+/// session's handle, never the owner's, whose text starts `owner approved `, a whole commit's id
+/// after it and then ` in chat: `. None for any other line. The tip is that word alone: a commit the
+/// owner's quoted words name is none it records.
+pub fn recorded(post: &Message) -> Option<&str> {
+    if post.kind != "system" || post.sender == OWNER {
+        return None;
+    }
+    let rest = post.text.strip_prefix(RECORDED)?;
+    let tip = rest.get(..40)?;
+    let whole = tip.chars().all(|c| c.is_ascii_hexdigit()) && rest[40..].starts_with(IN_CHAT);
+    whole.then_some(tip)
 }
 
 /// Whether a line saying `text` reads as an approve under a decider's name: its first word, before
@@ -465,6 +501,7 @@ pub fn owner_with_by(
             commit: Some(tip.to_string()),
             line: None,
             cards,
+            recorded: None,
         },
         Posted::Changed { cards, commit } => Reading {
             detail: format!(
@@ -488,9 +525,11 @@ pub fn on(cards: &[String]) -> String {
 }
 
 /// The `owner` stamp at `tip` from the task's `thread` alone: met by the owner's approve naming the
-/// tip ([`owner_approves`]), which its page posts (`approve FULL_SHA`) or the owner writes; not met
-/// while the newest names another commit or none, or there is none. [`owner_at`] reads the cards the
-/// task posted beside it.
+/// tip, a line of the owner's ([`owner_approves`]), which its page posts (`approve FULL_SHA`) or the
+/// owner writes, or the board's line by which the task's orchestrator recorded the owner's approve
+/// of the tip said in chat ([`recorded`]), the owner's still and never a waiver, the reading naming
+/// who recorded it; not met while the newest names another commit or none, or there is none.
+/// [`owner_at`] reads the cards the task posted beside it.
 pub fn owner(thread: &[Message], tip: &str) -> Reading {
     owner_by(thread, tip, &[], None)
 }
@@ -500,15 +539,22 @@ pub fn owner(thread: &[Message], tip: &str) -> Reading {
 /// person at the machine (`machine`) by how they are shown ([`MachinePerson::said`]). It waits on
 /// their approve by that name while nobody else decides, and on one of the owner's or a decider's,
 /// naming nobody, while others do.
-pub fn owner_by(
-    thread: &[Message],
+pub fn owner_by<'a>(
+    thread: &'a [Message],
     tip: &str,
     deciders: &[String],
     machine: Option<&MachinePerson>,
 ) -> Reading {
-    let approves = thread.iter().filter(|post| approves_by(post, deciders));
+    let approves =
+        (thread.iter()).filter(|post| approves_by(post, deciders) || recorded(post).is_some());
     let at_tip = short(tip);
-    let Some((post, reading)) = newest(approves, tip, |post| post.sender.clone()) else {
+    // A recorded approve is the owner's, its tip the one word it names, whatever the words quote.
+    let naming = |post: &'a Message| recorded(post).unwrap_or(&post.text);
+    let whose = |post: &Message| match recorded(post) {
+        Some(_) => OWNER.to_string(),
+        None => post.sender.clone(),
+    };
+    let Some((post, reading)) = newest(approves, tip, naming, whose) else {
         let others =
             (deciders.iter()).any(|name| machine.is_none_or(|machine| *name != machine.name));
         let waits = if others {
@@ -522,19 +568,30 @@ pub fn owner_by(
             ..Reading::default()
         };
     };
+    let by = reading.by.clone().unwrap_or_default();
     // A sentence starts with the owner as `The owner`, and with a person's name as it is.
-    let first = MachinePerson::first(&post.sender, machine);
+    let first = MachinePerson::first(&by, machine);
+    let recorder = recorded(post).map(|_| post.sender.clone());
+    // Recorded from chat, the reading says by whom: the owner typed no line of it.
+    let from_chat = (recorder.as_deref()).map_or(String::new(), |recorder| {
+        format!(", recorded from chat by {recorder}")
+    });
     let detail = match (reading.met, reading.commit.as_deref()) {
         (true, _) => format!(
-            "Approved by {} at {at_tip}",
-            MachinePerson::said(&post.sender, machine)
+            "Approved by {} at {at_tip}{from_chat}",
+            MachinePerson::said(&by, machine)
         ),
-        (false, Some(commit)) => {
-            format!("{first} approved {}, not the tip {at_tip}", short(commit))
-        }
+        (false, Some(commit)) => format!(
+            "{first} approved {}{from_chat}, not the tip {at_tip}",
+            short(commit)
+        ),
         (false, None) => format!("{first} approved naming no commit, not the tip {at_tip}"),
     };
-    Reading { detail, ..reading }
+    Reading {
+        detail,
+        recorded: recorder,
+        ..reading
+    }
 }
 
 #[cfg(test)]

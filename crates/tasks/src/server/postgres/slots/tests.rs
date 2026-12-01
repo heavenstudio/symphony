@@ -1,9 +1,10 @@
 //! The slots on files of a test's own folder, locked as a server's start locks them, with no
-//! server: taken lowest first, waited for on the locks, refused at the backstop naming their
-//! holders, held by a child they are handed to; and the room the machine's segments leave, read
-//! from what `ipcs` says.
+//! server: taken lowest first, waited for on the locks, waited for another backstop while they
+//! change hands and refused at one in which none did, naming their holders, held by a child they
+//! are handed to; and the room the machine's segments leave, read from what `ipcs` says.
 
 use super::*;
+use std::cell::RefCell;
 
 /// A wait that only a stall reaches.
 const STALL: Duration = Duration::from_secs(120);
@@ -86,10 +87,11 @@ fn a_start_with_every_slot_held_says_so_once_and_takes_the_first_let_go() {
 fn a_wait_past_its_backstop_is_refused_naming_each_slot_and_the_pid_that_holds_it() {
     let folder = Folder::new("backstop");
     let held = folder.slots(1).take(quiet).unwrap();
+    let lines = RefCell::new(Vec::new());
     let refused = folder
         .slots(1)
         .backstop(Duration::from_millis(100))
-        .take(quiet)
+        .take(|line| lines.borrow_mut().push(line.to_string()))
         .err()
         .expect("no slot came free");
     let ServerError::NotUp(said) = refused else {
@@ -97,21 +99,131 @@ fn a_wait_past_its_backstop_is_refused_naming_each_slot_and_the_pid_that_holds_i
     };
     assert!(
         said.starts_with(
-            "no slot for a scratch board's server came free in the 0.1 s this start waited for \
-             one (load average "
+            "no slot for a scratch board's server came free or changed hands in the 0.1 s this \
+             start last waited for one (load average "
         ),
         "{said}"
     );
-    assert!(
-        said.contains(&format!(
-            "they are held by slot 0 by pid {}. Nothing was started: run it again once one of \
-             them has ended",
+    let (_, holders) = said
+        .split_once("they are held by slot 0 for ")
+        .expect(&said);
+    let (age, rest) = holders.split_once(" s by pid ").expect(&said);
+    assert!(age.parse::<u64>().is_ok(), "how long it has held: {said}");
+    assert_eq!(
+        rest,
+        format!(
+            "{}. Nothing was started: run it again once one of them has ended",
             std::process::id()
-        )),
-        "{said}"
+        )
     );
+    assert_eq!(lines.borrow().len(), 1, "the wait said, and no other");
     drop(held);
     assert_eq!(folder.slots(1).take(quiet).unwrap().index(), 0);
+}
+
+#[test]
+fn a_start_that_loses_a_slot_let_go_to_another_waits_another_backstop_and_takes_it_once_free() {
+    let folder = Folder::new("hands");
+    let slots = folder.slots(1);
+    let holder = RefCell::new(Some(slots.take(quiet).unwrap()));
+    let lines = RefCell::new(Vec::new());
+    // The wait's lines come before each backstop it waits: before the first, its holder lets go
+    // and another start takes it, naming itself, and before the second that one lets go.
+    let taken = slots
+        .clone()
+        .backstop(Duration::from_millis(100))
+        .take(|line| {
+            let mut holder = holder.borrow_mut();
+            drop(holder.take());
+            if lines.borrow().is_empty() {
+                let rival = slots.take(quiet).unwrap();
+                rival.said(1);
+                *holder = Some(rival);
+            }
+            lines.borrow_mut().push(line.to_string());
+        })
+        .expect("it waits on while the slot changes hands");
+    assert_eq!(taken.index(), 0);
+    let lines = lines.into_inner();
+    assert!(
+        lines[0].ends_with(": this start waits for one to come free"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        lines[1..],
+        [
+            "· 1 of the 1 slots this start waits on changed hands in the 0.1 s it waited, none to \
+          it: it waits another 0.1 s"
+        ]
+    );
+}
+
+#[test]
+fn a_slot_has_changed_hands_when_free_named_anew_or_its_live_holder_ended_and_not_otherwise() {
+    let then = SystemTime::now();
+    let later = Some(then + Duration::from_secs(1));
+    let at = |index, pid, alive, since| Holder {
+        index,
+        pid,
+        alive,
+        since,
+    };
+    let live = at(0, Some(7), true, Some(then));
+    let ended = at(1, Some(8), false, Some(then));
+    let unnamed = at(2, None, false, Some(then));
+    let before = [live.clone(), ended.clone(), unnamed.clone()];
+    assert_eq!(
+        moved(&before, &before),
+        0,
+        "the same holders, their files untouched"
+    );
+    let stalled = [ended.clone(), unnamed.clone()];
+    assert_eq!(
+        moved(&stalled, &stalled),
+        0,
+        "one that ended before, or never named itself, holds as a stall does"
+    );
+    for (now, why) in [
+        (vec![ended.clone(), unnamed.clone()], "free now"),
+        (
+            vec![
+                at(0, Some(9), true, Some(then)),
+                ended.clone(),
+                unnamed.clone(),
+            ],
+            "another pid",
+        ),
+        (
+            vec![at(0, Some(7), true, later), ended.clone(), unnamed.clone()],
+            "written again",
+        ),
+        (
+            vec![
+                at(0, Some(7), false, Some(then)),
+                ended.clone(),
+                unnamed.clone(),
+            ],
+            "its pid ended",
+        ),
+        (
+            vec![live.clone(), ended.clone(), at(2, Some(9), true, later)],
+            "named since",
+        ),
+    ] {
+        assert_eq!(moved(&before, &now), 1, "{why}");
+    }
+    assert_eq!(
+        moved(
+            std::slice::from_ref(&live),
+            &[
+                at(0, Some(7), true, Some(then)),
+                at(3, Some(9), true, later)
+            ]
+        ),
+        0,
+        "a slot it did not wait on is not counted"
+    );
+    assert_eq!(moved(&before, &[]), 3, "all free");
 }
 
 #[test]
@@ -119,11 +231,19 @@ fn a_holder_that_ended_or_names_none_is_said_so() {
     let folder = Folder::new("holders");
     let slots = folder.slots(2);
     let room = Room::of(2, None, None, &[]);
-    let said = slots.stalled(&[(0, Some(i64::from(i32::MAX))), (1, None)], &room);
+    let now = SystemTime::now();
+    let ended = Holder::new(
+        0,
+        Some(i64::from(i32::MAX)),
+        Some(now - Duration::from_secs(3 * 3600)),
+    );
+    let unnamed = Holder::new(1, None, None);
+    assert!(!ended.alive && !unnamed.alive);
+    let said = slots.stalled(&[ended, unnamed], &room);
     assert!(
         said.contains(&format!(
-            "they are held by slot 0 by pid {}, which has ended, slot 1 by a holder that names \
-             none.",
+            "they are held by slot 0 for 3 h by pid {}, which has ended, slot 1 by a holder that \
+             names none.",
             i32::MAX
         )),
         "{said}"
@@ -131,6 +251,12 @@ fn a_holder_that_ended_or_names_none_is_said_so() {
     assert!(
         said.contains("room for 2 (its segments in use unread)"),
         "{said}"
+    );
+    let ahead = Holder::new(2, Some(1), Some(now + Duration::from_secs(60)));
+    assert_eq!(
+        ahead.said(now),
+        "slot 2 by pid 1",
+        "a file dated ahead of the clock says no age"
     );
 }
 
@@ -162,8 +288,8 @@ fn a_handed_slot_is_held_by_the_child_alone_until_it_ends() {
     assert!(
         refused
             .to_string()
-            .contains(&format!("slot 0 by pid {server}, which has ended")),
-        "the file names the server it was handed to: {refused}"
+            .contains(&format!(" by pid {server}, which has ended.")),
+        "the file names the server it was handed to, and its end is no change of hands: {refused}"
     );
     drop(writer);
     assert!(child.wait().unwrap().success());

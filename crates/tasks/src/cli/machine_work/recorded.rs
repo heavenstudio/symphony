@@ -25,6 +25,7 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 mod kept;
 
@@ -399,6 +400,50 @@ fn running(pid: u32) -> bool {
     // SAFETY: signal 0 only asks whether the process is there.
     let there = unsafe { libc::kill(pid, 0) } == 0;
     there || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
+/// Whether each operation in the work folder `folder` whose recorder still holds its lease, and
+/// whose record `ours` takes or is not written yet, ended within `within`: its recorder lets the
+/// lease go once the record says how its command ended, and that release is what a thread waits
+/// for, never looked for again. False once the bound ran out with one still held. A reader that
+/// saw a recorded command end reads its end by then: the regenerator, of the generators it made
+/// again at the commit it made ([`crate::land::regenerate`]).
+pub fn ended(folder: &Path, ours: impl Fn(&Record) -> bool, within: Duration) -> bool {
+    let deadline = Instant::now() + within;
+    let Ok(entries) = fs::read_dir(folder.join(OPERATIONS)) else {
+        return true;
+    };
+    for entry in entries.flatten() {
+        let lease = entry.path();
+        if lease
+            .extension()
+            .is_none_or(|extension| extension != "lease")
+            || held(&lease) != Some(true)
+        {
+            continue;
+        }
+        if let Reading::Record(found, _) = record(&lease.with_extension("json"))
+            && (found.state == Step::Finished || !ours(&found))
+        {
+            continue;
+        }
+        let Ok(file) = File::open(&lease) else {
+            continue;
+        };
+        let (tell, heard) = crate::channel::channel();
+        std::thread::spawn(move || {
+            if file.lock_shared().is_ok() {
+                // A forked child may still hold this description after our file closes.
+                let _ = file.unlock();
+            }
+            let _ = tell.send(());
+        });
+        let left = deadline.saturating_duration_since(Instant::now());
+        if heard.recv_timeout(left).is_err() {
+            return false;
+        }
+    }
+    true
 }
 
 /// Whether an operation in the work folder `folder` other than `ours`, asked for by `before`, may

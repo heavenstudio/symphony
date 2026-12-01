@@ -13,12 +13,15 @@ use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 mod kept;
 
 const ONE: &str = "11111111111111111111111111111111";
 const TWO: &str = "22222222222222222222222222222222";
 const THREE: &str = "33333333333333333333333333333333";
+const FOUR: &str = "44444444444444444444444444444444";
+const FIVE: &str = "55555555555555555555555555555555";
 
 /// A folder of this test's own, emptied first.
 fn folder(name: &str) -> PathBuf {
@@ -691,6 +694,60 @@ fn an_earlier_run_is_waited_for_until_it_ends_unless_its_command_still_runs() {
     let _held = FileLock::hold(File::open(&lease).unwrap()).unwrap();
     assert!(!recorded::pending(&dir, TWO, before, |_| true));
     assert!(!recorded::pending(&dir, ONE, before - 20.0, |_| true));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The task a reader of [`recorded::ended`] waits for here.
+fn of_tools_x(found: &Record) -> bool {
+    found.task.as_deref() == Some("tools/x")
+}
+
+#[test]
+fn a_run_of_the_task_is_waited_for_until_its_recorder_lets_go_and_no_other_work_is() {
+    let dir = folder("ended");
+    // A folder no recorder made holds nothing to wait for.
+    assert!(recorded::ended(
+        &dir.join("never"),
+        of_tools_x,
+        Duration::ZERO
+    ));
+    // Another task's run, its recorder there; one of the task its recorder finished and let go;
+    // and one finished whose recorder has still to let its lease go: none is waited for.
+    let mut theirs = record(TWO, Step::Running);
+    theirs.task = Some("tools/y".into());
+    let other = running(&dir, &theirs);
+    gone(running(&dir, &record(THREE, Step::Finished)));
+    let letting_go = running(&dir, &record(FOUR, Step::Finished));
+    assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    // A lease held before its first record may be the task's: waited for, past a bound of none.
+    let early = path(&dir, FIVE).with_extension("lease");
+    let held = File::create(&early).unwrap();
+    held.lock().unwrap();
+    assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    gone(held);
+    assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    // The task's run, its recorder there, is waited for until it writes the end and lets go.
+    let lease = running(&dir, &record(ONE, Step::Running));
+    assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    let waiting = std::thread::spawn({
+        let dir = dir.clone();
+        move || {
+            recorded::ended(
+                &dir,
+                of_tools_x,
+                test_time::backstop(Duration::from_secs(60)),
+            )
+        }
+    });
+    recorded::write(&path(&dir, ONE), &record(ONE, Step::Finished)).unwrap();
+    gone(lease);
+    assert!(waiting.join().unwrap());
+    let finished = (recorded::runs(&dir).into_iter())
+        .find(|run| run.operation_id == ONE)
+        .map(|run| run.state);
+    assert_eq!(finished, Some(Step::Finished));
+    gone(other);
+    gone(letting_go);
     fs::remove_dir_all(&dir).unwrap();
 }
 

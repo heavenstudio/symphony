@@ -19,14 +19,20 @@
 //! two never both take the last: it takes the lowest free slot while fewer are held than there is
 //! room for. Otherwise it says so once and waits on the held slots' locks themselves, a thread
 //! blocked on each ([`first_granted`]), until the kernel grants one, then decides again with that
-//! one in hand: never a poll. A wait that reaches its backstop ([`BACKSTOP`]), which only a stall
-//! reaches, is refused naming the processes the held slots say hold them, and a start with no slot
-//! held and no room is refused at once, as nothing it could wait for makes room.
+//! one in hand: never a poll. A start with no slot held and no room is refused at once, as nothing
+//! it could wait for makes room.
+//!
+//! A wait that reaches its backstop ([`BACKSTOP`]) reads the slots again, and goes on for another
+//! while any it waited on changed hands since its backstop began ([`moved`]): under contention a
+//! slot let go is granted to one of many waiters, and a start that loses every race is starved, not
+//! stalled. It is refused once a whole backstop passed with none changing hands, which only a stall
+//! or holders that live for hours reach, naming each held slot's holder and how long it has held.
 //!
 //! A slot's file says who holds it, a pid on one line: its starter's while it starts the server,
 //! then the server's once it is ready ([`Handed::serving`]). The count takes a segment whose
 //! creator is that pid for the slot's own.
 
+use crate::board_health::ago;
 use crate::channel::{RecvTimeoutError, channel};
 use crate::server::{ServerError, io};
 use crate::sys::{command, load_said, output, pid_alive};
@@ -38,7 +44,7 @@ use std::os::unix::fs::{DirBuilderExt as _, FileExt as _, MetadataExt as _, Perm
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Where the machine's folder of slots is made, beside the boards' socket folders.
 const PLACE: &str = "/tmp";
@@ -46,10 +52,10 @@ const PLACE: &str = "/tmp";
 const TAKING: &str = "taking";
 /// In the folder: slot `N` is the file `slot-N`.
 const SLOT: &str = "slot-";
-/// How long a start waits for a slot before it is refused. A slot comes free as soon as any one
-/// of the servers holding one ends, each a test's or a command's, so only a stall reaches this:
-/// past the longest one measured on this machine under load (a page's renderer given no task for
-/// 88 s, test-time's floor).
+/// How long a start waits for a slot with none changing hands before it is refused, and for the
+/// folder's own lock. A slot comes free as soon as any one of the servers holding one ends, each a
+/// test's or a command's, so only a stall reaches this: past the longest one measured on this
+/// machine under load (a page's renderer given no task for 88 s, test-time's floor).
 pub const BACKSTOP: Duration = Duration::from_secs(120);
 /// The slots of a machine whose limit cannot be read: macOS's share of its own.
 const UNREAD: usize = 16;
@@ -57,8 +63,8 @@ const UNREAD: usize = 16;
 /// streams and the two descriptors its script opens for itself (3 and 4).
 const HANDED_FROM: libc::c_int = 10;
 
-/// The slots scratch boards' servers take: `count` locked files in `folder`, waited for
-/// `backstop` at most.
+/// The slots scratch boards' servers take: `count` locked files in `folder`, waited for while one
+/// changes hands in each `backstop`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Slots {
     folder: PathBuf,
@@ -88,7 +94,7 @@ impl Slots {
         }
     }
 
-    /// The same slots, a start waiting `backstop` at most for one.
+    /// The same slots, a start refused once `backstop` passes with none changing hands.
     #[must_use]
     pub fn backstop(self, backstop: Duration) -> Slots {
         Slots { backstop, ..self }
@@ -103,18 +109,22 @@ impl Slots {
     }
 
     /// A slot, taken: the lowest free one while fewer are held than the machine has room for
-    /// ([`Room`]), else the first a held one's holder lets go, `waiting` told once, before the
-    /// wait, what it waits on. Refused once the backstop passes, naming what holds them, and at
-    /// once where no slot is held and there is no room, which nothing would make.
+    /// ([`Room`]), else the first a held one's holder lets go, `waiting` told before the wait what
+    /// it waits on, and again each time it waits another backstop. Refused once a backstop passes
+    /// with none of the slots it waits on changing hands, naming what holds them, and at once where
+    /// no slot is held and there is no room, which nothing would make.
     pub fn take(&self, waiting: impl Fn(&str)) -> Result<Slot, ServerError> {
         self.made()?;
-        let until = Instant::now() + self.backstop;
         let mut granted: Option<Locked> = None;
-        let mut told = false;
+        let mut wait: Option<Wait> = None;
         loop {
-            let taking = self.taking(until)?;
+            let taking = self.taking()?;
             let seen = self.seen(granted.as_ref().map(|locked| locked.index))?;
-            let servers: Vec<i64> = seen.held.iter().filter_map(|held| held.pid).collect();
+            let servers: Vec<i64> = seen
+                .held
+                .iter()
+                .filter_map(|held| held.holder.pid)
+                .collect();
             let room = Room::of(self.count, limit(), segments().as_deref(), &servers);
             match granted.take().or(seen.free) {
                 Some(locked) if seen.held.len() < room.cap => {
@@ -128,25 +138,45 @@ impl Slots {
             if seen.held.is_empty() {
                 return Err(ServerError::NotUp(room.none(&self.folder)));
             }
-            if !told {
-                waiting(&format!(
-                    "· {} of the machine's slots for scratch boards' servers are held ({}), and \
-                     its shared memory has room for {}: this start waits for one to come free",
-                    seen.held.len(),
-                    self.folder.display(),
-                    room.said(self.count)
-                ));
-                told = true;
-            }
-            let holders: Vec<(usize, Option<i64>)> = seen
+            let holders: Vec<Holder> = seen.held.iter().map(|held| held.holder.clone()).collect();
+            let until = match wait.as_mut() {
+                None => {
+                    waiting(&format!(
+                        "· {} of the machine's slots for scratch boards' servers are held ({}), \
+                         and its shared memory has room for {}: this start waits for one to come \
+                         free",
+                        holders.len(),
+                        self.folder.display(),
+                        room.said(self.count)
+                    ));
+                    wait.insert(Wait::new(self.backstop, holders)).until
+                }
+                Some(running) if Instant::now() >= running.until => {
+                    let changed = moved(&running.holders, &holders);
+                    if changed == 0 {
+                        return Err(ServerError::NotUp(self.stalled(&holders, &room)));
+                    }
+                    waiting(&format!(
+                        "· {changed} of the {} slots this start waits on changed hands in the {} s \
+                         it waited, none to it: it waits another {} s",
+                        running.holders.len(),
+                        self.backstop.as_secs_f64(),
+                        self.backstop.as_secs_f64()
+                    ));
+                    *running = Wait::new(self.backstop, holders);
+                    running.until
+                }
+                Some(running) => running.until,
+            };
+            let files = seen
                 .held
-                .iter()
-                .map(|held| (held.index, held.pid))
-                .collect();
-            let files = seen.held.into_iter().map(|held| (held.index, held.file));
+                .into_iter()
+                .map(|held| (held.holder.index, held.file));
             match first_granted(files.collect(), until) {
                 Ok(Some(locked)) => granted = Some(locked),
-                Ok(None) => return Err(ServerError::NotUp(self.stalled(&holders, &room))),
+                // The backstop passed: the slots are read again, and the wait goes on only where
+                // one of them changed hands.
+                Ok(None) => {}
                 Err(problem) => {
                     return Err(io("could not wait on the slots in", &self.folder)(problem));
                 }
@@ -154,21 +184,17 @@ impl Slots {
         }
     }
 
-    /// The refusal of a start that waited the backstop for a slot, the `holders` it waited on
-    /// named, each by the slot and the pid its file names.
-    fn stalled(&self, holders: &[(usize, Option<i64>)], room: &Room) -> String {
-        let named: Vec<String> = holders
-            .iter()
-            .map(|&(index, pid)| match pid {
-                Some(pid) if pid_alive(pid) => format!("slot {index} by pid {pid}"),
-                Some(pid) => format!("slot {index} by pid {pid}, which has ended"),
-                None => format!("slot {index} by a holder that names none"),
-            })
-            .collect();
+    /// The refusal of a start that waited a backstop with none of the slots held by `holders`
+    /// changing hands, each named by the slot, how long its holder has held it and the pid its
+    /// file names.
+    fn stalled(&self, holders: &[Holder], room: &Room) -> String {
+        let now = SystemTime::now();
+        let named: Vec<String> = holders.iter().map(|holder| holder.said(now)).collect();
         format!(
-            "no slot for a scratch board's server came free in the {} s this start waited for one \
-             ({}): {} of the machine's slots are held ({}), and its shared memory has room for \
-             {}; they are held by {}. Nothing was started: run it again once one of them has ended",
+            "no slot for a scratch board's server came free or changed hands in the {} s this \
+             start last waited for one ({}): {} of the machine's slots are held ({}), and its \
+             shared memory has room for {}; they are held by {}. Nothing was started: run it again \
+             once one of them has ended",
             self.backstop.as_secs_f64(),
             load_said(),
             holders.len(),
@@ -201,8 +227,10 @@ impl Slots {
         }
     }
 
-    /// The folder's own lock, which a start counts and takes under, granted by `until` at most.
-    fn taking(&self, until: Instant) -> Result<Locked, ServerError> {
+    /// The folder's own lock, which a start counts and takes under, granted within a backstop of
+    /// its own at most: each start holds it for a moment, so only a stall reaches that.
+    fn taking(&self) -> Result<Locked, ServerError> {
+        let until = Instant::now() + self.backstop;
         let path = self.folder.join(TAKING);
         let file = open(&path)?;
         #[expect(
@@ -272,7 +300,9 @@ impl Slots {
                     .read_to_string(&mut said)
                     .ok()
                     .and_then(|_| said.trim().parse().ok());
-                seen.held.push(Held { index, pid, file });
+                let since = file.metadata().and_then(|there| there.modified()).ok();
+                let holder = Holder::new(index, pid, since);
+                seen.held.push(Held { holder, file });
             }
             Err(TryLockError::Error(problem)) => {
                 return Err(io("could not lock", &path)(problem));
@@ -322,11 +352,73 @@ struct Seen {
     held: Vec<Held>,
 }
 
-/// A slot another holds: which, the pid its file names, and its file, for a wait on its lock.
+/// A slot another holds, as its file says it, and its file, for a wait on its lock.
 struct Held {
+    holder: Holder,
+    file: File,
+}
+
+/// A held slot as a start saw it: which, the pid its file names and whether that pid was alive
+/// then, and when its file last named a holder, which a holder writes as it takes the slot and as
+/// its server is ready ([`Handed::serving`]).
+#[derive(Debug, Clone, PartialEq)]
+struct Holder {
     index: usize,
     pid: Option<i64>,
-    file: File,
+    alive: bool,
+    since: Option<SystemTime>,
+}
+
+impl Holder {
+    fn new(index: usize, pid: Option<i64>, since: Option<SystemTime>) -> Holder {
+        Holder {
+            index,
+            pid,
+            alive: pid.is_some_and(pid_alive),
+            since,
+        }
+    }
+
+    /// The holder as a refusal names it, `now` being when it is said.
+    fn said(&self, now: SystemTime) -> String {
+        let index = self.index;
+        let held = (self.since)
+            .and_then(|since| now.duration_since(since).ok())
+            .map(|held| format!(" for {}", ago(held.as_secs_f64())))
+            .unwrap_or_default();
+        match self.pid {
+            Some(pid) if self.alive => format!("slot {index}{held} by pid {pid}"),
+            Some(pid) => format!("slot {index}{held} by pid {pid}, which has ended"),
+            None => format!("slot {index}{held} by a holder that names none"),
+        }
+    }
+}
+
+/// How many of the slots held by `before` changed hands by `now`: each one free now, naming another
+/// pid, its file written again, or naming a pid that was alive then and has ended. One whose pid
+/// had ended already and is held still did not: a holder that never lets go is a stall's.
+fn moved(before: &[Holder], now: &[Holder]) -> usize {
+    let changed = |was: &&Holder| {
+        now.iter()
+            .find(|is| is.index == was.index)
+            .is_none_or(|is| is.pid != was.pid || is.since != was.since || was.alive && !is.alive)
+    };
+    before.iter().filter(changed).count()
+}
+
+/// A wait for a slot: when its backstop passes, and the held slots as they stood when it began.
+struct Wait {
+    until: Instant,
+    holders: Vec<Holder>,
+}
+
+impl Wait {
+    fn new(backstop: Duration, holders: Vec<Holder>) -> Wait {
+        Wait {
+            until: Instant::now() + backstop,
+            holders,
+        }
+    }
 }
 
 /// A file this process has locked, let go when it goes. Let go explicitly, not by its close: a

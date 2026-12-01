@@ -7,6 +7,8 @@ This repository's own standing instructions for an orchestrator, beside the ship
   remains, whatever the usage limit (RULES.md `workflow/no-slowing-for-usage-limits`). Each
   holds a [slot](../../../docs/workflow/TASKS.md#slots); PULL's `low_volume` line says when you
   hold fewer than `[limits] low_volume`.
+- Staff no assessor or reviewer for a `generated/…` task: the regenerator records its tests and
+  writes its needs.
 - Work a task needs before it can finish is a task of its own: file and staff it at once, without
   asking, and name it on the blocked task's thread, and as that task's `task:SLUG` block where it is
   on this board ([what a task waits on](../../../docs/workflow/TASKS.md#what-a-task-waits-on)).
