@@ -86,6 +86,7 @@ assessed needs, is `review`, which is today's rule.
 
     **Earlier verdicts checked.** **needed-stamps** (approved) put `review` on "what every agent runs or every client reads", which a rebuilt client is, so this would change it and is asked. **pin-waits-for-current-client** (approved A) makes a pin wait for main's client to be current; A shortens that wait and leaves the rule as it is.
   [2026-12-01 10:41] owner · approved — A
+  [2026-12-01 10:44] agent — A it is: filed as the board task tools/generated-outputs-land-without-review. A rebuilt client keeps its tests stamp (the comparison with a fresh build) and lands without a reviewer; a commit that touches anything else is reviewed as today.
 
 ### `pictures`
 
@@ -127,7 +128,7 @@ assessed needs, is `review`, which is today's rule.
   [2026-11-15 11:13] agent — Recorded, and built as approved: a land requires the stamps a task's assessor wrote from the catalogue, and a task nobody assessed still needs a reviewer. [[TASKS#Needed stamps]] says how it works today.
   [2026-11-15 11:14] agent · resolved
 
-- [ ] **owner-approve-outlasts-merge** — When you approve a task on its page and main then conflicts with it, the merge that settles the conflict is a new tip, and your approve does not count there: you are asked again. So a task waiting on your approve is kept merged with main while it waits, and each merge goes back to its reviewer. Should your approve carry over a merge of main made after it? A: yes, once a fresh reviewer approves that merge; a task waiting on you alone is then left as it is until you approve, and merged once after. B: no, each new tip waits for you, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+- [x] **owner-approve-outlasts-merge** — When you approve a task on its page and main then conflicts with it, the merge that settles the conflict is a new tip, and your approve does not count there: you are asked again. So a task waiting on your approve is kept merged with main while it waits, and each merge goes back to its reviewer. Should your approve carry over a merge of main made after it? A: yes, once a fresh reviewer approves that merge; a task waiting on you alone is then left as it is until you approve, and merged once after. B: no, each new tip waits for you, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 1).
 
     **What it cost.** `app/machine-person-name` waited on your approve alone from 2026-11-25 to 12-01. Main conflicted with it nine times meanwhile; each merge went back to its reviewer, ten more verdicts at $40.93. One of them found a real break a merge made: the People page lost a sign-in field.
@@ -135,6 +136,8 @@ assessed needs, is `review`, which is today's rule.
     - **B** keeps your approve on the one tip you saw: a merge after it waits for you again, so the task is kept current while it waits, as now.
 
     **Earlier verdicts checked.** **needed-stamps** (approved) made your stamp "your approve on the task's page: only what you asked to see before it lands", and said nothing of a merge after it. Your approve of the cards a task posted already outlasts a merge git makes on its own. No card decides a merge you did not see, so this is asked.
+  [2026-12-01 10:42] owner · approved — A
+  [2026-12-01 10:47] agent — A it is: filed as the board task app/owner-approve-outlasts-merge, built once the approve-through-the-orchestrator command lands (same code). Until it is built I hold to the second half already: a task waiting on you alone is left as it is and merged once after your approve.
 
 ## The field
 

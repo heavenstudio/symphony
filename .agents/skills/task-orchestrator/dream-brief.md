@@ -1,9 +1,42 @@
 # The dream's brief
 
-What an orchestrator files a dream with, by [its page](project.md#dreams). Fill each blank: DATE
-is today's date, PREV the date in the newest `dream/` task's slug, N the count, FIRST and LAST the
-first and last counted task of the window. Write the brief, from **What and why** to the end, to
-a file in your scratchpad and file it:
+When an orchestrator files a dream and what it files it with, by [its page](project.md#dreams).
+
+## When a dream is filed
+
+A dream is a task that reads the tasks closed since the last one and files what they show should
+change ([the dream](../../../docs/workflow/analysis/dreaming.md#the-dream)). It is counted and
+filed from here, by hand, until the count is built into the land.
+
+- At each pass, before staffing, count the tasks agents worked and landed since the newest
+  `dream/` task was filed: top-level, `done`, closed after that task's `created`, and none of the
+  regenerator's (`generated/…`), the owner's saves (`docs/owner-save-N`) or a dream. A release
+  red's fix counts; a cancelled task or a subtask does not
+  ([what counts](../../../docs/workflow/analysis/dreaming.md#what-counts),
+  [its card](../../../docs/workflow/analysis/dreaming.md#dream-trigger)):
+
+  ```sh
+  just tasks list --all --json --as HANDLE | jq '.tasks as $t
+    | ([$t[] | select(.slug | startswith("dream/")) | .created] | max) as $since
+    | [$t[] | select(.parent == null and .status == "done" and .in_status_since > $since
+        and (.slug | test("^(generated|dream)/|^docs/owner-save-") | not))] | length'
+  ```
+
+- At 50, file `dream/DATE` from [the brief](#the-brief), its blanks filled, and staff it as any
+  task. While a `dream/` task is open no second is filed: the count goes on from its filing, and
+  the next is filed once it has closed and the count is reached.
+- Once the second dream has landed, put the owner a card at
+  [then judged](../../../docs/workflow/analysis/dreaming.md#6-a-smallest-first-step) for each
+  step it names: whether to build the count into the land, and whether to add the refactor
+  review, each with what the two dreams found, what of it landed, what they cost and what moved.
+- The refactor review (25 by the same count) is not built and nothing files one. Experiments are
+  `tools/experiments-decided-by-their-figures`'s: a dream opens none.
+
+## The brief
+
+Fill each blank: DATE is today's date, PREV the date in the newest `dream/` task's slug, N the
+count, FIRST and LAST the first and last counted task of the window. Write the brief, from
+**What and why** to the end, to a file in your scratchpad and file it:
 
 ```sh
 just tasks create dream/DATE "A dream: what the N tasks landed since dream/PREV show should change" --body-file FILE --link "docs/workflow/analysis/dreaming.md#The dream" --as HANDLE
