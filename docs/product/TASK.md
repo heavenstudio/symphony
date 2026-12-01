@@ -232,12 +232,12 @@ actions**. *No action is open now* stands where no step leaves the state.
 
 ![A task's page on a phone](pictures/task-phone.png)
 
-One column, in the same order. A gate takes three lines instead of one row, **✓ Approve** on the
-owner's third. The timeline is a list instead of lanes: a row per stage with when it started, how
-long it lasted and a bar as long, and under it the builds, tests and gate changes that began in
-it. It is kept short, showing the latest steps; **Show all**, with the number of steps, at its
-foot lets it grow, and **Show the latest** folds it again. Text fields are large enough that the
-phone does not zoom into them.
+One column, in the same order. A gate takes three lines instead of one row, **✓ Approve** on a
+line of its own at the owner's end. The timeline is a list instead of lanes: a row per stage with
+when it started, how long it lasted and a bar as long, and under it the builds, tests and gate
+changes that began in it. It is kept short, showing the latest steps; **Show all**, with the
+number of steps, at its foot lets it grow, and **Show the latest** folds it again. Text fields are
+large enough that the phone does not zoom into them.
 
 ## Edges
 
