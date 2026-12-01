@@ -1369,7 +1369,7 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   what nothing dispatched.
 - **Made again, recorded for the task.** Before anything is recorded or filed, each generator
   that made the commit runs again in the regenerator's worktree at that commit, with
-  `TASKS_TASK` naming the task, so what it records there is the task's: here `just client-check`,
+  `TASKS_TASK` naming the task, so what it records there is the task's: here the client's check,
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed.
 - **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
