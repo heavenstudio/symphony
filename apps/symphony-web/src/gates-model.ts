@@ -14,7 +14,16 @@
 import { writer } from "./project";
 import { field } from "./shared";
 import { NOT_IN_TIME } from "./trouble";
-import type { Gate, GateState, GatesSeen, MachineWork, Task, TaskGates, WorkState } from "./wire";
+import type {
+  Gate,
+  GateState,
+  GatesSeen,
+  MachineWork,
+  Task,
+  TaskGates,
+  TaskOffer,
+  WorkState,
+} from "./wire";
 
 /** The words the section says. */
 export const WORDS = {
@@ -48,6 +57,18 @@ export type Gates =
   | { kind: "failed"; why: string };
 
 export const READING: Gates = { kind: "reading" };
+
+/** The stamp each board action of the Symphony's gives, by the action's name: its `owner-approve`
+ * posts the owner's approve, which meets `owner` (docs/workflow/TASKS.md#needed-stamps). */
+const GIVES: ReadonlyMap<string, string> = new Map([["owner-approve", "owner"]]);
+
+/**
+ * The gate whose row draws `offer`: the one its action gives. None for an offer of nothing, or for
+ * a plugin's action, whose offer names no gate.
+ */
+export function answers(offer: TaskOffer): string | null {
+  return GIVES.get(offer.action) ?? null;
+}
 
 /** The answer for a task nothing gates. */
 export function noGates(): TaskGates {

@@ -25,10 +25,12 @@ import {
 } from "./gates-model";
 import { Parts, PartsContext, type Shown } from "./parts";
 import { Failure } from "./request";
-import { gatesPart, type TaskEvent } from "./task-live";
+import { STALE } from "./shared";
+import { gatesPart, offerPart, type TaskEvent } from "./task-live";
 import { aRole, aTask, memoryStorage, reply, until } from "./testing";
 import { NOT_IN_TIME } from "./trouble";
-import type { Gate, GatesSeen, TaskGates } from "./wire";
+import type { Gate, GatesSeen, TaskGates, TaskOffer } from "./wire";
+import { CHECKING } from "./words";
 
 /** 2026-11-11 13:10 UTC, the day of every time in the fixture. */
 const NOW = 1_794_402_600;
@@ -404,6 +406,153 @@ describe("the panel", () => {
     const other = panel({ count: 3, waiting: 1, unsigned: 0 });
     expect(rows(other), "the server says otherwise").toHaveLength(3);
     expect(other).not.toContain("height:");
+  });
+});
+
+describe("the offer that gives a gate", () => {
+  /** The owner's approve of 1a2b3c4, as the server offers it. */
+  const APPROVE: TaskOffer = {
+    action: "owner-approve",
+    label: "Approve 1a2b3c4",
+    branch: "tools/x",
+    payload: "1a2b3c4d5e6f",
+  };
+  /** The gates of a task that waits on its owner's approve, one signed gate before it. */
+  const waiting = answer([
+    gate({ name: "review", state: "met", by: "lucid-heron", at: NOW - 60, detail: "Approved" }),
+    gate({ name: "owner", state: "held", detail: "Waits on the owner's approve of 1a2b3c4" }),
+  ]);
+  const offering = (offer: TaskOffer, gates = waiting) =>
+    renderToStaticMarkup(
+      <GatesView
+        gates={read(gates)}
+        task={IN_REVIEW}
+        now={NOW}
+        room={DEFAULT_ROOM}
+        width={null}
+        onRetry={() => {}}
+        offered={{ scope: "", slug: "tools/x", offer }}
+      />,
+    );
+  const BUTTON = '<button class="dx-button" data-style="outline" data-size="default" type="button"';
+
+  afterEach(() => STALE.set(false));
+
+  it("ends the row of the gate it gives, after who and when, and no other", () => {
+    const [review, owner] = rows(offering(APPROVE));
+    expect(owner).toContain(
+      `<span class="gate-by"><span class="gate-act">${BUTTON}>✓ Approve 1a2b3c4</button><span role="status"></span></span></span>`,
+    );
+    expect(review).not.toContain("gate-act");
+    // A gate that has a who and when says them first.
+    const signedOwner = answer([
+      gate({ name: "owner", state: "held", by: "owner", at: NOW - 60, detail: "Old approve" }),
+    ]);
+    expect(rows(offering(APPROVE, signedOwner))[0]).toMatch(
+      /<span class="gate-by"><span dir="auto">owner<\/span> · <span dir="auto">13:09<\/span><span class="gate-act">/,
+    );
+  });
+
+  it("draws nothing where no gate is the one it gives, or it gives none", () => {
+    const noOwner = answer([gate({ name: "review", state: "missing", detail: "Not yet" })]);
+    expect(offering(APPROVE, noOwner)).not.toContain("gate-act");
+    for (const action of ["", "land"]) {
+      expect(offering({ ...APPROVE, action }), action).not.toContain("gate-act");
+    }
+    // Nor before the gates have answered, whatever the offer.
+    const outline = renderToStaticMarkup(
+      <GatesView
+        gates={READING}
+        task={IN_REVIEW}
+        now={NOW}
+        room={DEFAULT_ROOM}
+        width={null}
+        onRetry={() => {}}
+        offered={{ scope: "", slug: "tools/x", offer: APPROVE }}
+      />,
+    );
+    expect(outline).not.toContain("gate-act");
+  });
+
+  it("keeps its place, disabled, while it is read again, and waits saying so while out of date", () => {
+    const again = rows(offering({ ...APPROVE, payload: null }))[1];
+    expect(again).toContain(`${BUTTON} disabled="">✓ Approve 1a2b3c4</button>`);
+    STALE.set(true);
+    expect(rows(offering(APPROVE))[1]).toContain(`${BUTTON} disabled="">${CHECKING}</button>`);
+  });
+
+  /** The panel of a reader who `decides` the task, or not, in a page whose server answers the
+   * gates with `gates` and the offer with `offered` (a 404 by its own `missing`). */
+  async function page(
+    decides: boolean,
+    offered: () => Response | Promise<Response>,
+    gates = waiting,
+  ) {
+    vi.stubGlobal("document", { getElementById: () => null });
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.startsWith("/api/task-gates") ? reply(200, gates) : offered(),
+    );
+    const mount = new AbortController();
+    const parts = new Parts<TaskEvent>(mount.signal);
+    const gatesRead = gatesPart("", "tools/x");
+    const offerRead = offerPart("", "tools/x");
+    const draw = () =>
+      renderToStaticMarkup(
+        <PartsContext.Provider value={parts}>
+          <TaskGatesPanel slug="tools/x" scope="" task={IN_REVIEW} decides={decides} />
+        </PartsContext.Provider>,
+      );
+    return { parts, gatesRead, offerRead, draw, mount };
+  }
+
+  it("comes with the gates for a reader who decides the task: they wait for its answer", async () => {
+    let answerOffer: (answer: Response) => void = () => {};
+    const held = new Promise<Response>((settle) => {
+      answerOffer = settle;
+    });
+    const { parts, gatesRead, offerRead, draw, mount } = await page(true, () => held);
+    parts.open(gatesRead);
+    parts.open(offerRead);
+    await until(() => expect(parts.shown(gatesRead).answered).toBe(true));
+    expect(draw(), "the gates answered, the offer not yet").toContain('data-gates="reading"');
+    answerOffer(reply(200, APPROVE));
+    await until(() => expect(parts.shown(offerRead).answered).toBe(true));
+    const drawn = draw();
+    expect(drawn).toContain('data-gates="read"');
+    expect(rows(drawn)[1]).toContain("✓ Approve 1a2b3c4");
+    mount.abort();
+  });
+
+  it("is waited for by no reader who does not decide it, and drawn for none", async () => {
+    const { parts, gatesRead, draw, mount } = await page(false, () => reply(200, APPROVE));
+    parts.open(gatesRead);
+    await until(() => expect(parts.shown(gatesRead).answered).toBe(true));
+    const drawn = draw();
+    expect(drawn).toContain('data-gates="read"');
+    expect(drawn).not.toContain("gate-act");
+    mount.abort();
+  });
+
+  it("is waited for no longer once its read failed or found no task, the gates drawn alone", async () => {
+    for (const [status, body] of [
+      [500, { error: "Board snapshot unavailable." }],
+      [404, { error: "No such task" }],
+    ] as const) {
+      const { parts, gatesRead, offerRead, draw, mount } = await page(true, () =>
+        reply(status, body),
+      );
+      parts.open(gatesRead);
+      parts.open(offerRead);
+      await until(() => {
+        const offer = parts.shown(offerRead);
+        expect(parts.shown(gatesRead).answered).toBe(true);
+        expect(offer.missing || offer.error !== null, `${status}`).toBe(true);
+      });
+      const drawn = draw();
+      expect(drawn, `${status}`).toContain('data-gates="read"');
+      expect(drawn, `${status}`).not.toContain("gate-act");
+      mount.abort();
+    }
   });
 });
 

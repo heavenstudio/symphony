@@ -704,3 +704,132 @@ fn task_page_gates_hold_the_room_they_will_take_so_the_brief_stays_put() {
         }
     }
 }
+
+/// The tip the fixture task's owner is offered to approve.
+const TIP: &str = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+
+/// The fixture task's gates while it waits on its owner's approve of `TIP` alone.
+fn waiting_on_the_owner() -> Value {
+    json!({"slug":SLUG,"branch":SLUG,"tip":TIP,"gates":[
+        {"name":"owner","state":"held","commit":TIP,"detail":"Waits on the owner's approve of 1a2b3c4"},
+        {"name":"review","state":"met","by":"lucid-heron","at":1_794_398_700.0,"detail":"Approved in round 2 of 2"},
+        {"name":"tests","state":"met","by":"nightly","at":1_794_363_240.0,"detail":"Green at 1a2b3c4"}]})
+}
+
+/// Where the page draws `Approve 1a2b3c4`: each such button's gate row (`null` outside one), the
+/// composer's Send and any approve of its own, and the boxes of the first, of its row and of that
+/// row's detail, `{top, bottom, left, right}`.
+const APPROVE_PLACED: &str = "(() => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)}; };
+    const pressed = [...document.querySelectorAll('button')].filter(b => b.textContent.includes('Approve 1a2b3c4'));
+    const row = pressed[0]?.closest('li.gate');
+    return {
+        rows: pressed.map(b => b.closest('li.gate')?.dataset.gate ?? null),
+        composer: [...document.querySelectorAll('#task-send button')].map(b => b.textContent).filter(t => /Send|Approve/.test(t)),
+        button: pressed[0] ? box(pressed[0]) : null,
+        row: row ? box(row) : null,
+        detail: row ? box(row.querySelector('.gate-detail')) : null,
+        within: document.documentElement.scrollWidth <= innerWidth,
+    };
+})()";
+
+#[test]
+fn task_page_gates_draw_the_owners_approve_on_its_row_wide_and_on_a_phone_posting_what_it_posted() {
+    let Some(mut page) = chrome() else { return };
+    let site = site(&waiting_on_the_owner());
+    site.set_json(
+        "/api/task-offer",
+        &json!({"action":"owner-approve","label":"Approve 1a2b3c4","branch":SLUG,"payload":TIP}),
+    );
+    site.set_json("/api/task-action", &json!({"said":"Approved 1a2b3c4"}));
+    for (pressed, (view, width, height, mobile)) in
+        [("wide", 1280, 900, false), ("phone", 390, 844, true)]
+            .into_iter()
+            .enumerate()
+    {
+        page.viewport(width, height, mobile);
+        open_gates(&mut page, &site, 3);
+        page.reveal(&format!("[id=\"composer-{SLUG}\"]"));
+        page.until(
+            "the composer drawn",
+            "document.querySelector('#task-send') !== null",
+        );
+        let placed = page.eval(APPROVE_PLACED);
+        assert_eq!(
+            placed["rows"],
+            json!(["owner"]),
+            "{view}: one approve, on the owner's row: {placed}"
+        );
+        assert_eq!(
+            placed["composer"],
+            json!(["Send"]),
+            "{view}: the composer offers none: {placed}"
+        );
+        assert_eq!(
+            placed["within"],
+            json!(true),
+            "{view}: the page does not scroll sideways"
+        );
+        let (button, row, detail) = (&placed["button"], &placed["row"], &placed["detail"]);
+        assert!(
+            at(button, "top") >= at(row, "top") && at(button, "bottom") <= at(row, "bottom"),
+            "{view}: the approve is inside its row: {placed}"
+        );
+        if mobile {
+            assert!(
+                at(button, "top") >= at(detail, "bottom")
+                    && (at(button, "left") - at(detail, "left")).abs() <= 1,
+                "{view}: the approve is the row's third line, under its words: {placed}"
+            );
+        } else {
+            assert!(
+                at(button, "left") >= at(detail, "right")
+                    && at(button, "top") < at(detail, "bottom")
+                    && at(button, "bottom") > at(detail, "top")
+                    && (at(button, "right") - at(row, "right")).abs() <= 1,
+                "{view}: the approve ends the row, on its words' line: {placed}"
+            );
+        }
+        page.eval("document.querySelector('.task-gates .gate-act button').click()");
+        page.until(
+            "the server's answer said on the row",
+            "document.querySelector('.task-gates .gate-act [role=status]')?.textContent === 'Approved 1a2b3c4'",
+        );
+        let action = json!({"slug":SLUG,"action":"owner-approve","payload":TIP});
+        assert_eq!(
+            site.posts(),
+            vec![("/api/task-action".to_owned(), action); pressed + 1],
+            "{view}: the press posts the owner's approve of the whole tip, as the composer's did"
+        );
+    }
+}
+
+#[test]
+fn task_page_gates_wait_for_the_owners_offer_so_its_approve_comes_with_them() {
+    let Some(mut page) = chrome() else { return };
+    let site = site(&waiting_on_the_owner());
+    site.set_json(
+        "/api/task-offer",
+        &json!({"action":"owner-approve","label":"Approve 1a2b3c4","branch":SLUG,"payload":TIP}),
+    );
+    site.hold_route("/api/task-offer", true);
+    page.open(&site.url(PAGE));
+    wait_reads(&mut page, &site, 1);
+    page.until(
+        "the gates answered",
+        &format!("performance.getEntriesByName('part gates {SLUG}').length > 0"),
+    );
+    page.frames();
+    assert_eq!(
+        page.eval("document.querySelector('.task-gates')?.dataset.gates"),
+        json!("reading"),
+        "the gates answered, the offer held: the section is still its outline"
+    );
+    site.hold_route("/api/task-offer", false);
+    drawn(&mut page, 3);
+    assert_eq!(
+        page.eval("[...document.querySelectorAll('.task-gates li.gate .gate-act button')].map(b => [b.closest('li').dataset.gate, b.textContent])"),
+        json!([["owner", "✓ Approve 1a2b3c4"]]),
+        "the approve comes with the gates"
+    );
+}

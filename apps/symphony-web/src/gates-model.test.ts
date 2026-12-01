@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../crates/symphony-api/fixtures/task-gates.json";
 import {
+  answers,
   byline,
   civil,
   codeSpans,
@@ -1025,5 +1026,25 @@ describe("what the server says of a task's last answer", () => {
       waiting: 0,
       unsigned: 0,
     });
+  });
+});
+
+describe("the gate an offer gives", () => {
+  const offer = (action: string) => ({
+    action,
+    label: "Approve 1a2b3c4",
+    branch: "b",
+    payload: "1a2b3c4",
+  });
+
+  it("is owner for the Symphony's own approve, whatever its payload", () => {
+    expect(answers(offer("owner-approve"))).toBe("owner");
+    expect(answers({ ...offer("owner-approve"), payload: null })).toBe("owner");
+  });
+
+  it("is none for an offer of nothing, a plugin's action, or a gate's own name", () => {
+    for (const action of ["", "land", "approve", "owner", "Owner-approve", "constructor"]) {
+      expect(answers(offer(action)), action).toBeNull();
+    }
   });
 });

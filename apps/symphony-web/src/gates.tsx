@@ -15,6 +15,13 @@
 // by itself, its Retry saying it reads while a read is out, while the rest of the page works. Its
 // head's pill says what the task waits on, by its status (`waitsOn`): the gates only in review.
 //
+// For a reader who decides the task (owner-read.ts's `decides`), the offer of a board action that
+// gives one of its stamps (`answers`: the Symphony's `owner-approve` gives `owner`) is drawn on that
+// gate's row, the one place the page offers it (`GateAction`): at the row's end wide, its third line
+// on a phone, after who and when. The section waits for the offer's answer as for its own, so the
+// button comes with the gates and moves nothing under them; once the task changes, the button keeps
+// its place, disabled, until the offer is read again, and goes once the server offers nothing.
+//
 // Wide, a gate is one row of bounded columns, a part wrapping within its own when its words need
 // more room, so every word shows without a hover; on a phone, three lines (its name and state, its
 // detail, who and when). A link is drawn only for a path of the app or a web address (`linkable`),
@@ -22,9 +29,19 @@
 // (`evidence`). Plugin text keeps its own direction. Its style is gates.css; what it knows without a
 // page is gates-model.ts.
 
-import { type CSSProperties, Fragment, useContext, useEffect, useMemo } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "./button";
 import {
+  answers,
   byline,
   counts,
   evidence,
@@ -46,13 +63,16 @@ import {
   waitsOn,
 } from "./gates-model";
 import { linkable } from "./links";
+import { useMount } from "./mount";
 import { PartsContext, type Shown, usePart } from "./parts";
 import { href } from "./project";
 import { said } from "./request";
+import { STALE, useStore } from "./shared";
 import { load, save } from "./storage";
-import { gatesPart } from "./task-live";
+import { gatesPart, offerPart, takeOffer } from "./task-live";
 import { windowWidth } from "./viewport";
-import type { Gate, GatesSeen, TaskGates } from "./wire";
+import type { Gate, GatesSeen, TaskGates, TaskOffer } from "./wire";
+import { CHECKING } from "./words";
 
 /** The window's width in px; none where there is no window (the unit tests' Node). */
 export function width(): number | null {
@@ -115,20 +135,32 @@ export interface TaskGatesPanelProps {
   seen?: GatesSeen | null;
   /** Whether the page already says it loads (`GatesViewProps.quiet`). */
   quiet?: boolean;
+  /** Whether the reader decides the task (owner-read.ts's `decides`): the offer of a stamp is drawn
+   * on its gate's row for one who does alone, and the gates wait for it then. */
+  decides?: boolean;
 }
 
-/** The gates of the task `slug`, a part of its page: its outline until its answer, then the gates. */
+/**
+ * The gates of the task `slug`, a part of its page: its outline until its answer, then the gates.
+ * For a reader who `decides` it, its outline until the offer has answered too, then the offer on
+ * the row of the gate it gives.
+ */
 export function TaskGatesPanel({
   slug,
   scope,
   task,
   seen = null,
   quiet = false,
+  decides = false,
 }: TaskGatesPanelProps) {
   const part = gatesPart(scope, slug);
   const parts = useContext(PartsContext);
   const shown = usePart(part);
-  const gates = gatesShown(shown);
+  const offer = usePart(offerPart(scope, slug));
+  const asking = decides && offer.value === undefined && !offer.missing && offer.error === null;
+  const answered = gatesShown(shown);
+  const gates = asking && answered.kind === "read" ? READING : answered;
+  const offered = decides && offer.value !== undefined ? { scope, slug, offer: offer.value } : null;
   const said = seen === null ? "" : `${seen.count} ${seen.waiting} ${seen.unsigned}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the room follows what the server said, by its counts
   const room = useMemo(() => roomFor(slug, seen), [slug, said]);
@@ -147,8 +179,53 @@ export function TaskGatesPanel({
         quiet={quiet}
         retrying={shown.retrying}
         onRetry={() => void parts?.read(part)}
+        offered={offered}
       />
     </div>
+  );
+}
+
+/** The offer a row draws: the task's (`slug`, in the checkout `scope`, which its press posts under). */
+export interface Offered {
+  scope: string;
+  slug: string;
+  offer: TaskOffer;
+}
+
+/**
+ * The offer on the row of the gate it gives: its button, which posts its action with the payload
+ * it showed and then says what the server answered. Disabled while the offer is read again (its
+ * payload dropped once the task changed) and while its post is out; it waits, saying so, while the
+ * page may show what is out of date.
+ */
+export function GateAction({ scope, slug, offer }: Offered) {
+  const mount = useMount();
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false);
+  const [told, setTold] = useState("");
+  const stale = useStore(STALE);
+  const { payload } = offer;
+  const press = async () => {
+    if (working.current || STALE.get() || payload === null) return;
+    working.current = true;
+    setBusy(true);
+    const words = await takeOffer(scope, slug, offer, payload);
+    if (mount.aborted) return;
+    setTold(words);
+    working.current = false;
+    setBusy(false);
+  };
+  return (
+    <span className="gate-act">
+      <Button
+        type="button"
+        disabled={busy || stale || payload === null}
+        onClick={() => void press()}
+      >
+        {stale ? CHECKING : `✓ ${offer.label}`}
+      </Button>
+      <span role="status">{told}</span>
+    </span>
   );
 }
 
@@ -170,11 +247,14 @@ export interface GatesViewProps {
   /** A read is out after the last failed: the retry says so, and asks for none more. */
   retrying?: boolean;
   onRetry: () => void;
+  /** The task's offer, drawn on the row of the gate it gives (`answers`), if any. */
+  offered?: Offered | null;
 }
 
 /**
  * The section for `gates`, its times told against `now`: nothing for a task nothing gates. Until it
- * has an answer it holds `room`, at the height drawn before in a window `width` px wide.
+ * has an answer it holds `room`, at the height drawn before in a window `width` px wide. `offered`
+ * is drawn on the row of the gate it gives.
  */
 export function GatesView({
   gates,
@@ -185,6 +265,7 @@ export function GatesView({
   quiet = false,
   retrying = false,
   onRetry,
+  offered = null,
 }: GatesViewProps) {
   const head = (
     <h2 className="eyebrow" id="task-gates-title">
@@ -264,6 +345,7 @@ export function GatesView({
       if (answer.gates.length === 0) return null;
       const today = localMinutes(now);
       const waits = task === null ? null : waitsOn(answer, task);
+      const given = offered === null ? null : answers(offered.offer);
       return (
         <section className="task-gates card" data-gates="read" aria-labelledby="task-gates-title">
           <div className="gates-head">
@@ -291,7 +373,14 @@ export function GatesView({
           </div>
           <ul className="gates">
             {answer.gates.map((gate) => (
-              <GateRow key={gate.name} gate={gate} byline={byline(gate, today)} />
+              <GateRow
+                key={gate.name}
+                gate={gate}
+                byline={byline(gate, today)}
+                action={
+                  offered !== null && gate.name === given ? <GateAction {...offered} /> : null
+                }
+              />
             ))}
           </ul>
         </section>
@@ -316,10 +405,12 @@ export interface GateRowProps {
   gate: Gate;
   /** Who, when and the commit its words do not say (`byline`). */
   byline: string[];
+  /** The offer that gives the gate (`GateAction`), after who and when. */
+  action?: ReactNode;
 }
 
-/** One gate: its name (and link), its state, its detail and why, and who and when. */
-export function GateRow({ gate, byline }: GateRowProps) {
+/** One gate: its name (and link), its state, its detail and why, who and when, and its offer. */
+export function GateRow({ gate, byline, action = null }: GateRowProps) {
   const state = gate.state;
   const link = typeof gate.link === "string" && linkable(gate.link) ? gate.link : null;
   const why = typeof gate.why === "string" && gate.why !== "" ? gate.why : null;
@@ -361,6 +452,7 @@ export function GateRow({ gate, byline }: GateRowProps) {
             <span dir="auto">{part}</span>
           </Fragment>
         ))}
+        {action}
       </span>
     </li>
   );
