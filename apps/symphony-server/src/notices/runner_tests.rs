@@ -1,7 +1,8 @@
 //! The runner with a fake hand: who a look tells and how often, the hands again after a `75` on
 //! their backoff and bound, a restart mid-retry and one mid-hand, a notice whose way or address
-//! moved since it was made, a board that names nobody, and no address in the record, the log or a
-//! printed runner.
+//! moved since it was made, a board that names nobody, no address in the record, the log or a
+//! printed runner, and the record's lock: one runner at a time, let go at its drop though a child
+//! holds a copy of its descriptor.
 
 use super::*;
 use crate::testing::Tree;
@@ -820,4 +821,27 @@ fn one_runner_at_a_time_holds_a_projects_record() {
     drop(first);
     let (again, _) = opened(&tree);
     assert_eq!(again.cursor(), Some(10), "the record as the first left it");
+}
+
+/// A child started while a runner is open holds a copy of the lock's descriptor until its exec,
+/// the same open file the runner locked: the runner's drop lets the lock go all the same, and the
+/// copy never holds it for the next runner, nor takes it from that one.
+#[test]
+fn a_runners_drop_lets_its_lock_go_while_a_child_holds_a_copy() {
+    let tree = Tree::new();
+    let people = people();
+    let first = started(&tree, &people, vec![]);
+    // A copy of the descriptor as a fork hands it to its child, kept past the drop.
+    let copy = first._held.0.try_clone().unwrap();
+    drop(first);
+    let (again, _) = opened(&tree);
+    assert_eq!(again.cursor(), Some(10), "the record as the first left it");
+    drop(copy);
+    let Err(why) = Runner::open(&tree.path(""), "symphony", key(&tree)) else {
+        panic!("a runner opened the record the one after the copy holds");
+    };
+    assert!(
+        why.contains("notices.lock is held by another server's notices"),
+        "{why}"
+    );
 }

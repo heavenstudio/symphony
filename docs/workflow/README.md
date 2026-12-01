@@ -45,3 +45,5 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   slowest binaries, what each slow test proves, and what is kept, made faster, merged or removed.
 - [Updating a project's Symphony](analysis/symphony-update.md) — how a consuming project takes a
   newer Symphony.
+- [Dreaming and the refactor review](analysis/dreaming.md) — tasks filed on a count that read the
+  closed tasks and the changed code, and whether what they find is applied, tried or carded.
