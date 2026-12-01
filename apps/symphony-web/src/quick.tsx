@@ -28,6 +28,7 @@ import {
   NEW_DRAFT,
   readAskReply,
   readDraft,
+  type Saved,
   sameDraft,
   saveOutcome,
   titleLength,
@@ -245,21 +246,25 @@ export async function readThread(
   }
 }
 
+/** What a task's save came to: the task saved under its slug, or held for people under its
+ * number until someone who may direct agents passes it on. */
+export type Created = Exclude<Saved, { checking: string }>;
+
 /**
  * A task's save (`/api/quick-task` at `url`), asked again each `CHECK_MS` while the server is still
- * checking it or its answer was uncertain, each reason said to `checking`: the slug it was saved
- * under, or none once `signal` ended. Any other failure is thrown.
+ * checking it or its answer was uncertain, each reason said to `checking`: what it came to, or none
+ * once `signal` ended. Any other failure is thrown.
  */
 export async function saveTask(
   url: string,
   fields: Record<string, unknown>,
   signal: AbortSignal,
   checking: (why: string) => void,
-): Promise<string | null> {
+): Promise<Created | null> {
   while (!signal.aborted) {
     try {
       const outcome = saveOutcome(await post(url, fields));
-      if ("saved" in outcome) return outcome.saved;
+      if (!("checking" in outcome)) return outcome;
       if (signal.aborted) break;
       checking(outcome.checking);
     } catch (failure) {
@@ -280,8 +285,8 @@ export interface QuickThreadProps {
   readError: string | null;
   /** Why a task's save is still being checked, or none. */
   checking: string | null;
-  /** The slug the last task was saved under, or none. */
-  created: string | null;
+  /** What the last task's save came to, or none. */
+  created: Created | null;
 }
 
 /**
@@ -338,13 +343,19 @@ export function QuickThread({ draft, shown, readError, checking, created }: Quic
         <p role="status">{`Checking save… ${checking}`}</p>
       ) : draft.request !== "" ? (
         <p role="status">Check the previous save to continue; your text is kept.</p>
-      ) : created !== null ? (
+      ) : created === null ? null : "saved" in created ? (
         <p role="status">
           {"✓ Task "}
-          <a href={href(`/task/${created}`)}>{created}</a>
+          <a href={href(`/task/${created.saved}`)}>{created.saved}</a>
           {" created"}
         </p>
-      ) : null}
+      ) : (
+        <p role="status">
+          {"✓ Task held on "}
+          <a href={href("/tasks")}>the board</a>
+          {" until someone who may direct agents passes it on"}
+        </p>
+      )}
     </div>
   );
 }
@@ -361,7 +372,7 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
-  const [created, setCreated] = useState<string | null>(null);
+  const [created, setCreated] = useState<Created | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [heard, setHeard] = useState(0);
@@ -423,7 +434,7 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
       const page = taskPage(sent, route, location);
       // A reload sends the same request, for the same page.
       change(() => ({ request_page: page }));
-      const slug = await saveTask(
+      const saved = await saveTask(
         scoped(sent.request_scope, "/api/quick-task"),
         {
           request: sent.request,
@@ -436,7 +447,8 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
         mount,
         setChecking,
       );
-      return slug === null ? null : { slug };
+      if (saved === null) return null;
+      return "saved" in saved ? { slug: saved.saved } : { held: saved.held };
     }
     if (sent.ask > 0) {
       return post(scoped(sent.ask_scope, "/api/ask-reply"), {
@@ -489,8 +501,14 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
           return afterSent(now, value, route.scope);
         });
         if (saved) {
-          const slug = field(value, "slug");
-          setCreated(typeof slug === "string" ? slug : null);
+          const [slug, number] = [field(value, "slug"), field(value, "held")];
+          setCreated(
+            typeof slug === "string"
+              ? { saved: slug }
+              : typeof number === "number"
+                ? { held: number }
+                : null,
+          );
         }
         setRevision((count) => count + 1);
       } catch (failure) {

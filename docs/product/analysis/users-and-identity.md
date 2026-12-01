@@ -791,9 +791,12 @@ It is part of deciding ([its card](#task-acts-who), A).
 - **Anyone who may speak files a task.** It belongs to the group its place maps to, or to the one
   written on it ([above](#which-group-a-thing-belongs-to)). Filing starts no agent. Where they may
   not direct agents, its title and body are their words, held for people
-  ([below](#words-without-agent-reach)): no agent reads them until someone who may direct agents
-  passes the task on. Not built: today the board gives such a task to an orchestrator, which reads
-  it as it briefs it, and `just tasks next` offers it to any worker.
+  ([below](#words-without-agent-reach)): no agent sees the task until someone who may direct
+  agents passes it on ([its card](#held-task-agent-sees), A). The board keeps it apart from its
+  tasks, so no agent's list, `next`, search or line names it, its slug included; people see it
+  first in the board's `concept` column, marked held, with Pass on for those who may. The pass
+  files it as a task under both names, its slug made from its title then, and the board gives it
+  to an orchestrator ([TASKS](../../workflow/TASKS.md#words-held-for-people)).
 - **Starting an agent on a task** needs the power to direct agents, whoever owns the task.
 - **Agents keep their roles.** What an agent does by its role (a claim, a request for review, a
   land on its stamps) is not a person's act and stays as it is. What an agent does on a person's

@@ -7,11 +7,12 @@
 //!
 //! A verdict, its note, a move, a field, Later and a setting are deciding. A line that reaches the
 //! board's agents (an ask and its reply, a quick chat) is speaking that directs them, and so is
-//! passing a held message or a held comment on; an attempt's control or view is deciding that
-//! directs them. A task's message, a document's comment and a card's message are speaking alone:
-//! the board holds the words of one who may not direct agents for people until someone who may
-//! passes them on (`symphony_board::held`). Filing a task (a quick task) is speaking alone: it is
-//! filed in `concept` and starts no agent (users-and-identity.md, "Who acts on a task"). An upload
+//! passing a held message, a held comment or a held task on; an attempt's control or view is
+//! deciding that directs them. A task's message, a document's comment and a card's message are
+//! speaking alone: the board holds the words of one who may not direct agents for people until
+//! someone who may passes them on (`symphony_board::held`). Filing a task (a quick task) is
+//! speaking alone: it is filed in `concept` and starts no agent, and held for people, no task yet,
+//! where its filer may not direct agents (users-and-identity.md, "Who acts on a task"). An upload
 //! is speaking alone. A change of the board's people is administering; a profile's write needs no
 //! power beyond being on the board, as whose profile it may write is
 //! `symphony_board::people::change`'s to say. A route this table does not place is the person at
@@ -48,7 +49,8 @@ pub(crate) fn needs(route: &str) -> Needs {
         | "/api/ask-reply"
         | "/api/quick-chat"
         | symphony_api::TASK_PASS_ROUTE
-        | symphony_api::DOCUMENT_PASS_ROUTE => SPEAK_TO_AGENTS,
+        | symphony_api::DOCUMENT_PASS_ROUTE
+        | symphony_api::HELD_TASK_PASS_ROUTE => SPEAK_TO_AGENTS,
         "/api/task-message"
         | "/api/comment"
         | "/api/message"

@@ -88,6 +88,9 @@ impl Saves {
         })?;
         if let Some(record) = record {
             return match self.store_as(&record.task().by, record.machine()) {
+                Ok(store) if record.held() => {
+                    quick_task::hold(&store, &record, &receipt.fingerprint)
+                }
                 Ok(store) => quick_task::create(
                     &store,
                     &record.task(),
@@ -99,7 +102,7 @@ impl Saves {
         }
         if !receipt.fresh {
             return match self.store_for(actor) {
-                Ok(store) => match quick_task::recover(&store, &receipt.fingerprint) {
+                Ok(store) => match quick_task::recover(&store, by, &receipt.fingerprint) {
                     Ok(Some(saved)) => Ok(saved),
                     Ok(None) => Err(Failure { status: 422,
                         error: "This task save stopped before dispatch; your text is kept for another try".into() }),
@@ -110,14 +113,25 @@ impl Saves {
         }
         let context = self.quick_context(scope, payload)?;
         let store = self.store_for(actor).map_err(before_dispatch)?;
-        let new =
-            match self.quick_task_fields(payload, context, &store, &receipt.fingerprint, by)? {
-                Filing::Saved(slug) => return Ok(json!({"slug":slug})),
-                Filing::New(new) => new,
-            };
+        // Their words are held for people where they may not direct agents: filing starts no
+        // agent, and no agent reads the task until someone who may passes it on.
+        let held = !(store.may_direct_agents(by)).map_err(|error| before_dispatch(error.into()))?;
+        let new = match self.quick_task_fields(
+            payload,
+            context,
+            &store,
+            (&receipt.fingerprint, by),
+            held,
+        )? {
+            Filing::Saved(slug) => return Ok(json!({"slug":slug})),
+            Filing::New(new) => new,
+        };
         let machine = symphony_board::workflow::is_machine(actor);
-        let record = quick_task::reserve(&self.root, identity, scope, payload, &new, machine)
+        let record = quick_task::reserve(&self.root, identity, scope, payload, &new, machine, held)
             .map_err(before_dispatch)?;
+        if held {
+            return quick_task::hold(&store, &record, &receipt.fingerprint);
+        }
         quick_task::create(
             &store,
             &record.task(),
@@ -126,33 +140,24 @@ impl Saves {
         )
     }
 
+    /// The task `payload` asks for, on the page `context` names, saved under `fingerprint` by
+    /// `by`: its slug the one asked for, else one made from its title that no task has, where it
+    /// is filed. One `held` for people keeps the slug asked for or none, as its pass makes it then
+    /// ([`symphony_board::Store::pass_task`]): the slug of one made from its words would carry
+    /// them. A task already saved under the fingerprint answers its slug.
     fn quick_task_fields(
         &self,
         payload: &Value,
         context: PageContext,
         store: &symphony_board::Store,
-        fingerprint: &str,
-        by: &str,
+        (fingerprint, by): (&str, &str),
+        held: bool,
     ) -> Result<Filing, Failure> {
         let PageContext { page, doc, anchor } = context;
         let title = string(payload, "title").trim();
         let mut slug = string(payload, "slug").trim().to_string();
-        if slug.is_empty() {
-            let title = regex::Regex::new("[^a-z0-9]+")
-                .expect("slug pattern")
-                .replace_all(&title.to_lowercase(), "-")
-                .trim_matches('-')
-                .chars()
-                .take(40)
-                .collect::<String>();
-            let base = format!(
-                "inbox/{}",
-                if title.is_empty() {
-                    "task"
-                } else {
-                    title.trim_matches('-')
-                }
-            );
+        if slug.is_empty() && !held {
+            let base = symphony_board::held::slug_of(title);
             slug.clone_from(&base);
             let mut n = 1;
             loop {

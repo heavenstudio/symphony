@@ -41,6 +41,7 @@ mod needs;
 mod owner_approve;
 
 mod owner_task;
+pub(in crate::store) use owner_task::Passing;
 
 mod red;
 
@@ -277,7 +278,7 @@ pub(crate) fn cannot_move(
 }
 
 /// `area/short-name`: lowercase, digits and dashes, each part starting with a letter or digit.
-fn plain_slug(slug: &str) -> bool {
+pub(in crate::store) fn plain_slug(slug: &str) -> bool {
     let word = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
     slug.split('/')
         .all(|part| part.starts_with(word) && part.chars().all(|c| word(c) || c == '-'))
