@@ -71,7 +71,8 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
      the default branch, and a project's own `land` recipe replaces it. A
      missing stamp refuses, naming who gives it: its executor its tests or pictures at the tip,
      you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page or
-     in chat, for you to record (below). Never waive a check it refuses on. Run it again after an interrupted land.
+     in chat, for you to record (below). Never waive a check it refuses on. Run it again after
+     an interrupted land.
    - The owner's approve of a tip said to you in chat is yours to record, never to ask for again
      on the page: `just tasks owner-ok SLUG --tip TIP --words "THEIR WORDS" --as HANDLE`, TIP
      the branch's tip they saw, the words quoted as said. The line names you; record only words
