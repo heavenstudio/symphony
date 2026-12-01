@@ -341,6 +341,13 @@ fn a_hold_or_a_pass_that_cannot_be_made_writes_nothing() {
         ),
         (
             AskedTask {
+                priority: -1,
+                ..asked()
+            },
+            "priority runs 0 (most urgent) to 4",
+        ),
+        (
+            AskedTask {
                 slug: Some("Not A Slug".into()),
                 ..asked()
             },

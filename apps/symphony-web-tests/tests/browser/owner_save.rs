@@ -284,3 +284,42 @@ fn known_refusals(page: &mut super::chrome::Chrome) {
     assert_eq!(page.eval("({text:document.getElementById('quick-text').value,locked:document.getElementById('quick-title').disabled})"), json!({"text":"Keep the rejected text","locked":false}));
     page.call("Fetch.disable", json!({}));
 }
+
+/// A task held for people (its filer may not direct agents, apps/symphony-web/src/quick.tsx): the
+/// save answers its number, and the sheet says it is held on the board until someone who may
+/// direct agents passes it on, linking the board, its draft cleared as a filed task's is. With
+/// `SYMPHONY_HELD_SHOTS` naming a folder, the sheet is saved there in each scheme.
+#[test]
+fn a_task_held_for_people_says_so_and_links_the_board() {
+    let site = site();
+    let Some(mut page) = chrome() else { return };
+    site.set_json("/api/quick-task", &json!({"held": 4}));
+    page.open(&site.url("/"));
+    components::open_panel(&mut page);
+    components::task_tab(&mut page);
+    page.eval("for(const [id,value] of [['quick-title','Lamps on the wide page'],['quick-text','141 lamps']]) { const field=document.getElementById(id);field.value=value;field.dispatchEvent(new Event('input',{bubbles:true})); }");
+    page.eval("document.querySelector('#quick-sheet form').requestSubmit()");
+    assert!(page.wait_for(
+        "document.querySelector('#quick-sheet .quick-thread a[href=\"/tasks\"]') !== null && document.getElementById('quick-title').value === ''",
+        SHOWN
+    ));
+    assert_eq!(
+        page.eval("document.querySelector('#quick-sheet .quick-thread [role=status]').textContent"),
+        json!("✓ Task held on the board until someone who may direct agents passes it on")
+    );
+    let posts = site.posts();
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    assert_eq!(posts[0].0, "/api/quick-task");
+    let Some(folder) = std::env::var_os("SYMPHONY_HELD_SHOTS") else {
+        return;
+    };
+    let folder = std::path::PathBuf::from(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    for scheme in ["light", "dark"] {
+        page.scheme(scheme);
+        page.frames_with_fonts();
+        page.wait_for("document.getAnimations().length === 0", SHOWN);
+        let file = folder.join(format!("held-task-sheet-{scheme}.png"));
+        std::fs::write(file, page.screenshot()).unwrap();
+    }
+}
