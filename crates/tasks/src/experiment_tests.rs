@@ -385,7 +385,10 @@ fn a_record_reads_back_as_written_and_says_itself_in_a_line() {
     );
     assert!(json.get("ended").is_none());
     let back: Experiment = serde_json::from_value(json).unwrap();
-    assert!(back.settings.on, "a record reads as opened while they were on");
+    assert!(
+        back.settings.on,
+        "a record reads as opened while they were on"
+    );
     assert_eq!(back.readings, e.readings);
     assert_eq!(
         e.line(),

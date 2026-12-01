@@ -800,7 +800,10 @@ fn the_experiments_say_the_rules_terms_when_on_and_why_they_cannot_be_read() {
         experiments.value,
         "On: a winner named at 90 %, read every 20 landed tasks, no difference seen at 300."
     );
-    assert_eq!(experiments.source.said, "symphony.toml [experiments], line 1");
+    assert_eq!(
+        experiments.source.said,
+        "symphony.toml [experiments], line 1"
+    );
     tree.write("symphony.toml", "[experiments]\nceiling = 0\n");
     let unread = page(&tree.root, &bare());
     assert_eq!(

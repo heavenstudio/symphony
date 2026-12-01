@@ -536,13 +536,20 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
     let store = &b.f.store;
     let mut written = symphony_board::launch::Defaults::default();
     written.models.set("executor", "opus");
-    store.create(&NewTask::new("work/before", "Before", &b.orch)).unwrap();
-    assert_eq!(store.launching_on(written.clone(), "work/before").unwrap(), written);
+    store
+        .create(&NewTask::new("work/before", "Before", &b.orch))
+        .unwrap();
+    assert_eq!(
+        store.launching_on(written.clone(), "work/before").unwrap(),
+        written
+    );
     b.open(&b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], ""));
     let (mut trial, mut control) = (None, None);
     for i in 0..16 {
         let slug = format!("work/launched-{i}");
-        store.create(&NewTask::new(&slug, "Launched", &b.orch)).unwrap();
+        store
+            .create(&NewTask::new(&slug, "Launched", &b.orch))
+            .unwrap();
         if arm_of(&slug) == TRIAL {
             trial.get_or_insert(slug);
         } else {
@@ -553,13 +560,26 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
     let launched = store.launching_on(written.clone(), &trial).unwrap();
     assert_eq!(launched.models.of("reviewer"), Some("sonnet"));
     assert_eq!(launched.models.of("executor"), Some("opus"));
-    assert_eq!(store.launching_on(written.clone(), &control).unwrap(), written);
+    assert_eq!(
+        store.launching_on(written.clone(), &control).unwrap(),
+        written
+    );
     assert_eq!(
         store.launching_on(written.clone(), "work/before").unwrap(),
         written,
         "filed before it opened: on no arm of it"
     );
-    assert!(store.launching_on(written.clone(), "work/never-filed").is_err());
-    store.end_experiment("reviewer-sonnet", &b.orch, "enough").unwrap();
-    assert_eq!(store.launching_on(written.clone(), &trial).unwrap(), written, "ended");
+    assert!(
+        store
+            .launching_on(written.clone(), "work/never-filed")
+            .is_err()
+    );
+    store
+        .end_experiment("reviewer-sonnet", &b.orch, "enough")
+        .unwrap();
+    assert_eq!(
+        store.launching_on(written.clone(), &trial).unwrap(),
+        written,
+        "ended"
+    );
 }

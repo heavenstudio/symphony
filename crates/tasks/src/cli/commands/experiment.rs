@@ -213,3 +213,95 @@ fn end(store: &Store, c: &mut Context, name: &str) -> Result<(), Stop> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::experiment::{End, Ended, Landed, TRIAL};
+
+    /// `n` landed tasks an arm, the trial's lead a fifth of control's.
+    fn landed(n: usize) -> Vec<Landed> {
+        (0..2 * n)
+            .map(|i| {
+                let trial = i % 2 == 1;
+                Landed {
+                    slug: format!("work/t-{i}"),
+                    arm: if trial { TRIAL } else { CONTROL }.into(),
+                    cost: None,
+                    sent_back: false,
+                    lead_seconds: if trial { 7200.0 } else { 36000.0 }
+                        * (1.0 + (i % 3) as f64 / 10.0),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn show_says_the_terms_the_trial_each_reading_the_end_and_a_reading_now_while_open() {
+        let mut experiment = Experiment {
+            name: "plainer-briefs".into(),
+            opened: 1_800_000_000.0,
+            by: "amber-heron".into(),
+            from: "dream/night-1".into(),
+            measure: Measure::Lead,
+            guard: Measure::SentBack,
+            trial: Trial::of(&["reviewer=sonnet".into()], "Say less.\nName the test.").unwrap(),
+            keep_at_ceiling: TRIAL.into(),
+            settings: Settings {
+                on: true,
+                confidence: 0.9,
+                read_every: 20,
+                ceiling: 60,
+            },
+            readings: Vec::new(),
+            ended: None,
+        };
+        let reading = experiment.read(&landed(10), 1_800_003_600.0);
+        experiment.readings.push(reading.clone());
+        let open = lines(&experiment, Some(&reading));
+        assert!(
+            open[0].starts_with("plainer-briefs: trial reviewer on sonnet; lines in the brief")
+        );
+        assert!(
+            open[1].ends_with(
+                " by amber-heron; read every 20 landed tasks, a winner named at 90 %, ended with \
+                 no difference at 60, keeping trial"
+            ),
+            "{open:?}"
+        );
+        assert_eq!(
+            open[2..5],
+            [
+                "  trial: the reviewer runs on sonnet",
+                "  trial: its briefs gain",
+                "    Say less.",
+            ]
+        );
+        assert_eq!(open[5], "    Name the test.");
+        assert!(
+            open[6].contains(": 20 landed; lead: control 10 at "),
+            "{open:?}"
+        );
+        assert!(open[7].starts_with("  now: 20 landed; lead: "), "{open:?}");
+        assert_eq!(open.len(), 8);
+        experiment.ended = Some(Ended {
+            at: 1_800_007_200.0,
+            kept: TRIAL.into(),
+            end: End::Winner,
+            by: "brisk-finch".into(),
+            why: String::new(),
+        });
+        let ended = lines(&experiment, None);
+        assert!(
+            ended[ended.len() - 1]
+                .ends_with(" by brisk-finch: trial kept, the measure read better in it"),
+            "{ended:?}"
+        );
+        experiment.ended.as_mut().unwrap().why = "the owner wants it back".into();
+        let why = lines(&experiment, None);
+        assert!(
+            why[why.len() - 1].ends_with(": the owner wants it back"),
+            "{why:?}"
+        );
+    }
+}
