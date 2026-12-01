@@ -187,6 +187,7 @@ neither.
 
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
   [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
+  [2026-12-01 10:02] agent — A it is: 50 and 25 of the tasks agents worked and landed. Your note is the board task `tools/release-cadence-counts-agent-landings`: the release cadence stops counting the regenerator's builds and your saves toward a run.
 
 ## 3. What a proposal is
 
