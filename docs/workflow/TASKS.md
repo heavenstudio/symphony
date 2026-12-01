@@ -3599,8 +3599,10 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   (`control` unless `--keep-at-ceiling` says, said before any figure: the
   cheaper model or the arm without the lines); the `[experiments]` settings
   in force when it opened, which it keeps however the file changes after;
-  every reading; and how it ended. A board without the additive step that
-  adds the table has no experiment, and an open there is refused.
+  every reading; and how it ended. A row keyed `["open"]`, which no name is,
+  names the open one, so two openings never pass each other. A board without
+  the additive step that adds the table has no experiment, and an open there
+  is refused.
 - **What the trial changes**, at least one of: a role's model, `--model
   executor=sonnet` (executor, reviewer or assessor, never the orchestrator,
   who serves both arms); lines added to its tasks' briefs. Control is what
@@ -3613,9 +3615,9 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   task it files an arm in the filing's own write: `trial` where the first bit
   of the SHA-256 of its slug is 1, else `control`, written as
   `fields._board.arm` with `fields._board.experiment` naming the experiment.
-  It gives none to a subtask, an owner's save (a task filed with a receipt),
-  a `generated/`, `dream/` or `refactor-review/` task, and refuses `--arm`
-  given by hand. A trial task's brief gains the trial's lines in the same
+  It gives none to a subtask, an owner's save (`docs/owner-save-N`), the
+  regenerator's task (`generated/outputs-at-…`), a `dream/` or a
+  `refactor-review/` task, and refuses `--arm` given by hand on any task. A trial task's brief gains the trial's lines in the same
   write, under a line naming the experiment. `just tasks show SLUG` prints
   `arm: trial (experiment NAME: reviewer on sonnet)`.
 - **The model of an arm.** While it is open, `just tasks launch` starts a
@@ -3630,7 +3632,8 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   `cost` and `lead` are guarded by `sent-back`, and `sent-back` by `cost`.
 - **The read.** A land that closes a task reads the open experiment once its
   landed tasks reach the next multiple of `read_every` since its last
-  reading, after it starts the regenerator; `experiment read` makes the same
+  reading, before it starts its sweep and the regenerator (one that fails
+  is said and left to the next land); `experiment read` makes the same
   read by hand and reads nothing that is not due. A read takes the mixture
   sequential test on the measure and on its guard
   ([how](analysis/dreaming.md#how-it-is-decided)), with at least 10 figures
