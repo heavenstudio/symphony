@@ -1,9 +1,8 @@
 // Home (`/`): the greeting and the page links, the next card with its pictures and the four after
 // it, the counts, and the progress the project's plugins add with the design documents'. The
-// comments held on documents that wait on the reader to pass them on are counted under the greeting,
-// leading to their group of the queue. The board
-// it draws is kept current by the feed (home-board.ts); each region draws again only when the event
-// changed its own part of the board. The Dioxus client's view.rs, drawn alike.
+// comments held on documents that wait on the reader to pass them on are counted under the
+// greeting, leading to their group of the queue. The board it draws is kept current by the feed
+// (home-board.ts); each region draws again only when the event changed its own part of the board.
 
 import { memo, useEffect, useState } from "react";
 import { openActivity } from "./frame";

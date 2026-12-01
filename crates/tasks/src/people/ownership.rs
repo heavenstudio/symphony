@@ -412,7 +412,7 @@ pub fn owning(people: &People, map: &Map, written: Option<&str>, places: &[Place
 /// Who is told of a thing `owning` says whose it is on a board of `people`, by short name, as a
 /// notice reaches each by their profile's way (docs/engineering/NOTICES.md): each member of its
 /// group, in the board's order; the person it is written to, while the board holds them; nobody for
-/// the person at the machine, whom no profile names, so a board that names nobody tells no one.
+/// the person at the machine, whose name no board holds ([`told_with`] tells them by theirs).
 pub fn told(people: &People, owning: &Owning) -> Vec<String> {
     match owning.kind {
         Kind::Group => (people.members.iter())
@@ -423,6 +423,17 @@ pub fn told(people: &People, owning: &Owning) -> Vec<String> {
             .map(|member| vec![member.name.clone()])
             .unwrap_or_default(),
         Kind::Machine => Vec::new(),
+    }
+}
+
+/// [`told`], where the person at the machine gave themselves the name `machine`
+/// ([`crate::people::Profiles::machine`]): a thing of theirs, every thing on a board that names
+/// nobody among them, tells them by that name, as a profile of theirs reaches them as anyone's
+/// does. While they gave themselves none, it tells no one.
+pub fn told_with(people: &People, owning: &Owning, machine: Option<&str>) -> Vec<String> {
+    match (owning.kind, machine) {
+        (Kind::Machine, Some(name)) => vec![name.to_string()],
+        _ => told(people, owning),
     }
 }
 

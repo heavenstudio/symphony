@@ -102,11 +102,17 @@ const OWN: [Own; 4] = [
         default: false,
         met: "a post on the task's thread naming the tip and showing at least one picture (a file \
               under the task's artifacts folder, or an upload); the executor's to produce",
-        applies: "a change to what a page shows or how it lays out (a view, a style sheet, a theme \
-                  token, a page's words): before and after, phone and wide, dark and light where \
-                  colour changed",
+        applies: "a change to what the client draws or how it lays out (a view, a style sheet, a \
+                  theme token, the words the client's own pages say); a mockup or a diagram a \
+                  document draws from its source (an HTML page and its style sheet, an SVG), \
+                  which its diff does not show: before and after, phone and wide, dark and light \
+                  where colour changed",
         skips: "a change no page shows (what a page reads, caches or weighs, a route's answer), and \
-                anything off the pages; a commit of a generator's outputs alone (the client \
+                anything off the pages; the text of a project's documents, whoever wrote it (a \
+                design, a record, a card and the lines under it, the owner's own save: \"Deliver \
+                the owner's save of …\" on a `docs/owner-save-N` branch), which the client draws \
+                as it draws every document, its words the diff's own; a picture file a document \
+                holds, itself the picture; a commit of a generator's outputs alone (the client \
                 distribution rebuilt from main), whose pictures were its source tasks'",
     },
     Own {

@@ -183,14 +183,16 @@ pub(super) fn page(held: &OnDocument) -> String {
 }
 
 /// Who each of `held` waits on to pass it on, on `people` and `map` (`root` the project's
-/// checkout): those its notice tells, by the notices' own reading of it ([`super::notices`]).
+/// checkout): the people of the board its notice tells, by the notices' own reading of it
+/// ([`super::notices`]). The person at the machine, whom the queue shows every one, is none of
+/// them.
 pub(super) fn passing(
     people: &People,
     map: &Map,
     root: &std::path::Path,
     held: &[OnDocument],
 ) -> Vec<(i64, Vec<String>)> {
-    let waiting = super::notices::held_waiting(people, map, root, held);
+    let waiting = super::notices::held_waiting(people, map, root, held, None);
     (held.iter().zip(waiting))
         .map(|(held, waiting)| (held.id, waiting.told.unwrap_or_default()))
         .collect()

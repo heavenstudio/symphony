@@ -828,6 +828,8 @@ async fn board_read(
             .map_or_else(String::new, |actor| actor.name().to_string()),
         crate::front::Admitted::machine(request.extensions()),
     );
+    // Whether they may pass a held message or comment on, which its page draws Pass on for.
+    let writer = crate::powers::Writer::of(request.extensions());
     let document = query(request, "path").unwrap_or_default();
     let (scope, rel) = (asked.scope.clone(), asked.rel.clone());
     let read = crate::spawn::blocking(move || {
@@ -905,7 +907,7 @@ async fn board_read(
             }
             // A hosted visitor reads them and passes none on, as it saves nothing here.
             symphony_api::DOCUMENT_HELD_PATH => {
-                let passes = !hosted && passes(&store, asker.1, &asker.0);
+                let passes = writer.may(symphony_api::DOCUMENT_PASS_ROUTE, || store.people());
                 document_held(&store, &root, &scope, &rel, passes).map(|held| no_store(Json(held)))
             }
             "/api/task-page" => store.get(&slug).map_err(task_failure).and_then(|record| {
@@ -919,7 +921,7 @@ async fn board_read(
                             hub.observed_page(page)
                         };
                         page.local = local;
-                        page.passes = !hosted && passes(&store, asker.1, &asker.0);
+                        page.passes = writer.may(symphony_api::TASK_PASS_ROUTE, || store.people());
                         page.owner = owner;
                         // The room its gates held last time, from what is kept: the page never
                         // waits on them.
@@ -939,27 +941,13 @@ async fn board_read(
     answered(read.await, "")
 }
 
-/// Whether `name` may pass a held message on (`symphony_api::TASK_PASS_ROUTE`): the person at the
-/// machine, or a person holding what the route needs. A board whose people cannot be read gives
-/// no one but the machine's person the control, whose press the route would refuse.
-fn passes(store: &symphony_board::Store, machine: bool, name: &str) -> bool {
-    machine || (store.people()).is_ok_and(|people| crate::powers::may_pass(&people, name))
-}
-
 /// Whether who asks `request` may ask about a document and follow an ask up, which its page draws
-/// Ask and Follow up for: the person at the machine, or a person holding what `/api/ask` needs
-/// ([`crate::powers::may_ask`]). Never a hosted visitor, who saves nothing here, and no one but the
-/// machine's person on a board whose people cannot be read, as the route would refuse their press.
+/// Ask and Follow up for: they may write what `/api/ask` needs, as `/api/ask-reply` needs the same
+/// ([`crate::powers::Writer::may`]). Filing a task (`/api/quick-task`) is not this, whatever it
+/// needs.
 fn may_ask(hub: &Hub, request: &Request) -> bool {
-    if crate::front::Admitted::machine(request.extensions()) {
-        return true;
-    }
-    // A hosted visitor has no actor here.
-    let Some(actor) = crate::front::Admitted::actor(request.extensions()) else {
-        return false;
-    };
-    (hub.on_reader(symphony_board::Store::people))
-        .is_ok_and(|people| crate::powers::may_ask(&people, actor.name()))
+    (crate::powers::Writer::of(request.extensions()))
+        .may("/api/ask", || hub.on_reader(symphony_board::Store::people))
 }
 
 /// The comments held for people on the document `rel` of the checkout `scope` (empty: the

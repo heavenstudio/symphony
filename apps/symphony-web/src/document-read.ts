@@ -1,7 +1,7 @@
 // The checks a document's or a folder's page reads pass where they arrive: the outline, a read of
 // sections, the feed's change, a folder, the versions and a diff, the asks and the bodies this
 // device kept. As the blocks' (`blocks-read.ts`), each checks the fields the page draws, each of
-// its type as the Dioxus client's serde reads it, and nothing else: a field a newer server adds
+// the type its Rust wire type gives it (`wire.ts`), and nothing else: a field a newer server adds
 // changes nothing, and one of another type fails the whole read. A field the server always writes
 // is required, though serde would take it absent (a section's and a fragment's blocks).
 
@@ -34,7 +34,7 @@ import type {
   Version,
 } from "./wire";
 
-/** A Rust `usize` as the Dioxus client's wasm32 reads it: at most 2^32 - 1. */
+/** A Rust `usize` as a 32-bit target holds it: at most 2^32 - 1. */
 const isSize = unsigned(0xffff_ffff);
 /** A Rust `i64`, read from a safe integer alone. */
 const isInteger: Check = (value) => Number.isSafeInteger(value);
@@ -166,9 +166,9 @@ const isAsk = shaped({
 });
 
 /**
- * `/api/asks`: its asks, and the chat's recipient, which the panel says only when it is a name, as
- * the Dioxus client reads it apart from them; and whether the one reading may ask (`may_ask`),
- * which a server that does not say it (an older one, which drew Ask for everyone) leaves true.
+ * `/api/asks`: its asks, and the chat's recipient, which the panel says only when it is a name,
+ * else none; and whether the one reading may ask (`may_ask`), which a server that does not say it
+ * (an older one, which drew Ask for everyone) leaves true.
  */
 export function readAsks(value: unknown): Asks | null {
   if (!isRecord(value) || !listOf(isAsk)(value.asks) || !absentOr(isFlag)(value.may_ask)) {

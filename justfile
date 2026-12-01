@@ -104,11 +104,15 @@ _client-update:
 symphony-cli *ARGS:
     @{{ if ARGS =~ '^(docs-audit --check|status --lint)$' { record + ' --pipeline docs test "just symphony-cli $*"' } else { '' } }} tools/rs-bin.sh symphony "$@"
 
-# Both document checks with fixed arguments, each recorded by symphony-cli. The no-argument
-# recipe lets the project's Codex policy permit these checks without permitting extra CLI flags.
+# Both document checks with fixed arguments, each recorded by symphony-cli, then the hooks target's
+# checks of what a tracked text holds, which neither of those nor `just lint-rs` runs
+# (docs/workflow/CHECKS.md, "A doc"), recorded by test-rs: each filter is one module of that target,
+# which crates/symphony/tests/hooks/docs_check.rs holds. The no-argument recipe lets the project's
+# Codex policy permit these checks without permitting extra CLI flags.
 docs-check:
     @just --justfile {{quote(justfile())}} symphony-cli docs-audit --check
     @just --justfile {{quote(justfile())}} symphony-cli status --lint
+    @just --justfile {{quote(justfile())}} test-rs -p symphony-app --test hooks -- owner_words:: card_homes:: size_lines:: own_names:: names_on_lines::
 
 # The board but its recorder, which the Symphony's recipe refuses too (`_symphony_board`): a build
 # records itself by the binary, through tools/record.sh. Like the Symphony's, it writes only where
@@ -162,6 +166,14 @@ size-check:
 _size-check:
     @tools/cargo.sh build --release --locked -p symphony-server -p symphony-app -p symphony-board --bin symphony-server --bin symphony --bin tasks --bin agent-send
     @tools/rs-bin.sh symphony-build size-budget . "${CARGO_TARGET_DIR:-.target}/release"
+
+# The client's line alone, with no release build: the distribution as `just client-update` left it,
+# its kept builds against the line and its newest build against a build's share of it, beside the
+# newest build HEAD commits (docs/workflow/CHECKS.md, "Size budgets"). A task that changes what the
+# client is built from runs it after its `just client-update`; red only where its build grew past
+# its share.
+client-size:
+    @{{record}} --pipeline size build "just client-size" tools/rs-bin.sh symphony-build size-budget . --client
 
 # Each published package whose version crates.io holds, packaged here and compared with what
 # crates.io holds of that version: red, naming the package, where the sources moved and the version
