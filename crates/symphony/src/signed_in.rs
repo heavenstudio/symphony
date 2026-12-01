@@ -108,14 +108,25 @@ impl Settings {
     /// It does not read as TOML, lacks either, names another key, or breaks [`Settings::new`]'s
     /// rules. Said by the rule, never the value.
     pub fn parse(text: &str) -> Result<Settings, String> {
+        // Each is read as any value and said by its name, as serde's refusal of a value of another
+        // type names the value: "invalid type: integer `7`, expected a string".
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Named {
-            key: String,
-            origin: String,
+            key: toml::Value,
+            origin: toml::Value,
         }
         let named: Named = toml::from_str(text).map_err(|error| error.message().to_string())?;
-        Settings::new(&named.key, &named.origin)
+        let text_of = |name: &str, value: &toml::Value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("`{name}` is not a string"))
+        };
+        Settings::new(
+            &text_of("key", &named.key)?,
+            &text_of("origin", &named.origin)?,
+        )
     }
 
     /// The settings the machine folder `machine` names in its [`FILE`]: none where it holds none.
