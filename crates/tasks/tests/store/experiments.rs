@@ -252,6 +252,11 @@ fn a_task_filed_while_one_is_open_takes_the_arm_its_slug_gives_and_a_trial_brief
         assert_eq!((task.arm(), task.experiment()), (None, None), "{slug}");
     }
     assert_eq!((sub.arm(), sub.experiment()), (None, None));
+    // Nor an owner's task, filed with a receipt, whatever its slug.
+    let owner = store
+        .persist_owner_task(&NewTask::new("work/owner-asked", "Asked", "owner"), "r-1")
+        .unwrap();
+    assert_eq!((owner.arm(), owner.experiment()), (None, None));
     // No arm by hand while it is open, whatever the task.
     for slug in ["work/hand-again", "dream/night-3"] {
         assert_eq!(

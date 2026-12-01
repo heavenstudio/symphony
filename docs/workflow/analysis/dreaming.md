@@ -345,9 +345,10 @@ Nobody is asked at any step. The board keeps it and decides it
   task it takes, in the filing's own write: the first bit of the slug's SHA-256, so the split is
   near half, nobody chooses it and anyone can check it. `control` gets what every task gets today,
   `trial` the change. The arm never changes.
-- **Which tasks.** The top-level tasks filed while it is open, but the owner's saves, the
-  regenerator's (`generated/`) and the loop's own (`dream/`, `refactor-review/`), which are no
-  agent's work or would try the loop on itself. A subtask takes none: its parent's figures hold
+- **Which tasks.** The top-level tasks filed while it is open, but the owner's (a save or a quick
+  task, acknowledged on its one write, which waits on no read first), the regenerator's
+  (`generated/`) and the loop's own (`dream/`, `refactor-review/`), which are no agent's work or
+  would try the loop on itself. A subtask takes none: its parent's figures hold
   its work. A cancelled task is in no figure. An arm given by hand (`--arm`) is refused while one
   is open.
 

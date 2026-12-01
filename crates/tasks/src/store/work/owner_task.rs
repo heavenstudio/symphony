@@ -128,7 +128,12 @@ impl Store {
         // the trial's lines, in this filing's one write ([`crate::experiment`]), decided on the
         // experiment the read before it found: one opened or ended between the two gives a task
         // filed that instant its arm or none, which no figure of an open experiment reads wrongly.
-        let open = self.arm_at_filing(&new.slug, parent, arm.is_some())?;
+        // An owner's task, filed with a receipt, takes none and reads nothing first, so it is
+        // acknowledged on its one creating transaction.
+        let open = match receipt {
+            Some(_) => None,
+            None => self.arm_at_filing(&new.slug, parent, arm.is_some())?,
+        };
         let (arm, experiment, brief) = match &open {
             Some(open) => {
                 let given = crate::experiment::arm_of(&new.slug);
