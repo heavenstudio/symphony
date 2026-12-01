@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: cbbea008cbe1c47b files=SKILL.md -->
+<!-- symphony-stamp: df3d4dd344751bca files=SKILL.md -->
 
 # Orchestrate development from the board
 
@@ -19,7 +19,8 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    work with no orchestrator to one that stays, saying so in a `GIVEN` line, and holds you to
    `[limits] orchestrator_tasks` open tasks, past which you take none but a red. To hear the
    board, a session that can hold a background command runs `just tasks wait --as HANDLE` in the
-   background, and again each time it exits; one that cannot registers its native callback
+   background with no `--timeout`, and again each time it exits: a timeout that ends with nothing
+   changed only wakes the session for nothing. One that cannot registers its native callback
    (`just tasks callback --as HANDLE`), and an agent with neither reads its inbox.
 2. Read `just tasks list --as HANDLE` and `just tasks agents --json --as HANDLE`: who is doing
    what, with each agent's task, checkout, presence, active tests and blocked input. The

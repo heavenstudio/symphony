@@ -39,7 +39,7 @@ own crates/symphony-build/src/release/record.rs release
 own crates/symphony-build/src/release/refresh.rs release
 own crates/symphony-build/src/release/updates.rs release
 own crates/symphony-build/src/release/schedule.rs release
-own docs/workflow/CHECKS.md client-check client-lint client-size client-update crates-check semver-check hosted-check lint-rs nextest-setup release settings-check size-check test-rs verify
+own docs/workflow/CHECKS.md client-check client-lint client-size client-update crates-check docs-check semver-check hosted-check lint-rs nextest-setup release settings-check size-check test-rs verify
 own docs/operations/GITHUB.md test-rs
 own docs/operations/POSTGRESQL.md hosted-check lint-rs
 own docs/engineering/PLUGIN_PROTOCOL.md test-rs

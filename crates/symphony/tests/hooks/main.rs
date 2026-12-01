@@ -7,6 +7,7 @@ mod board;
 mod board_beat;
 mod card_homes;
 mod common;
+mod docs_check;
 #[path = "../../../../tools/test-support/script_board.rs"]
 mod fixture_script;
 mod installed_skills;
