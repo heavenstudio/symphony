@@ -2,7 +2,10 @@
 //!
 //! The Symphony provides the generic skills, the recipes they run (`symphony.just`), the allow rules
 //! (Claude's in `.claude/settings.json`, Codex's in `.codex/rules/symphony.rules`), the heartbeat
-//! hook and the memory guard. Each file it writes carries a stamp, which is how a later run knows the
+//! hook and the memory guard; and where the project file turns Pi on (`[agents.launch.on] pi`, off
+//! when left out), Pi's extension, which carries a Pi session's heartbeat and the board's messages
+//! (`.pi/extensions/symphony.ts`), and which a run while Pi is off takes away ([`install_pi`]).
+//! Each file it writes carries a stamp, which is how a later run knows the
 //! file is its own to bring up to date. A file of the same name without the stamp is the project's
 //! own: it is the one in use and this never writes over it. A stamped one that differs from its
 //! stamp, an edit since, is written over all the same, and the run says so and where the
@@ -50,6 +53,10 @@ const SKILLS: &str = ".agents/skills";
 const CLAUDE_SKILLS: &str = ".claude/skills";
 const SETTINGS: &str = ".claude/settings.json";
 const CODEX_RULES: &str = ".codex/rules/symphony.rules";
+/// Pi's extension, where Pi loads a trusted project's own ([`install_pi`]), and the folders init
+/// makes for it, innermost first, which it removes again when it leaves them empty.
+const PI_EXTENSION: &str = ".pi/extensions/symphony.ts";
+const PI_FOLDERS: [&str; 2] = [".pi/extensions", ".pi"];
 /// The Symphony's recipes, beside the project's justfile.
 const RECIPES: &str = "symphony.just";
 const IGNORE: &str = ".gitignore";
@@ -240,6 +247,9 @@ pub struct Shipped {
     /// `symphony.just`: the recipes the skills, docs and messages name, the default `land` among
     /// them; none retires the stamped copy and the justfile's stamped import of it.
     pub recipes: Option<String>,
+    /// Pi's extension, its heartbeat and its board messages, installed where the project turns Pi
+    /// on ([`install_pi`]).
+    pub pi_extension: String,
 }
 
 macro_rules! skill {
@@ -280,6 +290,7 @@ impl Shipped {
             ],
             codex_rules: include_str!("../shipped/codex.rules").to_string(),
             recipes: Some(include_str!("../shipped/symphony.just").to_string()),
+            pi_extension: include_str!("../shipped/pi/symphony.ts").to_string(),
         }
     }
 }
@@ -323,6 +334,11 @@ const OWN_RECIPES: &str = "a recipe of the project's own goes in its justfile, w
 /// Where the project's own Codex rules go.
 const OWN_RULES: &str = "rules of the project's own are a copy with no stamp line, which init \
                          never writes over";
+/// Where the project's own Pi extension goes.
+const OWN_PI: &str = "an extension of the project's own goes beside it in .pi/extensions/, which \
+                      init never writes";
+/// How the run reports Pi's extension.
+const PI_ENTRY: &str = "pi extension";
 
 /// A line of the run's report: the thing and what happened to it.
 pub type Report = Vec<(String, Outcome)>;
@@ -387,17 +403,23 @@ fn stamped_files(text: &str) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-fn stamped_rules(text: &str) -> String {
-    format!("# {MARK} {}\n{text}", digest(&[text]))
+/// The comment a file init writes whole opens its stamp line with: `#` in the Codex rules and the
+/// recipes, `//` in Pi's extension.
+const HASH: &str = "# ";
+const SLASHES: &str = "// ";
+
+/// `text` with its stamp on the first line, a comment opened by `lead` naming the text's digest.
+fn stamped(lead: &str, text: &str) -> String {
+    format!("{lead}{MARK} {}\n{text}", digest(&[text]))
 }
 
-/// Whether `have`, a file init writes whole with its stamp on its first line ([`stamped_rules`]),
+/// Whether `have`, a file init writes whole with its stamp on its first line ([`stamped`]),
 /// differs from that stamp: the stamp is the digest of the text below it as init wrote it, so any
 /// other text there is an edit since.
-fn differs_from_stamp(have: &str) -> bool {
+fn differs_from_stamp(lead: &str, have: &str) -> bool {
     let (stamp, text) = have.split_once('\n').unwrap_or((have, ""));
     let named = stamp
-        .strip_prefix("# ")
+        .strip_prefix(lead)
         .and_then(|rest| rest.strip_prefix(MARK))
         .map(str::trim);
     named != Some(digest(&[text]).as_str())
@@ -583,13 +605,14 @@ fn remove_retired(root: &Path, shipped: &Shipped, report: &mut Report) -> io::Re
     Ok(())
 }
 
-/// A file the Symphony writes whole, its stamp on its first line (the Codex rules, the recipes),
-/// reported as `entry`; `own` says where the project's own goes, should an edit be replaced.
+/// A file the Symphony writes whole, its stamp on its first line in a comment `lead` opens (the
+/// Codex rules, the recipes, Pi's extension), reported as `entry`; `own` says where the project's
+/// own goes, should an edit be replaced.
 fn install_stamped(
     root: &Path,
     rel: &str,
     entry: &str,
-    text: &str,
+    (text, lead): (&str, &str),
     own: &'static str,
     report: &mut Report,
 ) -> io::Result<()> {
@@ -597,15 +620,65 @@ fn install_stamped(
     let have = read_optional(&path)?;
     let outcome = match &have {
         _ if is_link(&path) => Outcome::Own,
-        Some(text) if !text.lines().next().is_some_and(is_mark_line) => Outcome::Own,
+        Some(text) if !opens_with_stamp(lead, text) => Outcome::Own,
         _ => {
-            let edited = have.as_deref().is_some_and(differs_from_stamp);
-            let wrote = put(&path, &stamped_rules(text))?;
+            let edited = have
+                .as_deref()
+                .is_some_and(|have| differs_from_stamp(lead, have));
+            let wrote = put(&path, &stamped(lead, text))?;
             written(wrote, have.is_some(), edited.then_some(own))
         }
     };
     report.push((entry.to_string(), outcome));
     Ok(())
+}
+
+/// Pi's extension in the project at `root`, as its switch `on` says (`[agents.launch.on] pi`, off
+/// when left out): while Pi is on, installed and kept current as the Codex rules are; while it is
+/// off, a copy init wrote goes, with each folder it made that it leaves empty, and where there is
+/// none the run says nothing of it. A copy with no stamp, or a link, is the project's own and stays
+/// either way. `on` is none while the project file does not load, and then nothing is touched: a
+/// file being fixed does not take the extension away.
+fn install_pi(
+    root: &Path,
+    extension: &str,
+    on: Option<bool>,
+    report: &mut Report,
+) -> io::Result<()> {
+    match on {
+        None => Ok(()),
+        Some(true) => install_stamped(
+            root,
+            PI_EXTENSION,
+            PI_ENTRY,
+            (extension, SLASHES),
+            OWN_PI,
+            report,
+        ),
+        Some(false) => {
+            let path = root.join(PI_EXTENSION);
+            let have = if is_link(&path) {
+                None
+            } else {
+                read_optional(&path)?
+            };
+            let outcome = match have {
+                _ if is_link(&path) => Outcome::Own,
+                None => return Ok(()),
+                Some(text) if !opens_with_stamp(SLASHES, &text) => Outcome::Own,
+                Some(_) => {
+                    remove_file(&path)?;
+                    // Only an empty folder goes; one holding anything of the project's stays.
+                    for folder in PI_FOLDERS {
+                        let _ = std::fs::remove_dir(root.join(folder));
+                    }
+                    Outcome::Removed
+                }
+            };
+            report.push((PI_ENTRY.to_string(), outcome));
+            Ok(())
+        }
+    }
 }
 
 /// What a write did: nothing, or brought an old copy up to date, or wrote over an edit to one
@@ -750,7 +823,7 @@ fn retire_recipes(root: &Path, report: &mut Report) -> io::Result<()> {
         return Ok(());
     }
     match read_optional(&path)? {
-        Some(text) if !text.lines().next().is_some_and(is_mark_line) => {
+        Some(text) if !opens_with_stamp(HASH, &text) => {
             report.push((RECIPES.to_string(), Outcome::Own));
             return Ok(());
         }
@@ -835,8 +908,12 @@ fn install_ignores(root: &Path, artifacts: &str, report: &mut Report) -> io::Res
     Ok(())
 }
 
-fn is_mark_line(line: &str) -> bool {
-    line.strip_prefix("# ")
+/// Whether `text`, a file init writes whole, opens with its stamp in a comment `lead` opens: the
+/// Symphony's copy, which a later run brings current or retires.
+fn opens_with_stamp(lead: &str, text: &str) -> bool {
+    text.lines()
+        .next()
+        .and_then(|line| line.strip_prefix(lead))
         .is_some_and(|rest| rest.starts_with(MARK))
 }
 
@@ -1010,21 +1087,30 @@ pub fn init(root: &Path, shipped: &Shipped) -> io::Result<Report> {
         root,
         CODEX_RULES,
         "codex rules",
-        &shipped.codex_rules,
+        (&shipped.codex_rules, HASH),
         OWN_RULES,
         &mut report,
     )?;
+    let project = crate::project::Project::load(root);
+    let pi = project.as_ref().ok().map(|project| project.agents.pi);
+    install_pi(root, &shipped.pi_extension, pi, &mut report)?;
     install_settings(root, &mut report)?;
     match &shipped.recipes {
         Some(recipes) => {
             let recipes = recipes_for(root, recipes)?;
-            install_stamped(root, RECIPES, RECIPES, &recipes, OWN_RECIPES, &mut report)?;
+            install_stamped(
+                root,
+                RECIPES,
+                RECIPES,
+                (&recipes, HASH),
+                OWN_RECIPES,
+                &mut report,
+            )?;
             install_justfile(root, &mut report)?;
         }
         None => retire_recipes(root, &mut report)?,
     }
-    let artifacts = crate::project::Project::load(root)
-        .map_or_else(|_| "artifacts".to_string(), |project| project.artifacts);
+    let artifacts = project.map_or_else(|_| "artifacts".to_string(), |project| project.artifacts);
     install_ignores(root, &artifacts, &mut report)?;
     Ok(report)
 }
@@ -1439,6 +1525,11 @@ const TRUST: &str = "Claude Code counts the allow rules only in a folder it trus
                      once, at the prompt its first session there shows. Until then an agent the \
                      board launches there stops at that prompt, and its launch fails.";
 
+/// What a run says after [`TRUST`] where the project turns Pi on.
+const PI_TRUST: &str = "Pi loads the project's extensions only in a folder it trusts: trust this \
+                        one at the prompt its first session there shows, or start it with \
+                        `--approve`, which trusts it for that run alone.";
+
 /// The run's last words: the steps left, one a line, or that none is.
 fn next(steps: &[String]) -> String {
     if steps.is_empty() {
@@ -1454,7 +1545,8 @@ fn next(steps: &[String]) -> String {
 const USAGE: &str = "usage: symphony init [-h] [--root ROOT]";
 const HELP: &str = "Install the agents' integration files and keep them current: the skills, the
 recipes (symphony.just, and a justfile importing it where the project has none), the allow rules,
-the heartbeat and the memory guard. Then say what is left to do.
+the heartbeat and the memory guard, and Pi's extension where the project turns Pi on. Then say
+what is left to do.
 
 options:
   -h, --help   show this help message and exit
@@ -1532,6 +1624,9 @@ pub fn main(args: &[String], out: &mut dyn io::Write, err: &mut dyn io::Write) -
                 beside: running.as_deref().ok().and_then(Path::parent),
             };
             let _ = writeln!(out, "\n{}\n\n{TRUST}", next(&steps(&root, &machine)));
+            if crate::project::Project::load(&root).is_ok_and(|project| project.agents.pi) {
+                let _ = writeln!(out, "{PI_TRUST}");
+            }
             if let Some(warning) = heartbeat_warning(&root, &machine.beyond()) {
                 let _ = writeln!(err, "symphony init: {warning}");
             }

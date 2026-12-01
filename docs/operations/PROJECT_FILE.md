@@ -371,12 +371,19 @@ limits` prints what holds and where it came from.
 
 ## `[agents.launch.on]`
 
-Each agent's switch: `false` turns it off, and an agent left out is on.
+Each agent's switch: `false` turns it off, and an agent left out is on, but Pi, which is off
+when left out.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
 | `codex` | `true` | whether a launch, the staffing pass and a restore may start Codex: `true` or `false`, any other refused |
 | `claude` | `true` | whether they may start Claude Code: `true` or `false`, any other refused |
+| `pi` | `false` | whether `symphony init` installs [Pi's extension](PI.md): `true` or `false`, any other refused |
+
+No launch starts Pi yet, so Pi's switch turns on what `symphony init` installs and nothing else.
+`init` reads it from the committed project file alone, since what it installs is committed: the
+local file and the board's store refuse it as no agent a launch starts, and the Settings page
+does not show it.
 
 An agent turned off starts nowhere: `just tasks launch` naming it, the staffing pass and a restore
 of a closed pane of it (a reviewer's resume among them) are each refused, naming the agent and
