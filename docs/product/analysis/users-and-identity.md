@@ -799,7 +799,7 @@ It is part of deciding ([its card](#task-acts-who), A).
   land on its stamps) is not a person's act and stays as it is. What an agent does on a person's
   word, it does only where that person may.
 
-- [x] **held-task-agent-sees** — A task filed from the `+` by someone who may speak and may not direct agents holds their words, so your A on **words-without-agent-reach** keeps it from every agent until someone who may direct agents passes it on. Today agents read it as soon as it is filed. What should an agent see of it before the pass? A: nothing; it is on no agent's list, and becomes a task when it is passed on. B: a task with no words, its slug a number, that no agent is given or offered until the pass. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Who acts on a task]]
+- [r] **held-task-agent-sees** — A task filed from the `+` by someone who may speak and may not direct agents holds their words, so your A on **words-without-agent-reach** keeps it from every agent until someone who may direct agents passes it on. Today agents read it as soon as it is filed. What should an agent see of it before the pass? A: nothing; it is on no agent's list, and becomes a task when it is passed on. B: a task with no words, its slug a number, that no agent is given or offered until the pass. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Who acts on a task]]
   [2026-12-01 15:31] agent — Posted for the board task `docs/inbox-task-from-one-without-agent-reach`, a question your A on **words-without-agent-reach** leaves open for a task filed from the `+`. Nothing that depends on it is built.
 
     **Base (today).** Ana may speak and may not direct agents. She files a task from the `+`: it goes on the board in `concept` as `inbox/<her title>`, with her title and body, under her name. Nothing holds it. Every orchestrator is told `created by ana`, the board gives the task to one, which reads it as it briefs it, and `just tasks next` offers it to any worker.
@@ -825,6 +825,8 @@ It is part of deciding ([its card](#task-acts-who), A).
 
     None of them decides this.
   [2026-12-01 16:37] owner · approved — A
+  [2026-12-01 16:40] agent — Taken: an agent sees nothing of such a task until someone who may direct agents passes it on. It is built as the board task app/quick-task-words-held-until-passed-on.
+  [2026-12-01 16:40] agent · resolved
 
 What follows:
 
@@ -915,7 +917,7 @@ and may not direct agents. A person who may direct agents writes as the owner do
   [2026-11-27 07:43] agent — Built as B by `app/held-comment-block-changed`: a held comment whose block changed or is gone is passed on at its section's end. A block whose words stand twice is asked on **held-callout-block-twice**.
   [2026-11-27 07:43] agent · resolved
 
-- [x] **held-callout-block-twice** — A held comment is written after the block it was left on when it is passed on. Where that block's words stand twice, under its heading or twice elsewhere and nowhere under it, every Pass on is refused until one copy goes, so the comment can wait for good. Where should it go? A: at the end of its section, as a changed block's does. B: after the copy nearest the line it was left after. C: where it was left, with no Pass on while its block stands twice. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/users-and-identity#Words without agent reach]]
+- [r] **held-callout-block-twice** — A held comment is written after the block it was left on when it is passed on. Where that block's words stand twice, under its heading or twice elsewhere and nowhere under it, every Pass on is refused until one copy goes, so the comment can wait for good. Where should it go? A: at the end of its section, as a changed block's does. B: after the copy nearest the line it was left after. C: where it was left, with no Pass on while its block stands twice. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/users-and-identity#Words without agent reach]]
   [2026-11-26 09:46] agent — Posted for the board task `app/held-comment-block-follow-ups`, a question **held-callout-block-changed** leaves open once a block's words stand twice. Nothing that depends on it is built.
 
     **Base (today).** A pass finds the block again by its words: under its own heading, else anywhere they stand once. Where they stand twice under its heading, or twice elsewhere and nowhere under it, the pass is refused with "the block this comment was left after now stands in several places: nothing was written". The comment stays held, drawn where it was left, with a Pass on that is refused every time until the document holds those words once. A comment left after words that already stood twice under its heading is refused from its first press.
@@ -943,6 +945,7 @@ and may not direct agents. A person who may direct agents writes as the owner do
   [2026-11-27 07:47] owner · approved — B
   [2026-11-27 07:48] agent — Filed as `app/held-comment-block-twice` and staffed: a held comment whose block stands twice is drawn and passed on after the copy nearest the line it was left after, so no Pass on is refused for it.
   [2026-11-27 08:20] agent — Built as B by `app/held-comment-block-twice`: a held comment whose block stands twice, under its heading or elsewhere and nowhere under it, is drawn and passed on after the copy nearest the line it was left after, the first of two as near. No Pass on is refused for it, from the first press on.
+  [2026-12-01 16:39] agent · resolved
 
 What follows:
 
