@@ -799,7 +799,7 @@ It is part of deciding ([its card](#task-acts-who), A).
   land on its stamps) is not a person's act and stays as it is. What an agent does on a person's
   word, it does only where that person may.
 
-- [ ] **held-task-agent-sees** — A task filed from the `+` by someone who may speak and may not direct agents holds their words, so your A on **words-without-agent-reach** keeps it from every agent until someone who may direct agents passes it on. Today agents read it as soon as it is filed. What should an agent see of it before the pass? A: nothing; it is on no agent's list, and becomes a task when it is passed on. B: a task with no words, its slug a number, that no agent is given or offered until the pass. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Who acts on a task]]
+- [x] **held-task-agent-sees** — A task filed from the `+` by someone who may speak and may not direct agents holds their words, so your A on **words-without-agent-reach** keeps it from every agent until someone who may direct agents passes it on. Today agents read it as soon as it is filed. What should an agent see of it before the pass? A: nothing; it is on no agent's list, and becomes a task when it is passed on. B: a task with no words, its slug a number, that no agent is given or offered until the pass. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Who acts on a task]]
   [2026-12-01 15:31] agent — Posted for the board task `docs/inbox-task-from-one-without-agent-reach`, a question your A on **words-without-agent-reach** leaves open for a task filed from the `+`. Nothing that depends on it is built.
 
     **Base (today).** Ana may speak and may not direct agents. She files a task from the `+`: it goes on the board in `concept` as `inbox/<her title>`, with her title and body, under her name. Nothing holds it. Every orchestrator is told `created by ana`, the board gives the task to one, which reads it as it briefs it, and `just tasks next` offers it to any worker.
@@ -824,6 +824,7 @@ It is part of deciding ([its card](#task-acts-who), A).
     - **task-acts-who** (A) lets her file the task, and filing starts no agent. It does not say what an agent sees of it.
 
     None of them decides this.
+  [2026-12-01 16:37] owner · approved — A
 
 What follows:
 
