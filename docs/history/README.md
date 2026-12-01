@@ -12,3 +12,5 @@ reads documents.
   it, the measurements, and the rows with no proof.
 - [The owner's words](owner-words.md) — the owner's words the guides and the documents quoted as
   the basis of a rule or a choice, word for word, each with its date and where it stood.
+- [The dream of 2026-12-01](dreams/2026-12-01.md) — the first dream: the 50 closed tasks it read,
+  what it found in them and what each finding was filed as.

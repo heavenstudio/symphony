@@ -77,6 +77,15 @@ assessed needs, is `review`, which is today's rule.
   leaves the failing test its task names unchanged; a hotfix restoring
   something wholly broken, read afterwards as its postmortem.
 
+- [ ] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+  [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 7).
+
+    **What the reviewer reads.** That the commit changes the client's built files alone, on main's tip. The regenerator builds them from main's own sources and cancels a build main has moved past.
+    - **A** keeps its `tests` stamp, so it lands once its recorded runs are green: about $9 and six minutes less for every 50 tasks, and less time for main to move past a build (8 were cancelled stale from 2026-11-21 to 11-24).
+    - **B** keeps a second reader on what every page loads.
+
+    **Earlier verdicts checked.** **needed-stamps** (approved) put `review` on "what every agent runs or every client reads", which a rebuilt client is, so this would change it and is asked. **pin-waits-for-current-client** (approved A) makes a pin wait for main's client to be current; A shortens that wait and leaves the rule as it is.
+
 ### `pictures`
 
 - **Met:** a post on the task's thread naming the tip and showing at least one picture (a file under
@@ -116,6 +125,15 @@ assessed needs, is `review`, which is today's rule.
   [2026-11-14 08:33] owner · approved — should had been auto approved, it's exactly what I had asked for
   [2026-11-15 11:13] agent — Recorded, and built as approved: a land requires the stamps a task's assessor wrote from the catalogue, and a task nobody assessed still needs a reviewer. [[TASKS#Needed stamps]] says how it works today.
   [2026-11-15 11:14] agent · resolved
+
+- [ ] **owner-approve-outlasts-merge** — When you approve a task on its page and main then conflicts with it, the merge that settles the conflict is a new tip, and your approve does not count there: you are asked again. So a task waiting on your approve is kept merged with main while it waits, and each merge goes back to its reviewer. Should your approve carry over a merge of main made after it? A: yes, once a fresh reviewer approves that merge; a task waiting on you alone is then left as it is until you approve, and merged once after. B: no, each new tip waits for you, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+  [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 1).
+
+    **What it cost.** `app/machine-person-name` waited on your approve alone from 2026-11-25 to 12-01. Main conflicted with it nine times meanwhile; each merge went back to its reviewer, ten more verdicts at $40.93. One of them found a real break a merge made: the People page lost a sign-in field.
+    - **A** merges it once, after your approve, and your approve stands on that merge when its reviewer approves it. A merge that changes what you looked at is the reviewer's to catch, as it was here; you are not asked again.
+    - **B** keeps your approve on the one tip you saw: a merge after it waits for you again, so the task is kept current while it waits, as now.
+
+    **Earlier verdicts checked.** **needed-stamps** (approved) made your stamp "your approve on the task's page: only what you asked to see before it lands", and said nothing of a merge after it. Your approve of the cards a task posted already outlasts a merge git makes on its own. No card decides a merge you did not see, so this is asked.
 
 ## The field
 
