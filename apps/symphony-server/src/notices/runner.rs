@@ -166,7 +166,9 @@ impl Runner {
     /// `programs` names a program for; `origin` (`http://HOST:PORT`) begins each link, asked once
     /// by a look that makes one and never by one that makes none. The first look makes none: what
     /// waits then, and the lines before it, are told already. A first look with no cards read, or
-    /// no held comments, waits for one that has them.
+    /// no held comments, waits for one that has them. The first look with cards after the person
+    /// at the machine gave themselves a name ([`Record::machine`]) takes them as told of every card
+    /// that stood at the last look.
     ///
     /// # Errors
     ///
@@ -194,6 +196,7 @@ impl Runner {
                 line: look.latest,
                 cards: told,
                 pending: Vec::new(),
+                machine: machine.map(str::to_string),
             };
             record.write(&self.path)?;
             self.record = Some(record);
@@ -232,21 +235,33 @@ impl Runner {
         }
         record.line = record.line.max(look.latest);
         if let Some(cards) = &look.cards {
+            // A name the person at the machine gave themselves since the last look (or before a
+            // record kept it) is taken as told of the cards that stood then, as the first look
+            // takes everyone: they are told of a card that starts waiting from now on.
+            let named = machine.filter(|name| record.machine.as_deref() != Some(*name));
             let mut spells = std::collections::BTreeMap::new();
             for card in cards {
-                let mut spell = record.cards.remove(&card.key).unwrap_or_default();
+                let stood = record.cards.remove(&card.key);
+                let taken = named.filter(|_| stood.is_some());
+                let mut spell = stood.unwrap_or_default();
                 for person in card.told(look.people, machine) {
-                    if spell.insert(person.clone()) {
+                    if spell.insert(person.clone()) && taken != Some(person.as_str()) {
                         make(&mut record, &person, card.kind, &card.page);
                     }
                 }
                 spells.insert(card.key.clone(), spell);
             }
+            record.machine = machine.map(str::to_string);
             // The held comments did not read: each stands as told, so none is told again once
             // they read.
             if !look.held_read {
                 let held = std::mem::take(&mut record.cards).into_iter();
-                spells.extend(held.filter(|(key, _)| key.starts_with(HELD)));
+                spells.extend(held.filter(|(key, _)| key.starts_with(HELD)).map(
+                    |(key, mut spell)| {
+                        spell.extend(named.map(str::to_string));
+                        (key, spell)
+                    },
+                ));
             }
             record.cards = spells;
         }

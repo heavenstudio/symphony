@@ -27,9 +27,13 @@ fn a_record_is_written_whole_its_folder_made_and_read_back() {
         line: 12,
         cards: [("docs/a.md#one".to_string(), ["ana".to_string()].into())].into(),
         pending: vec![pending(false), pending(true)],
+        machine: Some("stefano".into()),
     };
     record.write(&path).unwrap();
     assert_eq!(Record::read(&path), Ok(Some(record)));
+    // A record written before it kept the machine's person's name reads with none.
+    let older: Record = serde_json::from_str(r#"{"line": 3}"#).unwrap();
+    assert_eq!((older.line, older.machine), (3, None));
     let text = tree.read("artifacts/deep/notices.json");
     assert_eq!(
         text.matches("\"handing\"").count(),

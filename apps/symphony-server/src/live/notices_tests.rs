@@ -717,6 +717,17 @@ fn who_is_told_of_a_held_message_is_who_may_pass_it_of_its_owner_else_of_the_boa
         ["ana", "dee"]
     );
     assert!(passers(&alone, &design, "ana", Some("stefano")).is_empty());
+    // A name the board holds a person who may pass by is told once, and never to its author.
+    assert_eq!(
+        passers(&people, &machine, "bo", Some("dee")),
+        ["ana", "cy", "dee"],
+        "the board's dee, named at the machine"
+    );
+    assert_eq!(
+        passers(&People::default(), &machine, "stefano", Some("stefano")),
+        Vec::<String>::new(),
+        "its author"
+    );
 }
 
 #[test]

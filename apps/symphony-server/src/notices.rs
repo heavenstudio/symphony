@@ -18,8 +18,10 @@
 //!   address, or one no program is named for, sends nothing, as the page and the Mac app show every
 //!   notice anyway.
 //! - **Once**: the project's record ([`record`]) keeps the newest board line looked at, the cards
-//!   waiting with who was told of each, and each notice not settled yet. The first look takes what
-//!   stands as told: turning notices on sends nothing of the past.
+//!   waiting with who was told of each, each notice not settled yet, and the name the person at
+//!   the machine gave themselves. The first look takes what stands as told: turning notices on
+//!   sends nothing of the past. So does the first look after the person at the machine gave
+//!   themselves a name, for them.
 //! - **Again**: a `75` is handed again after a minute, doubling to an hour, at most
 //!   [`runner::MOST_HANDS`] hands; any other status that is not `0` is said once and dropped. A
 //!   program is ended, with its group, after [`hand::MOST`]. A restart takes the record up where it

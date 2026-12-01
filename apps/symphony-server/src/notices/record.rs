@@ -22,6 +22,11 @@ pub(crate) struct Record {
     /// The notices not settled yet, in the order they were made.
     #[serde(default)]
     pub pending: Vec<Pending>,
+    /// The name the person at the machine gave themselves, as of the last look: none while they
+    /// gave none, and in a record written before it was kept. A look that finds a name this does
+    /// not hold takes them as told of every card that stood at the last look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
 }
 
 /// One notice to one person by one way, not settled yet: handed again with every field the same.

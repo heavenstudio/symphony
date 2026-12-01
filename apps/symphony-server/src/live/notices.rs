@@ -488,7 +488,8 @@ fn told_lines(
 /// group's members or the person it is written to; else, where none of them may, every person of
 /// the board who may; never its author. Of a task that is the person at the machine's, they are
 /// told too, by the name they gave themselves (`machine`, [`ownership::told_with`]), as they may
-/// pass every one on; while they gave themselves none, the page alone tells them.
+/// pass every one on, and once, where the board holds a person who may by that name as well; while
+/// they gave themselves none, the page alone tells them.
 fn passers(people: &People, owning: &Owning, author: &str, machine: Option<&str>) -> Vec<String> {
     let may = |name: &String| name != author && crate::powers::may_pass(people, name);
     let own: Vec<String> = (ownership::told(people, owning).into_iter())
@@ -503,7 +504,11 @@ fn passers(people: &People, owning: &Owning, author: &str, machine: Option<&str>
         own
     };
     if owning.kind == ownership::Kind::Machine {
-        told.extend(ownership::told_with(people, owning, machine));
+        for name in ownership::told_with(people, owning, machine) {
+            if name != author && !told.contains(&name) {
+                told.push(name);
+            }
+        }
     }
     told
 }
