@@ -100,7 +100,7 @@ pub(crate) struct Runner {
     key: Key,
     /// Held while it is open ([`symphony::notices::RECORD_LOCK`]): no other runner, of this server
     /// or another, opens the record meanwhile.
-    _held: std::fs::File,
+    _held: Held,
     /// None until the first look, which takes what stands then as told.
     record: Option<Record>,
 }
@@ -359,8 +359,22 @@ impl Runner {
     }
 }
 
-/// The lock at `path`, made where it is not there, held by the file this answers until it closes.
-fn hold(path: &Path) -> Result<std::fs::File, String> {
+/// A runner's lock on its record, let go as it drops even where a copy of its descriptor lives on.
+/// The lock belongs to the open file, not to one descriptor, and a child that any thread of the
+/// server starts meanwhile holds a copy of every descriptor from its fork until its exec closes
+/// them: closing this one alone would leave the lock held for that moment, and the next runner,
+/// of this server or another, refused.
+struct Held(std::fs::File);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // One that fails is let go by the close that follows, once the last copy closes.
+        let _ = self.0.unlock();
+    }
+}
+
+/// The lock at `path`, made where it is not there, held until what this answers drops.
+fn hold(path: &Path) -> Result<Held, String> {
     use std::os::unix::fs::OpenOptionsExt as _;
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).map_err(|e| symphony::text::os_error(&e, folder))?;
@@ -374,7 +388,7 @@ fn hold(path: &Path) -> Result<std::fs::File, String> {
     .open(path)
     .map_err(|e| symphony::text::os_error(&e, path))?;
     match file.try_lock() {
-        Ok(()) => Ok(file),
+        Ok(()) => Ok(Held(file)),
         Err(std::fs::TryLockError::WouldBlock) => Err(format!(
             "{} is held by another server's notices, which tells this project now",
             path.display()
