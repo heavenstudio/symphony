@@ -539,6 +539,8 @@ fn a_file_that_does_not_read_is_logged_once_for_each_change_of_why_never_once_a_
     let gate = Judge::new(&[]).gate.with_machine(machine.path(""));
     let word = service.word("google", "110248");
     let file = machine.path(symphony::signed_in::FILE);
+    // A key written as a number: its rule names the key, never the number.
+    let numbered = format!("key = 7\norigin = \"{}\"\n", SignIn::ORIGIN);
     let requests = |count: usize| {
         told::during(|| {
             (0..count)
@@ -561,9 +563,13 @@ fn a_file_that_does_not_read_is_logged_once_for_each_change_of_why_never_once_a_
 
     assert_eq!(refused(2), Vec::<String>::new(), "no file is no line");
 
-    machine.write(symphony::signed_in::FILE, "key = 7\n");
+    machine.write(symphony::signed_in::FILE, &numbered);
     let first = refused(2);
-    named(&first, "string");
+    named(&first, "`key` is not a string");
+    assert!(
+        first[0].ends_with(": `key` is not a string"),
+        "never the value: {first:?}"
+    );
     assert_eq!(
         refused(3),
         Vec::<String>::new(),
@@ -585,7 +591,7 @@ fn a_file_that_does_not_read_is_logged_once_for_each_change_of_why_never_once_a_
         "a file that reads says nothing"
     );
 
-    machine.write(symphony::signed_in::FILE, "key = 7\n");
+    machine.write(symphony::signed_in::FILE, &numbered);
     assert_eq!(
         refused(2),
         first,
@@ -594,7 +600,7 @@ fn a_file_that_does_not_read_is_logged_once_for_each_change_of_why_never_once_a_
 
     std::fs::remove_file(&file).unwrap();
     assert_eq!(refused(1), Vec::<String>::new(), "no file again");
-    machine.write(symphony::signed_in::FILE, "key = 7\n");
+    machine.write(symphony::signed_in::FILE, &numbered);
     assert_eq!(refused(2), first, "and after a removal");
 }
 
