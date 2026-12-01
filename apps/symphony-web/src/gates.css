@@ -3,8 +3,9 @@
    tokens: met like, missing question, waived resolved, held decision, unknown muted. Wide, a gate
    is one row of bounded columns, a
    part whose words need more room wrapping within its own, so every word shows and none waits on a
-   hover; on a phone, three lines. Until the gates are read, the card is its own outline: the same
-   boxes, a shadow bar for each text, at the height it was drawn at before when that is known. */
+   hover; on a phone, three lines. The offer that gives a gate ends its row, after who and when.
+   Until the gates are read, the card is its own outline: the same boxes, a shadow bar for each
+   text, at the height it was drawn at before when that is known. */
 
 .task-gates-slot {
   position: relative;
@@ -132,6 +133,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The offer that gives a gate, after its who and when: its button, then what the server answered. */
+.task-gates .gate-act:not(:first-child),
+.task-gates .gate-act [role="status"]:not(:empty) {
+  margin-inline-start: 12px;
+}
+
 .task-gates .gate-shadow {
   --c: var(--muted-foreground);
 }
@@ -145,9 +152,15 @@
   background: color-mix(in srgb, var(--muted-foreground) 16%, transparent);
 }
 .task-gates .pill.gate-shadow,
-.task-gates .gate-shadow .pill {
+.task-gates .gate-shadow .pill,
+.task-gates .gate-shadow .dx-button {
   border-color: transparent;
   background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+}
+/* The room of an offer not read yet: its button's own box, a bar for its words. */
+.task-gates .gate-shadow .dx-button {
+  box-shadow: none;
+  cursor: default;
 }
 
 /* A phone: the eyebrow and the counts, the waits-on pill below; each gate its name and state,

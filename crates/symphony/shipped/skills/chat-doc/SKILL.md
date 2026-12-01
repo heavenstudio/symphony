@@ -78,6 +78,8 @@ and that task's pull request delivers it.
   when it is not clear.
 - **Dismissed**: nothing to do unless the owner added a note; a document citing the card as
   pending drops that.
+- **An answer on a card others wait on** (named in their `*After:*` line): what it does to each
+  of them is the apply-review skill's step 3.
 - **Callout**: resolve it with `just symphony-reply PATH L<line> "<answer>" --as HANDLE`, `<line>`
   the line its callout opens on (`PATH:LINE` in `just symphony-status --open`).
 

@@ -60,18 +60,20 @@ impl TaskGates {
     }
 
     /// How many gates there are, how many the task waits on and how many say no one and no time.
+    /// Where an offer sits an answer does not say: the server keeps that from its offers.
     pub fn seen(&self) -> GatesSeen {
         GatesSeen {
             count: self.gates.len(),
             waiting: self.waiting().count(),
             unsigned: self.gates.iter().filter(|gate| !gate.signed()).count(),
+            offered: 0,
         }
     }
 }
 
-/// How many gates a task's answer had, how many of them it waited on, and how many had no who or
-/// when to draw ([`Gate::signed`]): what a page holds room for before it reads the gates again
-/// ([`TaskGates::seen`]).
+/// How many gates a task's answer had, how many of them it waited on, how many had no who or when
+/// to draw ([`Gate::signed`]), and how many rows the task's last offer sat on: what a page holds
+/// room for before it reads the gates again ([`TaskGates::seen`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct GatesSeen {
@@ -80,6 +82,11 @@ pub struct GatesSeen {
     pub waiting: usize,
     #[serde(default)]
     pub unsigned: usize,
+    /// How many of the gates' rows the last offer the server gave for the task sat on: the
+    /// Symphony's own approve, on the `owner` gate's, which a page draws for one who decides the
+    /// task alone. An answer alone never says it ([`TaskGates::seen`] gives none); left out at none.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub offered: usize,
 }
 
 /// `gates` in [`GateState::rank`] order, each state's in the order given.
@@ -135,7 +142,8 @@ mod tests {
             GatesSeen {
                 count: 7,
                 waiting: 3,
-                unsigned: 7
+                unsigned: 7,
+                offered: 0
             }
         );
         assert_eq!(TaskGates::default().seen(), GatesSeen::default());
@@ -189,12 +197,13 @@ mod tests {
             GatesSeen {
                 count: 9,
                 waiting: 9,
-                unsigned: 5
+                unsigned: 5,
+                offered: 0
             }
         );
-        // A page of a server one build older says nothing of its unsigned gates.
+        // A page of a server one build older says nothing of its unsigned gates, nor of an offer.
         let read: GatesSeen = serde_json::from_str(r#"{"count":4,"waiting":1}"#).unwrap();
-        assert_eq!(read.unsigned, 0);
+        assert_eq!((read.unsigned, read.offered), (0, 0));
     }
 
     #[test]

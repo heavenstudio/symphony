@@ -292,7 +292,7 @@ fn reply_in(
     let delivered = delivered_from(file);
     let _held = match &delivered {
         Some((top, _)) => match crate::commit::write_lock(top) {
-            Ok(held) => held.map(crate::commit::Held),
+            Ok(held) => held.map(symphony_board::sys::FileLock::held),
             Err(problem) => {
                 let _ = writeln!(err, "✖ {problem}");
                 return 1;

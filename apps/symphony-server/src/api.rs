@@ -842,7 +842,11 @@ async fn board_read(
                 let plugins = symphony::plugins::Plugins::of(&root);
                 let machine = hub.gates.machine_person();
                 symphony::taskview::owner_offer(&store, &plugins, &slug, &root, machine.as_ref())
-                    .map(|offer| no_store(Json(offer)))
+                    .map(|offer| {
+                        // Where it sits is room the task's page holds next time (`page.gates`).
+                        hub.gates.offered(&root, &slug, &offer);
+                        no_store(Json(offer))
+                    })
                     .map_err(|e| unavailable(&e, ""))
             }),
             // A plugin that errs or is slow is an unknown gate, never a failed answer: only the

@@ -12,8 +12,8 @@ and, where their approval is needed, gives it.
 - **Reads where it stands.** The head says its stage and who holds it; the gates say what it still
   waits on before it can land.
 - **Talks to the agents on it.** A message in the thread's box reaches them wherever they run.
-- **Approves it**, where its landing waits on the owner: a button beside **Send** names the commit
-  it approves.
+- **Approves it**, where its landing waits on the owner: a button on the **owner** gate's row names
+  the commit it approves.
 - **Changes its priority**, or **cancels** it.
 - **Goes to an agent's session** to watch it work.
 - **Reads what changed**: the files the task's branch changes, and each file's lines.
@@ -89,12 +89,12 @@ from the kind of change it is. A task lands once every gate it needs is met.
 
 ## The owner's approval
 
-When a task's **owner** gate is needed and not met, the row of buttons under the message box
-shows the task's branch and **✓ Approve** with the first characters of the commit, as in the
-picture under [Thread](#thread). A press
-approves exactly that commit, in the owner's name, as a line on the thread. If the branch gains a
-commit afterwards, the button returns for the new one: an approval never covers work the owner
-has not seen.
+When a task's **owner** gate is needed and not met, its row ends with **✓ Approve** and the first
+characters of the commit, as in the picture at the top, where the gates say the task waits on the
+owner. A press approves exactly that commit, in the owner's name, as a line on the thread. If the
+branch gains a commit afterwards, the button returns for the new one: an approval never covers
+work the owner has not seen. While the task changes, the button stays in its place, unpressable,
+until the page has read it again.
 
 ## Timeline
 
@@ -232,12 +232,12 @@ actions**. *No action is open now* stands where no step leaves the state.
 
 ![A task's page on a phone](pictures/task-phone.png)
 
-One column, in the same order. A gate takes three lines instead of one row. The timeline is a
-list instead of lanes: a row per stage with when it started, how long it lasted and a bar as
-long, and under it the builds, tests and gate changes that began in it. It is kept short, showing
-the latest steps; **Show all**, with the number of steps, at its foot lets it grow, and
-**Show the latest** folds it again. Text fields are large enough that the phone does not zoom
-into them.
+One column, in the same order. A gate takes three lines instead of one row, **✓ Approve** on the
+owner's third. The timeline is a list instead of lanes: a row per stage with when it started, how
+long it lasted and a bar as long, and under it the builds, tests and gate changes that began in
+it. It is kept short, showing the latest steps; **Show all**, with the number of steps, at its
+foot lets it grow, and **Show the latest** folds it again. Text fields are large enough that the
+phone does not zoom into them.
 
 ## Edges
 

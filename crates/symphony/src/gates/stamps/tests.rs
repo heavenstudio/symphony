@@ -983,3 +983,20 @@ fn a_picture_the_stamp_reads_is_one_the_uploads_store_and_draw() {
         assert!(read::PICTURES.contains(&kind.ext), "{}", kind.ext);
     }
 }
+
+/// The Symphony's own approve gives the owner's stamp, by its name alone; any other action,
+/// a plugin's, gives no gate.
+#[test]
+fn the_owners_approve_alone_gives_a_gate() {
+    assert_eq!(gives(OWNER_APPROVE), Some(OWNER));
+    for other in [
+        "",
+        "land",
+        "approve",
+        "owner",
+        "Owner-approve",
+        "owner-approve ",
+    ] {
+        assert_eq!(gives(other), None, "{other:?}");
+    }
+}

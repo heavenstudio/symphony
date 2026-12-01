@@ -76,6 +76,12 @@ fn task_site(decides: bool) -> Site {
         "/api/task-offer",
         &json!({"action":"owner-approve","label":"Approve 1a2b3c4","branch":"visual/in-progress","payload":"1a2b3c4"}),
     );
+    // The gate the approve gives, on whose row it is drawn.
+    site.set_json(
+        "/api/task-gates",
+        &json!({"slug":"visual/in-progress","branch":"visual/in-progress","gates":[
+            {"name":"owner","state":"held","detail":"Waits on the owner's approve of 1a2b3c4"}]}),
+    );
     site.set_file(
         symphony_api::TASK_TIMELINE_PATH,
         common::fixture("task-timeline.json").into_bytes(),
@@ -99,15 +105,15 @@ fn open(chrome: &mut Chrome, site: &Site, path: &str, ready: &str) {
     );
 }
 
-/// What a task's head and composer draw: its owner line, a priority select, a cancel, the
-/// approve and the priority as text, and whether the page stays within the screen.
+/// What a task's head and gates draw: its owner line, a priority select, a cancel, the approve on
+/// the owner gate's row and the priority as text, and whether the page stays within the screen.
 fn task_drawn(chrome: &mut Chrome) -> Value {
     chrome.eval(
         r#"(() => ({
             owner: document.querySelector('.task-head .owner-name')?.textContent ?? null,
             select: document.querySelector('#task-priority') !== null,
             cancel: [...document.querySelectorAll('.task-head button')].some(b => b.textContent === 'Cancel task'),
-            approve: [...document.querySelectorAll('button')].some(b => b.textContent.includes('Approve 1a2b3c4')),
+            approve: [...document.querySelectorAll('.task-gates li.gate[data-gate=owner] button')].some(b => b.textContent.includes('Approve 1a2b3c4')),
             priority: document.querySelector('.task-head .priority')?.textContent ?? null,
             within: document.documentElement.scrollWidth <= innerWidth,
             fault: /could not be read|server answered/.test(document.body.innerText),
