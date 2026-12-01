@@ -12,14 +12,14 @@ use std::fmt::Write as _;
 impl Store {
     /// A new task, on the record. `assignee`: a session reserved without a lapse.
     pub fn create(&self, new: &NewTask) -> Result<Task, Error> {
-        self.create_with_receipt(new, None, None, true)
+        self.create_with_receipt(new, None, None, true, None)
     }
 
     /// [`Store::create`], the task filed on `arm` ([`crate::arm`]): the label is written with the
     /// task, in its one transaction, and no write changes it after.
     pub fn create_in_arm(&self, new: &NewTask, arm: &str) -> Result<Task, Error> {
         let arm = crate::arm::named(arm).map_err(refused)?;
-        self.create_with_receipt(new, None, Some(arm), true)
+        self.create_with_receipt(new, None, Some(arm), true, None)
     }
 
     /// The slugs of the owner's tasks saved under `receipt` ([`Store::create_owner_task`]), and of
@@ -66,15 +66,20 @@ impl Store {
                 repr(&new.by)
             )));
         }
-        self.create_with_receipt(new, Some(receipt), None, deliver)
+        self.create_with_receipt(new, Some(receipt), None, deliver, None)
     }
 
-    fn create_with_receipt(
+    /// `new` filed, with the owner's save `receipt`, on `arm`, its callbacks delivered in the write
+    /// where `deliver`; where `passing`, a held task's pass: its author, `new.by`, files it as a
+    /// person whichever person this store writes for, and its row is marked passed in the same
+    /// write ([`Store::pass_task`]).
+    pub(in crate::store) fn create_with_receipt(
         &self,
         new: &NewTask,
         receipt: Option<&str>,
         arm: Option<&str>,
         deliver: bool,
+        passing: Option<&Passing<'_>>,
     ) -> Result<Task, Error> {
         if !plain_slug(&new.slug) {
             return Err(refused(format!(
@@ -166,7 +171,7 @@ impl Store {
         }
         let file_as = |placing: Option<crate::workflow::Transition>| {
             let creating = pg::Creating {
-                acts: !self.is_person(&new.by),
+                acts: !self.is_person(&new.by) && passing.is_none(),
                 receipt: receipt.is_some(),
                 red: red.is_some(),
                 arm: arm.is_some(),
@@ -174,8 +179,18 @@ impl Store {
                 kind: kind.is_some(),
                 group: group.is_some(),
                 placed: placing.is_some(),
+                passed: passing.is_some(),
             };
-            let body = || Statement::from(Pg::script(pg::create(&creating))).posting();
+            let names: &'static [&'static str] = if passing.is_some() {
+                &crate::store::postgres::held::TABLES
+            } else {
+                &[]
+            };
+            let body = || {
+                Statement::from(Pg::script(pg::create(&creating)))
+                    .posting()
+                    .naming(names)
+            };
             let mut vars = self.acting(
                 &new.by,
                 (self.clock)(),
@@ -199,6 +214,20 @@ impl Store {
             {
                 vars.extend(filer);
             }
+            if let Some(passing) = passing {
+                // The task and its first line are its author's, a person's whoever passes it.
+                vars["by_person"] = new.by.clone().into();
+                vars["held"] = passing.id.into();
+                vars["passer"] = passing.by.into();
+                vars["passed_line"] = crate::held::PASSED_BY.into();
+                vars["none_held"] =
+                    format!("{REFUSED}{}", crate::held::none_held_task(passing.id)).into();
+                vars["passed_already"] = format!(
+                    "{REFUSED}task #{} was passed on already, by %s: nothing was written",
+                    passing.id
+                )
+                .into();
+            }
             self.retrying(|| self.written_statement(body(), vars.clone(), &new.slug, deliver))
         };
         // Filed as the board's own in its one write; a board with a custom workflow active refuses
@@ -208,6 +237,13 @@ impl Store {
             filed => filed,
         }
     }
+}
+
+/// A held task's pass a filing makes ([`Store::pass_task`]): the held task's number, and who
+/// passes it on.
+pub(in crate::store) struct Passing<'a> {
+    pub(in crate::store) id: i64,
+    pub(in crate::store) by: &'a str,
 }
 
 /// The refusal of a filing written as the board's own while a custom workflow is active, which

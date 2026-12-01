@@ -1915,6 +1915,8 @@ mod answers;
 mod approval;
 #[path = "land_carried.rs"]
 mod carried;
+#[path = "land_concluded.rs"]
+mod concluded;
 #[path = "land_covered.rs"]
 mod covered;
 #[path = "land_gates.rs"]

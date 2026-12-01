@@ -1456,10 +1456,10 @@ fn hold(
         }
     };
     let mut said = false;
-    loop {
-        match file.try_lock() {
-            Ok(()) => break,
-            Err(TryLockError::WouldBlock) => {
+    let held = loop {
+        file = match sys::FileLock::attempt(file) {
+            Ok(held) => break held,
+            Err((mut file, TryLockError::WouldBlock)) => {
                 if let Some(signal) = interrupts.and_then(sys::Interrupts::signal) {
                     return Err(format!(
                         "interrupted by {} while waiting for {}: nothing landed",
@@ -1481,13 +1481,13 @@ fn hold(
                     reason = "no-timed-waits baseline: tries the land's lock again until it is free, where a blocking lock is the event"
                 )]
                 std::thread::sleep(Duration::from_millis(200));
+                file
             }
-            Err(TryLockError::Error(e)) => return Err(at(&path, &e)),
-        }
-    }
+            Err((_, TryLockError::Error(e))) => return Err(at(&path, &e)),
+        };
+    };
     // Named in place, as the lock is the file's, in one write: a land waiting meanwhile reads it
     // empty ("another land") or whole.
-    let held = sys::FileLock(file);
     let name = format!("the land of {slug} (pid {})", std::process::id());
     let mut file = &held.0;
     let _ = file.set_len(0);

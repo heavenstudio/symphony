@@ -23,8 +23,7 @@ pub(super) fn tree_lock(path: &Path) -> Option<sys::FileLock> {
         .truncate(false)
         .open(super::git::admin(path)?.join("symphony-sweep-remove.lock"))
         .ok()?;
-    file.try_lock().ok()?;
-    Some(sys::FileLock(file))
+    sys::FileLock::try_hold(file).ok().flatten()
 }
 
 pub struct Pass {

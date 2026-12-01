@@ -115,8 +115,9 @@ pub enum Step<'a> {
     Claimed,
     /// A landing, which closes a task in review, blocked or (taken back) in progress.
     Landed { taken_back: bool },
-    /// A close as covered by another task's landing (`crate::COVERED`), which closes a task in any
-    /// open status: the one the line before it left.
+    /// A close as covered by another task's landing (`crate::COVERED`), or as concluded by the post
+    /// holding a task's result (`crate::CONCLUDED`), either of which closes a task in any open
+    /// status: the one the line before it left.
     Covered,
 }
 
@@ -196,7 +197,7 @@ pub fn step(line: &Line) -> Step<'_> {
                 Step::Between("review", "in_progress")
             } else if said("done") {
                 Step::Between("in_progress", "done")
-            } else if text.starts_with(crate::COVERED) {
+            } else if text.starts_with(crate::COVERED) || text.starts_with(crate::CONCLUDED) {
                 Step::Covered
             } else {
                 Step::Landed {

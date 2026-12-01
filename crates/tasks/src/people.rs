@@ -551,6 +551,10 @@ impl Profiles {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let path = dir.join(LOCK);
         let lock = private_lock(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a waiter-only holder (sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none"
+        )]
         lock.lock()
             .map_err(|e| format!("{}: {e}", path.display()))?;
         let mut profiles = Profiles::read(dir)?;

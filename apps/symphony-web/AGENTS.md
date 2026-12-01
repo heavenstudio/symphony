@@ -23,7 +23,8 @@ A page kind is an entry under `kinds/` that exports `run` and `stop`, named in `
   ([REVIEW](../../docs/workflow/REVIEW.md#queue-categories)).
 - `docs`, `/docs/` and every page an entrypoint serves: `document-page.tsx`, `document-live.ts`,
   `document.ts`, `editor.tsx`, `asks.tsx` ([REVIEW](../../docs/workflow/REVIEW.md#commenting-in-place)).
-- `board`, `/tasks`: `board.tsx`, `boardlive.tsx`, `boardwait.tsx`, `flow.tsx`
+- `board`, `/tasks`: `board.tsx`, `boardlive.tsx`, `boardwait.tsx`, `flow.tsx`, and
+  `board-held.tsx`, the tasks held for people its `concept` column draws first
   ([the board's design](../../docs/product/analysis/board-design.md)).
 - `task`, `/task/SLUG`: `task-page.tsx`, `task-live.ts`, `parts.ts`, `gates.tsx`, `kind.ts`,
   `timeline.tsx`, `timeline-cost.ts`, `task-diff.tsx`, `task-diff-files.tsx`, `attempts.tsx`, for

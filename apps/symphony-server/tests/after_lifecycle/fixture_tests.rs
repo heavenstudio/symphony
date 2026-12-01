@@ -197,8 +197,8 @@ fn ordinary_starts_and_traced_stop_and_serve_commands_have_no_startup_trace() {
 fn a_starter_timeout_keeps_the_requested_pending_stage() {
     let repo = Repo::new("traced-startup-timeout");
     fs::create_dir_all(&repo.home).unwrap();
-    let lock = File::create(repo.home.join("lock")).unwrap();
-    lock.lock().unwrap();
+    let _lock =
+        symphony_board::sys::FileLock::hold(File::create(repo.home.join("lock")).unwrap()).unwrap();
     let mut starter = repo.run(repo.command(&repo.main));
     until("starter waiting on its startup lock", || {
         starter

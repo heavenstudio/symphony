@@ -22,7 +22,7 @@ fn repository() -> crate::test_tree::Tree {
 /// Whether a descriptor of its own takes the lock at `path` now.
 fn free(path: &Path) -> bool {
     let file = OpenOptions::new().append(true).open(path).unwrap();
-    file.try_lock().is_ok()
+    symphony_board::sys::FileLock::attempt(file).is_ok()
 }
 
 /// A copy of the write lock's descriptor kept past the save's drop, as a child another thread

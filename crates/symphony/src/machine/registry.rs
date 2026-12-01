@@ -149,6 +149,10 @@ impl Registry {
             .append(true)
             .open(&path)
             .map_err(|e| crate::text::os_error(&e, &path))?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none"
+        )]
         lock.lock().map_err(|e| crate::text::os_error(&e, &path))?;
         let mut registry = Registry::read(dir)?;
         let before = registry.clone();

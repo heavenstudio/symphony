@@ -255,8 +255,10 @@ fn a_run_in_progress_is_never_doubled() {
     let fixture = counting(1);
     let landed = landing(&fixture, "tools/one");
     fs::create_dir_all(fixture.records()).unwrap();
-    let lock = fs::File::create(fixture.records().join("run.lock")).unwrap();
-    lock.lock().unwrap();
+    let lock = symphony_board::sys::FileLock::hold(
+        fs::File::create(fixture.records().join("run.lock")).unwrap(),
+    )
+    .unwrap();
     let running = serde_json::json!({
         "id": "another",
         "kind": "release",
@@ -294,7 +296,7 @@ fn a_run_in_progress_is_never_doubled() {
     assert!(!fixture.worktree().exists(), "nor was its checkout touched");
 
     // Once it ends, the count is due and the next landing's command starts the run.
-    lock.unlock().unwrap();
+    drop(lock);
     let out = due(&fixture, NOW + 120.0, &landed, 0);
     assert!(
         out.contains("release: green; tagged release-2026-11-12"),

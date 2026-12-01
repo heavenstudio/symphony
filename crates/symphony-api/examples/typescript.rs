@@ -134,6 +134,8 @@ fn constants() -> String {
         ("TASK_PASS_ROUTE", text(api::TASK_PASS_ROUTE)),
         ("DOCUMENT_HELD_PATH", text(api::DOCUMENT_HELD_PATH)),
         ("DOCUMENT_PASS_ROUTE", text(api::DOCUMENT_PASS_ROUTE)),
+        ("HELD_TASKS_PATH", text(api::HELD_TASKS_PATH)),
+        ("HELD_TASK_PASS_ROUTE", text(api::HELD_TASK_PASS_ROUTE)),
         ("TASK_TOKENS_PATH", text(api::TASK_TOKENS_PATH)),
         ("TASK_COSTS_PATH", text(api::TASK_COSTS_PATH)),
         ("TASK_COSTS_MOST", api::TASK_COSTS_MOST.to_string()),
@@ -287,6 +289,8 @@ fn page_declarations(cfg: &Config) -> Vec<Declared> {
         declared::<api::CardOwners>(cfg),
         declared::<api::DocumentHeld>(cfg),
         declared::<api::HeldComment>(cfg),
+        declared::<api::HeldTasks>(cfg),
+        declared::<api::HeldQuickTask>(cfg),
         // The Runs page's, its schema updates too.
         declared::<api::RunsPage>(cfg),
         declared::<api::RunPage>(cfg),

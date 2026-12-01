@@ -317,8 +317,16 @@ describe("a task's save", () => {
     await asking(asked, 1);
     expect([asked[0]?.url, asked[0]?.body]).toEqual([URL, fields]);
     asked[0]?.answer(reply(200, { slug: "ui/fix-the-bell" }));
-    expect(await saved).toBe("ui/fix-the-bell");
+    expect(await saved).toEqual({ saved: "ui/fix-the-bell" });
     expect(checking).not.toHaveBeenCalled();
+  });
+
+  it("is the number the server held it under, for one who may not direct agents", async () => {
+    const asked = server();
+    const saved = saveTask(URL, fields, new AbortController().signal, vi.fn());
+    await asking(asked, 1);
+    asked[0]?.answer(reply(200, { held: 4 }));
+    expect(await saved).toEqual({ held: 4 });
   });
 
   it("is asked again each second while the server checks it or its answer was uncertain", async () => {
@@ -336,7 +344,7 @@ describe("a task's save", () => {
     await vi.advanceTimersByTimeAsync(CHECK_MS);
     expect(checking).toHaveBeenLastCalledWith(expect.stringContaining("restarting"));
     asked[2]?.answer(reply(200, { slug: "ui/fix-the-bell" }));
-    expect(await saved).toBe("ui/fix-the-bell");
+    expect(await saved).toEqual({ saved: "ui/fix-the-bell" });
     expect(asked.map((each) => each.body)).toEqual([fields, fields, fields]);
   });
 
@@ -532,8 +540,12 @@ describe("the sheet's thread", () => {
     expect(thread({ draft: task, checking: "the board is busy" })).toBe(
       '<div class="quick-thread" aria-live="polite"><p role="status">Checking save… the board is busy</p></div>',
     );
-    expect(thread({ draft: task, created: "ui/fix-the-bell" })).toBe(
+    expect(thread({ draft: task, created: { saved: "ui/fix-the-bell" } })).toBe(
       '<div class="quick-thread" aria-live="polite"><p role="status">✓ Task <a href="/task/ui/fix-the-bell">ui/fix-the-bell</a> created</p></div>',
+    );
+    // Held for people: no task to link, the board where it waits.
+    expect(thread({ draft: task, created: { held: 4 } })).toBe(
+      '<div class="quick-thread" aria-live="polite"><p role="status">✓ Task held on <a href="/tasks">the board</a> until someone who may direct agents passes it on</p></div>',
     );
     expect(thread({ draft: task })).toBe(
       '<div class="quick-thread quiet" aria-live="polite"></div>',
@@ -546,7 +558,7 @@ describe("the sheet's thread", () => {
     expect(thread({ draft, readError: "offline" })).toBe(
       '<div class="quick-thread quiet" aria-live="polite"></div>',
     );
-    const markup = thread({ draft, readError: "offline", created: "inbox/saved" });
+    const markup = thread({ draft, readError: "offline", created: { saved: "inbox/saved" } });
     expect(markup).toContain("inbox/saved</a> created");
     expect(markup).not.toContain("Conversation could not be refreshed");
   });

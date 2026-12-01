@@ -273,16 +273,21 @@ fn landing_contract_classifies_changed_and_extra_paths_and_reports_owner_lines_a
     );
     // Consumers take this very file's OS advisory exclusive lock, held through the main swap.
     let held = symphony::commit::write_lock(&tree.root).unwrap().unwrap();
-    let file = fs::OpenOptions::new()
-        .append(true)
-        .open(value["write_lock"].as_str().unwrap())
-        .unwrap();
-    assert!(file.try_lock().is_err(), "must contend with document saves");
+    let open = || {
+        fs::OpenOptions::new()
+            .append(true)
+            .open(value["write_lock"].as_str().unwrap())
+            .unwrap()
+    };
+    assert!(
+        symphony_board::sys::FileLock::attempt(open()).is_err(),
+        "must contend with document saves"
+    );
     // Unlocked before its close, as the contract says: another test's git spawn may hold a copy
     // of its descriptor, and a close alone releases the lock only with the last copy.
     held.unlock().unwrap();
     drop(held);
-    file.try_lock().unwrap();
+    symphony_board::sys::FileLock::attempt(open()).unwrap();
 }
 
 fn generated() -> (Tree, String) {

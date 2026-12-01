@@ -270,11 +270,22 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         }
         "done" => {
             let (slug, note) = (c.arg("slug"), c.arg("note"));
-            let t = match p.get("covered_by") {
-                Some(other) => {
+            let t = match (p.get("covered_by"), p.get("result")) {
+                (Some(_), Some(_)) => {
+                    return Err(Stop::Refused(
+                        "--covered-by and --result are two closes: name the one that is so, \
+                         nothing was written"
+                            .into(),
+                    ));
+                }
+                (Some(other), None) => {
                     crate::covering::close(store, Some(c.env), &slug, other, &c.actor()?, &note)?
                 }
-                None => store.done(&slug, &c.actor()?, &note)?,
+                (None, Some(post)) => {
+                    let post = post_number(post)?;
+                    crate::covering::conclude(store, Some(c.env), &slug, post, &c.actor()?, &note)?
+                }
+                (None, None) => store.done(&slug, &c.actor()?, &note)?,
             };
             c.say(&format!("{slug} is {}", t.status));
             finish::after_finish(store, c, &t);
@@ -333,12 +344,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         }
         "pass" => {
             let slug = c.arg("slug");
-            let id = c.arg("id");
-            let id: i64 = (id.trim_start_matches('#').parse()).map_err(|_| {
-                Stop::Refused(format!(
-                    "{id:?} is no message's number: nothing was written"
-                ))
-            })?;
+            let id = post_number(&c.arg("id"))?;
             let held = store.pass(&slug, id, &c.actor()?)?;
             let line = held.passed.map_or(0, |passed| passed.line);
             c.say(&format!("passed on #{id} on {slug} as #{line}"));
@@ -674,6 +680,16 @@ fn chat_line(seat: Option<(String, crate::ChatSeat)>) -> String {
         Waiting => "an orchestrator reading by tasks wait",
     };
     format!("CHAT {handle} (fallback: {fallback}; --chat takes the seat)")
+}
+
+/// The number of a line of a thread as `pass` and `done --result` take it, `#` before it or not, as a
+/// thread shows it (`#26071`); refused, with nothing written, when it is none.
+fn post_number(id: &str) -> Result<i64, Stop> {
+    (id.trim_start_matches('#').parse()).map_err(|_| {
+        Stop::Refused(format!(
+            "{id:?} is no message's number: nothing was written"
+        ))
+    })
 }
 
 /// Whom `say --to` addresses: `owner` and a role after `@` in any case, as the board spells them;
@@ -1198,10 +1214,23 @@ fn who(store: &Store, c: &mut Context) -> Result<(), Stop> {
 
 #[cfg(test)]
 mod tests {
-    use super::{chat_line, imported_worktree, recipient};
+    use super::{Stop, chat_line, imported_worktree, post_number, recipient};
     use crate::ChatSeat;
     use crate::sweep::git::Listed;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_post_is_named_by_its_number_with_or_without_its_hash() {
+        assert_eq!(post_number("26071").ok(), Some(26071));
+        assert_eq!(post_number("#26071").ok(), Some(26071));
+        for id in ["", "#", "x1", "26071a", "#1.5"] {
+            assert!(
+                matches!(post_number(id), Err(Stop::Refused(ref why))
+                    if *why == format!("{id:?} is no message's number: nothing was written")),
+                "{id}"
+            );
+        }
+    }
 
     #[test]
     fn the_chat_line_says_when_its_recipient_hears_chat_only_as_a_fallback() {

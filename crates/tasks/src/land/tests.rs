@@ -1238,10 +1238,10 @@ fn a_lands_look_at_the_regenerators_lock_leaves_it_free_whatever_copy_lives_on()
     let pid = format!("the regenerator (pid {}", std::process::id());
     assert!(named.is_some_and(|named| named.starts_with(&pid)));
     assert!(
-        copy.try_lock().is_err(),
+        crate::sys::FileLock::attempt(copy).is_err(),
         "the copy took the regenerator's lock"
     );
-    drop((first, copy));
+    drop(first);
     fs::remove_dir_all(&dir).unwrap();
 }
 

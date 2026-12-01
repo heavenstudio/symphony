@@ -49,7 +49,7 @@ fn claimed(r: &Repo, exe: &str) {
 
 /// `tasks ARGS` from the main checkout on the repository's board: the exit code, what it printed
 /// and what it said on stderr.
-fn run(r: &Repo, args: &[&str]) -> (i32, String, String) {
+pub(super) fn run(r: &Repo, args: &[&str]) -> (i32, String, String) {
     let env = Env {
         vars: r.vars(),
         cwd: r.root.clone(),
@@ -211,7 +211,7 @@ fn the_branch_its_executors_launch_recorded_counts_as_its_own() {
 
 /// `handle`'s tool calls run in `wt`, on `branch` ("" detached), as an in-process agent's do: the
 /// binding the beat hook keeps for it, the place `just tasks agents` shows.
-fn works_in(r: &Repo, handle: &str, wt: &Path, branch: &str) {
+pub(super) fn works_in(r: &Repo, handle: &str, wt: &Path, branch: &str) {
     let store = &r.board.store;
     assert!(store.bind_agent("agent-a1b2", handle, false).unwrap());
     let place = Some((wt.to_str().unwrap(), branch));

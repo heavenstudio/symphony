@@ -14,7 +14,7 @@ use crate::workflow::operate::Operating;
 use crate::{Board, Error, Health, Held, NewLaunch, Store, Task, git};
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use symphony_api::workflow::Role;
 
@@ -76,11 +76,7 @@ fn lock(env: &Env) -> Result<Option<FileLock>, Error> {
         .create(true)
         .open(dir.join("staff.lock"))
         .map_err(refused)?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(FileLock(file))),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(refused(e)),
-    }
+    FileLock::try_hold(file).map_err(refused)
 }
 
 fn owner_only(task: &Task) -> bool {

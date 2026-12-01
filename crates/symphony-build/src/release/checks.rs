@@ -668,9 +668,10 @@ mod tests {
     fn a_check_inherits_no_descriptor_of_the_runs_and_its_group_is_said_while_it_runs() {
         let tree = Tree::new();
         // The run's lock, held here as the run holds it.
-        let lock = File::create(tree.path("run.lock")).unwrap();
-        lock.lock().unwrap();
-        let fd = std::os::fd::AsRawFd::as_raw_fd(&lock);
+        let lock =
+            symphony_board::sys::FileLock::hold(File::create(tree.path("run.lock")).unwrap())
+                .unwrap();
+        let fd = std::os::fd::AsRawFd::as_raw_fd(lock.file());
         let leader = tree.path("leader.pid");
         let step = Step::shell(
             "verify",

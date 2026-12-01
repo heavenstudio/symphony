@@ -24,7 +24,8 @@
 //! naming none, the board's own) does not load ([`Defaults::parse`], [`crate::local`]), the board's
 //! store refuses the same write, and where the layers disagree (a default written over an older
 //! switch) the default wins and its switch does not hold ([`Defaults::overruled`]). Each switch
-//! keeps where it was written ([`Switch`]), which a refusal names.
+//! keeps where it was written ([`Switch`]), which a refusal names. The project file may write
+//! Pi's switch there too ([`PI`]), which no launch reads yet.
 
 use crate::limits::{self, Written};
 use crate::on_review::MANIFEST;
@@ -41,6 +42,11 @@ pub const CLAUDE_SMALLEST: &str = "haiku";
 
 /// The agents a launch can start, the first the board's own.
 pub const AGENTS: [&str; 2] = ["codex", "claude"];
+/// Pi's switch in the project file, `[agents.launch.on] pi`, off when left out: an agent no launch
+/// starts yet, so the board judges it a switch and reads nothing else of it. It turns on what
+/// `symphony init` installs for Pi (`crates/symphony/src/init.rs`). The local file and the board's
+/// store hold no switch of it: they refuse it as no agent a launch starts.
+pub const PI: &str = "pi";
 /// The board's model for Codex.
 pub const CODEX_MODEL: &str = "gpt-6.1-sol";
 /// The board's model for Claude.
@@ -260,8 +266,17 @@ pub fn switch(name: &str, key: &str, value: &Value) -> Result<(usize, bool), Str
             AGENTS.join(", ")
         ));
     };
+    Ok((at, on_off(name, value)?))
+}
+
+/// `value`, named `name` in a problem, as a switch: whether it is on.
+///
+/// # Errors
+///
+/// A value that is no switch, naming `name`.
+fn on_off(name: &str, value: &Value) -> Result<bool, String> {
     match value {
-        Value::Boolean(on) => Ok((at, *on)),
+        Value::Boolean(on) => Ok(*on),
         other => Err(format!(
             "{name} is {}; a switch is true (on) or false (off)",
             limits::shown(other)
@@ -299,7 +314,8 @@ fn index(agent: &str) -> usize {
 }
 
 /// `[agents.launch.on]` of `text`, the project file at `path`: each switch it writes, with its
-/// line. Text that is no TOML writes none (its own reader says why).
+/// line. Text that is no TOML writes none (its own reader says why). Pi's ([`PI`]) is judged a
+/// switch and kept in none of them.
 ///
 /// # Errors
 ///
@@ -331,6 +347,10 @@ fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 2], String> {
             at: switch_named(key),
             line: limits::line(text, &ON_TABLES, key),
         };
+        if key == PI {
+            on_off(&at.named(), value).map_err(|why| format!("{path}: {why}"))?;
+            continue;
+        }
         let (agent, is_on) =
             switch(&at.named(), key, value).map_err(|why| format!("{path}: {why}"))?;
         on[agent] = Some(Switch { on: is_on, at });
@@ -1141,6 +1161,43 @@ default = \"claude\"\n",
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn pis_switch_in_the_project_file_is_judged_a_switch_and_switches_no_launch() {
+        for text in [
+            "[agents.launch.on]\npi = true\n",
+            "[agents.launch.on]\npi = false\n",
+        ] {
+            let defaults = Defaults::parse("/r/symphony.toml", text).unwrap();
+            assert!(defaults.on.iter().all(Option::is_none), "{text}");
+            assert_eq!(defaults.off("codex"), None);
+            assert_eq!(defaults.off("claude"), None);
+        }
+        // Beside the agents' own switches, which keep their places.
+        let defaults = parsed("[agents.launch.on]\npi = true\nclaude = false\n");
+        assert_eq!(defaults.on[0], None);
+        assert_eq!(
+            defaults.off("claude").map(Switch::said).as_deref(),
+            Some("symphony.toml [agents.launch.on] claude, line 3")
+        );
+        assert_eq!(
+            Defaults::parse("/r/symphony.toml", "[agents.launch.on]\npi = \"on\"\n"),
+            Err(
+                "/r/symphony.toml: [agents.launch.on] pi (line 2) is \"on\"; a switch is true \
+                 (on) or false (off)"
+                    .to_string()
+            )
+        );
+        // The places that keep a launch agent's switch refuse it, as no agent a launch starts.
+        assert_eq!(
+            switch("[agents.launch.on] pi", PI, &Value::Boolean(true)),
+            Err(
+                "[agents.launch.on] pi is not an agent a launch starts: it is one of codex, \
+                 claude"
+                    .to_string()
+            )
+        );
     }
 
     #[test]
