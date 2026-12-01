@@ -146,7 +146,7 @@ fn a_held_task_is_a_row_of_its_own_no_agents_read_carries() {
     assert_eq!(b.f.store.held_comment(held.id).unwrap(), None);
 
     // People's reads find it whole.
-    assert_eq!(b.f.store.held_tasks().unwrap(), [held.clone()]);
+    assert_eq!(b.f.store.held_tasks().unwrap(), std::slice::from_ref(&held));
     assert_eq!(b.f.store.held_task(held.id).unwrap(), Some(held.clone()));
     assert_eq!(b.f.store.held_task(held.id + 1).unwrap(), None);
     assert_eq!(
@@ -390,11 +390,14 @@ fn a_held_task_and_a_comment_held_on_a_document_never_meet() {
     let comment = ana.hold_on_document("ana", BODY, &place).unwrap();
     let task = b.held(&asked(), None);
     assert_eq!(task.id, comment.id, "each numbered by its own counter");
-    assert_eq!(b.f.store.held_tasks().unwrap(), [task.clone()]);
-    assert_eq!(b.f.store.held_on_documents().unwrap(), [comment.clone()]);
+    assert_eq!(b.f.store.held_tasks().unwrap(), std::slice::from_ref(&task));
+    assert_eq!(
+        b.f.store.held_on_documents().unwrap(),
+        std::slice::from_ref(&comment)
+    );
     // A pass of one is no pass of the other.
     b.f.store.pass_on_document(comment.id, "owner").unwrap();
-    assert_eq!(b.f.store.held_tasks().unwrap(), [task.clone()]);
+    assert_eq!(b.f.store.held_tasks().unwrap(), std::slice::from_ref(&task));
     b.f.store.pass_task(task.id, "owner").unwrap();
     let comment = b.f.store.held_comment(comment.id).unwrap().unwrap();
     assert_eq!(
