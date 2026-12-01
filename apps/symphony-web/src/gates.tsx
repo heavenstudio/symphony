@@ -19,8 +19,10 @@
 // gives one of its stamps (`answers`: the Symphony's `owner-approve` gives `owner`) is drawn on that
 // gate's row, the one place the page offers it (`GateAction`): at the row's end wide, its third line
 // on a phone, after who and when. The section waits for the offer's answer as for its own, so the
-// button comes with the gates and moves nothing under them; once the task changes, the button keeps
-// its place, disabled, until the offer is read again, and goes once the server offers nothing.
+// button comes with the gates; until both are read, the outline holds a button's room on as many
+// rows as the server's last offer sat on (`GatesSeen.offered`), so the button moves nothing under
+// them. Once the task changes, the button keeps its place, disabled, until the offer is read again,
+// and goes once the server offers nothing.
 //
 // Wide, a gate is one row of bounded columns, a part wrapping within its own when its words need
 // more room, so every word shows without a hover; on a phone, three lines (its name and state, its
@@ -161,9 +163,12 @@ export function TaskGatesPanel({
   const answered = gatesShown(shown);
   const gates = asking && answered.kind === "read" ? READING : answered;
   const offered = decides && offer.value !== undefined ? { scope, slug, offer: offer.value } : null;
-  const said = seen === null ? "" : `${seen.count} ${seen.waiting} ${seen.unsigned}`;
+  // An offer is drawn for a reader who decides the task alone: no room for it for anyone else.
+  const heard = seen === null || decides ? seen : { ...seen, offered: 0 };
+  const said =
+    heard === null ? "" : `${heard.count} ${heard.waiting} ${heard.unsigned} ${heard.offered ?? 0}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the room follows what the server said, by its counts
-  const room = useMemo(() => roomFor(slug, seen), [slug, said]);
+  const room = useMemo(() => roomFor(slug, heard), [slug, said]);
   // Once an answer is drawn, the room it took in this window, for the next visit.
   useEffect(() => {
     if (gates.kind === "read") drawn(slug, gates.answer);
@@ -283,15 +288,17 @@ export function GatesView({
       </Button>
     </section>
   );
-  const { count, waiting, unsigned } = room.seen;
+  const { count, waiting, unsigned, offered: offers = 0 } = room.seen;
   switch (gates.kind) {
     case "reading": {
       if (count === 0) return null;
       // The height drawn before is held exactly, so the outline is never taller than its answer
       // either.
       const hold = Room.held(room, width);
-      // The gates with no who and when come last, their third line on a phone empty.
+      // The gates with no who and when come last, their third line on a phone empty; the rows the
+      // task's last offer sat on are last too, a button's room after who and when.
       const signed = Math.max(count - unsigned, 0);
+      const plain = count - Math.min(Math.max(offers, 0), count);
       return (
         <section
           className="task-gates card"
@@ -329,6 +336,13 @@ export function GatesView({
                 </span>
                 <span className="gate-by">
                   {row < signed && <span className="gate-bar" style={bar("7em")} />}
+                  {row >= plain && (
+                    <span className="gate-act">
+                      <span className="dx-button" data-style="outline" data-size="default">
+                        <span className="gate-bar" style={bar("7em")} />
+                      </span>
+                    </span>
+                  )}
                 </span>
               </li>
             ))}

@@ -86,9 +86,9 @@ export function gatesOf(answer: GatesAnswer): Gates {
 
 /**
  * The room the section holds before its gates are read: what the last answer was (how many gates,
- * how many the task waited on, which a phone puts on a line of its own, and how many had no who
- * and when, a phone's third line), and the height this browser drew it at for a window this wide,
- * `[width, height]` in px.
+ * how many the task waited on, which a phone puts on a line of its own, how many had no who and
+ * when, a phone's third line, and how many rows the task's last offer sat on, a button's room),
+ * and the height this browser drew it at for a window this wide, `[width, height]` in px.
  */
 export interface Room {
   seen: GatesSeen;
@@ -104,11 +104,13 @@ const sameSeen = (a: GatesSeen, b: GatesSeen) =>
 export const Room = {
   /**
    * The room from what the server last answered for the task (`seen`, with the page) and what this
-   * browser kept (`kept`): the server's, with the browser's height while the two agree; else the
-   * browser's; else DEFAULT_ROOM.
+   * browser kept (`kept`): the server's, with the browser's height while the two agree on the
+   * gates (the height drew whatever was offered); else the browser's; else DEFAULT_ROOM.
    */
   of(seen: GatesSeen | null, kept: Room | null): Room {
-    if (seen !== null && kept !== null && sameSeen(kept.seen, seen)) return kept;
+    if (seen !== null && kept !== null && sameSeen(kept.seen, seen)) {
+      return { seen, drawn: kept.drawn };
+    }
     if (seen !== null) return { seen, drawn: null };
     return kept ?? DEFAULT_ROOM;
   },
@@ -121,7 +123,8 @@ export const Room = {
 
 /**
  * Where this browser keeps the room each task's gates took, newest first, as lines of
- * `COUNT WAITING UNSIGNED WIDTH HEIGHT SLUG` (a width of 0 drew nothing).
+ * `COUNT WAITING UNSIGNED WIDTH HEIGHT SLUG` (a width of 0 drew nothing): an offer is in the height
+ * it drew, and the server says where the next one sits.
  */
 export const KEPT = "gates-room";
 /** How many tasks' rooms a browser keeps. */
@@ -664,13 +667,15 @@ const isCount = (value: unknown): value is number =>
 /**
  * What the server says of a task's last answer (`TaskPage.gates`), or none for what serde would
  * refuse: its count, and how many it waited on and had no who and when (none said is 0, as
- * serde's default).
+ * serde's default), and how many rows its last offer sat on, left out at none as on the wire.
  */
 export function readGatesSeen(value: unknown): GatesSeen | null {
-  const [count, waiting = 0, unsigned = 0] = ["count", "waiting", "unsigned"].map((key) =>
-    field(value, key),
-  );
-  return isCount(count) && isCount(waiting) && isCount(unsigned)
-    ? { count, waiting, unsigned }
-    : null;
+  const [count, waiting = 0, unsigned = 0, offered = 0] = [
+    "count",
+    "waiting",
+    "unsigned",
+    "offered",
+  ].map((key) => field(value, key));
+  if (!(isCount(count) && isCount(waiting) && isCount(unsigned) && isCount(offered))) return null;
+  return offered === 0 ? { count, waiting, unsigned } : { count, waiting, unsigned, offered };
 }

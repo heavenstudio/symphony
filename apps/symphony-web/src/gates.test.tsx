@@ -289,6 +289,52 @@ describe("while it reads", () => {
   });
 });
 
+describe("the room an offer takes while it reads", () => {
+  const offering = (count: number, offered: number, unsigned = 0): Room => ({
+    seen: { count, waiting: 1, unsigned, offered },
+    drawn: null,
+  });
+  /** Whether each shadow row holds a button's room, after its who and when. */
+  const buttons = (html: string) =>
+    rows(html).map((one) => (one.split('<span class="gate-by">')[1] ?? "").includes("gate-act"));
+
+  it("is a button's box on the last row the task's last offer sat on, after who and when", () => {
+    const html = holding(offering(3, 1, 1));
+    expect(buttons(html)).toEqual([false, false, true]);
+    expect(rows(html)[2]).toContain(
+      '<span class="gate-by"><span class="gate-act"><span class="dx-button" data-style="outline" data-size="default"><span class="gate-bar" style="--w:7em"></span></span></span></span>',
+    );
+    expect(rows(holding(offering(2, 1)))[1], "after a who and when's bar").toContain(
+      '<span class="gate-by"><span class="gate-bar" style="--w:7em"></span><span class="gate-act">',
+    );
+    expect(html, "the room alone: no button to press").not.toContain("<button");
+  });
+
+  it("is none where no offer sat on a row, and every row for more offers than gates", () => {
+    expect(buttons(holding(offering(3, 0)))).toEqual([false, false, false]);
+    expect(buttons(holding(room(3, 1))), "a server that says nothing of it").toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(buttons(holding(offering(2, 5)))).toEqual([true, true]);
+    expect(buttons(holding(offering(2, -1))), "a count below none is none").toEqual([false, false]);
+    expect(holding(offering(0, 1)), "no gates, no room").toBe("");
+  });
+
+  it("is held for a reader who decides the task alone", () => {
+    const seen = { count: 2, waiting: 1, unsigned: 1, offered: 1 };
+    const decider = renderToStaticMarkup(
+      <TaskGatesPanel slug="tools/x" scope="" task={IN_REVIEW} seen={seen} decides />,
+    );
+    expect(buttons(decider)).toEqual([false, true]);
+    expect(buttons(panel(seen)), "one who does not decide is offered nothing").toEqual([
+      false,
+      false,
+    ]);
+  });
+});
+
 describe("the panel", () => {
   it("is the outline the server or this browser expects until it reads", () => {
     const html = panel();

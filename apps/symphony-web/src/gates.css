@@ -152,9 +152,15 @@
   background: color-mix(in srgb, var(--muted-foreground) 16%, transparent);
 }
 .task-gates .pill.gate-shadow,
-.task-gates .gate-shadow .pill {
+.task-gates .gate-shadow .pill,
+.task-gates .gate-shadow .dx-button {
   border-color: transparent;
   background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+}
+/* The room of an offer not read yet: its button's own box, a bar for its words. */
+.task-gates .gate-shadow .dx-button {
+  box-shadow: none;
+  cursor: default;
 }
 
 /* A phone: the eyebrow and the counts, the waits-on pill below; each gate its name and state,
