@@ -590,6 +590,8 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
       </form>
     </>
   );
+  // One who may not chat or add a task has no `+`, and a draft left open draws no sheet for them.
+  if (project().may_quick === false) return null;
   return (
     <aside
       id="quick-sheet"

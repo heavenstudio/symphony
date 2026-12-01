@@ -2,7 +2,7 @@
 name: chat-doc
 description: Register as the Symphony chat recipient and answer each owner callback on its ask, card or callout. Trigger on "connect to the chat", "listen to the docs", "I'll chat with you in the app", "watch my review", or /chat-doc.
 ---
-<!-- symphony-stamp: d77134bab46a8ed3 files=SKILL.md -->
+<!-- symphony-stamp: 5080efcc0bb0e02b files=SKILL.md -->
 
 # Chat with the owner through the Symphony
 
@@ -79,6 +79,8 @@ and that task's pull request delivers it.
   when it is not clear.
 - **Dismissed**: nothing to do unless the owner added a note; a document citing the card as
   pending drops that.
+- **An answer on a card others wait on** (named in their `*After:*` line): what it does to each
+  of them is the apply-review skill's step 3.
 - **Callout**: resolve it with `just symphony-reply PATH L<line> "<answer>" --as HANDLE`, `<line>`
   the line its callout opens on (`PATH:LINE` in `just symphony-status --open`).
 

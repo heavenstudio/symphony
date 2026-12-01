@@ -323,8 +323,9 @@ fn an_older_shell_with_body_attributes_keeps_the_notice_in_its_body() {
 }
 
 /// A page served to a reader names them, and the person at the machine as they are shown, in the
-/// view it carries, so the header and each thread draw them with nothing more asked; a page served
-/// for nobody names neither, and a name that would close the element is carried as text.
+/// view it carries, so the header and each thread draw them with nothing more asked, and says
+/// whether they may chat and add a task; a page served for nobody names neither and offers no
+/// `+`, and a name that would close the element is carried as text.
 #[test]
 fn a_page_served_to_a_reader_carries_who_they_are_and_the_machines_person() {
     let tree = project("");
@@ -346,6 +347,10 @@ fn a_page_served_to_a_reader_carries_who_they_are_and_the_machines_person() {
     assert_eq!(carried.profile, "/people#person-ana", "a person's own card");
     assert_eq!(carried.machine, reader.machine);
     assert_eq!(carried.name, "Lantern", "the rest of the view as before");
+    // The `+` sheet is drawn as the reader says they may chat and add a task, and never for nobody.
+    assert!(!carried.may_quick && !nobody.may_quick);
+    let quick = page_for(SHELL, &tree.root, "", "", &reader.clone().quick(true));
+    assert!(view(&quick).may_quick);
     // The person at the machine, named or not, writes theirs in their own section.
     let mut machine = symphony_board::workflow::local_actor();
     for name in ["owner", "stefano"] {

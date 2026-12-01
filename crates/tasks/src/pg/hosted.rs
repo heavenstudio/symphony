@@ -399,13 +399,13 @@ impl Client {
         }
     }
 
-    /// What names this board in an address, a log and a command: a fingerprint of its endpoint,
-    /// database and login, none of which it says.
     /// The class of the budget this client's pool is the share of.
     pub fn class(&self) -> &str {
         &self.shared.class
     }
 
+    /// What names this board in an address, a log and a command: a fingerprint of its endpoint,
+    /// database and login, none of which it says.
     pub fn label(&self) -> &str {
         &self.shared.label
     }

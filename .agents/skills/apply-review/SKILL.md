@@ -2,7 +2,7 @@
 name: apply-review
 description: Apply the owner's review verdicts to the design docs. Use after the owner has reviewed in the Symphony (`just symphony`) — answers every open note on a card, turns rejections into new proposal cards, and rewrites documents that disagree with a verdict under the project's workflow. Trigger on "apply my review", "I made decisions", "I left comments", or /apply-review.
 ---
-<!-- symphony-stamp: 3e86081a577f15ef files=SKILL.md,rewrite-brief.md -->
+<!-- symphony-stamp: 2f57d0e8d10c5be3 files=SKILL.md,rewrite-brief.md -->
 
 # Apply the owner's review
 
@@ -34,6 +34,17 @@ way step 3 answers a note; a chat message (💬 Send) is conversation, never a v
    reply may use markdown links and pictures; a card's picture is a file committed beside its
    document under `docs/`, never a link into the ignored `artifacts/` folder or an owner's upload
    (`just symphony-cli docs-audit --check` refuses one git does not track).
+
+   Then read the cards that name each answered card in their `*After:*` line, and write a dated
+   line on each one the answer changed, naming the card and quoting the answer: never change
+   another card silently, nor the owner's verdict on it. On a waiting card still asking the owner,
+   an answer that settles it auto-approves it with the project's command, its basis that answer;
+   one that leaves some of its options is a new card with those, naming it in `*Replaces:*`; one
+   that makes it unnecessary dismisses it (`[~]`, its line `agent · dismissed — ` quoting the
+   answer and naming the card it waited on), but only where its own line said, before the owner
+   answered, that this answer does so; otherwise the line says so and the owner dismisses it. An
+   answer that only sets the order needs nothing. Any word of the owner's on a card so closed
+   reopens it.
 4. **Turn rejections into proposals, and only real choices into cards.**
    - Where a rejection or a note needs a replacement the owner did not fully write, add a new
      `[ ]` card at the place it decides: in the document that says the thing, directly under the
@@ -59,6 +70,11 @@ way step 3 answers a note; a chat message (💬 Send) is conversation, never a v
      approved, quoting their words.
    - A card that is asked opens with what changes for the owner in one or two plain sentences,
      before any option.
+   - Cards posted together where one waits on another (the other's answer could empty it,
+     narrow its options or answer it, or it reads only after the other): the waiting card's own
+     line says `*After:* SLUG.`, the slugs ending with a period and never bold, and where an
+     answer of the other makes it unnecessary, the line says which answer, in words, before that
+     marker. Never post a card waiting on a choice no card asks yet.
 5. **Find the documents that disagree.** Start from the `[[FILE#Heading]]` links on rejected and
    noted cards, then search `docs/` for the rejected concepts. Data files, review records and
    `docs/analysis/` are evidence: list them as disagreeing, and do not rewrite them unless the

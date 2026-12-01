@@ -2570,14 +2570,15 @@ and asks, as a card's note is; on a task she may not decide it is held.
   naming who passed it, and a number no message held on the task has is refused, each with nothing
   written. A session's pass is the person at the machine's, as every board command is.
 - **Who is told** of a held message is the person at the machine, on whom the board's line for it
-  waits, and those who may pass it on, never its author. They are the members of the task's
-  group, or the person it is written to, who hold `speak` and `direct_agents`. Where none of them
-  does, they are every person of the board who holds both. Where nobody does, the person at the
-  machine alone is told. The machine's server tells them a `held` notice by the way each chose
-  for questions, a link alone to the message on the task page
-  ([NOTICES](../engineering/NOTICES.md#the-servers-part)). A message passed on before its line
-  is told of tells no one, and its pass is a person's line, which tells no one either. A board
-  with nobody named holds nothing, and every line reads as before.
+  waits, and those who may pass it on, never its author. They are the members of the task's group,
+  or the person it is written to, who hold `speak` and `direct_agents`. Where none of them does,
+  they are every person of the board who holds both. Where nobody does, the person at the machine
+  alone is told. Once the person at the machine gave themselves a name, the server's notice reaches
+  them by it too, of a task that is theirs. The machine's server tells them a `held` notice by the
+  way each chose for questions, a link alone to the message on the task page
+  ([NOTICES](../engineering/NOTICES.md#the-servers-part)). A message passed on before its line is
+  told of tells no one, and its pass is a person's line, which tells no one either. A board with
+  nobody named holds nothing, and every line reads as before.
 - **On a document** a callout or a card's message from such a person is held the same way, in a
   row of the same table that names its document (its path, and the checkout of the page it was
   typed on, a branch's page that draws main's card among them, or once passed the checkout its

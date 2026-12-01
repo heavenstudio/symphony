@@ -372,14 +372,15 @@ pub fn owner_approves(post: &Message) -> bool {
     approves_by(post, &[])
 }
 
-/// Whether `post` is an approve the `owner` stamp takes on a board where `deciders` hold the
-/// decide power ([`crate::people::People::holding`]): a line of the owner's or of one of them,
-/// whose first word is `approve`. A line under a decider's name is theirs: a person's or a group's
-/// name is never a session's handle, nor a handle a person's name
-/// ([`crate::people::refused_name`], [`crate::Store::register`]), a person's name stays their
-/// profile's across a removal ([`crate::people::Profiles`]), and the board's own lines are
-/// `system`. A person who may not decide writes no line that reads as one
-/// ([`crate::Store::say_or_hold_as`]), so a grant of decide finds none of theirs to count.
+/// Whether `post` is an approve the `owner` stamp takes from the task's `deciders`, those of its
+/// owner who hold decide and the person at the machine ([`crate::Store::task_deciders`],
+/// [`crate::people::with_machine`]): a line of the owner's or of one of them, whose first word is
+/// `approve`. A line under a decider's name is theirs: a person's or a group's name is never a
+/// session's handle, nor a handle a person's name ([`crate::people::refused_name`],
+/// [`crate::Store::register`]), a person's name stays their profile's across a removal
+/// ([`crate::people::Profiles`]), and the board's own lines are `system`. A person who may not
+/// decide writes no line that reads as one ([`crate::Store::say_or_hold_as`]), so a grant of decide
+/// finds none of theirs to count.
 pub fn approves_by(post: &Message, deciders: &[String]) -> bool {
     let whose = post.sender == OWNER || deciders.contains(&post.sender);
     whose && post.kind != "system" && reads_as_approve(&post.text)
@@ -404,9 +405,10 @@ pub fn owner_at(thread: &[Message], tip: &str, main: &Path) -> Reading {
     owner_at_by(thread, tip, main, &[], None)
 }
 
-/// [`owner_at`] on a board where `deciders` hold the decide power: an approve of theirs meets it as
-/// the owner's does, on the thread ([`approves_by`]) and on the cards ([`posted::read_by`]). Their
-/// powers are the board's now, so a revoke withdraws an approve given while they held it, and a
+/// [`owner_at`] for a task whose `deciders` are those of its owner who hold decide
+/// ([`crate::Store::task_deciders`]): an approve of theirs meets it as the owner's does, on the
+/// thread ([`approves_by`]) and on the cards ([`posted::read_by`]). Their powers and the task's
+/// owner are the board's now, so a revoke withdraws an approve given while they held it, and a
 /// grant counts one given before it: the server refused their decision while they lacked the
 /// power, so no such line was written through it. The person at the machine (`machine`), once
 /// they gave themselves a name, is among `deciders` ([`crate::people::with_machine`]) and is named
@@ -434,8 +436,8 @@ pub fn owner_with(thread: &[Message], tip: &str, posted: impl FnOnce() -> Posted
     })
 }
 
-/// [`owner_with`] on a board where `deciders` hold the decide power ([`owner_at_by`]), `posted`
-/// saying who gave the cards' newest approve.
+/// [`owner_with`] for a task whose `deciders` are those of its owner who hold decide
+/// ([`owner_at_by`]), `posted` saying who gave the cards' newest approve.
 pub fn owner_with_by(
     thread: &[Message],
     tip: &str,
@@ -493,10 +495,11 @@ pub fn owner(thread: &[Message], tip: &str) -> Reading {
     owner_by(thread, tip, &[], None)
 }
 
-/// [`owner`] on a board where `deciders` hold the decide power: their approve counts as the owner's
-/// ([`approves_by`]), the reading naming whose it was, the person at the machine (`machine`) by how
-/// they are shown ([`MachinePerson::said`]). It waits on their approve by that name while nobody
-/// else decides, and on one of the owner's or a decider's, naming nobody, while others do.
+/// [`owner`] for a task whose `deciders` are those of its owner who hold decide ([`owner_at_by`]):
+/// their approve counts as the owner's ([`approves_by`]), the reading naming whose it was, the
+/// person at the machine (`machine`) by how they are shown ([`MachinePerson::said`]). It waits on
+/// their approve by that name while nobody else decides, and on one of the owner's or a decider's,
+/// naming nobody, while others do.
 pub fn owner_by(
     thread: &[Message],
     tip: &str,
