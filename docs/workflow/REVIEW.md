@@ -200,7 +200,7 @@ may hold a register of its own.
 | `[?]` | a question |
 | `[r]` | resolved: approved with nothing left to answer (set by an agent's tidy pass, never by hand) |
 | `[a]` | auto-approved: set only by the project's triage command (`auto-approve`), with a dated `agent · auto-approved — <letter>: <basis>` line; counts as approved, and any owner verdict overrides it |
-| `[~]` | dismissed: the owner says the card is not needed (⊘ Dismiss), or a newer card of its document names it in its *Replaces:* while it still asks the owner, pending or answered `[?]` ("superseded by …"; set by `--tidy` and on every post in the app), or the project's triage command (`dismiss --answered-by`) where the owner said so in the terminal; nothing to act on |
+| `[~]` | dismissed: the owner says the card is not needed (⊘ Dismiss), or a newer card of its document names it in its *Replaces:* while it still asks the owner, pending or answered `[?]` ("superseded by …"; set by `--tidy` and on every post in the app), or the project's triage command (`dismiss --answered-by`) where the owner said so in the terminal, or the agent recording the owner's answer on a card it waits on, where its own line said beforehand that answer empties it ([cards that wait on one another](#cards-that-wait-on-one-another)); nothing to act on |
 
 ### Where a card is written
 
@@ -479,6 +479,58 @@ information its judgement call needs, and nothing more (`RULES.md`
   app rewrites it ([TASKS](TASKS.md#which-group-a-thing-belongs-to)).
 
 (`RULES.md` `docs/cards-clear-and-concise`.)
+
+### Cards that wait on one another
+
+**A card posted with one it waits on says so in its own line**: `*After:* SLUG.`,
+naming the card to answer first. A card waits on another when that card's
+answer could empty it, narrow its options or answer it, or when it reads only
+once the other has been read; two cards that only touch one subject do not
+wait. Where an answer of the other makes this card unnecessary, the same line
+says which answer, in words, before the marker:
+
+```markdown
+- [ ] **lamp-finish** — Which finish do the lamps take? ... Approve and say A or B in the note, or comment. Not needed if **lamp-count** is A. *After:* lamp-count. [[LAMP_CATALOGUE#Finishes]]
+```
+
+- **Written once, on the waiting card alone**, when the cards are posted, and
+  never kept up afterwards; the card waited on says nothing. A card that waits
+  on two names both: `*After:* SLUG, SLUG.`
+- **The slugs end with a period, and are never bold**: the queue reads
+  everything in lower case up to it as the slugs, so a word left after one
+  spoils it, and it reads no bold slug.
+- **Never a choice no card asks yet.** Post that card first, or hold this one
+  until it is answered. Two cards that must each be read before the other are
+  one decision.
+- **What the queue does with it today.** A card others name in `*After:*`
+  comes before them: the queue ranks the design cards waiting on the owner by
+  how many cards wait on each, the row reading "gates N cards"
+  (`just symphony-cli triage queue 10`). The app keeps that rank only among
+  cards posted in the same minute, since it orders by the time a card was
+  posted and takes the document folders in turn, so another folder's card can
+  come between two of a set. The page shows the line as written and links
+  nothing, and a slug that names no card is not refused. The queue also reads
+  `*Depends:*` on a waiting card, and `*Blocks:*` or `*Gates:*` on the card
+  waited on; only `*After:*` is written, since a second line at the other end
+  would drift.
+
+**When the card waited on is answered**, the agent recording the answer reads
+the cards that name it in `*After:*` and writes a dated line on each one the
+answer changed, naming the card and quoting the answer. An answer never
+changes another card without such a line, and never the owner's own verdict on
+it. A waiting card still asking the owner:
+
+| the answer | what the agent recording it does |
+|---|---|
+| sets the order only | nothing |
+| answers it | auto-approves it (`[a]`), the answer quoted as its basis ([before a card goes to the owner](#before-a-card-goes-to-the-owner)) |
+| narrows it | with one option left, as above; otherwise posts a new card with the options left, naming it in `*Replaces:*` |
+| empties it | dismisses it (`[~]`) with a dated `agent · dismissed — ` line quoting the answer and naming the card it waited on, only where its own line said beforehand that this answer empties it; otherwise a plain line says so, and the owner dismisses it |
+
+Any word of the owner's on a card so closed reopens it, and any verdict of
+theirs overrides it. A new answer on the card waited on is read the same way,
+and a card closed under the old answer is asked again as a new card naming it,
+never reopened in place.
 
 ## Versions and waiting decisions
 

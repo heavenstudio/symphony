@@ -276,6 +276,11 @@ pub(super) fn kept_pending_on_a_branch_and_filed_as_the_owners_task(f: &Fixture)
     let task = store.get(&branch).unwrap();
     assert_eq!(task.status, "review");
     assert_eq!(task.title, "Deliver the owner's save of docs/a.md");
+    // The `pictures` stamp skips it by that title, as the catalogue quotes it.
+    let catalogue = symphony_board::stamps::Catalogue::symphony();
+    let pictures = catalogue.stamps.iter().find(|s| s.name == "pictures");
+    let quoted = format!("\"{} …\"", task.title.trim_end_matches(" docs/a.md"));
+    assert!(pictures.unwrap().skips.contains(&quoted), "{quoted}");
     let branch_tip = git(&root, &["rev-parse", &branch]);
     let receipt = format!("document-save:{branch}:{branch_tip}");
     assert_eq!(
