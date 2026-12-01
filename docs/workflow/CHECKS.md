@@ -939,9 +939,9 @@ the reviewer reads it beside the thread's evidence.
 **The executor runs at the tip it asks review for.** A run made before the last commit is of
 another commit: the executor runs it again at the tip, and no reviewer does it in its place. A
 filter goes after `--` (`just test-rs -p PACKAGE --test TARGET -- FILTER FILTER`), as
-[step 3](#picking-the-focused-set) writes it: typed without it, Cargo refuses the command line,
-and the run is recorded as refused, no red and no green at the tip, so the command typed right
-is still to run. A command that ran and cannot pass at the commit is a red no green run of
+[step 3](#picking-the-focused-set) writes it: typed without it, or naming a package or a test
+target that is not there, Cargo refuses the command line, and the run is recorded as refused, no
+red and no green at the tip, so the command typed right is still to run. A command that ran and cannot pass at the commit is a red no green run of
 another command answers: only a new commit clears it
 ([TASKS](TASKS.md#what-clears-a-red-run)).
 

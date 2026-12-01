@@ -60,6 +60,69 @@ usage:
     just one ARG
 ";
 
+/// `just test-rs -p symphony --test hooks named_recipes`, a reviewer's at
+/// `tools/client-size-in-client-evidence` 6c30c95 on 2026-12-01 (the package is `symphony-app`):
+/// exit 101, a red until a new commit.
+const NO_PACKAGE: &str = "error: package ID specification `symphony` did not match any packages\n";
+/// `cargo test -p symphony-ap`: exit 101.
+const NEAR_PACKAGE: &str =
+    "error: package ID specification `symphony-ap` did not match any packages
+
+help: a package with a similar name exists: `symphony-api`
+";
+/// `cargo test -p 'nos*'`: exit 101.
+const NO_PATTERN: &str = "error: package pattern(s) `nos*` not found in workspace `/wt`\n";
+/// `cargo test -p serde` in a workspace that resolved no `serde`, while another Cargo held the
+/// package cache: exit 101.
+const WAITED: &str = "    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+error: package ID specification `serde` did not match any packages
+";
+/// `cargo test -p symphony-app --test nosuch --test hooks`, its list cut short: exit 101.
+const NO_TARGET: &str = "error: no test target named `nosuch` in `symphony-app` package
+help: available test targets:
+    after_commit
+    hooks
+    tree
+";
+/// `cargo test -p symphony-app --test hook`: exit 101.
+const NEAR_TARGET: &str = "error: no test target named `hook` in `symphony-app` package
+
+help: a target with a similar name exists: `hooks`
+";
+/// `cargo test -p symphony-app --test server`: a near one in the package, the one named in
+/// another. Exit 101.
+const OTHER_TARGET: &str = "error: no test target named `server` in `symphony-app` package
+
+help: a target with a similar name exists: `serve`
+help: available test in `symphony-board` package:
+    server
+";
+/// `cargo test -p test-time --test nosuch`, a package with no test target: exit 101.
+const NO_TARGETS: &str = "error: no test target named `nosuch` in `test-time` package\n";
+/// `cargo test -p symphony-app -p test-time --test nosuch`, its list cut short: exit 101.
+const PACKAGES_TARGET: &str = "error: no test target named `nosuch` in `symphony-app`, ... packages
+help: available test targets:
+    after_commit
+";
+/// `cargo test --test nosuch` with no `-p`, its list cut short: exit 101.
+const DEFAULT_TARGET: &str = "error: no test target named `nosuch` in default-run packages
+help: available test targets:
+    after_access
+";
+/// `cargo test -p symphony-app --bin symphon`: exit 101.
+const NEAR_BIN: &str = "error: no bin target named `symphon` in `symphony-app` package
+
+help: a target with a similar name exists: `symphony`
+";
+/// `cargo test -p symphony-app --example nosuch`, while another Cargo held the package cache:
+/// exit 101.
+const NO_EXAMPLE: &str = "    Blocking waiting for file lock on package cache
+error: no example target named `nosuch` in `symphony-app` package
+";
+/// `cargo test -p symphony-app --bench nosuch`: exit 101.
+const NO_BENCH: &str = "error: no bench target named `nosuch` in `symphony-app` package\n";
+
 /// `cargo test` of a library that does not compile: exit 101.
 const COMPILE_ERROR: &str = "   Compiling c v0.1.0 (/wt/c)
 error[E0308]: mismatched types
@@ -126,6 +189,91 @@ fn a_usage_error_of_cargo_nextest_or_just_is_a_refusal_named_by_its_error_line()
 }
 
 #[test]
+fn cargo_refusing_a_package_or_a_target_it_does_not_find_is_a_refusal_named_by_its_error_line() {
+    for log in [
+        NO_PACKAGE,
+        NEAR_PACKAGE,
+        NO_PATTERN,
+        WAITED,
+        NO_TARGET,
+        NEAR_TARGET,
+        OTHER_TARGET,
+        NO_TARGETS,
+        PACKAGES_TARGET,
+        DEFAULT_TARGET,
+        NEAR_BIN,
+        NO_EXAMPLE,
+        NO_BENCH,
+    ] {
+        let line = log
+            .lines()
+            .find(|line| line.starts_with("error: "))
+            .unwrap();
+        assert_eq!(said(log).as_deref(), Some(line), "{log}");
+        assert_eq!(said(&log.replace('\n', "\r\n")).as_deref(), Some(line));
+        assert_eq!(said(log.trim_end()).as_deref(), Some(line));
+    }
+    // A wait on Cargo's lock is no work, before any refusal.
+    assert!(!worked(
+        "    Blocking waiting for file lock on build directory"
+    ));
+    assert_eq!(
+        said(&format!(
+            "    Blocking waiting for file lock on build directory\n{LIFECYCLE}"
+        ))
+        .as_deref(),
+        Some("error: unexpected argument 'owner_words' found")
+    );
+}
+
+#[test]
+fn cargo_refusing_a_package_or_a_target_after_work_or_with_anything_else_is_a_red() {
+    // Work said before it: a later command of the same script made the refusal.
+    for work in [
+        "   Compiling c v0.1.0 (/wt/c)",
+        "     Running unittests src/lib.rs (t/debug/deps/c-41ac83fb2aa53e09)",
+        "running 1 test",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out",
+    ] {
+        for refusal in [NO_PACKAGE, NO_TARGET, NO_EXAMPLE] {
+            assert_eq!(said(&format!("{work}\n{refusal}")), None, "{work}");
+        }
+        assert_eq!(said(&format!("{WAITED}{work}\n{NO_PACKAGE}")), None);
+    }
+    // Anything after the block, its parts out of their order or cut short, and it is no refusal.
+    for log in [
+        format!("{NO_PACKAGE}test t ... FAILED\n"),
+        format!("{NEAR_PACKAGE}help: a package with a similar name exists: `symphony-app`\n"),
+        format!("{NO_PATTERN}help: a package with a similar name exists: `nosuch`\n"),
+        format!("{NO_TARGET}test t ... FAILED\n"),
+        format!("{NO_TARGET}help: available bench targets:\n"),
+        format!("{NEAR_TARGET}help: a target with a similar name exists: `tree`\n"),
+        format!("{NO_TARGETS}warning: unused variable\n"),
+        NO_TARGET.replace("    hooks", "    hooks and more"),
+        NO_TARGET.replace("    hooks", "  hooks"),
+        NO_TARGET.replace("targets:", "targets"),
+        OTHER_TARGET.replace("    server\n", ""),
+        NEAR_PACKAGE.replace("a package with", "a crate with"),
+        NO_PACKAGE.replace(" did not match", " matched"),
+        NO_PATTERN.replace(" not found in workspace", ""),
+        NO_TARGET.replace("no test target", "no lib target"),
+    ] {
+        assert_eq!(said(&log), None, "{log}");
+    }
+    // What still reads the tree and is the commit's own: a red, as Cargo said them.
+    for log in [
+        "error: the package 'c' does not contain this feature: nosuch\n",
+        "error: cannot update the lock file /wt/Cargo.lock because --locked was passed to prevent \
+         this\nhelp: to generate the lock file without accessing the network, remove the \
+         --locked flag and use --offline instead.\n",
+        "error: string values must be quoted, expected literal string\n --> Cargo.toml:5:8\n",
+        "error: no library targets found in package `c`\n",
+    ] {
+        assert_eq!(said(log), None, "{log}");
+    }
+}
+
+#[test]
 fn a_compile_error_a_failing_test_and_a_refused_test_binary_are_no_refusal() {
     for log in [COMPILE_ERROR, HARNESS_OPTION, NEXTEST_FAILED] {
         assert_eq!(said(log), None, "{log}");
@@ -138,8 +286,6 @@ fn a_compile_error_a_failing_test_and_a_refused_test_binary_are_no_refusal() {
     for log in [
         "",
         "error: test failed, to rerun pass `--lib`\n",
-        "error: no test target named `nosuch` in default-run packages\n",
-        "error: package ID specification `nosuch` did not match any packages\n",
         "error: could not find `Cargo.toml` in `/wt` or any parent directory\n",
         "error: No justfile found\n",
         "error: recipe `test-rs` failed on line 49 with exit code 1\n",
