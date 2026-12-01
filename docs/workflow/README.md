@@ -47,3 +47,5 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   newer Symphony.
 - [Dreaming and the refactor review](analysis/dreaming.md) — tasks filed on a count that read the
   closed tasks and the changed code, and whether what they find is applied, tried or carded.
+- [Cards that wait on one another](analysis/card-dependencies.md) — how often one card's answer
+  empties, narrows or answers another, how a card says it waits, and what the queue does with it.
