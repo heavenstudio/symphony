@@ -1,7 +1,8 @@
 //! An owner's answer on a card shows at once on the page it was given on, and through the feed on
 //! a second open page, with no reload: the card's new mark and line, and the register regrouped.
-//! So on main's page and on a branch's, and whatever else the page holds open meanwhile: an excerpt
-//! read beside the answer, or a draft left on another card.
+//! So on main's page and on a branch's, its agent's uncommitted edit of the card there or not, and
+//! whatever else the page holds open meanwhile: an excerpt read beside the answer, or a draft left on
+//! another card.
 use super::{SHOWN, chrome, chrome::Chrome, restored::Native};
 use serde_json::{Value, json};
 
@@ -154,7 +155,7 @@ fn decisions_ended(page: &mut Chrome) -> Value {
     )
 }
 
-/// The owner's verdict lines on alpha in the register `saved`.
+/// The owner's verdict lines in the register `saved`, on whichever card.
 fn verdict_lines(saved: &std::path::Path) -> Vec<String> {
     let text = std::fs::read_to_string(saved).unwrap();
     text.lines()
@@ -570,6 +571,66 @@ fn an_owner_verdict_on_a_branch_page_shows_and_regroups_on_both_tabs() {
         )),
         json!(true),
         "the page is the branch's"
+    );
+}
+
+/// Its agent is rewriting bravo, a card the branch posted, in the branch's worktree, uncommitted:
+/// the branch's page draws bravo as the branch posted it, and the owner's approve there is taken at
+/// once and shows; the file keeps the agent's words with the owner's mark and line.
+#[test]
+fn an_approve_under_its_agents_uncommitted_edit_is_taken_at_once() {
+    let Some(mut owner) = chrome() else {
+        return;
+    };
+    let branch_register = REGISTER.replace("Second question.", "Second question, on the branch.");
+    let site = Native::start_committed(
+        None,
+        "main",
+        &[("docs/DECISIONS.md", REGISTER), ("docs/NOTES.md", NOTES)],
+        Some((BRANCH, &[("docs/DECISIONS.md", &branch_register)])),
+    );
+    let saved = site.root().with_extension("tree").join("docs/DECISIONS.md");
+    let rewrite = "Second question, as its agent rewrites it.";
+    std::fs::write(
+        &saved,
+        branch_register.replace("Second question, on the branch.", rewrite),
+    )
+    .unwrap();
+    let url = site.url(&format!("/@{}/docs/DECISIONS.md", BRANCH.replace('/', "~")));
+    opened(&mut owner, &url, "bravo");
+    assert_eq!(
+        owner
+            .eval(&format!(
+                "document.querySelector({}).textContent",
+                within("bravo", ".section-prose")
+            ))
+            .as_str()
+            .map(|text| (
+                text.contains("Second question, on the branch."),
+                text.contains(rewrite)
+            )),
+        Some((true, false)),
+        "the page draws the posted words, never the agent's uncommitted ones"
+    );
+
+    answer(&mut owner, "bravo", "Approve", "Keep it");
+    let answered = json!({"state":"approved","group":"Waiting on an agent","owner":[["approved","Keep it"]],"visit":true});
+    assert_eq!(
+        shows(&mut owner, "bravo", &answered),
+        Ok(()),
+        "{}",
+        around(&mut owner, "bravo")
+    );
+    assert_eq!(decisions_ended(&mut owner), json!(["ok"]));
+    let text = std::fs::read_to_string(&saved).unwrap();
+    assert!(
+        text.contains(&format!("- [x] **bravo** — {rewrite}")),
+        "{text}"
+    );
+    let lines = verdict_lines(&saved);
+    assert!(
+        lines.len() == 1 && lines[0].ends_with("owner · approved — Keep it"),
+        "{lines:?}"
     );
 }
 
