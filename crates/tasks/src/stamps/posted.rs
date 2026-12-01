@@ -30,7 +30,7 @@
 //! approve stands when that commit does not carry it yet, so it came after it.
 
 use crate::land::carried;
-use crate::sweep::git::{ancestor, blobs, git, pathspecs, rev, stdout, under};
+use crate::sweep::git::{blobs, git, pathspecs, rev, stdout, under};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use symphony_docs::syntax::{
@@ -59,12 +59,17 @@ pub enum Posted {
     Changed { cards: Vec<String>, commit: String },
 }
 
-/// What the cards a branch posted say of its `owner` stamp, and who gave the newest approve they
-/// stand on: `owner`, or one of the task's deciders ([`read_by`]).
+/// What git says of a branch's `owner` stamp at its tip ([`read_by`]): what the cards it posted
+/// say of it, who gave the newest approve they stand on (`owner`, or one of the task's deciders),
+/// and the commits an approve on the task's thread carries from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approval {
     pub posted: Posted,
     pub by: String,
+    /// The commits below the tip that only merges of the default branch came after, newest first
+    /// (`land::carried::below`): an approve of the owner's naming one carries to the tip
+    /// (`read::owner_with_by`).
+    pub merged: Vec<String>,
 }
 
 /// What the cards the branch at `tip` posted say of its `owner` stamp, read in the main checkout
@@ -75,39 +80,45 @@ pub fn read(main: &Path, tip: &str) -> Posted {
 
 /// [`read`] for a task whose `deciders` are those of its owner who hold decide
 /// ([`crate::Store::task_deciders`]): a card's newest verdict of the owner's or theirs is the one
-/// that must approve it (rule 2), and its approve the one rule 3 reads, as the owner's is.
+/// that must approve it (rule 2), and its approve the one rule 3 reads, as the owner's is; with
+/// the commits an approve on the task's thread carries from ([`Approval::merged`]).
 pub fn read_by(main: &Path, tip: &str, deciders: &[String]) -> Approval {
-    approval(main, tip, deciders).unwrap_or_else(|| Approval {
-        posted: Posted::Nothing,
-        by: OWNER.into(),
+    let nothing = || (Posted::Nothing, OWNER.to_string());
+    // A default branch the project file's rule refuses names no branch to read the cards on.
+    let default = (crate::live::default_branch(Some(main)).ok())
+        .map(|default| default.unwrap_or_else(|| crate::live::MAIN.into()));
+    let read = default.and_then(|default| {
+        let default_tip = rev(main, &format!("refs/heads/{default}^{{commit}}"))?;
+        let base = fork(main, tip, &default_tip)?;
+        let (posted, by) =
+            approval(main, tip, &default_tip, &base, deciders).unwrap_or_else(nothing);
+        let merged = carried::below(main, &default_tip, &base, tip).unwrap_or_default();
+        Some(Approval { posted, by, merged })
+    });
+    read.unwrap_or_else(|| {
+        let (posted, by) = nothing();
+        Approval {
+            posted,
+            by,
+            merged: Vec::new(),
+        }
     })
 }
 
-/// [`read_by`], none where git could not say.
-fn approval(main: &Path, tip: &str, deciders: &[String]) -> Option<Approval> {
-    let nothing = || {
-        Some(Approval {
-            posted: Posted::Nothing,
-            by: OWNER.into(),
-        })
-    };
-    // A default branch the project file's rule refuses names no branch to read the cards on.
-    let default = crate::live::default_branch(Some(main))
-        .ok()?
-        .unwrap_or_else(|| crate::live::MAIN.into());
-    let default_tip = rev(main, &format!("refs/heads/{default}^{{commit}}"))?;
-    let base = fork(main, tip, &default_tip)?;
+/// What the cards the branch at `tip` posted say of its `owner` stamp, past `base` where it left
+/// the default branch, at `default_tip`, and who gave the approve it stands on ([`read_by`]); none
+/// where git could not say.
+fn approval(
+    main: &Path,
+    tip: &str,
+    default_tip: &str,
+    base: &str,
+    deciders: &[String],
+) -> Option<(Posted, String)> {
+    let nothing = || Some((Posted::Nothing, OWNER.to_string()));
     let folders = crate::project::documents_at(main);
     let specs = pathspecs(&folders);
-    let mut args = vec![
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "-z",
-        &base,
-        tip,
-        "--",
-    ];
+    let mut args = vec!["diff", "--name-only", "--no-renames", "-z", base, tip, "--"];
     args.extend(&specs);
     let changed = names(main, &args)?;
     let at_tip: Vec<Card> = (texts(main, tip, &changed)?.into_iter().flatten())
@@ -116,9 +127,9 @@ fn approval(main: &Path, tip: &str, deciders: &[String]) -> Option<Approval> {
     if at_tip.is_empty() {
         return nothing();
     }
-    let held = carded(main, &base, &specs)?;
+    let held = carded(main, base, &specs)?;
     let mut forked: BTreeMap<String, Vec<Written>> = BTreeMap::new();
-    for text in texts(main, &base, &held)?.into_iter().flatten() {
+    for text in texts(main, base, &held)?.into_iter().flatten() {
         for card in cards(&lines(&text)) {
             let written = Written::of(&card);
             forked.entry(card.slug).or_default().push(written);
@@ -151,7 +162,7 @@ fn approval(main: &Path, tip: &str, deciders: &[String]) -> Option<Approval> {
     let mut named: BTreeSet<String> = BTreeSet::new();
     named.extend(names.iter().cloned());
     // A tip with no commit of its own past the base posted nothing.
-    let Some(before) = first_other(main, tip, &base, &default_tip, &named, &folders)? else {
+    let Some(before) = first_other(main, tip, base, default_tip, &named, &folders)? else {
         return nothing();
     };
     let carried = (carded(main, &before, &specs).and_then(|held| texts(main, &before, &held)))?
@@ -169,10 +180,7 @@ fn approval(main: &Path, tip: &str, deciders: &[String]) -> Option<Approval> {
     } else {
         Posted::Approved { cards: names }
     };
-    Some(Approval {
-        posted,
-        by: line.name.clone(),
-    })
+    Some((posted, line.name.clone()))
 }
 
 /// Where `tip` forked from the default branch, at `default_tip`: their merge base. For a tip the
@@ -248,8 +256,8 @@ fn first_other(
         let parents: Vec<&str> = ids.collect();
         let only = match parents[..] {
             [parent] => owners_only(main, parent, id, posted, folders)?,
-            [ours, theirs] => of_main(main, id, ours, theirs, default_tip),
-            _ => false,
+            _ => carried::of_default(main, default_tip, &parents)
+                .is_some_and(|(ours, theirs)| of_main(main, id, ours, theirs)),
         };
         if !only {
             return Some(Some(id.to_string()));
@@ -286,13 +294,10 @@ fn owners_only(
     }))
 }
 
-/// Whether the commit `id` merges `theirs`, a commit the default branch at `default_tip` holds,
-/// into `ours` and brings only what the default branch had: its tree is git's own merge of the
-/// two, which it made without a conflict. A merge git cannot read is not one.
-fn of_main(main: &Path, id: &str, ours: &str, theirs: &str, default_tip: &str) -> bool {
-    if !ancestor(main, theirs, default_tip) {
-        return false;
-    }
+/// Whether the commit `id`, which merges `theirs`, a commit the default branch holds, into `ours`
+/// ([`carried::of_default`]), brings only what the default branch had: its tree is git's own merge
+/// of the two, which it made without a conflict. A merge git cannot read is not one.
+fn of_main(main: &Path, id: &str, ours: &str, theirs: &str) -> bool {
     let Ok((tree, conflicted)) = carried::merged(main, ours, theirs) else {
         return false;
     };

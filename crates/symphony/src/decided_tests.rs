@@ -326,6 +326,43 @@ fn the_owners_approve_counts_where_it_names_the_tip() {
     }
 }
 
+/// The owner's approve carried to the tip over merges of the default branch ends the hold naming
+/// the commit approved and the tip it carries to, recorded from chat or not; carried while no
+/// reviewer approved the tip yet, it ends nothing.
+#[test]
+fn an_approve_carried_to_the_tip_ends_the_hold_naming_both_commits() {
+    use symphony_board::stamps::read::Carry;
+    let tip = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+    let earlier = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+    let carried = Reading {
+        met: true,
+        by: Some("owner".into()),
+        commit: Some(tip.into()),
+        carry: Some(Carry {
+            from: earlier.into(),
+            reviewer: Some(("teal-merlin".into(), 5)),
+        }),
+        ..Reading::default()
+    };
+    assert_eq!(
+        stands(&carried, tip, None).as_deref(),
+        Some("the owner approved 9f8e7d6, carried to 1a2b3c4")
+    );
+    let recorded = Reading {
+        recorded: Some("orch".into()),
+        ..carried.clone()
+    };
+    assert_eq!(
+        stands(&recorded, tip, None).as_deref(),
+        Some("the owner approved 9f8e7d6, recorded from chat by orch, carried to 1a2b3c4")
+    );
+    let waits = Reading {
+        met: false,
+        ..carried
+    };
+    assert_eq!(stands(&waits, tip, None), None);
+}
+
 /// The person at the machine, once named, ends a block by an approve under their name as under
 /// `owner`, and every line telling of their word names them by how they are shown; the key a line
 /// is told once under is the one it had.

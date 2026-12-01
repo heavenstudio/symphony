@@ -200,9 +200,15 @@ pub fn review_at(
     }
 }
 
-/// What the stamp `name` of the task `slug` reads (`reading`) as its gate: met, else `unmet`.
+/// What the stamp `name` of the task `slug` reads (`reading`) as its gate: met, else `unmet`; but
+/// missing where the owner's approve of an earlier commit carries to the tip once a fresh reviewer
+/// approves it (`read::Carry`), which waits on that reviewer and not on the owner.
 fn of_reading(name: &str, slug: &str, reading: Reading, unmet: GateState) -> Gate {
-    let state = if reading.met { GateState::Met } else { unmet };
+    let state = match (reading.met, &reading.carry) {
+        (true, _) => GateState::Met,
+        (false, Some(_)) => GateState::Missing,
+        (false, None) => unmet,
+    };
     Gate {
         name: name.into(),
         state,
@@ -414,10 +420,11 @@ pub fn owner_offer(
 
 /// Whether a task of `status`, its `thread` this, waits on the owner's approve of `tip`: its
 /// `owner` stamp does not stand there (`read::owner_at_by`, the cards its branch posted read in the
-/// checkout `root`, `deciders` the people of the task's owner who hold decide), and the task is
-/// open, or done by an approve no landing has closed (`symphony_board::approved`), where the land
-/// leaves a task that lacks only the owner's stamp. A task cancelled, or done by a landing or a
-/// covered close, waits on nothing.
+/// checkout `root`, `deciders` the people of the task's owner who hold decide), nor does an approve
+/// of theirs carry to it once a reviewer approves it (`read::Carry`), and the task is open, or done
+/// by an approve no landing has closed (`symphony_board::approved`), where the land leaves a task
+/// that lacks only the owner's stamp. A task cancelled, or done by a landing or a covered close,
+/// waits on nothing.
 pub fn awaits_owner(
     status: &str,
     thread: &[Message],
@@ -430,7 +437,8 @@ pub fn awaits_owner(
         "cancelled" => false,
         _ => true,
     };
-    standing && !read::owner_at_by(thread, tip, root, deciders, None).met
+    let reading = read::owner_at_by(thread, tip, root, deciders, None);
+    standing && !reading.met && reading.carry.is_none()
 }
 
 /// The owner's line [`OWNER_APPROVE`]'s action posts for `payload`, the commit the offer showed:
