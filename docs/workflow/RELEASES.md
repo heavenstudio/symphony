@@ -980,7 +980,10 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   of main its branch delivers does (below). Its approve, where it needs review, names the
   full tip it read, and it lands by `just land`, as any task. A red fixed by another red's fix is closed as covered by that
   landing (`just tasks done SLUG NOTE --covered-by OTHER`), never landed. A fix made outside this
-  repository (a consumer's) answers its red by the task cancelled, saying where. The candidate's
+  repository (a consumer's), or a red the machine caused, answers its red by the task cancelled,
+  saying where, or, where its result is a post with no diff, by the task closed as concluded by
+  that post (`just tasks done SLUG NOTE --result POST`, [TASKS](TASKS.md#a-task-that-concludes)),
+  which the settle answers as it answers a cancel. The candidate's
   rerun reruns its failures alone as any run does ([step 5](#the-release-run)): a test that fails
   there in company and passes alone is no red, and a round red only in such tests releases. A test
   red on load all the same is discarded by its red's fix: the candidate's rerun runs without it.

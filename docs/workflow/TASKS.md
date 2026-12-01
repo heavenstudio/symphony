@@ -737,8 +737,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),
   which answers it once that land advanced the candidate; one covered by any other landing has
   its fix on main and not in the candidate, which is dropped. A red fixed outside this
-  repository is answered by its task cancelled, saying where; one done otherwise waits for its
-  land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
+  repository is answered by its task cancelled, saying where, or closed as concluded by the post
+  holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
   never merges `release-candidate`, which an advance moves to a head main's history does not
   hold: one started before that advance is rebased onto it while not yet published or approved,
   a new head, and left as it is after, its land dropping the candidate. And a fix that changes
