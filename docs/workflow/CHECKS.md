@@ -830,7 +830,10 @@ only builds as heavy as theirs, so the share is what one build may weigh. The ke
 line are no red of the reading, which the builds before the newest put there and the release
 run's check judges. A newest build heavier than both its share and the build HEAD commits is red,
 by the bytes past the heavier of the two: a build past its share as main's already was is red only
-by what it grew.
+by what it grew. The build HEAD commits is the one the regenerator last committed, so a branch
+that merged main after a client landing and before its regeneration reads that landing's growth
+as its own; the landings since the distribution's last commit
+(`git log -- apps/symphony-server/client/public`) that changed `apps/symphony-web` say whose it is.
 
 What every agent reads at the start of a session has lines as well, in bytes, in
 `crates/symphony/tests/hooks/size_lines.toml`: `RULES.md`, the root guide and the three package
