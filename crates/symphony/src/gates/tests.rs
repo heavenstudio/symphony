@@ -828,6 +828,43 @@ fn the_row_a_tasks_last_offer_sat_on_is_kept_with_its_shape_by_its_checkout_and_
 }
 
 #[test]
+fn an_offer_sits_on_no_more_rows_than_the_newest_answer_waits_on() {
+    let kept = Kept::default();
+    let root = Path::new("/repo");
+    let answer = |owner: GateState, review: GateState| TaskGates {
+        slug: "tools/x".into(),
+        gates: vec![gate("owner", owner), gate("review", review)],
+        ..TaskGates::default()
+    };
+    let offered = || kept.seen(root, "tools/x").map(|seen| seen.offered);
+    kept.saw(root, &answer(GateState::Missing, GateState::Met));
+    kept.offered(root, "tools/x", &approve());
+    assert_eq!(offered(), Some(1), "the owner waited when it was offered");
+    // The approve relayed with no page read since: a newer answer has the owner met, the offer
+    // not read again.
+    kept.saw(root, &answer(GateState::Met, GateState::Met));
+    assert_eq!(
+        kept.seen(root, "tools/x"),
+        Some(GatesSeen {
+            count: 2,
+            waiting: 0,
+            unsigned: 2,
+            offered: 0,
+        }),
+        "nothing waits, so no row holds a button's room"
+    );
+    // A newer answer waiting again holds the room the offer took, as before.
+    kept.saw(root, &answer(GateState::Held, GateState::Met));
+    assert_eq!(offered(), Some(1));
+    kept.saw(root, &answer(GateState::Held, GateState::Missing));
+    assert_eq!(
+        offered(),
+        Some(1),
+        "one offer, one row, whatever else waits"
+    );
+}
+
+#[test]
 fn an_answerer_that_cannot_answer_stands_in_for_the_gates_it_answered_before() {
     assert_eq!(
         failed("stamps", &[], "land exited 2\nits whole log"),

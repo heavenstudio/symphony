@@ -40,6 +40,12 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** The page's project view, as the server inlines it, saying `may`. */
+function served(may: { may_quick?: boolean; may_chat?: boolean }) {
+  const view = { name: "", register: "", nav: [], entrypoints: [], ...may };
+  vi.stubGlobal("document", { getElementById: () => ({ textContent: JSON.stringify(view) }) });
+}
+
 describe("the sheet's draft", () => {
   it("is the window's, else this device's, else a new one", () => {
     page({ reviewQuickDraft: { open: true, text: "on the window" } });
@@ -53,6 +59,22 @@ describe("the sheet's draft", () => {
     expect(loadDraft()).toEqual(NEW_DRAFT);
     page({ reviewQuickDraft: { open: "yes" } });
     expect(loadDraft()).toEqual(NEW_DRAFT);
+  });
+
+  it("is on its task's tab for one who may not chat, whatever was kept", async () => {
+    page({ reviewQuickDraft: { open: true, task: false, text: "kept" } });
+    vi.resetModules();
+    served({ may_chat: false });
+    const { loadDraft: loaded } = await import("./quick");
+    expect(loaded()).toMatchObject({ open: true, task: true, text: "kept" });
+    page();
+    served({ may_chat: false });
+    expect(loaded()).toEqual({ ...NEW_DRAFT, task: true });
+    // One who may chat keeps the tab they left.
+    vi.resetModules();
+    page({ reviewQuickDraft: { task: false } });
+    served({ may_chat: true });
+    expect((await import("./quick")).loadDraft()).toMatchObject({ task: false });
   });
 
   it("is left on the window, a copy of its own, and kept on this device", () => {
@@ -91,14 +113,32 @@ const draw = (draft: Partial<Draft>) =>
   );
 
 describe("the sheet", () => {
-  it("draws nothing for one who may not chat or add a task, though a draft left it open", async () => {
+  it("draws nothing for one who may not add a task, though a draft left it open", async () => {
     page();
     vi.resetModules();
-    const view = { name: "", register: "", nav: [], entrypoints: [], may_quick: false };
-    vi.stubGlobal("document", { getElementById: () => ({ textContent: JSON.stringify(view) }) });
+    served({ may_quick: false, may_chat: false });
     const { QuickPanel: Served } = await import("./quick");
     const open = { ...NEW_DRAFT, open: true, text: "kept" };
     expect(renderToStaticMarkup(<Served route={route} draft={open} change={() => {}} />)).toBe("");
+  });
+
+  it("draws the task's tab alone for one who may add a task and not chat", async () => {
+    page();
+    vi.resetModules();
+    served({ may_chat: false });
+    const { QuickPanel: Served } = await import("./quick");
+    const open = { ...NEW_DRAFT, open: true, task: true };
+    const markup = renderToStaticMarkup(<Served route={route} draft={open} change={() => {}} />);
+    expect(markup).toMatch(/^<aside id="quick-sheet" aria-label="Add a task" data-busy="false"/);
+    expect(markup).not.toContain("quick-chat");
+    expect(markup).not.toContain(">Chat</button>");
+    expect(markup.match(/role="tab"/g)).toHaveLength(1);
+    expect(markup).toContain(
+      '<button role="tab" id="quick-task-tab" class="dx-tabs-trigger" tabindex="0" type="button" aria-selected="true"',
+    );
+    expect(markup.match(/role="tabpanel"/g)).toHaveLength(1);
+    expect(markup).toContain('<label for="quick-title">Title</label>');
+    expect(markup).toContain('<label for="quick-text">Details</label>');
   });
 
   it("is hidden while closed, on the chat's tab, its empty thread quiet", () => {

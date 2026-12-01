@@ -582,27 +582,12 @@ export function when(at: number, now: number): string {
 }
 
 /**
- * The date of the proleptic Gregorian calendar `days` after 1970-01-01 (Howard Hinnant's
- * `civil_from_days`): its year, month and day.
+ * The date of the proleptic Gregorian calendar `days` after 1970-01-01, which is the calendar a
+ * `Date` counts in UTC: its year, month and day.
  */
 export function civil(days: number): [number, number, number] {
-  const shifted = days + 719_468;
-  const era = Math.floor(shifted / 146_097);
-  const dayOfEra = shifted - era * 146_097;
-  const yearOfEra = Math.floor(
-    (dayOfEra -
-      Math.floor(dayOfEra / 1460) +
-      Math.floor(dayOfEra / 36_524) -
-      Math.floor(dayOfEra / 146_096)) /
-      365,
-  );
-  const dayOfYear =
-    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
-  const monthFromMarch = Math.floor((5 * dayOfYear + 2) / 153);
-  const date = dayOfYear - Math.floor((153 * monthFromMarch + 2) / 5) + 1;
-  const month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9;
-  const year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
-  return [year, month, date];
+  const day = new Date(days * 86_400_000);
+  return [day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()];
 }
 
 /** Rust's `str::trim`: `text` without the White_Space characters at either end. */

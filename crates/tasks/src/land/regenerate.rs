@@ -92,6 +92,10 @@ pub const PENDING: &str = "regenerate.pending";
 /// The tasks the regenerator cancelled whose pull request is still to be told its evidence no
 /// longer stands ([`Regenerator::retract`]), in the lands' folder.
 pub const WITHDRAWN: &str = "regenerate.withdrawn";
+/// What the task a round files where the project delivers by pull request is named, the tip it
+/// made and the commit made of it after it ([`Regenerator::propose`]): what the board's dispatch
+/// and the release cadence tell the regenerator's own tasks by.
+pub const SLUGS: &str = "generated/outputs-at-";
 /// The red task a red round files.
 pub const RED: &str = "tests/main-red-regenerate";
 /// What a red round marks its task with ([`red::MARK`]).
@@ -1260,11 +1264,7 @@ impl Regenerator<'_, '_> {
         message: &str,
     ) -> Result<Round, String> {
         // Named by the tip and by the commit made of it, so no two generations share a name.
-        let slug = format!(
-            "generated/outputs-at-{}-{}",
-            &tip[..tip.len().min(12)],
-            short(built)
-        );
+        let slug = format!("{SLUGS}{}-{}", &tip[..tip.len().min(12)], short(built));
         let path = (self.worktree.clone()).ok_or("the regenerator has no worktree")?;
         if let Some(line) = self.again(&path, tip, &slug, made_by)? {
             return Ok(Round::Red {
