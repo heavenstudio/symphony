@@ -187,6 +187,7 @@ neither.
 
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
   [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
+  [2026-12-01 10:02] agent — A it is: 50 and 25 of the tasks agents worked and landed. Your note is the board task `tools/release-cadence-counts-agent-landings`: the release cadence stops counting the regenerator's builds and your saves toward a run.
 
 ## 3. What a proposal is
 
@@ -321,6 +322,7 @@ What needs the owner, as a card, whatever a dream finds:
 
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
   [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
+  [2026-12-01 10:02] agent — Taken as decided by your words: no list of kinds. A dream files every finding as a task, whatever it changes, and each lands by the ordinary review and stamps. The first dream (`dream/2026-12-01`) has been told, and this document is being rewritten to say so (`skills/orchestrator-page-counts-dreams`).
 
 ### Tried: an experiment
 
@@ -401,7 +403,7 @@ finding is closed in the next report. The tasks keep their arms, so the comparis
 These are applied or carded, and their effect is read before and after, with the week's pace and
 mix beside it, since before and after differ in more than the change.
 
-- [ ] **dream-experiments** — When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their slug and you would decide from each half's figures. How long does an experiment run? A: 50 tasks, then decided, as you said. B: read at 50, decided then only if the gap is larger than 50 tasks can show here, else run to 150 and decided then. C: no experiments yet: a change that cannot be applied outright is a card, and experiments come once a dream proposes one worth the wait. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Tried: an experiment]]
+- [-] **dream-experiments** — When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their slug and you would decide from each half's figures. How long does an experiment run? A: 50 tasks, then decided, as you said. B: read at 50, decided then only if the gap is larger than 50 tasks can show here, else run to 150 and decided then. C: no experiments yet: a change that cannot be applied outright is a card, and experiments come once a dream proposes one worth the wait. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Tried: an experiment]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "A/B experimented with to then be decided (say after another 50 tasks in a 50/50 split)".
 
     **What 50 can show here.** 25 tasks an arm see only a change that halves or doubles a task's typical cost, or moves the share sent back by review (26.5 %) by 35 points. Smaller real effects read as noise at 50, and noise reads as an effect about one time in twenty.
@@ -412,6 +414,8 @@ mix beside it, since before and after differ in more than the change.
     **What it builds (A and B).** The arm named by the board from the slug's hash while an experiment is open, the launch's model per arm, and cost by arm beside `stats`' arms. One experiment at a time.
 
     **Earlier verdicts checked.** **process-ab-experiments** (approved B, 2026-11-08, on the board task `tools/board-experiments`) gave the board its arm label and each arm's figures; the build was then shrunk to the label alone, its assignment by slug hash and its winning rule dropped. A and B bring the assignment back, which that shrink took out, so this is asked. No rule picks a winner under any option: you decide.
+  [2026-12-01 10:02] owner · rejected — a human deciding goes against the principles of self improvement. The ideal scenario is that those changes can be ideally measured or compared, and if reasonable confidence arrives a given version should be kept. If no answer can be derived, the experiment can be kept for a bit longer for more data to be conclusive.
+  [2026-12-01 10:06] agent — Taken as decided by your words: nobody decides an experiment. It is read at set points, kept when the gap is beyond chance at a stated confidence, run on when it is not, and ended as no difference at a ceiling. The build is the board task `tools/experiments-decided-by-their-figures`; you can read each experiment's figures and end one by hand.
 
 ## 5. Risks
 
