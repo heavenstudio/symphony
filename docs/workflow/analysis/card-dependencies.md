@@ -267,6 +267,24 @@ no longer in the documents).
 
     **C.** ![Option C's queue on a phone](card-dependencies/queue-c-phone.webp) ![Option C's waiting card on its page](card-dependencies/page-c-wide.webp) ![Option C's waiting card on a phone](card-dependencies/page-c-phone.webp)
   [2026-12-01 10:04] owner · rejected — Neither. I would like to see a version where it lists the "root" cards, but then has each decision that depends on it under it with some "return like arrow" pointing to.
+  [2026-12-01 10:08] agent — Replaced by **card-dependency-queue-tree**: your version, drawn. The cards others wait on are listed in their turn, and each card that waits on one sits under it behind a ↳ arrow. A card that waits on two, and a chain of three, are drawn too.
+
+- [ ] **card-dependency-queue-tree** — The queue as you described it. The cards that others wait on (the roots) are listed in their turn. Each card that waits on a root sits right under it, indented behind a ↳ arrow pointing up to it, whatever its folder or the time it was posted, and a chain indents once more for each level. A card that waits on two roots sits under the later one, with a linked "also after" mark naming the other. The numbers count the roots, and Waiting on you counts every card. Built: the queue's order and its rows change, and the page and the board do not. Is this the design? Approve, or comment with what to change. *Replaces:* card-dependency-queue-pictures. [[analysis/card-dependencies#Order, and a waiting card shown]]
+  [2026-12-01 10:08] agent — Posted for the board task `docs/card-dependencies`, from your rejection of **card-dependency-queue-pictures**: "Neither. I would like to see a version where it lists the "root" cards, but then has each decision that depends on it under it with some "return like arrow" pointing to." Drawn by hand on this machine's queue, nothing built. The two product cards beside the dreaming ones are made up.
+
+    **The dreaming cards.** dream-first-step is a root in its turn, and the three cards that wait on it sit under it. The board card of another folder comes after the group, not between its cards. ![The dreaming cards under their root](card-dependencies/tree-dreaming-wide.webp) ![The dreaming cards under their root, on a phone](card-dependencies/tree-dreaming-phone.webp)
+
+    **Two roots, and a chain of three.** header-on-a-phone waits on header-page-names and header-appearance. It sits under the second, marked "also after header-page-names". boards-per-project, then projects-per-repository under it, then blueprint-record under that, each one step further in. ![A card under two roots, and a chain of three](card-dependencies/tree-two-roots-and-chain-wide.webp) ![A card under two roots, and a chain of three, on a phone](card-dependencies/tree-two-roots-and-chain-phone.webp)
+
+    **What it does.**
+    - **Which first** reads at a glance: a root is above the cards that wait on it, wherever they come from.
+    - **When a root is answered**, the cards under it move up. Each is dismissed if the answer made it unnecessary, as you approved on **card-dependency-not-needed**, or it becomes a root in its own turn.
+    - **Later** on a root takes the cards under it along.
+    - **A folder chip** shows a waiting card of that folder whose root is in another folder as a root of its own, with an "after" mark naming that root.
+
+    **What it costs.** A change to the queue's order (`postpone::mixed`) and its row, read from the `*After:*` line that **card-dependency-form** chose. Nothing on the page or the board changes. The writing you approved on **card-dependency-first-step** comes first, and this is built after it.
+
+    **Earlier verdicts checked.** Your note on **card-dependency-queue-pictures** gives the shape, and this card asks only whether the drawing is it. **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards.
 
 ### When the card waited on is answered
 
