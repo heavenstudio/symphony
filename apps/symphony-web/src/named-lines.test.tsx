@@ -105,6 +105,22 @@ describe("a task's thread", () => {
       '<span class="from">owner</span>',
     );
   });
+
+  it("says who passed a held message on as their lines draw them", () => {
+    const held = (passer: string): TaskEntry => ({
+      ...message("board", false),
+      held: { id: 1, author: "ana", text: "Cut", to: null, passed_by: passer },
+    });
+    const mark = (passer: string) => renderToStaticMarkup(<TaskMessage entry={held(passer)} />);
+    view.current = NAMED;
+    expect(mark("owner")).toContain('<b class="entry-held" title="owner">passed on by Stefano</b>');
+    expect(mark("stefano")).toContain(
+      '<b class="entry-held" title="stefano">passed on by Stefano</b>',
+    );
+    expect(mark("bo")).toContain('<b class="entry-held">passed on by bo</b>');
+    view.current = UNNAMED;
+    expect(mark("owner")).toContain('<b class="entry-held">passed on by owner</b>');
+  });
 });
 
 describe("a card's history", () => {

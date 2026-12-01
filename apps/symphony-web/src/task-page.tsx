@@ -107,7 +107,7 @@ export function HeldMessage({
   const working = useRef(false);
   const [told, setTold] = useState("");
   const stale = useStore(STALE);
-  const passed = held.passed_by ?? null;
+  const passed = held.passed_by == null ? null : drawnWriter(held.passed_by);
   const pass = async () => {
     if (working.current || STALE.get()) return;
     working.current = true;
@@ -132,7 +132,9 @@ export function HeldMessage({
         {held.author}
         {held.to !== undefined && held.to !== null && ` → ${held.to}`}
       </span>
-      <b className="entry-held">{passed === null ? "held" : `passed on by ${passed}`}</b>
+      <b className="entry-held" title={passed?.title}>
+        {passed === null ? "held" : `passed on by ${passed.text}`}
+      </b>
       {passed === null && <div className="entry-text literal">{held.text}</div>}
       {passed === null && passes && (
         <div className="row">

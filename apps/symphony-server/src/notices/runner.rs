@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use symphony::notices::{Key, Kind, Programs, line};
-use symphony_board::people::ownership::{Owning, told};
+use symphony_board::people::ownership::{Owning, told_with};
 use symphony_board::people::{People, Profiles};
 
 use super::hand::Handed;
@@ -40,8 +40,8 @@ pub(crate) struct Waiting {
     pub owning: Owning,
     /// [`Kind::Card`], or [`Kind::Held`].
     pub kind: Kind,
-    /// Who is told of it where that is not whose it is ([`told`]): of a held comment, those who
-    /// may pass it on.
+    /// Who is told of it where that is not whose it is ([`told_with`]): of a held comment, those
+    /// who may pass it on.
     pub told: Option<Vec<String>>,
 }
 
@@ -57,9 +57,10 @@ impl Waiting {
         }
     }
 
-    /// Who on `people` is told of it.
-    fn told(&self, people: &People) -> Vec<String> {
-        (self.told.clone()).unwrap_or_else(|| told(people, &self.owning))
+    /// Who on `people` is told of it, `machine` the name the person at the machine gave
+    /// themselves.
+    fn told(&self, people: &People, machine: Option<&str>) -> Vec<String> {
+        (self.told.clone()).unwrap_or_else(|| told_with(people, &self.owning, machine))
     }
 }
 
@@ -73,7 +74,7 @@ pub(crate) struct Line {
     /// Its page under the project: its task's, `/task/SLUG`, and a held message's place on it,
     /// `/task/SLUG#message-ID`.
     pub page: String,
-    /// Who is told of it, by short name: whose its task is (`ownership::told`), and of a held
+    /// Who is told of it, by short name: whose its task is (`ownership::told_with`), and of a held
     /// message who may pass it on.
     pub told: Vec<String>,
 }
@@ -160,11 +161,12 @@ impl Runner {
             .reduce(f64::min)
     }
 
-    /// Takes `look` in at `now`: a notice made for each person newly told, reached by
-    /// `profiles` by a way `programs` names a program for; `origin` (`http://HOST:PORT`) begins
-    /// each link, asked once by a look that makes one and never by one that makes none. The first
-    /// look makes none: what waits then, and the lines before it, are told already. A first look
-    /// with no cards read, or no held comments, waits for one that has them.
+    /// Takes `look` in at `now`: a notice made for each person newly told, the person at the
+    /// machine by the name `profiles` gives them ([`told_with`]), reached by `profiles` by a way
+    /// `programs` names a program for; `origin` (`http://HOST:PORT`) begins each link, asked once
+    /// by a look that makes one and never by one that makes none. The first look makes none: what
+    /// waits then, and the lines before it, are told already. A first look with no cards read, or
+    /// no held comments, waits for one that has them.
     ///
     /// # Errors
     ///
@@ -177,6 +179,7 @@ impl Runner {
         now: f64,
         origin: &mut dyn FnMut() -> String,
     ) -> Result<(), String> {
+        let machine = profiles.machine().map(|profile| profile.name.as_str());
         let Some(before) = &self.record else {
             let Some(cards) = look.cards.as_ref().filter(|_| look.held_read) else {
                 return Ok(());
@@ -184,7 +187,7 @@ impl Runner {
             let mut told = std::collections::BTreeMap::new();
             for card in cards {
                 let mut people = std::collections::BTreeSet::new();
-                people.extend(card.told(look.people));
+                people.extend(card.told(look.people, machine));
                 told.insert(card.key.clone(), people);
             }
             let record = Record {
@@ -232,7 +235,7 @@ impl Runner {
             let mut spells = std::collections::BTreeMap::new();
             for card in cards {
                 let mut spell = record.cards.remove(&card.key).unwrap_or_default();
-                for person in card.told(look.people) {
+                for person in card.told(look.people, machine) {
                     if spell.insert(person.clone()) {
                         make(&mut record, &person, card.kind, &card.page);
                     }

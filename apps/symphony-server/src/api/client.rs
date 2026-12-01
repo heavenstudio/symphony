@@ -35,6 +35,29 @@ pub(crate) fn compressed_per_request(
     extensions.get::<Encoded>().is_none()
 }
 
+/// The routes the `+` sheet every page draws posts to: a chat about the page, and a task added.
+const QUICK: [&str; 2] = ["/api/quick-chat", "/api/quick-task"];
+
+/// Whether who asks `request` may chat and add a task from the `+` sheet its page draws: they may
+/// write both routes it posts to ([`crate::powers::Writer::may_every`]). The board's people are
+/// read for a person a board named alone, off the request's thread, and give them none while the
+/// server has no board to read yet.
+async fn quick(shared: &Shared, request: &Request) -> bool {
+    let writer = crate::powers::Writer::of(request.extensions());
+    let hub = shared.hub().ok();
+    let people = move || match hub {
+        Some(hub) => hub.on_reader(symphony_board::Store::people),
+        None => Err("the Symphony server is starting".to_string()),
+    };
+    match writer {
+        crate::powers::Writer::Named(_) => {
+            (crate::spawn::blocking(move || writer.may_every(&QUICK, people)).await)
+                .unwrap_or(false)
+        }
+        _ => writer.may_every(&QUICK, people),
+    }
+}
+
 pub(super) async fn static_response(shared: &Shared, path: &str, request: &Request) -> Response {
     let kind = client_kind(&project_view(&shared.root), path);
     let relative = if kind.is_some() {
@@ -85,6 +108,7 @@ pub(super) async fn static_response(shared: &Shared, path: &str, request: &Reque
                 ..crate::shell::Reader::default()
             },
         };
+        let reader = reader.quick(quick(shared, request).await);
         bytes = Bytes::from(crate::shell::page_for(
             &shell,
             &shared.root,

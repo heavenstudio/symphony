@@ -42,6 +42,9 @@ pub(crate) struct Reader {
     /// Where they write their profile ([`symphony_api::ProjectView::profile`]).
     pub(crate) profile: String,
     pub(crate) machine: Option<symphony_api::PersonName>,
+    /// Whether they may chat and add a task from the `+` sheet
+    /// ([`symphony_api::ProjectView::may_quick`]): nobody in particular may not.
+    pub(crate) quick: bool,
 }
 
 impl Reader {
@@ -64,7 +67,13 @@ impl Reader {
             }),
             profile,
             machine,
+            quick: false,
         }
+    }
+
+    /// [`Reader`], who may chat and add a task from the `+` sheet where `quick`.
+    pub(crate) fn quick(self, quick: bool) -> Reader {
+        Reader { quick, ..self }
     }
 }
 
@@ -121,6 +130,7 @@ pub(crate) fn page_for(
         view.you.clone_from(&reader.you);
         view.profile.clone_from(&reader.profile);
         view.machine.clone_from(&reader.machine);
+        view.may_quick = reader.quick;
         if !view.mark.is_empty() {
             view.mark = versioned(root, "", &view.mark)[1..].to_string();
         }
