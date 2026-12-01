@@ -4,6 +4,8 @@
 mod codex;
 #[path = "reap_ended.rs"]
 mod ended;
+#[path = "reap_finished.rs"]
+mod finished;
 #[path = "reap_hour.rs"]
 mod hour;
 #[path = "reap_pending.rs"]

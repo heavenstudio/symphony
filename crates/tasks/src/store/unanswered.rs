@@ -282,7 +282,8 @@ fn owed(
 
 impl Store {
     /// Pending posts of what `asked` names, including direct handle posts on finished tasks (which
-    /// still keep a pane). `board` is the caller's look at the board: its tasks' tree and its
+    /// still keep a pane while its session holds open work elsewhere, `launch::reap`). `board` is
+    /// the caller's look at the board: its tasks' tree and its
     /// sessions' health. Role aliases retain their recipients from the post's thread prefix,
     /// including departed agents. A later release or replacement cannot assign an old post to
     /// another conversation. Every read is bounded ([`LOOKUP_WAIT`]).

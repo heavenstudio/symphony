@@ -2343,7 +2343,10 @@ until the last step turns them.
 A board names the people who reach it besides the person at the machine, the groups they are in
 and what each may do ([where people are kept](../product/analysis/users-and-identity.md#where-people-are-kept)).
 With nobody named, the person at the machine holds every power and everything reads and writes
-as it did before. That person stays `owner`, with every power, once others are named.
+as it did before. That person writes as `owner`, the role's word, until they give themselves a
+short name from the People page ([below](#the-people-page)). From then on their new lines carry
+it on every board, named or not, and they keep every power
+([how a name is written](../product/analysis/users-and-identity.md#how-a-persons-name-is-written)).
 
 - **The rows** are the board's own, beside its tasks, in schema 28's additive step `PEOPLE`: a
   person (`people`, by short name: their groups and the powers they hold themselves), a group
@@ -2368,11 +2371,15 @@ as it did before. That person stays `owner`, with every power, once others are n
   sessions alone, so a thread line under a person's name is theirs, written through the
   Symphony. A name stays theirs across a removal, as their profile keeps it: nothing removes a
   profile, and `people add` of a name that has one adds that same person, so a removed person's
-  lines are never read as another's.
+  lines are never read as another's. A group never takes a name the machine holds a profile of,
+  the person at the machine's among them, and nobody adds the person at the machine to a board:
+  they are on every board with every power, and no row says so.
 - **A profile is the machine's**, not the board's: `people.json` in the machine folder, with its
   lock `people.lock`, both mode 600, holding each person's display name, sign-ins
   (`SERVICE:SUBJECT`, each one person's alone, matched ignoring case), git handles, emails, chat and
-  preferences.
+  preferences; and `machine`, the short name of the profile the person at the machine gave
+  themselves, absent until they give one and never changed once given. The server reads it as a
+  request arrives, so their next line carries it; a file without it names nobody.
 - **Where a notice reaches a person** is their profile's: `emails`, the first the one a notice by
   mail goes to; `chat`, their Slack member id under `slack` and their WhatsApp number under
   `whatsapp`; and `preferences`, the way each kind of notice goes by (`card`, `question` or
@@ -2443,16 +2450,19 @@ as it did before. That person stays `owner`, with every power, once others are n
   their feed carries nothing more.
 - **The `owner` stamp** is met by the approve of the owner or of anyone who decides the task (who
   holds `decide` and is of its group or the person it is written for), on the thread or on the
-  cards, named as theirs: `Approved by ana at 1a2b3c4`. Who decides is read when the stamp is
-  read, and a task's stamp carries the map's lines, so a remap is read at once. A revoke or a
-  remap withdraws an approve its person gave, and a grant or a map made after an approve counts
-  that approve too. That is safe: while she could not decide the task (she lacked `decide`, or
+  cards, named as theirs: `Approved by ana at 1a2b3c4`. The person at the machine's approve
+  counts under their short name as under `owner`, and the reading names them as they are shown,
+  `Approved by Stefano at 1a2b3c4`; it waits on `Stefano's approve` while nobody else decides the
+  task, and on one naming nobody while others do. Who decides is read when the stamp is read,
+  and a task's stamp carries the map's lines, so a remap is read at once. A revoke or a remap
+  withdraws an approve its person gave, and a grant or a map made after an approve counts that
+  approve too. That is safe: while she could not decide the task (she lacked `decide`, or
   was not of its owner) the server refused her verdicts and her approve, the board refuses her a
   task's message whose first word is `approve` (`… so may not decide it, and a line of theirs that
   starts with approve reads as one: nothing was written`), and her held words passed on read as
   the passer's first (`[passed on by bo] approve …`), so no line of hers that reads as an approve
-  was written through the Symphony while she could not decide. A line committed into a document by hand is its
-  committer's, as an owner's line written so already is.
+  was written through the Symphony while she could not decide. A line committed into a document
+  by hand is its committer's, as an owner's line written so already is.
 
 `just tasks-people … --as HANDLE` changes them, each change a line of the log naming `--as`; a
 change of nothing writes nothing, and a refusal says why and writes nothing, on the board or in
@@ -2571,10 +2581,12 @@ and asks, as a card's note is; on a task she may not decide it is held.
   those who may pass a held message on. A pass (`/api/document-pass`) writes it into the file as
   her own save would, her name on it and the passer first in its words, then opens or joins its
   ask and tells the chat, as hers; a callout goes after its block found again in the file as it is
-  now, the one block under its heading holding the same lines, else the one block anywhere that
-  does, and is refused with nothing written where several do, two alike under its heading among
-  them, as its place there moves with every block above. Where none does, its block changed or is
-  gone, and it goes at the end of its section: after the last block under the heading it was left
+  now: of the blocks under its heading holding the same lines, else of those anywhere that do, the
+  one whose last line is nearest the line it was left after, of two as near the first
+  ([its card](../product/analysis/users-and-identity.md#held-callout-block-twice)). Where nothing
+  above it changed, that is the block it was left after; where blocks came or went above it, it
+  may be another copy, which the page draws it after before the press. Where none does, its block
+  changed or is gone, and it goes at the end of its section: after the last block under the heading it was left
   under that a callout may follow (a heading under it starts a section of its own, and a register
   takes no callout), else, that heading gone, after the document's last such block
   ([its card](../product/analysis/users-and-identity.md#held-callout-block-changed)). A card's
@@ -2613,20 +2625,43 @@ Slack member id and WhatsApp number) are shown to them, to the person at the mac
 board's admins, and the way each kind of notice goes by to them and the person at the machine alone:
 anyone else's answer carries neither, on the wire as on the page. Their card's Notices, beside its
 Profile, sets both. Its controls are drawn for whoever holds `administer`, as the person at the
-machine always does: a person added with a display name, git handles, powers and groups (and
-sign-ins, by the person at the machine alone), put in a group or taken out of one, given a power or
-one taken back, taken off the board; a group made, given a power or removed, direct agents as any
-other. Taking a person off the board and removing a group, which a press cannot take back, ask first
-as a task's Cancel does: a named confirmation, then Confirm removal or Keep. Each change is one
-change of the log, the command's own, named as the actor who made it (`owner` for the person at the
-machine). `administer` is read from the board as the change arrives, so one from someone without it
-is a 403, `Forbidden: ana may not administer on this board`, with nothing written. The page is the
-project's own board's: a worktree's server and a hosted visitor are refused it
+machine always does: someone else added with a display name, git handles, powers and groups (and
+sign-ins, by the person at the machine alone, where the server knows a sign-in's service: on a
+tailnet, its placeholder a Tailscale login, or behind a signing service whose key the machine folder
+sets ([SIGNED_IN](../operations/SIGNED_IN.md)), its placeholder `service:subject`), put in a group
+or taken out of one, given a power or one taken back, taken off the board; a group made, given a
+power or removed, direct agents as any other. Each field has a visible label, `(optional)` where it
+may be left empty. Taking a person off the board and removing a group, which a press cannot take
+back, ask first as a task's Cancel does: a named confirmation, then Confirm removal or Keep. Each
+change is one change of the log, the command's own, named as the actor who made it (`owner` for the
+person at the machine, or the short name they gave themselves).
+`administer` is read from the board as the change arrives, so one from someone without it is a 403,
+`Forbidden: ana may not administer on this board`, with nothing written. The page is the project's
+own board's: a worktree's server and a hosted visitor are refused it
 ([the server guide](../../apps/symphony-server/README.md)).
+
+The person at the machine sees their own section first, You, from this Mac or from a device under
+the machine's own Tailscale login. Until they give themselves a name it holds the form that gives
+one: a short name, and a display name and git handles, both optional. Keep asks once more, `Write as
+stefano on every board? A short name is never changed once given.`, and Confirm the name sends the
+profile's write with `machine: true`. A profile of that name holding no sign-in is taken as theirs,
+with what it holds, so one they added to a board before naming themselves is theirs. A name someone
+signs in as, a group's, a person's that a board holds with no profile here, a second name or a
+sign-in is refused in words saying what to choose instead, with nothing written. Once named, the
+section shows how they read and a form for their display name and git handles, and their profile
+takes no sign-in from any write: they are known by where they are, and a login or a signed word
+under their name would write as them with another's powers. A card a board holds of their name draws
+no sign-in field, and the server admits neither by that profile. Nobody else sees it, and the write
+from anyone else is a 403, `Forbidden: only the person at the machine gives themselves its name`.
+The header shows the reader by how they are shown (`owner` until the person at the machine names
+themselves) and links to the You section, or to a person's own card. The pages draw a line written
+as `owner`, or under that short name, with the name the person at the machine is shown by, the
+stored word on hover; the line's text and the stamp's name stay as written.
 
 Who writes a profile:
 
-- the person at the machine writes any profile, its sign-ins among them;
+- the person at the machine writes any profile, its sign-ins among them, but their own, which
+  takes none;
 - a person writes their own display name, git handles, addresses and the ways their notices go
   by, from their own row, and no sign-in;
 - a board's admin makes a profile only for someone the machine holds none of, with a display
@@ -2728,7 +2763,12 @@ not that Claude accepted the message. No project inbound setting is changed.
 Codex delivery uses the installed `codex queue --thread UUID --message TEXT`.
 For isolated runs use `tasks --database NAME ...` and
 `symphony-server --scratch NAME --port N --root ROOT`; the latter keeps
-its asks in `artifacts/callbacks-NAME/asks.db`.
+its asks in `artifacts/callbacks-NAME/asks.db`. Such a board is a database
+on the repository's own board server, with `work.NAME/`, `runs.NAME/` and
+`health.NAME.json` beside the live board's in the common dir, and nothing
+removes them. For pictures, a scratch board in a repository of your own in
+your session's scratchpad goes with that folder: its board's server ends
+with the command that started it.
 
 **Agent sessions behind a task** (`task_sessions`): `just tasks launch SLUG` starts the
 agent the project's `[agents] launch` in its main checkout's `symphony.toml` names (`default`,
@@ -2772,7 +2812,15 @@ tasks cleanup`, or the task becoming done or cancelled: `hc kill`, then `hc rm`)
 record stays and says why and how to bring it back,
 `just tasks restore SLUG [HANDLE]`, which resumes the conversation in the same
 worktree, in a new terminal; through `just tasks`, only a worktree in the project
-([what the command may write](../operations/BOARD_OPERATIONS.md#what-the-command-may-write)). A reviewer launch (`--role reviewer`) goes back to the
+([what the command may write](../operations/BOARD_OPERATIONS.md#what-the-command-may-write)). A session
+whose task is done or cancelled comes back to be asked (a follow-up question, a post that waited),
+so the line every close records holds for it too. Its first message names the task's status and
+says the restore gave it no role: it answers on the thread what it is asked there. The executor of
+a task approved and not landed also mends its own branch when its land or its orchestrator asks
+(settles a conflict, a red check at the approved tip) and posts the tip. None claims, moves, gives
+a verdict on or lands anything. The restore takes no execution attempt, as a closed
+task takes none, and writes nothing of the task (status, roles, fields). The idle sweep closes it
+again as it closes any finished session (`crates/tasks/src/launch/restore.rs`). A reviewer launch (`--role reviewer`) goes back to the
 task's recorded reviewer the same way: the newest that never said `just tasks leave` with a
 conversation recorded is resumed in its own worktree, agent and model, told `/review-task SLUG
 HANDLE` (the `resumed` line names it), and the launch is refused while a recorded reviewer still
@@ -2891,12 +2939,24 @@ an executor role on an in-progress, blocked or review task, a reviewer role on a
 review, an unanswered addressed post, or a reviewer awaiting re-review after changes
 returned its task to in-progress. That last keep includes landing changes messages,
 on the branch task or any numbered review task. A pending post keeps the terminal
-immediately, before the thirty-minute recovery threshold. A post, status move or verdict
-by its addressed handle answers earlier work; reading its inbox does not.
+immediately, before the thirty-minute recovery threshold, while the handle or a session under
+it holds open work: a role on a task neither done nor cancelled, or on one approved and not
+landed yet. One that holds none closes after its two idle sweeps whatever posts wait for it,
+its close naming the post, and its restore line brings it back to answer, to be asked and holding
+no role. A post, status move or verdict by its addressed handle answers earlier work; reading its
+inbox does not.
 Nothing runs under it but MCP helpers (Codex's configured `node_repl` and the ChatGPT
 app's `cua-repl.mjs` under its own `node` among them, each by its exact path, and
 Codex's `codex-code-mode-host` in a standalone release's `bin` folder), caffeinate and
-board commands: anything else is work, a `codex exec` job included. The roles above
+board commands: anything else is work, a `codex exec` job included. Under a session that
+holds no open work, what its own tooling left is not work either: a language server by its
+program's name, or its script's under an interpreter (`clangd`, `gopls`, `rust-analyzer`,
+`jdtls`, `intelephense`, `csharp-ls`, a name ending in `-language-server`, `-langserver` or
+`-lsp`, and rust-analyzer's and TypeScript's own servers under them), and a board command
+quoted in the shell the agent ran it in (`eval 'just tasks wait …'`) or run by the board's
+binary wherever it is installed, that path the line's program (its first word, macOS's
+`Application Support` read as one); a build or a test there is still work, each process line
+judged on its own (`crates/tasks/src/launch/procs.rs`, `finished_busy_reason`). The roles above
 keep it for an hour at most, since only a session doing work, or about to within the hour, stays
 open: idle at its
 prompt that long, from its last tool call or the last change of its role or task
@@ -2993,7 +3053,12 @@ a lock it lifts goes back if the removal is refused. A detached agent's merged o
 `worktree-agent-ID` branch stays while its live or stale session still binds its worktree.
 In-process agents work only in their own `agent-ID` worktree; a different directory they create
 is not bound by their agent id. Full sessions register from the worktree they use. Each removal
-says what the worktree held on disk, and the summary what the sweep freed. The comments on
+says what the worktree held on disk, and the summary what the sweep freed. Every worktree a pass
+keeps, but the main checkout, is said with why, whichever rule kept it (`kept PATH: WHY`: too
+recently touched, a live or stale session bound there, its HEAD not in main, files that did not
+land, a process inside it, named by its pid and its command shortened to 60 characters, and the
+rest), and the summary counts those its other counts leave out
+as `kept N for other reasons`. The comments on
 documents a pass wrote into a removed worktree are kept under main's from then on, where a later
 pass's count reads them, once no other worktree holds its branch; a board that refuses that is
 said, the sweep going on. A sweep started
@@ -3043,8 +3108,9 @@ folders (`.target/`, `symphony/.target/`, each gigabytes, and what git ignores i
 `symphony/build/`) once every task tied to it is in review, done or cancelled, merged or not (an
 in-process agent's worktree is tied to its task by its session), and nothing ran there for an
 hour: no agent bound to it beat or made a tool call, the board's recorder recorded no build or
-test there (a reviewer may build in its executor's worktree), nothing touched its git files or
-its top folder, and no process works inside it. The worktree a land left when its process
+test there, in the live board's `work/` or the swept scratch board's `work.NAME/` (a reviewer may
+build in its executor's worktree), nothing touched its git files or its top folder, and no
+process works inside it. The worktree a land left when its process
 ended loses it after the same hour, and the release run's checkout once nothing touched it for 7
 days, as long as the release run itself keeps one. Any other worktree tied to no task keeps its
 build: the owner's, or one made by hand. A task in concept, design, ready, in progress or
@@ -3732,7 +3798,9 @@ so each time reads on the server's local clock as it then stood, the thread's.
   say). None until the recorder keeps one for the task: the page then draws no
   builds or tests at all, and no machine time. Where the recorder's history no
   longer reaches back to the task's start, `runs_from` says since when it keeps
-  every run, and the page says so.
+  every run: wide, the time before it is hatched over the builds' and the tests'
+  lanes, "not kept before 11-19 11:09" where the words fit, and on a phone it is a
+  row at that time, "Builds and tests kept from here on".
 - **gates**: each gate's states from the [gates](#gates) answer, its past and its
   current, a lane each by name; a state taken before the task was made counts from
   its creation, and the review gate's from the task's first move to review. A stamp
@@ -3759,15 +3827,27 @@ stage with its start, its label, its length and a bar as long, the wait in it dr
 lighter; under each stage the builds, tests and gate changes that began in it (the
 review gate's are its rounds), a build or test named by its command, the machine's by
 what it ran and its commit; the verdict after a review's bar, and a striped bar for a
-run going on now; a stage left within half a minute has no row. From 900 px wide it
-draws lanes over the same hours: the stage, the executor, the reviewer, the builds and
-the tests, each a lane of its own (a row each for runs that overlap, or where one is
-queued so soon after another's end, half a percent of the hours drawn, that the two
-would read as one bar: no two runs are drawn as one; a lane that needs more than six
-rows, a burst of runs on a timeline of days, draws them thin with no words under them),
-and a thin row per gate, each state by its pattern as well as its colour (met solid,
-missing dotted, waived dashed, held double), with a line at now. A word in the lanes is drawn only where it fits; every
-part of them is said to assistive technology and reached by the arrow keys, and the
+run going on now; a stage left within half a minute has no row. A message is one line of
+28 px, its time, its diamond and who sent it to whom level, the whole row the press that
+picks it. From 900 px wide it
+draws lanes over the same hours: the stage, the orchestrator, the executor, the reviewer, the builds and
+the tests, each a lane of its own, and a thin row per gate, each state by its pattern as well as its colour (met solid,
+missing dotted, waived dashed, held double), with a line at now; the hour lines start
+where the tracks do. A run goes in the first row of its lane free when it is queued, so
+runs one after another share a row however near, and only runs that overlap take another
+(`runRows`). Each run is one 14 px bar at its recorded times, its wait the lighter dashed
+head of it, edged in the card's colour so two that meet stay two, with its distinguishing
+words (its command without `just` and its flags) and its length inside it once it is
+30 px wide, cut to fit; a runs lane's name says how many ran and how many went red ("42
+runs · 12 red"). Each message is a 2 × 8 tick on a dotted line at the foot of its sender's
+lane, under the bars, in a press area of 24 px; a message from or to no one role holder (the
+board, the owner, everyone) is on the 22 px line of **Board & others**. The selected message
+is a filled dot with one arrow from it to a ring on its addressed lane's line, its address
+and time on the hours line over a dashed guide down to it; one whose two ends are one lane
+is a ring around its dot, with no arrow. A word in the lanes is drawn only where it fits, weighed
+letter by letter at the widest of the faces the page's type names, so it is whole in each, and
+clear of a segment of a few minutes before it that is drawn wider than its time; every part of
+them is said to assistive technology and reached by the arrow keys, and the
 list stays for assistive technology beside them. A run's words name its command, its
 wait to start and its run time apart (to the second under a minute), how it ended, its
 commit, who ran it and where: a pointer resting on its part reads them; wide, its part
@@ -3776,6 +3856,33 @@ place, and on a phone its row a tap focused says them under its bar, growing upw
 a box that clips, the rows under it where they were. The pictures it follows are
 `docs/product/analysis/reports-timeline-phone.svg` and
 `docs/product/analysis/reports-timeline-wide.svg`.
+
+The lanes zoom into a part of the hours and move along them (`timeline-zoom.ts`, the
+arithmetic, and `timeline-navigate.tsx`, in the timeline's chunk), as
+[the timeline's analysis](../design/analysis/timeline-navigation.md) draws it. Each visit
+opens on the whole task, and a task no longer than five minutes, the least a zoom shows, draws
+as before, with nothing to zoom. A line above the lanes holds **Whole task**, **−** and **+**,
+each drawn only where it can act, its place kept so that nothing on the line moves (on the whole
+task + alone, at five minutes no +), a button that stops acting as it is pressed handing the focus
+to the one that now acts, and the hours shown with their length, "11-19 10:53 → 11-19 12:01 ·
+1 h 8 m of 1 d 3 h" zoomed. Zoomed, every lane is drawn over the hours shown, its words fitted to them and
+its hours marked down to the minute; a part outside them is not drawn but keeps its place among
+the arrow keys' stops, and one the keys step to, or a message chosen in the message list, comes
+into view at the same zoom. ⌘ or Ctrl with a wheel, as a trackpad's pinch sends it, zooms about
+the pointer, the instant under it staying there; Shift with a wheel, or a sideways wheel, moves
+while zoomed; a plain wheel scrolls the page. A mouse dragged across the tracks zooms to the
+hours dragged, a band drawn while it is held, and its release picks nothing; a double click on a
+stage's bar zooms to the stage. On a touch screen two fingers pinch, and one swiped sideways
+moves while zoomed, the page still scrolling up and down under it. With the focus in the lanes,
++ and − zoom and 0 shows the whole task. While zoomed, a strip over the tracks draws the whole
+task's stages and runs with the window shown, which a drag moves, a drag of its edge resizes,
+and its arrow keys, Page Up, Page Down, Home and End move. The height the box keeps for the next
+visit is the whole task's. A phone's list is not zoomed. Assistive technology hears the hours
+shown after a press or a key, never at each step of a wheel, a drag or a pinch.
+
+- [x] **timeline-drag-band** — A mouse dragged across the hours of a task's wide timeline zooms to the hours dragged, and the mockup leaves open what the drag shows while the button is held. As built, a band in the accent colour, faint with a solid edge at each end, covers the hours dragged across every lane, the bars showing through it, and goes when the button is let go. Approve, or comment.
+  [2026-11-26 16:18] agent — Posted for the board task `app/timeline-zoom`, at 1440 wide, a drag held from 08:00 to 12:30. ![A drag held across the hours, light](../design/analysis/timeline-navigation/drag-band.webp) ![A drag held across the hours, dark](../design/analysis/timeline-navigation/drag-band-dark.webp)
+  [2026-11-27 07:48] owner · approved
 
 - [-] **timeline-burst-drawing** — A burst of runs, dozens of tests minutes apart in a task that lasted days, makes the task's wide timeline 12 px taller per run, with no limit: tools/board-token-usage's is 911 px tall, and its Tests lane is 37 thin rows that read as a dashed line, with no words. How should a lane draw a burst, every run kept its own and reachable? A: as it is, a thin row per run, the box growing. B: the same rows, the lane scrolling in a box of its own past 256 px, the height of six rows with words. C: each burst one mark that says how many runs and how many went red ("37 tests · 4 red"), opened in place to its runs by a click, a tap or Enter; on a phone, one row of the list the same way. Recommended: C. Approve and say A, B or C in the note, or comment. [[TASKS#The timeline]]
   [2026-11-17 00:43] agent — Posted for the board task `app/timeline-burst-drawing-card`, from the review of `app/timeline-builds-and-tests-apart`. tools/board-token-usage at 1280 wide, on a private server of main's build (the shared server runs a release from before builds and tests had lanes of their own): A as it is, then B and C drawn on that page by hand, not built. ![The burst wide, option A](../design/analysis/timeline-burst/a-wide.webp) ![The burst wide, option B](../design/analysis/timeline-burst/b-wide.webp) ![The burst wide, option C](../design/analysis/timeline-burst/c-wide.webp)
@@ -3797,6 +3904,29 @@ a box that clips, the rows under it where they were. The pictures it follows are
   [2026-11-17 12:28] agent — Time already runs horizontally on the wide timeline: each bar is positioned by its recorded times. The vertical pile comes from a layout rule that gives runs separate rows not only when they overlap, but also when they are close together (within 0.5% of the whole time range). Across five days that is 36 minutes, so even sequential short tests get stacked. That avoids bars visually joining, but creates the height problem this proposal then tries to hide. Your suggestion addresses the cause: keep sequential runs on the same horizontal time axis, reserve extra rows for actual overlap, and let a closer time view reveal short runs at their real duration. The proposal should explore that before folding bursts; A/B/C overlooked it. The phone view is a separate chronological list because of its narrower width.
   [2026-11-17 12:35] owner · rejected — yes. rework the proposal to be more horizontal based.
   [2026-11-17 12:35] agent — Revised proposal: keep Builds and Tests on a shared horizontal time axis. Sequential runs reuse the same row; only genuinely overlapping queued/running intervals need another row. Each run keeps its actual start, end and duration, with waiting distinguished from execution. For a dense period, zoom into that time range and pan horizontally, with a clear return to the whole task; every lane uses the same scale so comparisons remain meaningful. Selecting a run shows its full command, exact times and result without adding a row per run. Very short runs stay individually reachable by keyboard and selection, without stretching their duration to fit a label. This replaces the vertical stacking, inner scrolling and folded-burst proposals above. The earlier pictures illustrate rejected options, not this revision; the revised layout still needs visual validation, including a narrow-screen treatment consistent with your existing phone-height decision.
+
+A quiet stretch is an hour or more in which the task's records hold nothing (`timeline-quiet.ts`):
+measured between two records, never before the first or after the last, and only where its
+history is whole and from the time its runs are kept. Each run, claim, taken round, role held
+(the orchestrator's but at its start and its end), change of stage, ask for a round, message,
+gate state and place is a record. The wide lanes open with each one skipped, as
+[the timeline's analysis](../design/analysis/timeline-navigation.md#the-choice) chose: a band
+through every lane, 3.3 % of the track (36 px at 1440 wide, all of a task's bands 30 % at most;
+`timeline-cut.ts`), its edges zigzagged and its words down it ("quiet · task done, nothing
+recorded"), its length over it on the hours line ("+10 h 54 m") with the day it ends on after
+that where a day changed in it, the stretch's ends in its hover and its label, and its key in the
+legend; the work about it gets the width. No hour is marked in a band, an hour's line going with its label where that
+gives way to a band's words, and a verdict after a round stops before a band. The readout adds
+"· 10 h 54 m skipped" while a band is in view. A zoom halves the work a track holds and leaves a
+band as wide, and a move keeps the zoom across it. **Skip quiet stretches**, ticked after the
+readout as the page opens, says how many and how long ("1 · 10 h 54 m") and switches every
+stretch at once; a press on a band draws its stretch on the true clock, the focus it had going to
+the switch. A task with no quiet stretch draws neither. A phone's list says each as a row of its
+own: "10 h 54 m quiet, 14:03 → 11-20 00:57" over "Task done, nothing recorded".
+
+- [x] **timeline-quiet-words** — The approved pictures leave two words of a quiet stretch to the build. As built, while a band is in view the range readout says the time skipped after the hours shown, "11-19 01:00 → 11-20 04:34 · 1 d 3 h · 10 h 54 m skipped", where the whole task's picture reads no more than its length. A phone's quiet row says under its length and its ends the band's own words, "Task done, nothing recorded", where its picture lists what the rule counts, "Task done. No role held, no run, message or change recorded.", which a page leaves to the product docs. Approve, or comment.
+  [2026-11-26 18:07] agent — Posted for the board task `app/timeline-quiet-bands`, the whole task with its quiet stretch skipped, at 1440 wide and on a phone. ![The readout with a band in view, light](../design/analysis/timeline-navigation/quiet-words.webp) ![The readout with a band in view, dark](../design/analysis/timeline-navigation/quiet-words-dark.webp) ![The quiet row on a phone, light](../design/analysis/timeline-navigation/quiet-row.webp) ![The quiet row on a phone, dark](../design/analysis/timeline-navigation/quiet-row-dark.webp)
+  [2026-11-27 07:49] owner · approved
 
 ## Links with the documents
 

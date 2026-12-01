@@ -44,6 +44,21 @@ pub fn open_gate() -> crate::gate::Gate {
     )
 }
 
+/// `request` marked as from the person at the machine `shared`'s gate admits, as a test that hands
+/// a route a request past every gate says who it is from: a request no gate marked is no one's,
+/// and every route refuses it ([`crate::front::Admitted`]).
+pub fn at_the_machine<B>(
+    shared: &crate::front::Shared,
+    mut request: axum::http::Request<B>,
+) -> axum::http::Request<B> {
+    let person = (shared.gate)
+        .member(&shared.root, &crate::gate::Visitor::Machine)
+        .expect("the person at the machine is on every board");
+    let mark = crate::front::Admitted::Machine(person);
+    request.extensions_mut().insert(mark);
+    request
+}
+
 /// What the API answers a GET of `uri` asked of `shared` from this machine, as the server on port
 /// 1234 a fixture stands for: its status and its body read as JSON.
 pub async fn get_json(
@@ -55,6 +70,7 @@ pub async fn get_json(
         .header("Host", "localhost:1234")
         .body(())
         .unwrap();
+    let request = at_the_machine(shared, request);
     let response = crate::api::answer(shared, request).await.unwrap();
     let status = response.status();
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -97,21 +113,41 @@ pub fn named_board() -> symphony_board::Database {
 /// its child side, with nothing of this process's session, client build or git folder: what it
 /// printed and what it logged, once it passed.
 pub fn child_on(board: &symphony_board::Database, marker: &str, test: &str) -> (String, String) {
-    let done = symphony_board::sys::output(
-        symphony_board::sys::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", test, "--nocapture"])
-            .env(marker, "1")
-            .env("TASKS_SERVER", board.addr())
-            .env("TASKS_DATABASE", board.database())
-            .env_remove("ASKS_DB")
-            .env_remove("TASKS_SESSION")
-            .env_remove("SYMPHONY_UI_DIST")
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_COMMON_DIR")
-            .env_remove("GIT_INDEX_FILE"),
+    let addr = board.addr();
+    child_with(
+        marker,
+        test,
+        &[
+            ("TASKS_SERVER", &addr),
+            ("TASKS_DATABASE", board.database()),
+        ],
     )
-    .unwrap();
+}
+
+/// The test `test` run alone in a child of this test binary with `vars` and no other board's (no
+/// `TASKS_SERVER`, `TASKS_DATABASE` or `TASKS_WORK` but those `vars` names), `marker` set so it
+/// takes its child side, with nothing of this process's session, client build or git folder: what
+/// it printed and what it logged, once it passed.
+pub fn child_with(marker: &str, test: &str, vars: &[(&str, &str)]) -> (String, String) {
+    let mut command = symphony_board::sys::Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", test, "--nocapture"])
+        .env(marker, "1");
+    for name in [
+        "TASKS_SERVER",
+        "TASKS_DATABASE",
+        "TASKS_WORK",
+        "ASKS_DB",
+        "TASKS_SESSION",
+        "SYMPHONY_UI_DIST",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+    ] {
+        command.env_remove(name);
+    }
+    let done = symphony_board::sys::output(command.envs(vars.iter().copied())).unwrap();
     let out = String::from_utf8_lossy(&done.stdout).into_owned();
     let err = String::from_utf8_lossy(&done.stderr).into_owned();
     assert!(done.status.success(), "{out}\n{err}");

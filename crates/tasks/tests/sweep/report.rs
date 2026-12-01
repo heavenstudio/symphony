@@ -3,11 +3,13 @@
 //! set aside and a total of what a sweep would free, which a sweep on the same state frees; a
 //! worktree with tracked edits or commits not in main is listed with its size and never removed.
 //! And the branch a removed worktree had checked out, deleted once merged, unless its task's
-//! standing approve still needs it.
+//! standing approve still needs it. A pass that removes says every worktree it keeps but the main
+//! checkout, with why, whichever rule kept it, and its summary counts them.
 
-use crate::common::Seed;
-use crate::{Repo, git, text, write};
+use crate::common::{GONE, Seed};
+use crate::{IDLE_HOURS, Repo, git, text, write};
 use std::path::Path;
+use symphony_board::health::LIVE_SECONDS;
 use symphony_board::sweep::size;
 
 /// The dry run's line for `wt`.
@@ -16,6 +18,32 @@ fn row(said: &str, wt: &Path) -> String {
     let found: Vec<&str> = said.lines().filter(|l| l.starts_with(&start)).collect();
     assert_eq!(found.len(), 1, "{start}\n{said}");
     found[0].to_string()
+}
+
+/// The one line a pass that removes says of `wt`: `kept PATH: WHY` or `removed PATH (…)`.
+fn said_of(said: &str, wt: &Path) -> String {
+    let (kept, removed) = (
+        format!("kept {}: ", wt.display()),
+        format!("removed {} (", wt.display()),
+    );
+    let found: Vec<&str> = said
+        .lines()
+        .filter(|l| l.starts_with(&kept) || l.starts_with(&removed))
+        .collect();
+    assert_eq!(found.len(), 1, "{}\n{said}", wt.display());
+    found[0].to_string()
+}
+
+/// That no line of `said` but the summary names the main checkout at `root`.
+fn root_unsaid(said: &str, root: &Path) {
+    let shown = format!("{} ", root.display());
+    let colon = format!("{}:", root.display());
+    assert!(
+        !said
+            .lines()
+            .any(|l| l.contains(&shown) || l.contains(&colon)),
+        "{said}"
+    );
 }
 
 #[test]
@@ -278,4 +306,173 @@ fn a_branch_that_moved_after_its_worktree_went_stays() {
     r.assert_removed(&wt, &said);
     assert_eq!(git(&r.root, &["rev-parse", "sim/a"]), moved_to, "{said}");
     assert!(done.left_branches.is_empty(), "{said}");
+}
+
+#[test]
+fn a_pass_says_every_worktree_it_keeps_and_why_whatever_rule_kept_it() {
+    let r = Repo::with(
+        Seed::default()
+            .task("sim/landed", "done")
+            .task("sim/approved", "done"),
+    );
+    // A finished task whose agent's terminal is still open: its session is bound there, stale.
+    let bound = r.merged("bound", "sim/landed");
+    let handle = r.bind(&bound);
+    // Done by an approve no landing has closed yet: its head is in no history of main.
+    let unlanded = r.add("unlanded", Some("sim/approved"), "main");
+    r.commit(&unlanded, "extends RefCounted\n# approved\n");
+    let fresh = r.detached("fresh");
+    let outer = r.detached("outer");
+    let inner = outer.join("build/inner");
+    let at = inner.to_str().unwrap();
+    git(&r.root, &["worktree", "add", "-q", "--detach", at, "main"]);
+    write(&inner, "notes.txt", "keeps the inner one\n");
+    let vanished = r.detached("vanished");
+    std::fs::remove_dir_all(&vanished).unwrap();
+    let goes = r.merged("goes", "sim/goes");
+    r.idle(&[&fresh]);
+    r.board.advance(LIVE_SECONDS + 60.0);
+    assert_eq!(r.board.health(&handle).as_str(), "stale");
+
+    let done = r.sweep_now(|_| {});
+    let said = text(&done);
+    let line = |wt: &Path, why: &str| format!("kept {}: {why}", wt.display());
+    assert_eq!(
+        said_of(&said, &bound),
+        line(
+            &bound,
+            &format!("session {handle} is bound there, live or stale")
+        )
+    );
+    assert_eq!(
+        said_of(&said, &unlanded),
+        line(
+            &unlanded,
+            "its HEAD is not in main, for an orchestrator to decide"
+        )
+    );
+    // The minutes are as long as the machine took to get here.
+    let touched = said_of(&said, &fresh);
+    assert!(
+        touched.starts_with(&line(&fresh, "touched "))
+            && touched.ends_with(" min ago, within the 2 h window of recent activity"),
+        "{said}"
+    );
+    assert_eq!(
+        said_of(&said, &outer),
+        line(&outer, "another worktree is inside it")
+    );
+    assert_eq!(
+        said_of(&said, &vanished),
+        line(
+            &vanished,
+            "its folder is gone; git worktree prune forgets it"
+        )
+    );
+    assert!(said_of(&said, &inner).starts_with("kept "), "{said}");
+    assert!(
+        said_of(&said, &goes).starts_with(&format!("removed {} (", goes.display())),
+        "{said}"
+    );
+    root_unsaid(&said, &r.root);
+    assert_eq!(done.held.len(), 5, "{said}");
+    assert!(
+        done.summary()
+            .contains("; kept 1 merged for files that did not land; kept 5 for other reasons"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_pass_says_where_main_is_checked_out_and_that_it_runs_there() {
+    let r = Repo::new();
+    git(&r.root, &["checkout", "-q", "--detach"]);
+    let on_main = r.detached("on-main");
+    git(&on_main, &["checkout", "-q", "main"]);
+    let here = r.detached("here");
+    r.idle(&[]);
+    Repo::age(&r.root, IDLE_HOURS);
+    let said = text(&r.sweep_from(&here, |_| {}));
+    assert_eq!(
+        said_of(&said, &on_main),
+        format!("kept {}: main is checked out there", on_main.display())
+    );
+    assert_eq!(
+        said_of(&said, &here),
+        format!("kept {}: the sweep runs there", here.display())
+    );
+    root_unsaid(&said, &r.root);
+    assert!(said.ends_with("; kept 2 for other reasons"), "{said}");
+}
+
+#[test]
+fn a_worktree_that_changed_while_the_sweep_looked_is_said() {
+    let r = Repo::new();
+    let wt = r.merged("changing", "sim/changing");
+    let at = wt.clone();
+    let done = r.sweep_with(move |o| {
+        o.pause = Box::new(move |stage, what| {
+            if stage == "remove" && Path::new(what) == at {
+                write(&at, "notes.txt", "came while the sweep looked\n");
+            }
+        });
+    });
+    let said = text(&done);
+    r.assert_kept(&wt, &said);
+    assert_eq!(
+        said_of(&said, &wt),
+        format!(
+            "kept {}: it changed while the sweep looked; the next pass reads it again",
+            wt.display()
+        )
+    );
+}
+
+#[test]
+fn a_dry_run_says_a_worktree_held_in_its_row_alone() {
+    let r = Repo::new();
+    let wt = r.detached("unmerged");
+    r.commit(&wt, "extends RefCounted\n# more\n");
+    let done = r.sweep_with(|o| o.dry_run = true);
+    let said = text(&done);
+    assert!(
+        !said
+            .lines()
+            .any(|l| l.starts_with(&format!("kept {}", wt.display()))),
+        "{said}"
+    );
+    assert!(
+        row(&said, &wt).ends_with("kept for an orchestrator to decide: its HEAD is not in main"),
+        "{said}"
+    );
+    assert!(
+        done.summary()
+            .contains("; kept 1 for other reasons; would free "),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_finished_tasks_worktree_is_said_while_its_agents_session_holds_it_and_goes_once_it_left() {
+    // The terminal of an agent whose task is done left open: its session answers, stale, until
+    // the terminal closes, and the worktree goes at the first pass after.
+    let r = Repo::with(Seed::default().task("sim/landed", "done"));
+    let wt = r.merged("landed", "sim/landed");
+    let handle = r.bind(&wt);
+    r.board.advance(LIVE_SECONDS + 60.0);
+    let said = r.sweep();
+    r.assert_kept(&wt, &said);
+    assert_eq!(
+        said_of(&said, &wt),
+        format!(
+            "kept {}: session {handle} is bound there, live or stale",
+            wt.display()
+        )
+    );
+    r.board.advance(GONE);
+    assert_eq!(r.board.health(&handle).as_str(), "left");
+    let said = r.sweep();
+    r.assert_removed(&wt, &said);
+    assert!(said.contains("removed 1 of 2 worktrees"), "{said}");
+    assert!(!said.contains("for other reasons"), "{said}");
 }

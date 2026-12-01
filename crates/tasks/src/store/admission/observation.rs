@@ -170,7 +170,7 @@ impl Store {
         match proposal {
             Proposal::Edge { edge, answered } => Ok(Next::Take {
                 request: OperationRequest {
-                    project: self.database().database().into(),
+                    project: self.board_id().into(),
                     task: slug.into(),
                     edge,
                     expected: PositionSnapshot {
@@ -252,7 +252,17 @@ impl Store {
         let guarded = !slots.is_empty();
         // No holder's roles relied on, as an attempt names none, and no session to check is still
         // there: the board's write, said by its recovery service.
-        let mut vars = vars(decided, recovery, "", None, Vec::new(), slots, BOARD, at);
+        let mut vars = vars(
+            decided,
+            recovery,
+            "",
+            None,
+            Vec::new(),
+            slots,
+            BOARD,
+            false,
+            at,
+        );
         vars["sender"] = json!(sender(principal));
         if let Some(why) = why {
             vars["said"] = json!(format!("{}; {why}", said(recovery, "")));

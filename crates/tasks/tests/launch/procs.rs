@@ -2,6 +2,7 @@
 //! matched by hand (the protected work, `harmless`, `shell`, `helper` and `board`).
 
 mod codex_helpers;
+mod tooling;
 
 use crate::World;
 use crate::children::Child as _;

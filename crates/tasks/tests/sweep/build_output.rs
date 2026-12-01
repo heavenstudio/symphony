@@ -14,6 +14,8 @@ use std::cell::Cell;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use symphony_board::cli::Env;
+use symphony_board::cli::machine_work::recorded;
 use symphony_board::sweep::Sweep;
 use symphony_board::sweep::holder::RELEASE_LOCK;
 use symphony_board::sweep::size;
@@ -83,7 +85,7 @@ fn cleared(done: &Sweep) -> Vec<PathBuf> {
 }
 
 /// A worktree whose work landed, its task done, kept whole and built: it and its build folders.
-fn finished(r: &Repo) -> (PathBuf, [PathBuf; 2]) {
+pub(crate) fn finished(r: &Repo) -> (PathBuf, [PathBuf; 2]) {
     let wt = landed(r, "landed", "sim/landed");
     held(r, &wt);
     let folders = built(&wt);
@@ -149,6 +151,25 @@ fn finished_work_loses_its_build_output_and_keeps_its_worktree() {
     assert!(
         sweep_at(&r, LATER, false).cleared.is_empty(),
         "nothing is left to clear"
+    );
+}
+
+#[test]
+fn the_next_pass_says_a_cleared_worktree_is_kept_for_the_window_its_clear_restarted() {
+    // Clearing `.target` touches the worktree's top folder, which is recent activity: the next
+    // passes keep it for the window, and say so.
+    let r = Repo::with(Seed::default().task("sim/landed", "done"));
+    let (wt, folders) = finished(&r);
+    let why = "task sim/landed is done; nothing ran there for an hour";
+    assert_cleared(&r, &wt, &folders, why, &sweep_at(&r, LATER, false));
+    let next = text(&r.sweep_now(|_| {}));
+    r.assert_kept(&wt, &next);
+    // The minutes are as long as the machine took between the clear and the next pass.
+    let start = format!("kept {}: touched ", wt.display());
+    assert!(
+        next.lines().any(|l| l.starts_with(&start)
+            && l.ends_with(" min ago, within the 2 h window of recent activity")),
+        "{next}"
     );
 }
 
@@ -431,12 +452,17 @@ fn an_in_process_agents_worktree_is_tied_to_its_task_by_its_session() {
     );
 }
 
-/// A build or test the board's recorder recorded in `checkout`, finished at `ended`, in the work
-/// folder of `r`'s repository.
+/// A build or test the board's recorder recorded in `checkout`, finished at `ended`, in the live
+/// board's work folder of `r`'s repository.
 fn recorded(r: &Repo, checkout: &Path, ended: f64) {
-    use symphony_board::cli::machine_work::recorded::{self, Phase, Record, Step};
+    recorded_in(&recorded::in_common(&r.root.join(".git")), checkout, ended);
+}
+
+/// As [`recorded`], in the work folder `work`.
+pub(crate) fn recorded_in(work: &Path, checkout: &Path, ended: f64) {
+    use symphony_board::cli::machine_work::recorded::{Phase, Record, Step};
     let id = format!("{:032x}", ended.to_bits());
-    let folder = recorded::in_common(&r.root.join(".git")).join(recorded::OPERATIONS);
+    let folder = work.join(recorded::OPERATIONS);
     fs::create_dir_all(&folder).unwrap();
     let record = Record {
         version: 1,
@@ -465,6 +491,47 @@ fn recorded(r: &Repo, checkout: &Path, ended: f64) {
         reading: None,
     };
     recorded::write(&folder.join(format!("{id}.json")), &record).unwrap();
+}
+
+#[test]
+fn a_build_or_test_the_swept_scratch_board_recorded_keeps_it_as_the_live_boards_does() {
+    // A scratch board's recorder keeps its runs in a work folder of its own (`work.NAME/`), where
+    // a sweep that board started reads them too.
+    let r = Repo::with(Seed::default().task("sim/landed", "done"));
+    let (wt, folders) = finished(&r);
+    let scratch = recorded::folder(&Env {
+        vars: [("TASKS_DATABASE".to_string(), "scratch".to_string())].into(),
+        cwd: r.root.clone(),
+    })
+    .unwrap();
+    let live = recorded::in_common(&r.root.join(".git"));
+    assert_eq!(scratch, live.with_file_name("work.scratch"));
+    recorded_in(&scratch, &wt.join("crates/tasks"), LATER - 600.0);
+    let sweep = |board: Option<&Path>, now: f64, dry_run: bool| {
+        let board = board.map(Path::to_path_buf);
+        r.sweep_with(move |o| {
+            o.now = Box::new(move || now);
+            o.dry_run = dry_run;
+            o.board_work = board;
+        })
+    };
+    // The live board's sweep reads its own folder alone, as before.
+    let why = "task sim/landed is done; nothing ran there for an hour";
+    assert_eq!(cleared(&sweep(None, LATER, true)), folders);
+    assert_eq!(cleared(&sweep(Some(&live), LATER, true)), folders);
+    // The scratch board's keeps it.
+    assert_untouched(&r, &wt, &folders, &sweep(Some(&scratch), LATER, false));
+    // An hour after, a run the live board recorded there still keeps it from the scratch board's
+    // sweep: a copy of the board ties its tasks to the same worktrees the live board's runs use.
+    recorded(&r, &wt, LATER + 3000.0);
+    assert_untouched(
+        &r,
+        &wt,
+        &folders,
+        &sweep(Some(&scratch), LATER + 3600.0, false),
+    );
+    let done = sweep(Some(&scratch), LATER + 6600.0, false);
+    assert_cleared(&r, &wt, &folders, why, &done);
 }
 
 #[test]
@@ -601,7 +668,7 @@ fn a_process_working_inside_keeps_it_and_so_does_not_knowing() {
     let r = Repo::with(Seed::default().task("sim/landed", "done"));
     let (wt, folders) = finished(&r);
     let inside = wt.join("crates");
-    for cwds in [Some(vec![inside]), None] {
+    for cwds in [Some(vec![(7, inside)]), None] {
         let scan = cwds.clone();
         let done = r.sweep_with(|o| {
             o.now = Box::new(|| LATER);

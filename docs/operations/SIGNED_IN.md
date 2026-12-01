@@ -15,8 +15,9 @@ another program to sign one.
 
 The server checks the header on every request: reads and writes, on the one server and on a server
 of its own. A request whose header verifies is taken as the person whose sign-in it names. The
-Symphony's own sign-in service, which would sign it, is not built yet: the service in front is one
-you run. A hosted adapter's writes (`symphony_server::hosted`) do not go through this header.
+Symphony's own sign-in service signs it for a visitor Google or GitHub signed in
+([SIGN_IN_SERVICE](SIGN_IN_SERVICE.md)); any other service that signs it as below fits as well. A
+hosted adapter's writes (`symphony_server::hosted`) do not go through this header.
 
 ## Which services fit
 
@@ -24,6 +25,7 @@ The server holds one public key, named in its own settings, and fetches no key f
 
 **Fits:** any service that holds the matching private key and signs this header, as below, on
 each request it passes on. For example:
+- the Symphony's own, `symphony-sign-in` ([SIGN_IN_SERVICE](SIGN_IN_SERVICE.md));
 - a forward-auth service behind nginx `auth_request`, Caddy `forward_auth` or Traefik
   `ForwardAuth`, which signs the header and returns it for the proxy to copy onto the request;
 - a small program of your own in front.
@@ -162,9 +164,15 @@ The server reads `iss` and `sub` as a sign-in, `iss:sub`. It looks for that sign
 profiles in the machine folder, as it does for a Tailscale login's `tailscale:LOGIN`
 ([TASKS](../workflow/TASKS.md#people)).
 - **The profile holding it is the person.** On each board, they have what that board gives them.
+- **The People page gives it.** The person at the machine gives a profile its sign-in there: the
+  field is drawn while this key is set, on a tailnet or not, its placeholder `service:subject`
+  ([TASKS](../workflow/TASKS.md#the-people-page)).
 - **A board that gives them nothing is not there for them.** It is in no list they see, and its
   pages answer as a project the server does not hold. A server of its own refuses them.
 - **A sign-in no profile holds is nobody's.** It sees no board.
+- **The person at the machine's own profile holds none.** A sign-in `people.json` gives it by
+  hand is nobody's too, as a login is: they are known by where they are
+  ([TASKS](../workflow/TASKS.md#the-people-page)).
 - **Case:** a sign-in is matched ignoring ASCII case, as every sign-in is. A service whose
   subjects can differ by case alone does not fit.
 

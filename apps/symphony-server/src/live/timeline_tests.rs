@@ -450,3 +450,62 @@ fn the_pictures_task_gives_the_timeline_they_draw_and_a_task_with_no_runs_has_no
     drop(lease);
     shared.stop();
 }
+
+const SCRATCH_CHILD: &str = "SYMPHONY_TIMELINE_SCRATCH_CHILD";
+const SCRATCH_TEST: &str = "live::timeline_tests::a_server_on_a_scratch_board_lists_the_runs_recorded_on_that_board_and_not_the_live_boards";
+/// The scratch board the child's server serves, as `TASKS_DATABASE=NAME just symphony` names it.
+const SCRATCH: &str = "timeline_scratch";
+
+#[test]
+fn a_server_on_a_scratch_board_lists_the_runs_recorded_on_that_board_and_not_the_live_boards() {
+    if std::env::var_os(SCRATCH_CHILD).is_none() {
+        crate::testing::child_with(SCRATCH_CHILD, SCRATCH_TEST, &[("TASKS_DATABASE", SCRATCH)]);
+        return;
+    }
+    let tree = Tree::new();
+    let root = repository(&tree);
+    // Where the recorder keeps a run on that board, by its own lookup, and the live board's folder
+    // beside it, each holding a run of the task.
+    let recorder = symphony_board::cli::Env {
+        vars: [("TASKS_DATABASE".to_string(), SCRATCH.to_string())].into(),
+        cwd: root.clone(),
+    };
+    let scratch = recorded::folder(&recorder).unwrap();
+    assert!(
+        scratch.ends_with(format!("symphony/tasks/work.{SCRATCH}")),
+        "{}",
+        scratch.display()
+    );
+    let live = recorded::in_common(&root.join(".git"));
+    let at = (
+        PICTURES_NOW - 600.0,
+        PICTURES_NOW - 590.0,
+        Some(PICTURES_NOW - 60.0),
+    );
+    let on_scratch = run(
+        1,
+        SLUG,
+        (Phase::Test, "on the scratch board"),
+        ("9ac5149", None),
+        at,
+    );
+    recorded::keep(&scratch, &on_scratch).unwrap();
+    let on_live = run(
+        2,
+        SLUG,
+        (Phase::Test, "on the live board"),
+        ("9ac5149", None),
+        at,
+    );
+    recorded::keep(&live, &on_live).unwrap();
+    let f = Fixture::new(Seed::default().task(SLUG, "in_progress"));
+    let (shared, send) = served_with(&root, hub(&root, &f));
+    let (status, _, body) = send(&format!("/api/task-timeline?slug={SLUG}"), &[]);
+    let answer: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let labels: Vec<&str> = (answer["runs"].as_array().unwrap().iter())
+        .map(|run| run["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["on the scratch board"], "{answer}");
+    shared.stop();
+}

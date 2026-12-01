@@ -23,8 +23,9 @@
 //!   the Claude Code agent whose worktree it is) beat or made a tool call, whatever its health;
 //!   nothing touched it (its git admin files, its top folder); and the board's recorder recorded no
 //!   build or test in it that ran or ended within the hour, or runs now (`tasks run`, its
-//!   operations in `symphony/tasks/work/` of the common dir), so a reviewer building in an
-//!   executor's worktree keeps its build;
+//!   operations in `symphony/tasks/work/` of the common dir, and in the swept board's own folder
+//!   where that is another, [`Options::board_work`]), so a reviewer building in an executor's
+//!   worktree keeps its build;
 //! * no process is working inside it (`lsof`; when that cannot be read, nothing goes).
 //!
 //! Right before removing, it reads the worktree listing, the board and the recorder's operations
@@ -59,16 +60,18 @@ pub const IDLE_SECONDS: f64 = 3600.0;
 /// work.
 pub const AFTER_WORK: [&str; 3] = ["review", "done", "cancelled"];
 
-/// The builds and tests the board's recorder recorded in `root`'s repository: where each ran (its
-/// checkout, canonical), when it last said it ran or ended, and whether it runs now. Read once a
-/// pass; an operation the read could not take says nothing of any worktree.
-pub(super) fn recorded_work(root: &Path) -> Vec<(PathBuf, f64, bool)> {
-    let Ok(common) = crate::git::common_dir(root) else {
-        return Vec::new();
-    };
-    recorded::read(&recorded::in_common(&common))
-        .records
+/// The builds and tests the board's recorder recorded in `root`'s repository, in the live board's
+/// work folder and in `board`'s, the swept board's own where that is another
+/// ([`Options::board_work`]): where each ran (its checkout, canonical), when it last said it ran or
+/// ended, and whether it runs now. Read once a pass; an operation the read could not take says
+/// nothing of any worktree.
+pub(super) fn recorded_work(root: &Path, board: Option<&Path>) -> Vec<(PathBuf, f64, bool)> {
+    let live = (crate::git::common_dir(root).ok()).map(|common| recorded::in_common(&common));
+    let mut folders: Vec<&Path> = live.iter().map(PathBuf::as_path).collect();
+    folders.extend(board.filter(|board| live.as_deref() != Some(*board)));
+    folders
         .into_iter()
+        .flat_map(|folder| recorded::read(folder).records)
         .map(|(record, _)| {
             let last = [Some(record.beat_at), record.started_at, record.ended_at]
                 .into_iter()
@@ -370,7 +373,7 @@ pub(super) fn clear(
     store: &Store,
     o: &Options,
     gone: &BTreeSet<PathBuf>,
-    working: &mut Option<Option<Vec<PathBuf>>>,
+    working: &mut super::Working,
     trees: &[git::Listed],
 ) -> Result<Vec<Cleared>, String> {
     let paths: Vec<PathBuf> = trees.iter().map(|t| canonical(&t.path)).collect();
@@ -398,20 +401,14 @@ pub(super) fn clear(
     }
     let facts = Facts::read(store).map_err(|e| e.to_string())?;
     let index = Index::of(&facts, &paths);
-    let work = recorded_work(root);
+    let work = recorded_work(root, o.board_work.as_deref());
     let mut cleared = Vec::new();
     for (entry, path, found) in candidates {
         let Some(why) = idle(&index, entry, path, o, &work) else {
             continue;
         };
-        let seen = working.get_or_insert_with(|| {
-            (o.cwds)()
-                .filter(|cwds| !cwds.is_empty())
-                .map(|cwds| cwds.iter().map(|w| canonical(w)).collect())
-        });
-        if seen
-            .as_ref()
-            .is_none_or(|cwds| cwds.iter().any(|w| w.starts_with(path)))
+        if super::scanned(working, o)
+            .is_none_or(|cwds| cwds.iter().any(|(_, w)| w.starts_with(path)))
         {
             continue;
         }
@@ -478,5 +475,12 @@ fn still_idle(
     }
     let facts = Facts::read(store).map_err(|e| e.to_string())?;
     let index = Index::of(&facts, &paths);
-    Ok(idle(&index, entry, path, o, &recorded_work(root)).is_some())
+    Ok(idle(
+        &index,
+        entry,
+        path,
+        o,
+        &recorded_work(root, o.board_work.as_deref()),
+    )
+    .is_some())
 }

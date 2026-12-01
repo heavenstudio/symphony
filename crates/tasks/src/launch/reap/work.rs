@@ -1,8 +1,11 @@
 //! Pending work that keeps an idle pane, including descendant sessions and re-review: an addressed
-//! post waiting for its answer keeps it at once, a role or live reservation on open work until it
-//! has sat idle at its prompt for [`super::IDLE_HOUR`].
+//! post waiting for its answer keeps it at once while the session holds open work, a role or live
+//! reservation on open work until it has sat idle at its prompt for [`super::IDLE_HOUR`]. A post to
+//! a session that holds none keeps nothing: its terminal closes as finished work does, the close
+//! naming the post ([`Found::unheard`]).
 
 use crate::health::FINISHED;
+use crate::orchestration::unlanded;
 use crate::store::unanswered::Asked;
 use crate::{Board, Error, Message, Store};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -143,6 +146,13 @@ impl Hold {
         matches!(self, Hold::Post { .. })
     }
 
+    /// Why the sweep closes, its work finished, a terminal this post waits on though it holds
+    /// nothing ([`Found::unheard`]): `finished`, then the post, which whoever reads the close
+    /// answers.
+    pub(super) fn unheard(&self, finished: &str) -> String {
+        format!("{finished}, though {}", self.why())
+    }
+
     /// What names this hold in an idle mark: `ROLE SLUG STATUS`, then `via HOLDER` for one held
     /// through a session under it (`#POST` for a post, which marks nothing).
     pub(super) fn mark(&self) -> String {
@@ -179,19 +189,33 @@ fn standing(role: &str, slug: &str, status: &str) -> String {
 }
 
 /// What holds a handle's terminal, itself or through a session under it (a subagent): an addressed
-/// post waiting for its answer, else a role on open work ([`Hold`]). A handle's own hold goes
-/// before one through a session under it, a post before a role, and among equals the first by
-/// task. A departed middle session still links its live descendants to their ancestors; leaving
-/// releases its own roles. One look at the board, and for each handle a sweep asks of
-/// ([`Holds::of`]) the posts and roles of it and the sessions under it alone, never every
-/// handle's.
+/// post waiting for its answer, while it or a session under it holds open work ([`Holds::open`]),
+/// else a role on open work ([`Hold`]). A handle's own hold goes before one through a session under
+/// it, a post before a role, and among equals the first by task. A departed middle session still
+/// links its live descendants to their ancestors; leaving releases its own roles. One look at the
+/// board, and for each handle a sweep asks of ([`Holds::of`]) the posts and roles of it and the
+/// sessions under it alone, never every handle's.
 pub(super) struct Holds<'a> {
     store: &'a Store,
     board: Board,
     /// Each session's parent session.
     parent: HashMap<String, String>,
-    /// What each handle asked of so far is held by.
-    found: HashMap<String, Option<Hold>>,
+    /// What each handle asked of so far is held by, and the post that waits on it holding nothing.
+    found: HashMap<String, Found>,
+}
+
+/// What [`Holds::of`] found of one handle.
+#[derive(Clone)]
+pub(super) struct Found {
+    /// What holds its terminal.
+    pub(super) hold: Option<Hold>,
+    /// A post that waits for its answer though the handle and the sessions under it hold no open
+    /// work, which keeps nothing: the close of its finished terminal names it.
+    pub(super) unheard: Option<Hold>,
+    /// Whether the handle or a session under it holds open work ([`Holds::open`]): what runs under
+    /// its agent is read as open work's, its own tooling included ([`super::busy`]). True whenever
+    /// a role holds it, and also on a task approved and not landed, which holds no role.
+    pub(super) open: bool,
 }
 
 impl<'a> Holds<'a> {
@@ -208,8 +232,9 @@ impl<'a> Holds<'a> {
         })
     }
 
-    /// What holds `handle`'s terminal, if anything does.
-    pub(super) fn of(&mut self, handle: &str) -> Result<Option<Hold>, Error> {
+    /// What holds `handle`'s terminal, if anything does, and the post that waits on it though
+    /// nothing does ([`Found`]).
+    pub(super) fn of(&mut self, handle: &str) -> Result<Found, Error> {
         if let Some(found) = self.found.get(handle) {
             return Ok(found.clone());
         }
@@ -238,12 +263,35 @@ impl<'a> Holds<'a> {
                     false => hold.through(holder),
                 })
         };
-        let hold = first(&posts, true)
-            .or_else(|| first(&posts, false))
-            .or_else(|| first(&roles, true))
-            .or_else(|| first(&roles, false));
-        self.found.insert(handle.to_string(), hold.clone());
-        Ok(hold)
+        let post = first(&posts, true).or_else(|| first(&posts, false));
+        let role = first(&roles, true).or_else(|| first(&roles, false));
+        let open = self.open(&asked);
+        let found = match open {
+            true => Found {
+                hold: post.or(role),
+                unheard: None,
+                open,
+            },
+            false => Found {
+                hold: role,
+                unheard: post,
+                open,
+            },
+        };
+        self.found.insert(handle.to_string(), found.clone());
+        Ok(found)
+    }
+
+    /// Whether one of `asked` holds open work: a role of any kind on a task neither done nor
+    /// cancelled, or on one done whose approve no landing has closed yet
+    /// ([`crate::orchestration::unlanded`]), which may still ask its executor for a stamp. A
+    /// session that holds none holds a role on no task, or on finished ones alone: every role hold
+    /// is on open work, so it has none of those either.
+    fn open(&self, asked: &BTreeSet<String>) -> bool {
+        self.board.tasks.iter().any(|task| {
+            task.roles.iter().any(|r| asked.contains(&r.handle))
+                && (!FINISHED.contains(&task.status.as_str()) || unlanded(task).is_some())
+        })
     }
 
     /// The sessions under `handle`: those whose chain of parents reaches it, once round a loop.

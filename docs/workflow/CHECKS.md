@@ -833,9 +833,10 @@ one. Within its line, `symphony-build size-budget` prints where the rule brings 
 line that stands higher (`its line comes down to …`), so the commit of a reduction takes that
 number, not a choice of its own. A line is raised only as [a red at the size check](#a-red-at-the-size-check)
 allows, by the same rule: to the binary's size plus 4 %, never higher. The client's line is set by
-the same rule from what the check counts of the distribution main holds when it is set, and the
-check prints no such number for it: a reduction of the newest build reaches that count in full only
-once the builds before it are no longer kept.
+the same rule from what the check counts of the distribution main holds when it is set, which the
+check prints the same way once that folder keeps as many builds as its bound (`keep` in its
+`builds.json`). A reduction of the newest build reaches that count in full only once the builds
+before it are no longer kept, so the client's line comes down in a commit of its own after them.
 
 ### A red at the size check
 
@@ -948,7 +949,7 @@ runs only what the record does not cover and reading cannot settle:
 A run the evidence claims and no record at the tip shows is asked for in a `changes`, as is a
 red one.
 
-- [x] **reviewer-mutations** — Two of your rules disagree on whether a reviewer may break a task's code on purpose, on a scratch copy, to see that the task's new test then fails (a mutation). One reviewer did, and others have asked whether they may. A: no; a reviewer judges by reading whether a test can fail, and may still try a case it suspects the code gets wrong. B: yes, on a scratch copy that is never committed, its run not recorded against the task. Recommended: A. Approve and say A or B in the note, or comment. [[CHECKS#No second build in review]]
+- [r] **reviewer-mutations** — Two of your rules disagree on whether a reviewer may break a task's code on purpose, on a scratch copy, to see that the task's new test then fails (a mutation). One reviewer did, and others have asked whether they may. A: no; a reviewer judges by reading whether a test can fail, and may still try a case it suspects the code gets wrong. B: yes, on a scratch copy that is never committed, its run not recorded against the task. Recommended: A. Approve and say A or B in the note, or comment. [[CHECKS#No second build in review]]
   [2026-11-24 18:05] agent — Posted for the board task `docs/standing-guidance-budget-and-scratch-checks`.
 
     **The two rules.** RULES.md `workflow/tests-after` (2026-11-11): "no planted fault or reverted change to watch a test fail, whatever a brief asks; a reviewer may still probe the code with a case it suspects the code gets wrong". RULES.md `workflow/no-second-build-in-review` (2026-11-15) names "a mutation" among what a reviewer runs, and so does the list above: "a mutation, to see that a test the task adds can fail".
@@ -964,6 +965,7 @@ red one.
     No earlier verdict decides it: no card in `docs/` speaks of mutations, planted faults or the order of tests and code.
   [2026-11-26 08:10] owner · approved — B
   [2026-11-26 08:16] agent — Done as you say, as the board task `docs/reviewer-mutations-allowed`: RULES.md `workflow/tests-after` now ends "a reviewer may still probe the code with a case it suspects the code gets wrong, or with a mutation on a scratch copy". Nothing else needed changing: `workflow/no-second-build-in-review`, the list above and the review skills already name a mutation, and the reviewer page here already runs one unrecorded (`TASKS_RECORDER=off`) in a worktree of its own. An executor still plants no fault.
+  [2026-11-27 07:42] agent · resolved
 
 **The `tests` stamp reads the same record.** It is met by the newest recorded run of each build
 and test command the task ran at the tip, every one green and one test run among them

@@ -1423,6 +1423,75 @@ fn a_branchs_tip_is_its_commit_and_the_work_folder_is_in_the_common_dir() {
 }
 
 #[test]
+fn the_work_folder_read_is_the_one_the_recorder_keeps_runs_in_for_the_board_reached() {
+    let tree = Tree::new();
+    git(&tree.root, &["init", "-q", "-b", "main"]);
+    git(&tree.root, &["commit", "-q", "--allow-empty", "-m", "a"]);
+    let served = tree.path("served");
+    git(
+        &tree.root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "served",
+            served.to_str().unwrap(),
+        ],
+    );
+    let tasks = tree
+        .root
+        .join(".git")
+        .canonicalize()
+        .unwrap()
+        .join("symphony/tasks");
+    let env = |vars: &[(&str, &str)]| symphony_board::cli::Env {
+        vars: (vars.iter())
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect(),
+        cwd: tree.path("elsewhere"),
+    };
+    let named = tree.path("named");
+    let named = named.to_str().unwrap();
+    for (vars, folder) in [
+        // The live board, named or not: its work folder in the common dir, from a linked worktree
+        // too.
+        (vec![], Some(tasks.join("work"))),
+        (vec![("TASKS_DATABASE", "tasks")], Some(tasks.join("work"))),
+        // A scratch board on the repository's own server: its own folder beside it.
+        (
+            vec![("TASKS_DATABASE", "pictures")],
+            Some(tasks.join("work.pictures")),
+        ),
+        // A board another server holds: nothing recorded, so nothing read, but where the folder
+        // is named, from the folder served.
+        (
+            vec![
+                ("TASKS_SERVER", "postgresql:/nowhere"),
+                ("TASKS_DATABASE", "t"),
+            ],
+            None,
+        ),
+        (
+            vec![
+                ("TASKS_SERVER", "postgresql:/nowhere"),
+                ("TASKS_WORK", "kept"),
+            ],
+            Some(served.join("kept")),
+        ),
+        (vec![("TASKS_WORK", named)], Some(PathBuf::from(named))),
+    ] {
+        let read = work_folder_in(env(&vars), &served);
+        assert_eq!(read, folder, "{vars:?}");
+        let mut recorder = env(&vars);
+        recorder.cwd = served.clone();
+        assert_eq!(read, recorded::folder(&recorder), "{vars:?}");
+    }
+    // Outside a repository there is none.
+    assert_eq!(work_folder_in(env(&[]), &Tree::new().root), None);
+}
+
+#[test]
 fn a_branch_holds_work_of_its_own_only_past_the_default_branch() {
     let tree = Tree::new();
     git(&tree.root, &["init", "-q", "-b", "main"]);

@@ -503,7 +503,7 @@ fn every_guard_of_the_sweep_holds_over_a_squashed_head() {
     let _held = HeldCwd::at(&wt);
     let inside = wt.clone();
     let said = text(&r.sweep_with(move |o| {
-        o.cwds = Box::new(move || Some(vec![inside.clone()]));
+        o.cwds = Box::new(move || Some(vec![(7, inside.clone())]));
     }));
     r.assert_kept(&wt, &said);
     assert!(said.contains("a process is working inside it"), "{said}");

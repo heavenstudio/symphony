@@ -141,13 +141,135 @@ pub fn busy_reason(commands: &[String]) -> Option<String> {
 /// [`busy_reason`] for the processes under an agent the idle sweep looks at: a helper Claude Code
 /// keeps (caffeinate) and a board command or monitor are not work either.
 pub fn reap_busy_reason(commands: &[String]) -> Option<String> {
+    reap_busy_but(commands, |_| false)
+}
+
+/// [`reap_busy_reason`] for an agent whose session holds no open work: what its own tooling left
+/// running ([`tooling`]) is not work either. Anything else still is: a build or a test, any
+/// command it ran, and first of all what a pane must never lose.
+pub fn finished_busy_reason(commands: &[String]) -> Option<String> {
+    reap_busy_but(commands, tooling)
+}
+
+/// [`reap_busy_reason`], `also` not work besides.
+fn reap_busy_but(commands: &[String], also: Matcher) -> Option<String> {
     protected(commands).or_else(|| {
         commands
             .iter()
-            .filter(|c| codex_exec(&c.to_ascii_lowercase()) || (!helper(c) && !board(c)))
+            .filter(|c| {
+                codex_exec(&c.to_ascii_lowercase()) || (!helper(c) && !board(c) && !also(c))
+            })
             .find(|c| shell(c) || !harmless(c))
             .map(|c| format!("runs {}", head(c)))
     })
+}
+
+/// What an agent's own tooling leaves running under it, each command by its own line: a language
+/// server ([`language_server`]), or a board command (a `tasks wait`, a monitor) in a form
+/// [`board`] does not read ([`board_elsewhere`]). A build or a test is neither: no build or test
+/// program carries a language server's name, and what a shell runs is a line of its own, judged
+/// apart from the shell's.
+pub fn tooling(command: &str) -> bool {
+    language_server(command) || board_elsewhere(command)
+}
+
+/// The language servers Claude Code's plugins start, by their program's name, and the servers two
+/// of them start under them (rust-analyzer's proc-macro server, TypeScript's `tsserver` and its
+/// typings installer).
+const LANGUAGE_SERVERS: [&str; 9] = [
+    "clangd",
+    "gopls",
+    "jdtls",
+    "intelephense",
+    "csharp-ls",
+    "rust-analyzer",
+    "rust-analyzer-proc-macro-srv",
+    "tsserver.js",
+    "typingsInstaller.js",
+];
+
+/// How the names of the other language servers end: `typescript-language-server`,
+/// `lua-language-server`, `pyright-langserver`, `sourcekit-lsp`, `kotlin-lsp`, `ruby-lsp`.
+const LANGUAGE_SERVER_ENDINGS: [&str; 3] = ["-language-server", "-langserver", "-lsp"];
+
+/// The interpreters a language server's script runs under: its line names the interpreter first,
+/// then the script.
+const INTERPRETERS: [&str; 7] = ["node", "bun", "deno", "python", "python3", "ruby", "dotnet"];
+
+/// An interpreter's options after which what follows is code to run, not a script.
+const CODE_OPTIONS: [&str; 6] = ["-c", "-e", "--eval", "-p", "--print", "-m"];
+
+/// Whether `command` runs a language server ([`LANGUAGE_SERVERS`], [`LANGUAGE_SERVER_ENDINGS`]): its
+/// program, or the script an interpreter of [`INTERPRETERS`] runs, has one's name, wherever it is.
+pub fn language_server(command: &str) -> bool {
+    let named = |path: &str| {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        LANGUAGE_SERVERS.contains(&name)
+            || (LANGUAGE_SERVER_ENDINGS.iter())
+                .any(|end| name.len() > end.len() && name.ends_with(end))
+    };
+    let mut words = command.split(space).filter(|w| !w.is_empty());
+    let Some(program) = words.next() else {
+        return false;
+    };
+    if named(program) {
+        return true;
+    }
+    if !first_word_is(program, &INTERPRETERS) {
+        return false;
+    }
+    for word in words {
+        if CODE_OPTIONS.contains(&word) {
+            return false;
+        }
+        if !word.starts_with('-') {
+            return named(word);
+        }
+    }
+    false
+}
+
+/// A board command in the forms [`board`] does not read: `just tasks` quoted, as the shell an agent
+/// runs a command in names it (Claude Code's `eval 'just tasks wait …'`), and the board's binary run
+/// by its path wherever it is installed (a build `rs-bin.sh` keeps, a release in the machine
+/// folder, one on PATH), that path the line's program ([`program_path`]), never one of its
+/// arguments.
+pub fn board_elsewhere(command: &str) -> bool {
+    let quoted = starts(command, "just").any(|at| {
+        before(command, at).is_some_and(|c| c == '\'' || c == '"') && just_tasks_at(command, at)
+    });
+    let installed = program_path(command).is_some_and(|program| program.ends_with("/tasks"));
+    quoted || installed
+}
+
+/// The path a process line names its program by, when it names it by one: its first word, from a
+/// `/` or a `.`. `ps` joins the arguments with spaces, so a path with a space in it reads as two
+/// words: macOS's `Application Support`, where the machine folder is kept by default, is read as
+/// one, and any other such path is not the program's, which keeps what it runs work.
+fn program_path(command: &str) -> Option<&str> {
+    if !command.starts_with(['/', '.']) {
+        return None;
+    }
+    let mut end = 0;
+    loop {
+        end += command[end..].find(space).unwrap_or(command.len() - end);
+        if command[..end].ends_with("/Application") && command[end..].starts_with(" Support/") {
+            end += " Support".len();
+            continue;
+        }
+        return Some(&command[..end]);
+    }
+}
+
+/// Whether `just` at `at` in `command` begins `just tasks` or `just tasks-attach`, ending a word.
+fn just_tasks_at(command: &str, at: usize) -> bool {
+    let rest = &command[at + 4..];
+    let tasks = rest.trim_start_matches(space);
+    if tasks.len() == rest.len() || !tasks.starts_with("tasks") {
+        return false;
+    }
+    let end = command.len() - tasks.len() + 5;
+    ends(command, end) || (command[end..].starts_with("-attach") && ends(command, end + 7))
 }
 
 /// Whether a command line is of a kind.
@@ -350,15 +472,7 @@ fn codex_exec(lower: &str) -> bool {
 pub fn board(command: &str) -> bool {
     let after_word = |at: usize| before(command, at).is_none_or(|c| space(c) || c == '/');
     let after_slash = |at: usize| before(command, at).is_none_or(|c| c == '/');
-    let just_tasks = starts(command, "just").any(|at| {
-        let rest = &command[at + 4..];
-        let tasks = rest.trim_start_matches(space);
-        if !after_word(at) || tasks.len() == rest.len() || !tasks.starts_with("tasks") {
-            return false;
-        }
-        let end = command.len() - tasks.len() + 5;
-        ends(command, end) || (command[end..].starts_with("-attach") && ends(command, end + 7))
-    });
+    let just_tasks = starts(command, "just").any(|at| after_word(at) && just_tasks_at(command, at));
     let prefix = "tasks-";
     let built = starts(command, prefix).any(|at| {
         let hash = &command.as_bytes()[at + prefix.len()..];
