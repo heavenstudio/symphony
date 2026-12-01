@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: df3d4dd344751bca files=SKILL.md -->
+<!-- symphony-stamp: 8dfd5932471514c5 files=SKILL.md -->
 
 # Orchestrate development from the board
 
@@ -72,8 +72,13 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
      in the background, never a merge by hand: it checks the merge, closes the task and pushes
      the default branch, and a project's own `land` recipe replaces it. A
      missing stamp refuses, naming who gives it: its executor its tests or pictures at the tip,
-     you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page.
-     Never waive a check it refuses on. Run it again after an interrupted land.
+     you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page or
+     in chat, for you to record (below). Never waive a check it refuses on. Run it again after
+     an interrupted land.
+   - The owner's approve of a tip said to you in chat is yours to record, never to ask for again
+     on the page: `just tasks owner-ok SLUG --tip TIP --words "THEIR WORDS" --as HANDLE`, TIP
+     the branch's tip they saw, the words quoted as said. The line names you; record only words
+     the owner said.
    - A task whose work landed with another task's branch, leaving none of its own, is closed
      with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, never a
      verdict of yours.

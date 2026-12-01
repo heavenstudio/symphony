@@ -222,9 +222,10 @@ message, a question) leaves it blocked and is posted once on the task's thread t
 `@orchestrator`, with its card, stamp and words. A `check:owner` hold, the default landing's, ends
 once the land's `owner` stamp stands on the tip of its branch (`refs/heads/SLUG`), read by its one
 reader ([Needed stamps](#needed-stamps)): an owner's approve on the task's thread naming the tip,
-`unblocked: the owner approved 1a2b3c4; back to review`, or the owner's approve of every card
-the branch posted, committed, with nothing after it but the owner's lines and merges of the
-default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`; a
+`unblocked: the owner approved 1a2b3c4; back to review` (one its orchestrator recorded from
+chat, `unblocked: the owner approved 1a2b3c4, recorded from chat by HANDLE; back to review`), or
+the owner's approve of every card the branch posted, committed, with nothing after it but the
+owner's lines and merges of the default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`; a
 decider's ([People](#people)) is said as theirs, `unblocked: ana approved 1a2b3c4`; an approve
 of another commit, or an owner's line no commit carries, ends nothing. The machine's one server
 judges both on its board clock,
@@ -1367,9 +1368,21 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   review](#a-land-dispatched-at-review)). Each step is made only where it is not there, so a run
   cut short at any of them is gone on from by the next, which makes nothing again and dispatches
   what nothing dispatched.
-- **Assessed as any task.** The regenerator names no stamp and waives none. An assessor reads the
-  head, the catalogue decides what it needs, and each write after it dispatches the task again,
-  so the host merges it once the last stamp stands, with nobody running a land; `just land
+- **Made again, recorded for the task.** Before anything is recorded or filed, each generator
+  that made the commit runs again in the regenerator's worktree at that commit, with
+  `TASKS_TASK` naming the task, so what it records there is the task's: here the client's check,
+  a test of the committed client against a fresh build. A generator that fails there, or changes
+  anything, makes the round red, and nothing is filed; so does one that records no green test of
+  the task there (a check its recorder did not answer runs unrecorded), each recorder of the
+  task's waited for to write its end.
+- **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
+  writes its needs at the head: `tests` alone, where code finds the head is the commit its record
+  names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
+  That write skips the assessor's rule, and nothing but the regenerator reaches it: it is refused
+  for a task the record does not name ([needed stamps](analysis/needed-stamps.md#review)). An
+  assessment of the head that is already there is never overwritten, read in the write itself, so
+  an assessor that adds `review` keeps it. Each write after it dispatches the task again, so the
+  host merges it once the last stamp stands, with nobody running a land; `just land
   generated/outputs-at-TIP-COMMIT` delivers one whose merge did not come. Either way it is the
   same journal, the same squash, the same proof and receipt, whose `operation` says `generated`.
   The host is asked nothing a task's land does not ask.
@@ -1622,8 +1635,10 @@ why.
   default) or uploaded (`/artifacts/uploads/`, the owner's or an agent's `symphony attach`):
   met; missing while the newest such post names another commit or none, or there is none.
 - **owner**: the owner's approve naming the tip, a line of the owner's whose first word is
-  `approve`, or of a person holding `decide` on the board ([People](#people)): met; held until
-  then. Needed or not, it is held while a card the task posted
+  `approve`, or of a person holding `decide` on the board ([People](#people)), or the owner's
+  approve said in chat that the task's orchestrator recorded ([Needed stamps](#needed-stamps)),
+  drawn as the owner's with who recorded it, `Approved by the owner at 1a2b3c4, recorded from
+  chat by HANDLE`: met; held until then. Needed or not, it is held while a card the task posted
   waits on the owner, by the sign-off lane's rule above. Until the task page is ported
   ([the design](analysis/needed-stamps.md#the-task-page)), its approval offers the stamp:
   where no plugin's board action offers anything, the Symphony's own, `owner-approve`,
@@ -1753,8 +1768,9 @@ landing](#the-default-landing)).
 - **The `owner` stamp** stands on a tip T by one reader, which the land, the task page's gate
   and its Approve offer, and the end of a `check:owner` hold all go by (`read::owner_at`, the
   cards' part `crates/tasks/src/stamps/posted.rs`): the owner's `approve SHA` naming T on the
-  task's thread, or the owner's approve of the cards the task posted for the owner's look, read
-  from git in the main checkout, never from a worktree's files. The cards' approve stands when
+  task's thread, or the owner's approve of T said in chat and recorded there by the task's
+  orchestrator (below), or the owner's approve of the cards the task posted for the owner's look,
+  read from git in the main checkout, never from a worktree's files. The cards' approve stands when
   the branch posted a card (one in a project document at T, inline where it decides or in a
   register, that the merge base of T with the default branch holds no copy of in any document, the
   owner's lines and its mark aside, as the pages read a branch's posted cards), each card it posted
@@ -1771,6 +1787,27 @@ landing](#the-default-landing)).
   own, and its reading names that commit. Met by the cards, the reading names them, `Approved by the
   owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. It is
   never waived.
+- **The owner's approve said in chat** reaches the board through the task's orchestrator, as the
+  page's Approve does through the page: `just tasks owner-ok SLUG --tip TIP --words WORDS --as
+  HANDLE` (`Store::record_owner_approve`, `crates/tasks/src/store/work/owner_approve.rs`), run in
+  a checkout of the task's repository, writes one line of the board's on the thread and nothing
+  else, `owner approved TIP in chat: "WORDS"; recorded by HANDLE`, the tip whole and the owner's
+  words quoted as said. The `owner` reader takes that line, a `system` line under a session's
+  handle that starts so and names a whole commit, as the owner's approve of that tip
+  (`read::recorded`), the tip the word it names and never a commit the quoted words name; its
+  reading is the owner's, naming who recorded it (`Approved by the owner at 1a2b3c4, recorded
+  from chat by HANDLE`), which the task page's gate, the timeline's `owner` lane and the land's
+  line show, and the thread draws the line as the board's from HANDLE, never as one the owner
+  typed. It is no waiver: the stamp is met by the owner's word. It is refused, as a [gate
+  decision](#gate-decisions) is, to a session that executed the task or work under it, reviews it
+  or gave it a verdict, or does not orchestrate it; to a task cancelled, or done with no land of
+  it still to come; with no words; and for a `--tip` that, resolved to its whole commit in the
+  main checkout, is not the tip of the task's branch there, since a branch that moved since the
+  owner looked holds a commit they did not see. A land dispatched at review is dispatched again,
+  as after a gate decision. Nothing on the board can tell that the owner said the words: the
+  record is the check, the words quoted on the thread and the recorder named on every reading of
+  it, where the owner sees them; only the task's orchestrator can write it, and neither its
+  executor nor its reviewer can. The owner is asked for no second confirmation.
 - **The needs** are the board's own field `fields._board.needs`, out of `just tasks field`'s
   reach as the red mark is: the stamps, the tip the assessment read (none, from
   the brief), who made it and why. `just tasks needs SLUG STAMP… [--tip TIP] --why WHY --as
@@ -1811,7 +1848,10 @@ its assessor, its reviewer and its land read it, never by a word in a terminal o
   board refuses it to a session that executed the task or work under it, and to one that reviews
   it or gave it a verdict, whatever role it holds besides, so neither decides its own gate. The
   owner's word in chat is the orchestrator's to record, its reason naming it. (The owner's own
-  form on the task's page is to come: the board's write of a decision takes a session.)
+  form on the task's page is to come: the board's write of a decision takes a session.) The
+  owner's approve of a tip said in chat is no decision: the stamp is met by it, and the
+  orchestrator records it by `just tasks owner-ok` ([Needed stamps](#needed-stamps)), under this
+  same rule of who.
 - **A raise** names a limit as `PATH:NAME`: the one line of the file `PATH` that sets `NAME` to a
   number, a TOML key or a Rust constant (`tools/size-budget.toml:symphony`,
   `apps/symphony-web-tests/tests/browser/main.rs:TASKS_FIRST_VISIT_BYTES`). Its file is one

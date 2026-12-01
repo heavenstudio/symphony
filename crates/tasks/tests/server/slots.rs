@@ -375,10 +375,10 @@ fn a_servers_slot_is_held_by_the_server_itself_once_its_supervisor_is_gone() {
         .take(|_| {})
         .err()
         .expect("the server holds it");
+    let refused = refused.to_string();
     assert!(
-        refused
-            .to_string()
-            .contains(&format!("slot 0 by pid {}.", serving.pid)),
+        refused.contains("they are held by slot 0 for ")
+            && refused.contains(&format!(" by pid {}. Nothing was started", serving.pid)),
         "{refused}"
     );
     assert_eq!(board.pg.stop().unwrap().map(|s| s.pid), Some(serving.pid));
