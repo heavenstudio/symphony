@@ -530,3 +530,25 @@ fn a_group_tells_each_of_its_members_a_person_themself_and_the_machine_nobody() 
     );
     assert!(told(&nobody, &any).is_empty());
 }
+
+#[test]
+fn the_person_at_the_machine_is_told_of_what_is_theirs_by_the_name_they_gave_themselves() {
+    let people = board(&[("ana", &["design"]), ("bo", &[])], &["design"]);
+    let machine = owning(&people, &Map::default(), None, &[]);
+    assert_eq!(machine.kind, Kind::Machine);
+    assert_eq!(told_with(&people, &machine, Some("stefano")), ["stefano"]);
+    assert!(
+        told_with(&people, &machine, None).is_empty(),
+        "no name given"
+    );
+    // Whatever is not theirs is told as `told` tells it, their name or none.
+    let design = owning(&people, &Map::default(), Some("design"), &[]);
+    assert_eq!(told_with(&people, &design, Some("stefano")), ["ana"]);
+    let bo = owning(&people, &Map::default(), Some("bo"), &[]);
+    assert_eq!(told_with(&people, &bo, Some("stefano")), ["bo"]);
+    assert_eq!(told_with(&people, &bo, None), ["bo"]);
+    // A board that names nobody: every thing is theirs, so each tells them.
+    let nobody = board(&[], &[]);
+    let any = owning(&nobody, &Map::default(), Some("design"), &[]);
+    assert_eq!(told_with(&nobody, &any, Some("stefano")), ["stefano"]);
+}

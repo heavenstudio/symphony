@@ -4,6 +4,9 @@
 //! `pages.css`; a project's page also takes the project's theme package, as each of its pages
 //! does ([`crate::shell::page`]). Each header opens as the client's does, with the Symphony's mark
 //! and wordmark or the theme's own ([`crate::mark`]), and a machine page's icon is the Symphony's.
+//! It names nobody, where the client's names who reads the page: these pages are served for nobody
+//! in particular ([`crate::shell::page`], no [`crate::shell::Reader`]), so their project view
+//! carries no reader either.
 //! A miss under `/api/` answers JSON, as every API error does.
 //!
 //! `board.css` and `frame.css` here are copies of the client's (`apps/symphony-web/src/styles/`),

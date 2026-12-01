@@ -721,3 +721,67 @@ async fn a_page_no_board_names_the_reader_of_names_nobody_but_the_person_at_the_
         (None, "", Some(named))
     );
 }
+
+/// A page draws its `+` sheet for one who may chat and add a task alone
+/// ([`symphony_api::ProjectView::may_quick`], unsaid where it holds): the person at the machine,
+/// a person a board named holding speak and direct agents, and not one holding speak alone, nor a
+/// page served for nobody in particular, nor a named person's while the server has no board to
+/// read yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_draws_its_plus_for_one_who_may_chat_and_add_a_task_alone() {
+    use symphony_board::people::Power;
+    let tree = Tree::new();
+    let root = crate::testing::repository_holding(&tree, "repo", "docs/README.md", "# Docs\n");
+    let path = tree.path("install/client/public/index.html");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, b"<html><head></head><body>shell</body></html>").unwrap();
+    let _board = crate::testing::Board::holding(
+        &root,
+        &[
+            ("ana", &[Power::Speak, Power::DirectAgents]),
+            ("bo", &[Power::Speak]),
+        ],
+    );
+    let gate = crate::testing::open_gate();
+    let shared = Shared::new(1, 1, &root, Some(&tree.path("install")), gate);
+    let named = |name: &str| crate::front::Admitted::Named {
+        actor: symphony_plugin::Actor::new(
+            symphony_plugin::Sender::new(name, name, Vec::new()),
+            symphony_board::workflow::person(name),
+        ),
+        origin: None,
+    };
+    let served = async |admitted: Option<crate::front::Admitted>| {
+        let mut request = axum::http::Request::get("/docs/README.md")
+            .header("Host", "localhost:1")
+            .body(())
+            .unwrap();
+        if let Some(admitted) = admitted {
+            request.extensions_mut().insert(admitted);
+        }
+        let response = static_response(&shared, "/docs/README.md", &request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let page = String::from_utf8_lossy(&body).into_owned();
+        (carried(&page).may_quick, page.contains("may_quick"))
+    };
+    let machine = crate::front::Admitted::Machine(symphony_board::workflow::local_actor());
+    assert_eq!(served(Some(machine.clone())).await, (true, false), "unsaid");
+    assert_eq!(served(None).await, (false, true));
+    assert_eq!(
+        served(Some(named("ana"))).await,
+        (false, true),
+        "no hub yet"
+    );
+    let hub = crate::live::Hub::new(&root, &root.join("build/client"));
+    assert!(shared.api.set(std::sync::Arc::new(hub)).is_ok());
+    assert_eq!(served(Some(named("ana"))).await, (true, false));
+    assert_eq!(
+        served(Some(named("bo"))).await,
+        (false, true),
+        "speak alone"
+    );
+    assert_eq!(served(Some(machine)).await, (true, false));
+}

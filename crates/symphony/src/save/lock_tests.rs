@@ -37,7 +37,7 @@ fn copies_of_the_write_locks_descriptor_kept_past_its_drop_hold_nothing() {
         .unwrap()
         .expect("a repository's saves take the write lock");
     assert!(!free(&lock), "the save holds the write lock");
-    let copy = held.0.try_clone().unwrap();
+    let copy = held.file().try_clone().unwrap();
     drop(held);
     assert!(
         free(&lock),

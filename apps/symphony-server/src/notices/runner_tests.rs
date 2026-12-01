@@ -616,6 +616,90 @@ fn a_look_whose_held_comments_did_not_read_keeps_what_was_told_of_them() {
     assert_eq!(record(&runner).pending.len(), 2, "nobody told again");
 }
 
+/// The person at the machine, once they give themselves a name, is taken as told of the cards that
+/// stood at the last look, as the first look takes everyone, and a record written before it kept
+/// the name holds none: they are told of a card that starts waiting after, as anyone is. Held
+/// comments that did not read at that look stand as told of them too.
+#[test]
+fn a_name_the_person_at_the_machine_gives_is_taken_as_told_of_the_cards_that_stood() {
+    let tree = Tree::new();
+    let people = people();
+    let theirs = |slug: &str| {
+        Waiting::card(
+            format!("docs/design/palette.md#{slug}"),
+            format!("/docs/design/palette.md#{slug}"),
+            ownership::owning(&people, &Map::default(), None, &[]),
+        )
+    };
+    // A held comment on a task of theirs: told to them once they gave a name, to nobody before.
+    let held = |n: u32, told: &[&str]| Waiting {
+        key: format!("{HELD}{n}"),
+        page: format!("/task/app/x#held-{n}"),
+        owning: ownership::owning(&people, &Map::default(), None, &[]),
+        kind: Kind::Held,
+        told: Some(told.iter().map(|name| name.to_string()).collect()),
+    };
+    let mut named = profiles();
+    named.people.push(Profile {
+        name: "stefano".into(),
+        emails: vec!["me@example.com".into()],
+        preferences: [("card", "email"), ("question", "email")]
+            .map(|(kind, way)| (kind.to_string(), json!(way)))
+            .into_iter()
+            .collect(),
+        ..Profile::default()
+    });
+    named.machine = Some("stefano".into());
+    let mut runner = started(&tree, &people, vec![theirs("one"), held(5, &[])]);
+    assert_eq!(record(&runner).machine, None, "no name given yet");
+    assert_eq!(record(&runner).cards[&format!("{HELD}5")], [].into());
+    let looked = |runner: &mut Runner, cards: Vec<Waiting>, held_read: bool| {
+        let look = Look {
+            people: &people,
+            cards: Some(cards),
+            held_read,
+            lines: vec![],
+            latest: 10,
+        };
+        let mut origin = || ORIGIN.to_string();
+        (runner.look(&look, &named, &programs(), 0.0, &mut origin)).unwrap();
+        (record(runner).pending.iter())
+            .map(|notice| notice.link.rsplit('#').next().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    // Named since: what stood is theirs as told, the held comment that did not read among it.
+    assert!(looked(&mut runner, vec![theirs("one")], false).is_empty());
+    let kept = record(&runner).clone();
+    assert_eq!(kept.machine.as_deref(), Some("stefano"));
+    let stefano: std::collections::BTreeSet<String> = ["stefano".to_string()].into();
+    assert_eq!(kept.cards["docs/design/palette.md#one"], stefano);
+    assert_eq!(kept.cards[&format!("{HELD}5")], stefano);
+    // What starts waiting after tells them, once; the held comment, read again, tells nothing.
+    let all = vec![
+        theirs("one"),
+        theirs("two"),
+        held(5, &["stefano"]),
+        held(6, &["stefano"]),
+    ];
+    assert_eq!(looked(&mut runner, all.clone(), true), ["two", "held-6"]);
+    assert_eq!(looked(&mut runner, all, true), ["two", "held-6"], "once");
+    // A record written before it kept their name, whose spells never held it, is taken alike.
+    drop(runner);
+    let path = tree.path("artifacts/notices.json");
+    let older = Record {
+        line: 10,
+        cards: [("docs/design/palette.md#one".to_string(), [].into())].into(),
+        pending: Vec::new(),
+        machine: None,
+    };
+    older.write(&path).unwrap();
+    let (mut runner, _) = opened(&tree);
+    assert_eq!(
+        looked(&mut runner, vec![theirs("one"), theirs("three")], true),
+        ["three"]
+    );
+}
+
 /// A held message's notice goes by the way each person chose for questions, as no profile chooses
 /// one for it: made by it, handed as `held`, and dropped once that way moved, whatever the way
 /// chosen for another kind. Who it tells is the line's alone, here ana and not bo.
@@ -832,7 +916,7 @@ fn a_runners_drop_lets_its_lock_go_while_a_child_holds_a_copy() {
     let people = people();
     let first = started(&tree, &people, vec![]);
     // A copy of the descriptor as a fork hands it to its child, kept past the drop.
-    let copy = first._held.0.try_clone().unwrap();
+    let copy = first._held.file().try_clone().unwrap();
     drop(first);
     let (again, _) = opened(&tree);
     assert_eq!(again.cursor(), Some(10), "the record as the first left it");

@@ -6,7 +6,8 @@
 //! [`spawn_output`], [`spawn_piped`], [`pipe`]): without a fork and through pipes no child another
 //! thread spawns can hold open, from the leaf the cwd scans share ([`process_cwd::spawn`]), and
 //! the lock a std spawn beside them takes ([`spawning`], [`Spawning`]); and a TCP connection no
-//! spawn copies ([`connect`]). An async caller awaits a child's end through [`Exit`].
+//! spawn copies ([`connect`]). An async caller awaits a child's end through [`Exit`]. A file's lock
+//! is held by [`FileLock`], which lets it go for every copy of its descriptor a child still holds.
 //!
 //! Every child the board starts is built here ([`command`], [`command_with`]), without the session
 //! of the process that starts it ([`SESSION_VARS`]): an agent that runs a board command from its hc
@@ -22,7 +23,6 @@
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, c_char, c_int, c_long};
-use std::fs::File;
 
 pub use process_cwd::exit::Exit;
 pub use process_cwd::spawn::{
@@ -32,6 +32,8 @@ pub use process_cwd::spawn::{
 
 mod callers;
 pub use callers::{Caller, callers, folder_of};
+mod file_lock;
+pub use file_lock::FileLock;
 mod gone;
 pub use gone::{gone, load_average, load_said};
 mod start;
@@ -136,16 +138,6 @@ struct Tm {
 const EPERM: i32 = 1;
 const SIGKILL: c_int = 9;
 const SIGTERM: c_int = 15;
-
-/// A file lock released explicitly before its descriptor closes. A sibling thread can fork while
-/// it is held: closing our copy alone leaves the lock held by that child until its exec.
-pub struct FileLock(pub(crate) File);
-
-impl Drop for FileLock {
-    fn drop(&mut self) {
-        let _ = self.0.unlock();
-    }
-}
 
 /// This machine's host name, or empty if it has none it will say.
 pub fn hostname() -> String {

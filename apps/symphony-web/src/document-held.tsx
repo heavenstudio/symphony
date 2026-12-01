@@ -110,10 +110,44 @@ export function heldCopy(
 }
 
 /**
+ * The copy of a document its held comments were last read at, as `useHeld`'s effects tell it, in
+ * the order they run: the copy moving (`moved`), a read starting (`reading`), then whether the
+ * move asks for another (`due`). A read started in the commit the move came in is asked at the
+ * moved copy, so it asks for none: the page reads once.
+ */
+export class HeldReads {
+  private asked: number | null = null;
+  private wanted = false;
+
+  constructor(private seen: number | null) {}
+
+  /** The copy is at `version`; `holding`, whether the last read held any ([`heldCopy`]). */
+  moved(version: number | null, holding: boolean): void {
+    this.seen = version;
+    const [at, again] = heldCopy(this.asked, version, holding);
+    this.asked = at;
+    this.wanted = again;
+  }
+
+  /** A read starts, asked at the copy seen last. */
+  reading(): void {
+    this.asked = this.seen;
+    this.wanted = false;
+  }
+
+  /** Whether the last move asks for a read no read has started for since. */
+  due(): boolean {
+    const due = this.wanted;
+    this.wanted = false;
+    return due;
+  }
+}
+
+/**
  * The held comments of the document `path` of the checkout `scope`, placed among its `sections`:
  * read at once, again each time `moved` (the feed's count of held comments moved) or `refreshed`
  * (the frame's) changes, after a pass from this page, and as the document's copy `version` moves
- * past the one the last read was asked at while any is held ([`heldCopy`]). None until read, and
+ * past the one the last read was asked at while any is held ([`HeldReads`]). None until read, and
  * none where nothing is held. A failed read draws none; the next move reads it again.
  */
 export function useHeld(
@@ -128,20 +162,14 @@ export function useHeld(
   const [passed, setPassed] = useState(0);
   const [copies, setCopies] = useState(0);
   const holding = (read?.held.length ?? 0) > 0;
-  const seen = useRef(version);
-  const asked = useRef<number | null>(null);
-  useEffect(() => {
-    seen.current = version;
-    const [at, again] = heldCopy(asked.current, version, holding);
-    asked.current = at;
-    if (again) setCopies((count) => count + 1);
-  }, [version, holding]);
+  const [reads] = useState(() => new HeldReads(version));
+  useEffect(() => reads.moved(version, holding), [reads, version, holding]);
   useEffect(() => {
     void moved;
     void refreshed;
     void passed;
     void copies;
-    asked.current = seen.current;
+    reads.reading();
     const reading = new AbortController();
     getJson(api(scope, DOCUMENT_HELD_PATH, path), reading.signal).then(
       (value) => {
@@ -152,7 +180,13 @@ export function useHeld(
       () => {},
     );
     return () => reading.abort();
-  }, [path, scope, moved, refreshed, passed, copies]);
+  }, [reads, path, scope, moved, refreshed, passed, copies]);
+  // After the read: one this commit started is at the moved copy already.
+  useEffect(() => {
+    void version;
+    void holding;
+    if (reads.due()) setCopies((count) => count + 1);
+  }, [reads, version, holding]);
   return useMemo(() => {
     if (read === null || read.held.length === 0 || sections === null) return null;
     return {

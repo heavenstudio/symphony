@@ -23,7 +23,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-use symphony_board::sys::{Child, Command, Stdio};
+use symphony_board::sys::{Child, Command, FileLock, Stdio};
 
 mod discovery;
 
@@ -277,12 +277,15 @@ impl Home {
         Ok(found)
     }
 
-    /// Every starter and stopper of this folder's server, one at a time.
-    pub(crate) fn lock(&self) -> Result<File, ServerError> {
+    /// Every starter and stopper of this folder's server, one at a time: its startup lock, let go
+    /// by name as it drops, not by the close alone ([`FileLock`]), as the start it is held for
+    /// spawns, and so may any thread meanwhile, each child holding a copy until its exec.
+    pub(crate) fn lock(&self) -> Result<FileLock, ServerError> {
         self.lock_until(|| false)
     }
 
-    pub(crate) fn lock_until(&self, stopping: impl Fn() -> bool) -> Result<File, ServerError> {
+    /// [`Home::lock`], waited for until `stopping` says the server stops.
+    pub(crate) fn lock_until(&self, stopping: impl Fn() -> bool) -> Result<FileLock, ServerError> {
         fs::create_dir_all(&self.dir).map_err(io("could not make", &self.dir))?;
         let directory = if !self.dir.join(ADDRESS).exists() && self.recorded().is_some() {
             self.legacy.as_deref().unwrap_or(&self.dir)
@@ -297,7 +300,7 @@ impl Home {
             .map_err(io("could not open", &path))?;
         symphony::reload::lock_until(&lock, stopping)
             .map_err(|why| ServerError::Io(format!("could not lock {}: {why}", path.display())))?;
-        Ok(lock)
+        Ok(FileLock::held(lock))
     }
 
     /// The server `pid` is, when it is this folder's: running, with `serve --home <this folder>` on

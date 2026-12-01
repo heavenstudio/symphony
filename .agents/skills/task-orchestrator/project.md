@@ -33,6 +33,9 @@ This repository's own standing instructions for an orchestrator, beside the ship
   else, hold its last stamp and its reviewer's start. Once the board's landed line is on its
   thread, run `just release` at once, without asking, unless the land's own `--due` started one
   ([the cadence](../../../docs/workflow/RELEASES.md#the-cadence)).
+- A task waiting on the owner's approve alone holds no other: conflicting work lands first, and
+  it is "left as it is until you approve, and merged once after" (the owner's A on
+  `owner-approve-outlasts-merge`).
 - Bending a rule here that holds development back for no gain the task needs (a size or
   first-visit budget at its line once the cut came first, a wait the work does not need) is your
   decision, without a card or asking: say on the task's thread which rule gave way, why, and what
@@ -41,3 +44,8 @@ This repository's own standing instructions for an orchestrator, beside the ship
   is [who runs it](../../../docs/workflow/RELEASES.md#who-runs-it): pointing `current` back,
   restarting the shared server by hand, a release run by hand outside the cadence and the schema
   rule, and turning publication or a project's delivery on.
+
+## Dreams
+
+At each pass, before staffing, count the tasks landed since the newest `dream/` task was filed,
+and at 50 file the next dream, as [the dream's brief](dream-brief.md#when-a-dream-is-filed) says.

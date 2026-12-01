@@ -7,8 +7,9 @@
 
 use std::path::{Path, PathBuf};
 use symphony::notices::{Key, Kind, Programs, line};
-use symphony_board::people::ownership::{Owning, told};
+use symphony_board::people::ownership::{Owning, told_with};
 use symphony_board::people::{People, Profiles};
+use symphony_board::sys::FileLock;
 
 use super::hand::Handed;
 use super::record::{Pending, Record, new_id};
@@ -40,8 +41,8 @@ pub(crate) struct Waiting {
     pub owning: Owning,
     /// [`Kind::Card`], or [`Kind::Held`].
     pub kind: Kind,
-    /// Who is told of it where that is not whose it is ([`told`]): of a held comment, those who
-    /// may pass it on.
+    /// Who is told of it where that is not whose it is ([`told_with`]): of a held comment, those
+    /// who may pass it on.
     pub told: Option<Vec<String>>,
 }
 
@@ -57,9 +58,10 @@ impl Waiting {
         }
     }
 
-    /// Who on `people` is told of it.
-    fn told(&self, people: &People) -> Vec<String> {
-        (self.told.clone()).unwrap_or_else(|| told(people, &self.owning))
+    /// Who on `people` is told of it, `machine` the name the person at the machine gave
+    /// themselves.
+    fn told(&self, people: &People, machine: Option<&str>) -> Vec<String> {
+        (self.told.clone()).unwrap_or_else(|| told_with(people, &self.owning, machine))
     }
 }
 
@@ -73,7 +75,7 @@ pub(crate) struct Line {
     /// Its page under the project: its task's, `/task/SLUG`, and a held message's place on it,
     /// `/task/SLUG#message-ID`.
     pub page: String,
-    /// Who is told of it, by short name: whose its task is (`ownership::told`), and of a held
+    /// Who is told of it, by short name: whose its task is (`ownership::told_with`), and of a held
     /// message who may pass it on.
     pub told: Vec<String>,
 }
@@ -100,7 +102,7 @@ pub(crate) struct Runner {
     key: Key,
     /// Held while it is open ([`symphony::notices::RECORD_LOCK`]): no other runner, of this server
     /// or another, opens the record meanwhile.
-    _held: Held,
+    _held: FileLock,
     /// None until the first look, which takes what stands then as told.
     record: Option<Record>,
 }
@@ -160,11 +162,14 @@ impl Runner {
             .reduce(f64::min)
     }
 
-    /// Takes `look` in at `now`: a notice made for each person newly told, reached by
-    /// `profiles` by a way `programs` names a program for; `origin` (`http://HOST:PORT`) begins
-    /// each link, asked once by a look that makes one and never by one that makes none. The first
-    /// look makes none: what waits then, and the lines before it, are told already. A first look
-    /// with no cards read, or no held comments, waits for one that has them.
+    /// Takes `look` in at `now`: a notice made for each person newly told, the person at the
+    /// machine by the name `profiles` gives them ([`told_with`]), reached by `profiles` by a way
+    /// `programs` names a program for; `origin` (`http://HOST:PORT`) begins each link, asked once
+    /// by a look that makes one and never by one that makes none. The first look makes none: what
+    /// waits then, and the lines before it, are told already. A first look with no cards read, or
+    /// no held comments, waits for one that has them. The first look with cards after the person
+    /// at the machine gave themselves a name ([`Record::machine`]) takes them as told of every card
+    /// that stood at the last look.
     ///
     /// # Errors
     ///
@@ -177,6 +182,7 @@ impl Runner {
         now: f64,
         origin: &mut dyn FnMut() -> String,
     ) -> Result<(), String> {
+        let machine = profiles.machine().map(|profile| profile.name.as_str());
         let Some(before) = &self.record else {
             let Some(cards) = look.cards.as_ref().filter(|_| look.held_read) else {
                 return Ok(());
@@ -184,13 +190,14 @@ impl Runner {
             let mut told = std::collections::BTreeMap::new();
             for card in cards {
                 let mut people = std::collections::BTreeSet::new();
-                people.extend(card.told(look.people));
+                people.extend(card.told(look.people, machine));
                 told.insert(card.key.clone(), people);
             }
             let record = Record {
                 line: look.latest,
                 cards: told,
                 pending: Vec::new(),
+                machine: machine.map(str::to_string),
             };
             record.write(&self.path)?;
             self.record = Some(record);
@@ -229,21 +236,33 @@ impl Runner {
         }
         record.line = record.line.max(look.latest);
         if let Some(cards) = &look.cards {
+            // A name the person at the machine gave themselves since the last look (or before a
+            // record kept it) is taken as told of the cards that stood then, as the first look
+            // takes everyone: they are told of a card that starts waiting from now on.
+            let named = machine.filter(|name| record.machine.as_deref() != Some(*name));
             let mut spells = std::collections::BTreeMap::new();
             for card in cards {
-                let mut spell = record.cards.remove(&card.key).unwrap_or_default();
-                for person in card.told(look.people) {
-                    if spell.insert(person.clone()) {
+                let stood = record.cards.remove(&card.key);
+                let taken = named.filter(|_| stood.is_some());
+                let mut spell = stood.unwrap_or_default();
+                for person in card.told(look.people, machine) {
+                    if spell.insert(person.clone()) && taken != Some(person.as_str()) {
                         make(&mut record, &person, card.kind, &card.page);
                     }
                 }
                 spells.insert(card.key.clone(), spell);
             }
+            record.machine = machine.map(str::to_string);
             // The held comments did not read: each stands as told, so none is told again once
             // they read.
             if !look.held_read {
                 let held = std::mem::take(&mut record.cards).into_iter();
-                spells.extend(held.filter(|(key, _)| key.starts_with(HELD)));
+                spells.extend(held.filter(|(key, _)| key.starts_with(HELD)).map(
+                    |(key, mut spell)| {
+                        spell.extend(named.map(str::to_string));
+                        (key, spell)
+                    },
+                ));
             }
             record.cards = spells;
         }
@@ -359,22 +378,11 @@ impl Runner {
     }
 }
 
-/// A runner's lock on its record, let go as it drops even where a copy of its descriptor lives on.
-/// The lock belongs to the open file, not to one descriptor, and a child that any thread of the
-/// server starts meanwhile holds a copy of every descriptor from its fork until its exec closes
-/// them: closing this one alone would leave the lock held for that moment, and the next runner,
-/// of this server or another, refused.
-struct Held(std::fs::File);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        // One that fails is let go by the close that follows, once the last copy closes.
-        let _ = self.0.unlock();
-    }
-}
-
-/// The lock at `path`, made where it is not there, held until what this answers drops.
-fn hold(path: &Path) -> Result<Held, String> {
+/// The lock at `path`, made where it is not there, held until what this answers drops, and let go
+/// then even where a copy of its descriptor lives on ([`FileLock`]): a child that any thread of the
+/// server starts meanwhile holds a copy of every descriptor from its fork until its exec, and the
+/// next runner, of this server or another, would be refused for that moment.
+fn hold(path: &Path) -> Result<FileLock, String> {
     use std::os::unix::fs::OpenOptionsExt as _;
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).map_err(|e| symphony::text::os_error(&e, folder))?;
@@ -387,13 +395,13 @@ fn hold(path: &Path) -> Result<Held, String> {
     .mode(0o600)
     .open(path)
     .map_err(|e| symphony::text::os_error(&e, path))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Held(file)),
-        Err(std::fs::TryLockError::WouldBlock) => Err(format!(
+    match FileLock::try_hold(file) {
+        Ok(Some(held)) => Ok(held),
+        Ok(None) => Err(format!(
             "{} is held by another server's notices, which tells this project now",
             path.display()
         )),
-        Err(std::fs::TryLockError::Error(error)) => Err(symphony::text::os_error(&error, path)),
+        Err(error) => Err(symphony::text::os_error(&error, path)),
     }
 }
 
