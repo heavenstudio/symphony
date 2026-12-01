@@ -64,7 +64,7 @@ fn an_approve_carries_from_the_commits_only_merges_of_main_came_after() {
     // Git's own merge of main, then one whose conflict the executor settled by hand.
     main_moves(&r, "sim/world.gd", "extends Node\n");
     let clean = merged_in(&wt, "main", &[]);
-    assert_eq!(carried_from(&r, &clean), [approved.clone()]);
+    assert_eq!(carried_from(&r, &clean), std::slice::from_ref(&approved));
     main_moves(&r, "sim/jump.gd", "extends Node2D\n");
     let settled = merged_in(&wt, "main", &[("sim/jump.gd", "extends CharacterBody2D\n")]);
     assert_eq!(
@@ -81,7 +81,7 @@ fn an_approve_carries_from_the_commits_only_merges_of_main_came_after() {
     assert!(carried_from(&r, &mine).is_empty());
     main_moves(&r, "sim/sky.gd", "extends Node\n");
     let after = merged_in(&wt, "main", &[]);
-    assert_eq!(carried_from(&r, &after), [mine.clone()]);
+    assert_eq!(carried_from(&r, &after), std::slice::from_ref(&mine));
     // A merge of a branch main does not hold is no merge of main.
     let side = r.add("side", Some("side"), "main");
     own(&side, "sim/side.gd", "extends Node\n");
