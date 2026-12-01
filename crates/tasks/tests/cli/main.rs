@@ -49,6 +49,7 @@ mod limits;
 mod main_only;
 mod monitor;
 mod output;
+mod owner_ok;
 mod people;
 mod pg_lifecycle;
 mod priority;

@@ -789,11 +789,44 @@ It is part of deciding ([its card](#task-acts-who), A).
   approve it. Any one of them does it, and a later word from another overrides it, as with a card
   ([above](#who-in-a-group-decides)).
 - **Anyone who may speak files a task.** It belongs to the group its place maps to, or to the one
-  written on it ([above](#which-group-a-thing-belongs-to)). Filing starts no agent.
+  written on it ([above](#which-group-a-thing-belongs-to)). Filing starts no agent. Where they may
+  not direct agents, its title and body are their words, held for people
+  ([below](#words-without-agent-reach)): no agent reads them until someone who may direct agents
+  passes the task on. Not built: today the board gives such a task to an orchestrator, which reads
+  it as it briefs it, and `just tasks next` offers it to any worker.
 - **Starting an agent on a task** needs the power to direct agents, whoever owns the task.
 - **Agents keep their roles.** What an agent does by its role (a claim, a request for review, a
   land on its stamps) is not a person's act and stays as it is. What an agent does on a person's
   word, it does only where that person may.
+
+- [r] **held-task-agent-sees** — A task filed from the `+` by someone who may speak and may not direct agents holds their words, so your A on **words-without-agent-reach** keeps it from every agent until someone who may direct agents passes it on. Today agents read it as soon as it is filed. What should an agent see of it before the pass? A: nothing; it is on no agent's list, and becomes a task when it is passed on. B: a task with no words, its slug a number, that no agent is given or offered until the pass. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Who acts on a task]]
+  [2026-12-01 15:31] agent — Posted for the board task `docs/inbox-task-from-one-without-agent-reach`, a question your A on **words-without-agent-reach** leaves open for a task filed from the `+`. Nothing that depends on it is built.
+
+    **Base (today).** Ana may speak and may not direct agents. She files a task from the `+`: it goes on the board in `concept` as `inbox/<her title>`, with her title and body, under her name. Nothing holds it. Every orchestrator is told `created by ana`, the board gives the task to one, which reads it as it briefs it, and `just tasks next` offers it to any worker.
+
+    **A, nothing until the pass.**
+    - The board keeps it apart from its tasks, as it keeps a held message. No agent's list, `next`, search or message names it, its slug included.
+    - People see it on the board in `concept`, marked held, with Pass on for those who may.
+    - The pass files it as a task under both names, its slug made from its title then, and the board gives it to an orchestrator.
+
+    **B, a task with no words.**
+    - It is on the board in `concept` as today, with its title and body held. Agents see its slug, its priority and a line `a task is held for people`, as a held message leaves on a thread. The board stays one list, read alike by people and agents.
+    - Its slug is a number, `inbox/held-7`, since one made from her title carries her words. A slug never changes, so it keeps that one after the pass.
+    - No orchestrator is given it, and `next` offers it to nobody, until the pass. Then its words show and the board gives it to an orchestrator.
+
+    **Under both** those who may pass it on are told, as they are of a held message on a thread, and the pass is one press by one of them.
+
+    **Why A.** An agent that sees a task it cannot read has nothing to act on, as with a comment held on a document. A keeps the slug readable and leaves every agent's read as it is. Its cost is a second place the board's page reads its `concept` column from until the pass. B's cost is a task on the board that no agent can act on, under a slug that never says what it is.
+
+    **Earlier verdicts checked.**
+    - **words-without-agent-reach** (A) holds her title and body from every agent until the pass. It does not say whether an agent sees that a task is held.
+    - **held-on-document-agent-told** (A) tells an agent nothing of a comment held on a document. It was asked of documents, which hold no list of tasks.
+    - **task-acts-who** (A) lets her file the task, and filing starts no agent. It does not say what an agent sees of it.
+
+    None of them decides this.
+  [2026-12-01 16:37] owner · approved — A
+  [2026-12-01 16:40] agent — Taken: an agent sees nothing of such a task until someone who may direct agents passes it on. It is built as the board task app/quick-task-words-held-until-passed-on.
+  [2026-12-01 16:40] agent · resolved
 
 What follows:
 
@@ -884,7 +917,7 @@ and may not direct agents. A person who may direct agents writes as the owner do
   [2026-11-27 07:43] agent — Built as B by `app/held-comment-block-changed`: a held comment whose block changed or is gone is passed on at its section's end. A block whose words stand twice is asked on **held-callout-block-twice**.
   [2026-11-27 07:43] agent · resolved
 
-- [x] **held-callout-block-twice** — A held comment is written after the block it was left on when it is passed on. Where that block's words stand twice, under its heading or twice elsewhere and nowhere under it, every Pass on is refused until one copy goes, so the comment can wait for good. Where should it go? A: at the end of its section, as a changed block's does. B: after the copy nearest the line it was left after. C: where it was left, with no Pass on while its block stands twice. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/users-and-identity#Words without agent reach]]
+- [r] **held-callout-block-twice** — A held comment is written after the block it was left on when it is passed on. Where that block's words stand twice, under its heading or twice elsewhere and nowhere under it, every Pass on is refused until one copy goes, so the comment can wait for good. Where should it go? A: at the end of its section, as a changed block's does. B: after the copy nearest the line it was left after. C: where it was left, with no Pass on while its block stands twice. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/users-and-identity#Words without agent reach]]
   [2026-11-26 09:46] agent — Posted for the board task `app/held-comment-block-follow-ups`, a question **held-callout-block-changed** leaves open once a block's words stand twice. Nothing that depends on it is built.
 
     **Base (today).** A pass finds the block again by its words: under its own heading, else anywhere they stand once. Where they stand twice under its heading, or twice elsewhere and nowhere under it, the pass is refused with "the block this comment was left after now stands in several places: nothing was written". The comment stays held, drawn where it was left, with a Pass on that is refused every time until the document holds those words once. A comment left after words that already stood twice under its heading is refused from its first press.
@@ -912,6 +945,7 @@ and may not direct agents. A person who may direct agents writes as the owner do
   [2026-11-27 07:47] owner · approved — B
   [2026-11-27 07:48] agent — Filed as `app/held-comment-block-twice` and staffed: a held comment whose block stands twice is drawn and passed on after the copy nearest the line it was left after, so no Pass on is refused for it.
   [2026-11-27 08:20] agent — Built as B by `app/held-comment-block-twice`: a held comment whose block stands twice, under its heading or elsewhere and nowhere under it, is drawn and passed on after the copy nearest the line it was left after, the first of two as near. No Pass on is refused for it, from the first press on.
+  [2026-12-01 16:39] agent · resolved
 
 What follows:
 
@@ -961,6 +995,7 @@ What follows:
   [2026-11-21 17:22] owner · approved — A
   [2026-11-21 17:28] agent — Recorded, A. The words of someone who may speak and may not direct agents are kept by the board and shown to people; no agent is handed them until someone who may direct agents passes them on. What follows is written out in [[analysis/users-and-identity#Words without agent reach]]. One consequence the card did not state: a verdict is written on its card in the file, where agents read it, so a person who decides still moves agents by what they decide. Whether the note beside such a verdict is held is listed for a later round.
   [2026-11-21 17:29] agent · resolved
+  [2026-12-01 15:31] agent — Recorded for a task filed from the `+`, which your A on **task-acts-who** lets anyone who may speak file. Its title and body are the filer's words, so where they may not direct agents your A here, "no, until someone who may direct agents passes them on", holds them: no agent reads them until such a person passes the task on. Not built: today such a task goes on the board as any task, the board gives it to an orchestrator, which reads it as it briefs it, and `just tasks next` offers it to any worker. Written in [[analysis/users-and-identity#Who acts on a task]]. What an agent sees of it before the pass is asked on **held-task-agent-sees**, and the build waits on that answer.
 
 - [r] **held-on-document-agent-told** — A comment held on a document is in no file and on no thread, so an agent working there cannot tell it exists. Should it be told? A: no; an agent sees nothing of it until it is passed on. B: when an agent is handed that card's or that document's ask, it is told how many comments are held there, never what they say. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/users-and-identity#Words without agent reach]]
   [2026-11-24 21:40] agent — Posted for the board task `app/held-words-on-documents`, a question your A on **words-without-agent-reach** leaves open for documents. Nothing that depends on it is built.

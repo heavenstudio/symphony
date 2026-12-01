@@ -27,6 +27,7 @@ mod finish;
 mod gate;
 mod limits;
 mod list;
+mod owner_approve;
 mod panes;
 mod people;
 mod runs;
@@ -217,6 +218,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         "runs" => runs::runs(store, c)?,
         "needs" => stamps::needs(store, c)?,
         "gate" => gate::gate(store, c)?,
+        "owner-ok" => owner_approve::owner_ok(store, c)?,
         "create" => create(store, c)?,
         "priority" => {
             // This command's input errors use exit 2, including a task the board does not hold;

@@ -2315,7 +2315,8 @@ impl Landing<'_> {
     /// ([`Store::hold_blocked_on`], which keeps its slot, the block naming the owner's stamp,
     /// `check:owner`, which the line reads as his decision, [`crate::waits_on::OWNER_APPROVE`]),
     /// blocked or done as it is (a task its approve left done stays done, the
-    /// approve standing), the owner giving the stamp on its page.
+    /// approve standing), the owner giving the stamp on its page, or in chat for its orchestrator
+    /// to record ([`crate::Store::record_owner_approve`]).
     fn lacks(&self, task: &Task, tip: &str, missing: &[needs::Missing]) -> Stop {
         let slug = self.slug;
         let (line, to) = needs::refusal(slug, tip, missing);
@@ -2328,7 +2329,8 @@ impl Landing<'_> {
         } else {
             let waits = format!(
                 "waiting on the owner's approve of {at}, which the owner gives on the task's page \
-                 (its Approve {at}); land it again once it is given"
+                 (its Approve {at}) or in chat for its orchestrator to record (tasks owner-ok); \
+                 land it again once it is given"
             );
             // The hold names what it waits on: the owner's approve stamp of the tip.
             let thing = format!("{}:{}", crate::waits_on::CHECK, needs::OWNER);
@@ -2712,6 +2714,14 @@ impl Landing<'_> {
         self.logged_reading(command, dir, false).map(|(ran, _)| ran)
     }
 
+    /// The regenerator's [`Landing::logged`] recorded for the task `slug` and no session: a
+    /// generator made again at the commit it made, whose runs there are that task's
+    /// ([`regenerate`]).
+    fn logged_for(&self, command: &[String], dir: &Path, slug: &str) -> Result<Ran, String> {
+        self.spawned(command, dir, false, Some(slug))
+            .map(|(ran, _)| ran)
+    }
+
     /// [`Landing::logged`], what `command` prints on its standard output read when `read`, else
     /// in the log with the rest.
     fn logged_reading(
@@ -2719,6 +2729,18 @@ impl Landing<'_> {
         command: &[String],
         dir: &Path,
         read: bool,
+    ) -> Result<(Ran, String), String> {
+        self.spawned(command, dir, read, None)
+    }
+
+    /// [`Landing::logged_reading`], what the regenerator runs recorded for the task `recorded`
+    /// where it names one.
+    fn spawned(
+        &self,
+        command: &[String],
+        dir: &Path,
+        read: bool,
+        recorded: Option<&str>,
     ) -> Result<(Ran, String), String> {
         let (program, args) = command.split_first().ok_or("an empty command")?;
         let mut log = OpenOptions::new()
@@ -2740,13 +2762,17 @@ impl Landing<'_> {
             child.env_remove(name);
         }
         // What the land runs is the task's, recorded for it and the session landing it, in a group
-        // of its own, which its timeout ends whole. The regenerator's is no task's or session's.
+        // of its own, which its timeout ends whole. The regenerator's is no task's or session's,
+        // but what it makes again at the commit it made, which is the task delivering that commit.
         if self.task {
             child
                 .env("TASKS_SESSION", self.actor)
                 .env("TASKS_TASK", self.slug);
         } else {
             sys::sessionless(&mut child).env_remove("TASKS_TASK");
+            if let Some(slug) = recorded {
+                child.env("TASKS_TASK", slug);
+            }
         }
         let stdout = if read {
             Stdio::piped()

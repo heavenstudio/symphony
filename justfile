@@ -147,9 +147,10 @@ release *ARGS:
 agent-send *ARGS:
     @tools/rs-bin.sh agent-send "$@"
 
-# Rebuild the client and refuse drift from the client embedded at this pin.
+# Rebuild the client and refuse drift from the client embedded at this pin: a test of the committed
+# client, recorded as one, which the regenerator's task meets its `tests` with.
 client-check OUT="build/verified-client":
-    @{{record}} --pipeline client --step client-check build "just client-check" just --justfile {{quote(justfile())}} _client-check {{quote(OUT)}}
+    @{{record}} --pipeline client --step client-check test "just client-check" just --justfile {{quote(justfile())}} _client-check {{quote(OUT)}}
 
 [private]
 _client-check OUT:
@@ -167,12 +168,13 @@ _size-check:
     @tools/cargo.sh build --release --locked -p symphony-server -p symphony-app -p symphony-board --bin symphony-server --bin symphony --bin tasks --bin agent-send
     @tools/rs-bin.sh symphony-build size-budget . "${CARGO_TARGET_DIR:-.target}/release"
 
-# The client's line alone, with no release build: the distribution as `just client-update` left it,
-# its kept builds against the line and its newest build against a build's share of it, beside the
-# newest build HEAD commits (docs/workflow/CHECKS.md, "Size budgets"). A task that changes what the
-# client is built from runs it after its `just client-update`; red only where its build grew past
-# its share.
-client-size:
+# The client's line alone, with no release build: the client built and published first
+# (`client-update`), then its kept builds against the line and its newest build against a build's
+# share of it, beside the newest build HEAD commits (docs/workflow/CHECKS.md, "Size budgets"). A
+# task that changes what the client is built from runs it in place of a `just client-update` of
+# its own, so it reads that build whatever the folder held; red only where its build grew past its
+# share.
+client-size: client-update
     @{{record}} --pipeline size build "just client-size" tools/rs-bin.sh symphony-build size-budget . --client
 
 # Each published package whose version crates.io holds, packaged here and compared with what

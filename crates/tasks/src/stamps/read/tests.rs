@@ -597,6 +597,120 @@ fn the_owners_stamp_is_the_owners_approve_naming_the_tip_and_stale_at_a_later_co
     );
 }
 
+/// The owner's approve said in chat and recorded by the task's orchestrator is the board's line
+/// under the recorder's handle: it meets the stamp at the tip it names as the owner's, the reading
+/// naming who recorded it, and is stale at a later commit as the owner's own line is.
+#[test]
+fn the_owners_approve_recorded_from_chat_meets_the_stamp_as_the_owners_naming_its_recorder() {
+    let line = recorded_line(
+        TIP,
+        "approved, but those two things need fixing",
+        "coral-badger",
+    );
+    assert_eq!(
+        line,
+        format!(
+            "owner approved {TIP} in chat: \"approved, but those two things need fixing\"; \
+             recorded by coral-badger"
+        )
+    );
+    let thread = [post(4, "system", "coral-badger", &line)];
+    assert_eq!(recorded(&thread[0]), Some(TIP));
+    assert!(!owner_approves(&thread[0]), "no line the owner typed");
+    let met = owner(&thread, TIP);
+    assert_eq!(
+        met,
+        Reading {
+            met: true,
+            by: Some("owner".into()),
+            at: Some(400.0),
+            commit: Some(TIP.into()),
+            detail: "Approved by the owner at 4be91c2, recorded from chat by coral-badger".into(),
+            line: Some(4),
+            cards: Vec::new(),
+            recorded: Some("coral-badger".into()),
+        }
+    );
+    // On a board whose deciders are others, it is still the owner's.
+    let deciders = ["ana".to_string()];
+    assert_eq!(owner_by(&thread, TIP, &deciders, None), met);
+    let stale = owner(&thread, LATER);
+    assert_eq!(
+        (stale.met, stale.commit.as_deref(), stale.detail.as_str()),
+        (
+            false,
+            Some(TIP),
+            "The owner approved 4be91c2, recorded from chat by coral-badger, not the tip 7c0ffee"
+        )
+    );
+    assert_eq!(stale.recorded.as_deref(), Some("coral-badger"));
+    // The person at the machine is named as they are shown.
+    let machine = MachinePerson {
+        name: "stefano".into(),
+        shown: "stefano".into(),
+    };
+    assert_eq!(
+        owner_by(&thread, TIP, &[], Some(&machine)).detail,
+        "Approved by stefano at 4be91c2, recorded from chat by coral-badger"
+    );
+    // The owner's own approve of the tip after it stands as theirs, no recorder named.
+    let typed = [
+        thread[0].clone(),
+        post(5, "msg", "owner", &format!("approve {TIP}")),
+    ];
+    let theirs = owner(&typed, TIP);
+    assert_eq!(
+        (theirs.line, theirs.recorded),
+        (Some(5), None),
+        "the newest approve naming the tip"
+    );
+}
+
+/// Only the board's own line, under a session's handle, starting as the board writes it and naming
+/// a whole commit, records the owner's approve; the tip is the word it names, never a commit the
+/// owner's quoted words name.
+#[test]
+fn only_the_boards_line_records_the_owners_approve_and_its_tip_is_the_word_it_names() {
+    let line = recorded_line(TIP, "ship it", "coral-badger");
+    for (kind, sender, text) in [
+        // A session's own post saying the same, the owner's board line, and others' shapes.
+        ("msg", "coral-badger", line.as_str()),
+        ("verdict", "coral-badger", line.as_str()),
+        ("system", "owner", line.as_str()),
+        (
+            "system",
+            "coral-badger",
+            "owner approved 4be91c2 in chat: \"ok\"; recorded by x",
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("owner approved {TIP}: \"ok\""),
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("owner approved {}g in chat: \"ok\"", &TIP[..39]),
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("gate pictures waived at {TIP}: ok; by x"),
+        ),
+        ("system", "coral-badger", "owner approved é"),
+    ] {
+        let post = post(4, kind, sender, text);
+        assert_eq!(recorded(&post), None, "{kind} {sender} {text}");
+        assert!(!owner(&[post], TIP).met, "{kind} {sender} {text}");
+    }
+    // Words quoting another commit name none it records: at that commit it is stale.
+    let quoting = recorded_line(TIP, "approve 7c0ffee, the later one", "coral-badger");
+    let thread = [post(4, "system", "coral-badger", &quoting)];
+    assert!(owner(&thread, TIP).met);
+    let later = owner(&thread, LATER);
+    assert_eq!((later.met, later.commit.as_deref()), (false, Some(TIP)));
+}
+
 /// A decider's approve on the thread meets the stamp as the owner's does, named as theirs; one
 /// who holds no decide, or a line of the board's under their name, is no approve. Who decides is
 /// the board's now: the same approve meets it only while its sender is among `deciders`.
@@ -715,6 +829,7 @@ fn the_owners_stamp_is_met_by_the_thread_or_else_by_the_cards_the_branch_posted(
                 detail: "Approved by the owner on card layout, at 4be91c2".into(),
                 line: None,
                 cards: strings(&["layout"]),
+                recorded: None,
             }
         );
     }
