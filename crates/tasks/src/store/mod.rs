@@ -97,10 +97,11 @@ pub use stamp::TaskStamp;
 pub use thread_window::{THREAD_WINDOW_LIMIT, ThreadWindow};
 pub use unanswered::{LOOKUP_WAIT as UNANSWERED_WAIT, LOOKUP_WAIT_VAR as UNANSWERED_WAIT_VAR};
 pub use waits::{AssessmentReceipt, AssessmentState};
+pub(crate) use work::subtask_refusal;
 pub use work::{
-    BEFORE_WORK, COVERED, CoveredLine, Filed, Given, Held, LANDS_FROM, Landed, NewTask, On,
-    PIPELINE, PULLABLE, ROLES, RunPlace, STATUSES, Unfresh, approved, can_transition, covered_by,
-    covered_line, landing,
+    BEFORE_WORK, CONCLUDED, COVERED, ConcludedLine, CoveredLine, Filed, Given, Held, LANDS_FROM,
+    Landed, NewTask, On, PIPELINE, PULLABLE, ROLES, RunPlace, STATUSES, Unfresh, approved,
+    can_transition, concluded_by, concluded_line, covered_by, covered_line, landing,
 };
 pub use writers::{
     EVERY as WRITERS_EVERY, Program, RECENT as WRITERS_RECENT, SINCE as WRITERS_SINCE, Writer,
@@ -685,7 +686,9 @@ impl Store {
 
     /// A slice's executor closes it with its integration result; only the parent lands. A task of
     /// any kind whose work landed with another's closes as covered by that landing instead
-    /// ([`Store::close_covered`]), which the refusal of a top-level task names.
+    /// ([`Store::close_covered`]), and a top-level task that concluded with a result and no diff as
+    /// concluded by the post that holds it ([`Store::close_concluded`]): the refusal of a top-level
+    /// task names both.
     pub fn done(&self, slug: &str, handle: &str, note: &str) -> Result<Task, Error> {
         if note.trim().is_empty() {
             return Err(refused(
@@ -699,8 +702,11 @@ impl Store {
             if task.parent.is_none() {
                 return Err(refused(format!(
                     "{slug} is not a subtask; it closes by a verdict or a landing, or, when its \
-                     work landed with another task's, as covered by that landing: {}",
-                    work::covered_command(&board, slug)
+                     work landed with another task's, as covered by that landing: {}; or, when it \
+                     concluded with a result and no diff, as concluded by the post that holds it: \
+                     {}",
+                    work::covered_command(&board, slug),
+                    work::concluded_command(&board, slug)
                 )));
             }
             if task.status != "in_progress" {

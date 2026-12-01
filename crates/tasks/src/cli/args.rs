@@ -379,7 +379,11 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "done",
         pos: &[pos("slug"), pos("note")],
-        opts: &[AS, opt("--covered-by", "covered_by", STR)],
+        opts: &[
+            AS,
+            opt("--covered-by", "covered_by", STR),
+            opt("--result", "result", STR),
+        ],
     },
     Command {
         name: "role",

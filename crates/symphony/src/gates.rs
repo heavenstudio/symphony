@@ -1,6 +1,6 @@
 //! A task's gates (`symphony_api::gates`): what it needs to land, at its branch's tip. The Symphony
 //! answers three of its own: [`review`], the board's reviewer verdicts ([`review_rounds`]), or the
-//! covered close a task is done by instead ([`review_of`]);
+//! covered or concluded close a task is done by instead ([`review_of`]);
 //! [`check`], the project's `[verdicts] check` at the tip, from the run records the board's
 //! recorder keeps (docs/workflow/MACHINE_WORK.md), for a branch with work of its own ([`own_commits`]) and
 //! never an instruction subtask's; and [`owner`], a card the task posted that waits on the
@@ -126,10 +126,41 @@ pub fn covered_close(thread: &[symphony_board::Message]) -> Option<Covered> {
     })
 }
 
+/// A concluded close on a task's thread: its last verdict, closing a task that concluded with a
+/// result and no diff as concluded by the post that holds it (`symphony_board::concluded_by`),
+/// with no review of its own.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Concluded {
+    /// Who closed it.
+    pub by: String,
+    pub at: f64,
+    /// The thread's post that holds its result.
+    pub post: i64,
+    pub note: String,
+}
+
+/// The concluded close on `thread`, when its last verdict is one.
+pub fn concluded_close(thread: &[symphony_board::Message]) -> Option<Concluded> {
+    let last = thread.iter().rev().find(|line| line.kind == "verdict")?;
+    let said = symphony_board::concluded_by(&last.text)?;
+    Some(Concluded {
+        by: last.sender.clone(),
+        at: last.ts,
+        post: said.post,
+        note: said.note.to_string(),
+    })
+}
+
+/// Whether a task done with `thread` was closed with no review of its own: its last verdict a
+/// covered close ([`covered_close`]) or a concluded one ([`concluded_close`]).
+pub fn closed_unreviewed(thread: &[symphony_board::Message]) -> bool {
+    covered_close(thread).is_some() || concluded_close(thread).is_some()
+}
+
 /// The review gate of the task `slug` from its `thread`, its `reviewers` now and its `status`:
-/// [`review`] of its rounds, or, for a task done by a covered close ([`covered_close`]), the gate
-/// saying so: waived, as its work landed with another task's, never approved by it nor landed
-/// without review.
+/// [`review`] of its rounds, or, for a task done by a covered close ([`covered_close`]) or a
+/// concluded one ([`concluded_close`]), the gate saying so: waived, as its work landed with another
+/// task's or it has none, never approved by it nor landed without review.
 pub fn review_of(
     slug: &str,
     status: &str,
@@ -137,7 +168,28 @@ pub fn review_of(
     thread: &[symphony_board::Message],
 ) -> Gate {
     let rounds = review_rounds(thread);
-    let Some(covered) = covered_close(thread).filter(|_| status == "done") else {
+    if status != "done" {
+        return review(slug, status, reviewers, &rounds);
+    }
+    if let Some(concluded) = concluded_close(thread) {
+        return Gate {
+            name: REVIEW.into(),
+            state: GateState::Waived,
+            by: Some(concluded.by.clone()),
+            at: Some(concluded.at),
+            commit: None,
+            why: Some(format!(
+                "it concluded with a result and no diff, so nothing of its own is left to \
+                 review; closed by {}: {}",
+                concluded.by,
+                first_line(&concluded.note)
+            )),
+            detail: format!("Concluded, its result #{}", concluded.post),
+            link: Some(format!("/task/{slug}#message-{}", concluded.post)),
+            past: past(&rounds, rounds.len()),
+        };
+    }
+    let Some(covered) = covered_close(thread) else {
         return review(slug, status, reviewers, &rounds);
     };
     Gate {

@@ -277,6 +277,77 @@ fn a_task_done_by_a_covered_close_shows_it_never_landed_without_review_nor_appro
     );
 }
 
+/// A concluded close's line, as the board writes it (`symphony_board::concluded_line`), naming
+/// post 4 as the result.
+fn concluded_line(id: i64, ts: f64) -> symphony_board::Message {
+    let text = symphony_board::concluded_line(4, "fleet-otter", "not adopted\nthe rest");
+    line(id, "verdict", "fleet-otter", &text, ts)
+}
+
+#[test]
+fn a_task_done_by_a_concluded_close_shows_its_result_never_a_bug_fix_nor_an_approve() {
+    let waived = |past: Vec<GatePast>| Gate {
+        name: "review".into(),
+        state: GateState::Waived,
+        by: Some("fleet-otter".into()),
+        at: Some(40.0),
+        commit: None,
+        why: Some(
+            "it concluded with a result and no diff, so nothing of its own is left to review; \
+             closed by fleet-otter: not adopted"
+                .into(),
+        ),
+        detail: "Concluded, its result #4".into(),
+        link: Some("/task/tools/x#message-4".into()),
+        past,
+    };
+    let result = line(4, "msg", "fleet-otter", "measured: not adopted", 30.0);
+    // With no round, not a bug fix's waiver nor "Landed with no review verdict".
+    let alone = [result.clone(), concluded_line(5, 40.0)];
+    assert_eq!(
+        review_of("tools/x", "done", &[], &alone),
+        waived(Vec::new())
+    );
+    assert!(closed_unreviewed(&alone));
+    assert_eq!(
+        concluded_close(&alone).map(|c| (c.post, c.by, c.note)),
+        Some((4, "fleet-otter".into(), "not adopted\nthe rest".into()))
+    );
+    // A changes round before it is its past.
+    let changed = [
+        line(3, "verdict", "lucid-heron", "changes: measure again", 20.0),
+        result,
+        concluded_line(5, 40.0),
+    ];
+    assert_eq!(
+        review_of("tools/x", "done", &["lucid-heron"], &changed),
+        waived(vec![GatePast {
+            state: GateState::Missing,
+            at: 20.0,
+            by: Some("lucid-heron".into()),
+            commit: None,
+            detail: "Changes asked in round 1: measure again".into(),
+        }])
+    );
+    // Not done (an owner's move since), or a verdict after it: its rounds are read as ever.
+    assert_eq!(
+        review_of("tools/x", "review", &[], &alone),
+        review("tools/x", "review", &[], &[])
+    );
+    let after = [
+        concluded_line(5, 40.0),
+        line(6, "verdict", "lucid-heron", "changes", 50.0),
+    ];
+    assert_eq!(concluded_close(&after), None);
+    assert!(!closed_unreviewed(&after));
+    assert_eq!(
+        review_of("tools/x", "done", &[], &after),
+        review("tools/x", "done", &[], &review_rounds(&after))
+    );
+    assert!(closed_unreviewed(&[covered_line(5, 40.0)]));
+    assert!(!closed_unreviewed(&[]));
+}
+
 /// A run of `label` as the board's recorder keeps it: `id` its operation, finished with `exit`
 /// unless `state` says otherwise.
 pub(super) fn run(

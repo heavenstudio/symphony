@@ -27,7 +27,7 @@ use symphony_board::stamps::read::{self, Reading};
 use symphony_board::stamps::{Catalogue, Needs, READERS, said, short};
 use symphony_board::{Message, Store, Task};
 
-use super::{Round, covered_close, first_line, owner, review, review_of, review_rounds};
+use super::{Round, closed_unreviewed, first_line, owner, review, review_of, review_rounds};
 
 /// The stamp a task's recorded runs at the tip meet.
 pub const TESTS: &str = "tests";
@@ -106,8 +106,9 @@ pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> 
                 return decided(name, slug, waiver, evidence.thread);
             }
             match name {
-                // A task done by a covered close was reviewed by none: it says so, needed or not.
-                REVIEW if status == "done" && covered_close(evidence.thread).is_some() => {
+                // A task done by a covered or a concluded close was reviewed by none: it says
+                // so, needed or not.
+                REVIEW if status == "done" && closed_unreviewed(evidence.thread) => {
                     review_of(slug, status, &reviewers, evidence.thread)
                 }
                 REVIEW if wanted => {

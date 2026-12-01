@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: df3d4dd344751bca files=SKILL.md -->
+<!-- symphony-stamp: a92d326172ff3ab2 files=SKILL.md -->
 
 # Orchestrate development from the board
 
@@ -77,6 +77,9 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    - A task whose work landed with another task's branch, leaving none of its own, is closed
      with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, never a
      verdict of yours.
+   - A top-level task that concluded with a result and no diff is closed with
+     `just tasks done SLUG "what came of it" --result POST --as HANDLE`, POST the post holding
+     its result, never cancelled.
    - Cancel work no longer wanted: `just tasks move SLUG cancelled --reason "why" --as HANDLE`.
 9. Post only a review-ready tip, a request for review or a block, a collision, a finding, a
    verdict or a question, addressed `--to @executor`, `--to @reviewer` or a handle. Never
