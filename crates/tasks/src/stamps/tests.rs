@@ -93,10 +93,42 @@ fn pictures_skips_a_commit_of_a_generators_outputs_alone() {
     assert!(
         pictures
             .applies
-            .contains("a change to what a page shows or how it lays out"),
+            .contains("a change to what the client draws or how it lays out"),
         "{}",
         pictures.applies
     );
+}
+
+/// `pictures` is for what the client draws, never for a document's text, whoever wrote it: an
+/// owner's save is one case of that, named by the task its delivery files. A mockup or a diagram a
+/// document draws from its source is the one case of a document it applies to, and a picture
+/// file a document holds is its own picture. "A page's words" is gone: assessors read it both
+/// ways, as the client's words and as a document's.
+#[test]
+fn pictures_is_for_what_the_client_draws_never_a_documents_text() {
+    let own = Catalogue::symphony();
+    let pictures = &own.stamps[2];
+    assert_eq!(pictures.name, "pictures");
+    for applies in [
+        "a change to what the client draws or how it lays out (a view, a style sheet, a theme \
+         token, the words the client's own pages say)",
+        "a mockup or a diagram a document draws from its source (an HTML page and its style \
+         sheet, an SVG), which its diff does not show",
+    ] {
+        assert!(pictures.applies.contains(applies), "{applies}: {}", pictures.applies);
+    }
+    assert!(
+        !pictures.applies.contains("a page's words"),
+        "read as a document's text: {}",
+        pictures.applies
+    );
+    for skips in [
+        "the text of a project's documents, whoever wrote it",
+        "the owner's own save: \"Deliver the owner's save of …\" on a `docs/owner-save-N` branch",
+        "a picture file a document holds, itself the picture",
+    ] {
+        assert!(pictures.skips.contains(skips), "{skips}: {}", pictures.skips);
+    }
 }
 
 #[test]
