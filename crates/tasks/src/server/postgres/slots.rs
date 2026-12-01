@@ -590,9 +590,10 @@ impl Waits {
                     return Ok(Some(locked));
                 }
                 // A thread answered before the round opened was replaced already, and its
-                // failure is not this round's.
+                // failure is not this round's; nor is a failure the answer where a grant claimed
+                // the round as it opened and is still to be heard.
                 Ok((number, Err(problem))) => {
-                    if self.ended(number) && self.waiting.is_empty() {
+                    if self.ended(number) && self.waiting.is_empty() && answer.is_none() {
                         self.claimed.store(true, Ordering::SeqCst);
                         return Err(problem);
                     }

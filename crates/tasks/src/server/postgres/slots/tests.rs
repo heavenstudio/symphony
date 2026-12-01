@@ -218,25 +218,31 @@ fn a_wait_of_many_rounds_waits_on_each_slot_with_one_thread_whatever_the_round()
     let folder = Folder::new("rounds");
     let slots = folder.slots(2);
     // Slot 0 is never let go; slot 1 changes hands before each backstop the wait waits, to a
-    // holder naming a pid of its own, and is let go for good before the last.
-    let _kept = slots.take(quiet).unwrap();
+    // holder naming a pid of its own, but the last, so the wait is refused once that passes.
+    let kept = slots.take(quiet).unwrap();
     let holder = RefCell::new(Some(slots.take(quiet).unwrap()));
     let rounds = RefCell::new(Vec::new());
-    let taken = slots
+    let refused = slots
         .clone()
         .backstop(Duration::from_millis(100))
         .take(|line| {
             let mut rounds = rounds.borrow_mut();
             rounds.push((open_on(&folder.0), line.to_string()));
-            let mut holder = holder.borrow_mut();
-            drop(holder.take());
             if rounds.len() < ROUNDS {
+                let mut holder = holder.borrow_mut();
+                drop(holder.take());
                 let pid = i64::from(i32::MAX) - i64::try_from(rounds.len()).unwrap();
                 *holder = Some(taken_by_another(&folder.0, 1, pid));
             }
         })
-        .expect("it waits on while slot 1 changes hands, and takes it once free");
-    assert_eq!(taken.index(), 1);
+        .err()
+        .expect("it waits on while slot 1 changes hands, and no longer once it did not");
+    assert!(
+        refused.to_string().starts_with(
+            "no slot for a scratch board's server came free or changed hands in the 0.1 s"
+        ),
+        "{refused}"
+    );
     let (open, lines): (Vec<usize>, Vec<String>) = rounds.into_inner().into_iter().unzip();
     assert!(
         lines[0].ends_with(": this start waits for one to come free"),
@@ -258,9 +264,10 @@ fn a_wait_of_many_rounds_waits_on_each_slot_with_one_thread_whatever_the_round()
     );
     assert_eq!(
         open_on(&folder.0),
-        3,
-        "once it took slot 1: slot 0's holder, slot 1, and the one thread left waiting on slot 0"
+        4,
+        "once it was refused: the two slots' holders, and the one thread it left waiting on each"
     );
+    drop((kept, holder));
 }
 
 #[cfg(target_os = "macos")]
