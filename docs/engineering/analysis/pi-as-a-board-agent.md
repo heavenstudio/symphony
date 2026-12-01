@@ -42,7 +42,7 @@ it, in one extension of about 100 lines; what the board lacks is a third kind in
   background commands and no permission check. What Pi adds is other providers' models under one
   harness ([beside Claude Code and Codex](#beside-claude-code-and-codex)).
 
-- [ ] **pi-board-agent** — Should the board take Pi as a third kind of agent, beside Claude Code and Codex? Tried with a stand-in model, Pi carried a scratch task: board commands, a skill as its prompt, a heartbeat and board messages through one small extension, a resume by its id, and Herdr seeing when it waits on you. On Claude models it runs Claude Code underneath with Claude Code's own tools turned off, so it adds no model and loses subagents, background commands and the permission check; it adds other providers' models under one harness, as Codex already does for GPT. A: yes, as an opt-in kind behind its own switch, starting with **pi-first-step**. B: not now; nothing is built, and this document says what would change that. Recommended: B. Approve and say A or B in the note, or comment. [[analysis/pi-as-a-board-agent#The result]]
+- [x] **pi-board-agent** — Should the board take Pi as a third kind of agent, beside Claude Code and Codex? Tried with a stand-in model, Pi carried a scratch task: board commands, a skill as its prompt, a heartbeat and board messages through one small extension, a resume by its id, and Herdr seeing when it waits on you. On Claude models it runs Claude Code underneath with Claude Code's own tools turned off, so it adds no model and loses subagents, background commands and the permission check; it adds other providers' models under one harness, as Codex already does for GPT. A: yes, as an opt-in kind behind its own switch, starting with **pi-first-step**. B: not now; nothing is built, and this document says what would change that. Recommended: B. Approve and say A or B in the note, or comment. [[analysis/pi-as-a-board-agent#The result]]
   [2026-12-01 12:40] agent — Posted for the board task `docs/pi-as-a-board-agent`.
 
     **What was tried.** Pi 1.7.0 from npm in a scratch folder, on a scratch board and a stand-in model on a private loopback port, in an hc terminal of its own. No sign-in, nothing global, and no real model turn; that is **pi-claude-subscription**.
@@ -54,6 +54,7 @@ it, in one extension of about 100 lines; what the board lacks is a third kind in
     **What would change B.** A role that wants a model neither Claude Code nor Codex runs, or the T3 Code evaluation choosing Pi as the harness its client drives.
 
     **Earlier verdicts checked.** **settings-agent-off** (approved, A) makes off refuse a launch; a third kind would take a third switch under it and does not change that choice. RULES.md `workflow/claude-first-agents` makes this repository's executors and reviewers Claude; Pi through the extension keeps Claude as the model, so it decides neither option. No card asks about a third harness.
+  [2026-12-01 16:36] owner · approved — A
 
 ## What each is
 
