@@ -84,30 +84,6 @@
   position: relative;
   z-index: 1;
 }
-/* A card under another: one line of its title, two on a narrow screen, then its document where it
-   is not the other's, on the same line when they fit. */
-#you li:not([data-depth="0"]) > .viewport-slot > .queue-row {
-  padding-top: 4px;
-  padding-bottom: 4px;
-  font-size: var(--fs-sm);
-}
-#you li:not([data-depth="0"]) .queue-row > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
-}
-#you li:not([data-depth="0"]) .queue-row > div > a:not(.chip) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-weight: 400;
-}
-/* The last card of a group leaves the room a root's row leaves under it. */
-#you li:not([data-depth="0"]):not(:has(+ li[data-joined="true"])) > .viewport-slot > .queue-row {
-  padding-bottom: 10px;
-}
 .queue-doc,
 .queue-after {
   font-size: var(--fs-xs);
@@ -119,6 +95,30 @@
 .queue-row .queue-after a {
   font-weight: 400;
   text-decoration: underline;
+}
+/* A card under another: one line of its title, two on a narrow screen, then its document where it
+   is not the other's, on the same line when they fit. */
+.queue-waits {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: var(--fs-sm);
+}
+/* The last card of a group leaves the room a root's row leaves under it. */
+li:not(:has(+ li[data-joined="true"])) .queue-waits {
+  padding-bottom: 10px;
+}
+.queue-waits > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.queue-waits > div > a:not(.chip) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 400;
 }
 /* No rule between the rows a line runs across. */
 .queue-list > li {

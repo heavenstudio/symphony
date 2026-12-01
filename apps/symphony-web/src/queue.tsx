@@ -543,7 +543,7 @@ function TreeItem({ row }: { row: TreeRow }) {
       ))}
       {rank === null ? (
         <NearViewport height={28} ghost={<GhostRow waits />}>
-          <div className="queue-row" style={{ paddingLeft: `${titleAt(depth)}px` }}>
+          <div className="queue-row queue-waits" style={{ paddingLeft: `${titleAt(depth)}px` }}>
             <div>
               {link}
               {row.elsewhere && <span className="queue-doc muted">{card.doc_title}</span>}
