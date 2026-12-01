@@ -127,7 +127,9 @@ impl Walk {
                 })
             })
             .collect();
-        found.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+        symphony_board::order::sort_by(&mut found, &|a, b| {
+            (&a.file, a.line).cmp(&(&b.file, b.line))
+        });
         found
     }
 

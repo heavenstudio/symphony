@@ -22,8 +22,12 @@ fn one(text: &str) -> Decision {
     cards.into_iter().next().unwrap()
 }
 
+/// A commit of a history built by hand: its name, its parents (none for one outside the range)
+/// and each of its pages with its text.
+type Commit<'a> = (&'a str, &'a [&'a str], &'a [(&'a str, &'a str)]);
+
 /// A history in the order given, each commit with its parents and its pages' texts.
-fn walk(commits: &[(&str, &[&str], &[(&str, &str)])]) -> Walk {
+fn walk(commits: &[Commit]) -> Walk {
     let mut walk = Walk::default();
     let mut parsed = HashMap::new();
     for (commit, parents, pages) in commits {
