@@ -104,11 +104,15 @@ _client-update:
 symphony-cli *ARGS:
     @{{ if ARGS =~ '^(docs-audit --check|status --lint)$' { record + ' --pipeline docs test "just symphony-cli $*"' } else { '' } }} tools/rs-bin.sh symphony "$@"
 
-# Both document checks with fixed arguments, each recorded by symphony-cli. The no-argument
-# recipe lets the project's Codex policy permit these checks without permitting extra CLI flags.
+# Both document checks with fixed arguments, each recorded by symphony-cli, then the hooks target's
+# checks of what a tracked text holds, which neither of those nor `just lint-rs` runs
+# (docs/workflow/CHECKS.md, "A doc"), recorded by test-rs: each filter is one module of that target,
+# which crates/symphony/tests/hooks/docs_check.rs holds. The no-argument recipe lets the project's
+# Codex policy permit these checks without permitting extra CLI flags.
 docs-check:
     @just --justfile {{quote(justfile())}} symphony-cli docs-audit --check
     @just --justfile {{quote(justfile())}} symphony-cli status --lint
+    @just --justfile {{quote(justfile())}} test-rs -p symphony-app --test hooks -- owner_words:: card_homes:: size_lines:: own_names:: names_on_lines::
 
 # The board but its recorder, which the Symphony's recipe refuses too (`_symphony_board`): a build
 # records itself by the binary, through tools/record.sh. Like the Symphony's, it writes only where
