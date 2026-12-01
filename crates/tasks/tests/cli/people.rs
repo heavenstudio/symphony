@@ -72,7 +72,7 @@ fn a_person_is_added_with_a_profile_of_their_own_and_listed_by_what_they_hold() 
     assert_eq!(
         list,
         "ana (Ana Lima)  read, speak, decide  groups: staff  signs in by tailscale\n\
-         bob  no power: listed, and sees nothing  no sign-in: reaches no board\n\
+         bob  no power: listed, and sees nothing  no sign-in\n\
          group staff  speak\n"
     );
     assert!(!list.contains("example.com"));

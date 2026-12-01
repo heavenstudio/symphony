@@ -328,6 +328,10 @@ impl Store {
 
     /// The database the board is in. A hosted board is in none of its own: what names it is
     /// [`Store::board_id`], and its telemetry [`Store::query_log`].
+    ///
+    /// # Panics
+    ///
+    /// On a hosted board (`Store::opening_hosted`), which is reached by its pool alone.
     pub fn database(&self) -> &Database {
         self.db.local()
     }

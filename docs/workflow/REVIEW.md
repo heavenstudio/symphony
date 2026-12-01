@@ -628,7 +628,10 @@ shows a refusal. After a reload, open the sheet and use **Check save** to
 resolve that same submission. A refusal keeps the text editable for another
 try; a confirmed save clears it and links to the task. The server retains
 pending task text until confirmation, then keeps only a small receipt.
-Its routes: [storage and routes](#storage-and-routes).
+The page draws `+` only for one who may write both of its routes: the person
+at the machine, and a person a board named who holds speak and direct agents
+([TASKS](TASKS.md#people)); a page served for nobody in particular
+has none. Its routes: [storage and routes](#storage-and-routes).
 
 ## Attaching files
 
