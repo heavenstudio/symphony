@@ -113,7 +113,8 @@ const OWN: [Own; 4] = [
         name: "owner",
         waivable: false,
         default: false,
-        met: "the owner's own approve naming the tip, given on the task's page",
+        met: "the owner's own approve naming the tip, given on the task's page, or said in chat \
+              to the task's orchestrator, who records it (tasks owner-ok)",
         applies: "a result the owner asked, in the brief or on the thread, to see before it lands: \
                   a new page or look, a behaviour they will use themselves",
         skips: "anything else: a fresh reviewer stands for the owner, and nothing waits on the \

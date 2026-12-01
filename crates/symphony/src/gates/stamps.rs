@@ -14,7 +14,9 @@
 //! Until the task page is ported, the owner gives the `owner` stamp through the page's approval
 //! offer: [`owner_offer`] makes the Symphony's own where no plugin offers one, and its action posts
 //! the owner's line `approve TIP` ([`approve_line`]), which `read::owner_at` reads, as it reads the
-//! owner's approve of every card the task's branch posted (`symphony_board::stamps::posted`).
+//! board's line by which the task's orchestrator recorded the owner's approve said in chat
+//! (`read::recorded`), drawn as the owner's with who recorded it, and the owner's approve of every
+//! card the task's branch posted (`symphony_board::stamps::posted`).
 
 use std::path::Path;
 
@@ -209,7 +211,9 @@ fn of_reading(name: &str, slug: &str, reading: Reading, unmet: GateState) -> Gat
 
 /// Why a needed `owner` stamp holds the task.
 fn owner_waits() -> String {
-    "the task needs the owner's approve of its tip, which its page offers".into()
+    "the task needs the owner's approve of its tip, which its page offers, or which its \
+     orchestrator records from chat"
+        .into()
 }
 
 /// The stamp `name` with no tip to read it at: the repository has no branch `branch`, a task in

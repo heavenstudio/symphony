@@ -436,7 +436,8 @@ pub fn refusal(slug: &str, tip: &str, missing: &[Missing]) -> (String, &'static 
     }
     if !owners.is_empty() {
         parts.push(format!(
-            "{}, which the owner gives on the task's page",
+            "{}, which the owner gives on the task's page, or in chat for its orchestrator to \
+             record (tasks owner-ok)",
             owners.join(" and ")
         ));
     }
