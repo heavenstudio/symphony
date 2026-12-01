@@ -2581,3 +2581,29 @@ fn a_project_file_that_does_not_load_leaves_pis_extension_as_it_is() {
         assert_eq!(tree.read(PI_EXTENSION), installed, "{broken}");
     }
 }
+
+#[test]
+fn the_command_says_pis_extension_and_its_trust_only_where_the_project_turns_pi_on() {
+    let tree = Tree::checkout();
+    let root = tree.root.to_str().unwrap().to_string();
+    let run = || {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = main(&["--root".into(), root.clone()], &mut out, &mut err);
+        (code, String::from_utf8(out).unwrap())
+    };
+    pi(&tree, true);
+    let (code, out) = run();
+    assert_eq!(code, 0);
+    assert!(out.contains("pi extension: installed\n"), "{out}");
+    assert!(
+        out.ends_with(&format!("\n\n{TRUST}\n{PI_TRUST}\n")),
+        "{out}"
+    );
+    assert!(tree.path(PI_EXTENSION).is_file());
+
+    pi(&tree, false);
+    let (code, out) = run();
+    assert_eq!(code, 0);
+    assert!(out.contains("pi extension: removed\n"), "{out}");
+    assert!(out.ends_with(&format!("\n\n{TRUST}\n")), "{out}");
+}
