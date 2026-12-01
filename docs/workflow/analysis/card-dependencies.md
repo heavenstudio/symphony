@@ -195,7 +195,7 @@ no longer in the documents).
   note on **consumer-contract-versioning**, refuse it. **live-board-schema-moves** is the one card
   that held two choices on purpose, because the order of two schema moves was part of one decision.
 
-- [ ] **card-dependency-form** — When cards posted together depend on one another, nothing on them says so, and the queue lists them in their document's order. This decides how a card says it waits on another. A: a line on the waiting card, `*After:* SLUG.`, which the queue already reads to list the other card first, and in words which answer of that card does what to it. B: sub-cards: a parent card names its sub-cards, and the queue and the page draw them as one group, each still written where it decides; built. C: nothing new: such cards are never posted together; the first is posted alone, and the rest once it is answered. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/card-dependencies#The forms]]
+- [a] **card-dependency-form** — When cards posted together depend on one another, nothing on them says so, and the queue lists them in their document's order. This decides how a card says it waits on another. A: a line on the waiting card, `*After:* SLUG.`, which the queue already reads to list the other card first, and in words which answer of that card does what to it. B: sub-cards: a parent card names its sub-cards, and the queue and the page draw them as one group, each still written where it decides; built. C: nothing new: such cards are never posted together; the first is posted alone, and the rest once it is answered. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/card-dependencies#The forms]]
   [2026-12-01 09:49] agent — Posted for the board task `docs/card-dependencies`. Your ask, on the dreaming cards: "which of the dream tasks should I read first? Are they in order in the queue? Is there a decision that depends on another one", then "(and maybe this is something that could be missing from the decision queue system, a dependency layer between decisions where one decision could invalida another, so it's like subdecisions)".
 
     **How often.** Of 27 sets of cards posted together here, 9 hold a card that waits on another. Only 3 said so, and in 5 of the 8 answered sets you answered the waiting card first.
@@ -208,6 +208,7 @@ no longer in the documents).
     **Why A.** It answers "which first" at no cost. It keeps each card where it decides, and it says in words what an answer does, which a group drawn in the queue cannot.
 
     **Earlier verdicts checked.** Your note on **consumer-contract-versioning**, "Those are separate decisions", and `docs/one-decision-per-card` refuse one card holding both; no option here does that. Your rejection of **cards-in-any-document**, "Ideally, decisions are at the place where they “decide” not at the bottom", keeps each card where it decides, which all three options keep. B draws a group in the queue alone for that reason. No card decides how cards posted together say their order.
+  [2026-12-01 09:55] agent · auto-approved — A: your own words decide it, so it is not asked. On **card-dependency-first-step** you approved "A", whose A is "a rule in REVIEW.md that cards posted together say it with `*After:* SLUG.` on the waiting card [...] no code". That is this card's A, and its B (sub-cards, built) or its C (no line at all) would change that choice.
 
 ## 3. What the queue and the page do with it
 
@@ -227,7 +228,7 @@ no longer in the documents).
   with the line saying what the answer did to it. Every answered set here was answered at one
   sitting, so holding cards back adds a second visit for each level.
 
-- [ ] **card-dependency-queue** — Once a card says it waits on another, the queue can show that in three ways. A: order only, as the queue does today: the card waited on is listed first among the cards posted with it, "gates N cards", and a waiting card shows only its own *After:* line; nothing built. B: as A, and a waiting card's row and page say "after X", linked, while X is unanswered, and the queue lists it right after X; built. C: held back: a waiting card leaves Needs your decision until X is answered, and comes back with what the answer did to it; built. Recommended: A. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form. [[analysis/card-dependencies#Order, and a waiting card shown]]
+- [-] **card-dependency-queue** — Once a card says it waits on another, the queue can show that in three ways. A: order only, as the queue does today: the card waited on is listed first among the cards posted with it, "gates N cards", and a waiting card shows only its own *After:* line; nothing built. B: as A, and a waiting card's row and page say "after X", linked, while X is unanswered, and the queue lists it right after X; built. C: held back: a waiting card leaves Needs your decision until X is answered, and comes back with what the answer did to it; built. Recommended: A. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form. [[analysis/card-dependencies#Order, and a waiting card shown]]
   [2026-12-01 09:49] agent — Posted for the board task `docs/card-dependencies`.
 
     **What each means for you.**
@@ -238,6 +239,7 @@ no longer in the documents).
     **Why A.** It is what the queue already does, and order was what was missing on the dreaming cards. B is worth building once cards of different folders are seen coming between a set's cards.
 
     **Earlier verdicts checked.** **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards. The queue ranking cards by what each gates predates every card here; no card decides it.
+  [2026-12-01 09:55] owner · rejected — needs design/images.
 
 ### When the card waited on is answered
 
@@ -257,7 +259,7 @@ card and quoting the answer. An answer never changes another card's verdict with
   alone would get about one answer in eight wrong.
 - **It sets the order only**: nothing is written.
 
-- [ ] **card-dependency-not-needed** — When your answer on one card makes another card unnecessary, that card today waits for your ⊘ Dismiss, as graphql-library did a minute after you answered graphql. This decides who takes it off. A: as today: the agent recording your answer writes a line on it saying it is no longer needed and why, and you dismiss it. B: that agent dismisses it, with a dated line quoting your answer and naming the card it waited on, but only when its own line said, before you answered, which answer makes it unnecessary; any word of yours on it reopens it. C: the Symphony dismisses it at the next tidy when your answer's letter is not the one the card names. Recommended: B. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form. [[analysis/card-dependencies#When the card waited on is answered]]
+- [x] **card-dependency-not-needed** — When your answer on one card makes another card unnecessary, that card today waits for your ⊘ Dismiss, as graphql-library did a minute after you answered graphql. This decides who takes it off. A: as today: the agent recording your answer writes a line on it saying it is no longer needed and why, and you dismiss it. B: that agent dismisses it, with a dated line quoting your answer and naming the card it waited on, but only when its own line said, before you answered, which answer makes it unnecessary; any word of yours on it reopens it. C: the Symphony dismisses it at the next tidy when your answer's letter is not the one the card names. Recommended: B. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form. [[analysis/card-dependencies#When the card waited on is answered]]
   [2026-12-01 09:49] agent — Posted for the board task `docs/card-dependencies`.
 
     **What each means for you.**
@@ -268,6 +270,7 @@ card and quoting the answer. An answer never changes another card's verdict with
     **Why B.** Your notes on the release candidate's cards asked that a card another answer settles not be put to you. B extends that to a card another answer empties, and never on an agent's own judgement: only on what the card said before you answered.
 
     **Earlier verdicts checked.** On **release-main-while-candidate-open** you wrote "this should had been auto approve/triaged, its basically what was decided in the other card", and on **release-candidate-name** "should also had been auto approved". Those decide a card another answer settles, which is auto-approved (`review/auto-approve-what-is-decided`), and this card does not ask it. They do not say what happens to a card that an answer makes unnecessary. Your dismissal of **graphql-library** carried no words.
+  [2026-12-01 09:55] owner · approved — B
 
 ## 4. What it must not become
 
@@ -305,7 +308,7 @@ The smallest thing that answers "which first" is writing alone:
 - **Then judged.** If a misspelt slug or a forgotten line is seen to cost the owner a wrong order,
   the lint is given the line; if a set's cards are seen split up in the queue, its order is built.
 
-- [ ] **card-dependency-first-step** — What is done first about cards that wait on one another. A: writing only: a rule in REVIEW.md that cards posted together say it with `*After:* SLUG.` on the waiting card, what the queue already does with that line, and the steps that record verdicts saying what an answer does to a waiting card; no code. B: A, and `just symphony-status --lint` refuses an *After:* naming no card, and a "Replaces:" or "After:" written without the marks the tools read. C: A, and everything the other three cards chose built at once. Recommended: A. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form, card-dependency-queue, card-dependency-not-needed. [[analysis/card-dependencies#5. A smallest first step]]
+- [x] **card-dependency-first-step** — What is done first about cards that wait on one another. A: writing only: a rule in REVIEW.md that cards posted together say it with `*After:* SLUG.` on the waiting card, what the queue already does with that line, and the steps that record verdicts saying what an answer does to a waiting card; no code. B: A, and `just symphony-status --lint` refuses an *After:* naming no card, and a "Replaces:" or "After:" written without the marks the tools read. C: A, and everything the other three cards chose built at once. Recommended: A. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form, card-dependency-queue, card-dependency-not-needed. [[analysis/card-dependencies#5. A smallest first step]]
   [2026-12-01 09:49] agent — Posted for the board task `docs/card-dependencies`.
 
     **What each costs.** A is a few paragraphs in one document and two skills, and the line costs a writer one sentence for each waiting card. B adds a check to the docs lint, with its tests. C is A plus whatever the queue and dismissal cards chose that is built (a mark in the queue and on the page, a held group, a dismissal at tidy).
@@ -313,3 +316,5 @@ The smallest thing that answers "which first" is writing alone:
     **Why A.** The dreaming cards needed an order and nothing more, and the queue already reads one. B guards against a slip that has cost nothing so far: the 8 replacement lines in plain words all named a card that was already answered, so no tool had anything to do with them. It is worth adding once a misspelt *After:* is seen to put cards out of order (`RULES.md` `only-codify-what-was-infringed`).
 
     **Earlier verdicts checked.** No card decides how cards say their order or what is built for it.
+  [2026-12-01 09:53] owner · approved — A
+  [2026-12-01 09:55] agent — Recorded: A, writing only. The rule it writes is the `*After:* SLUG.` line on the waiting card, which is the A of **card-dependency-form**, so that card is auto-approved A on your answer here; a word of yours there overrides it. **card-dependency-queue** and **card-dependency-not-needed** stay open: A writes what the queue does today, and the steps for an answer write whichever of that card's options you choose. The writing is filed once **card-dependency-not-needed** is answered.
