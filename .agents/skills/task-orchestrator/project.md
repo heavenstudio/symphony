@@ -14,9 +14,8 @@ This repository's own standing instructions for an orchestrator, beside the ship
   staffed on the models `just tasks limits` names in its checkout, and the acts on that board that
   follow stay yours. Only a decision the owner alone can make goes to the owner, as a
   [card](../../../docs/workflow/REVIEW.md#where-a-card-is-written).
-- Start hearing the board early in a full session, as the skill's step 1 says, and check that
-  full-session executors and reviewers register their callbacks before working
-  ([the connected stage](../work/connected.md)).
+- Hear the board early in a full session (step 1), and check that full-session executors and
+  reviewers do too before working ([the connected stage](../work/connected.md)).
 - A `BLOCKED` notice is an observation, not leave to approve: inspect that terminal's exact prompt,
   task and command as they are now before approving what the task authorizes. Leave another
   orchestrator's sessions to it.
