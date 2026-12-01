@@ -286,6 +286,7 @@ no longer in the documents).
 
     **Earlier verdicts checked.** Your note on **card-dependency-queue-pictures** gives the shape, and this card asks only whether the drawing is it. **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards.
   [2026-12-01 10:32] owner · rejected — the idea is right, the design is terrible. redo.
+  [2026-12-01 10:36] agent — Understood: the tree stays, the drawing goes. It is being designed again as the board task docs/card-dependency-queue-tree-redesign: at least three different directions from the real queue, wide, phone and dark, with a waiting card visibly under and tied to its root instead of a full row pushed right. A replacement card follows here.
 
 ### When the card waited on is answered
 
