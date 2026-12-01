@@ -1,6 +1,6 @@
 // What a task page's controls do when they are used: the owner's priority and cancel, the
-// composer's message and landing, a held message's pass, the brief's next part, and the page's own
-// wiring. Each component
+// composer's message and landing, the approve on its gate's row, a held message's pass, the brief's
+// next part, and the page's own wiring. Each component
 // is called as React would draw it, its hooks answered here (`runtime`): the states a test gives,
 // a spy for each setter, its refs kept from one draw to the next as one mounted component's are,
 // and its effects held for the test to run. The handlers it draws are then used as a click would.
@@ -11,6 +11,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { Attach } from "./attach";
 import { FRESH } from "./cache";
+import { GateAction } from "./gates";
 import { STALE } from "./shared";
 import { load, save } from "./storage";
 import type { LiveTask } from "./task-live";
@@ -891,5 +892,92 @@ describe("the page's wiring", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the offer on its gate's row, pressed", () => {
+  const APPROVE: TaskOffer = {
+    action: "owner-approve",
+    label: "Approve 1a2b3c4",
+    branch: "w/a",
+    payload: "1a2b3c4d5e6f",
+  };
+  const PRESS = "✓ Approve 1a2b3c4";
+
+  /** The offer `offer` of `w/a` on its row, under the checkout `scope`, its states the ones given. */
+  const action = (states: unknown[] = [], offer = APPROVE, scope = "") => {
+    const drawn = draw(GateAction, { scope, slug: "w/a", offer }, states);
+    const [busy, told] = drawn.set;
+    return { ...drawn, busy, told };
+  };
+
+  it("posts what the composer's approve posted, once, and says what the server answered", async () => {
+    const asked = server();
+    const drawn = action();
+    button(drawn.node, PRESS)();
+    button(drawn.node, PRESS)();
+    expect(asked.map((one) => [one.url, one.body])).toEqual([
+      [TASK_ACTION_ROUTE, { slug: "w/a", action: "owner-approve", payload: "1a2b3c4d5e6f" }],
+    ]);
+    const answer = reply(200, { said: "Approved 1a2b3c4" });
+    asked[0]?.answer(answer);
+    await read(answer);
+    expect(calls(drawn.told)).toEqual([["Approved 1a2b3c4"]]);
+    expect(calls(drawn.busy)).toEqual([[true], [false]]);
+    // Its answer stays shown, and a press after it posts again.
+    const again = action([false, "Approved 1a2b3c4"]);
+    expect(all(again.node, (each) => each.props.role === "status")[0]?.props.children).toBe(
+      "Approved 1a2b3c4",
+    );
+    button(again.node, PRESS)();
+    expect(asked).toHaveLength(2);
+  });
+
+  it("posts under the route's checkout", () => {
+    const asked = server();
+    button(action([], APPROVE, "wt/x").node, PRESS)();
+    expect(asked.map((one) => one.url)).toEqual([`/@wt/x${TASK_ACTION_ROUTE}`]);
+  });
+
+  it("says why a press was refused, and nothing of an answer with no words", async () => {
+    for (const [status, body, words] of [
+      [409, { error: "Not the tip" }, "Not the tip"],
+      [200, { said: 3 }, ""],
+    ] as const) {
+      const asked = server();
+      runtime.refs = [];
+      const drawn = action();
+      button(drawn.node, PRESS)();
+      const answer = reply(status, body);
+      asked[0]?.answer(answer);
+      await read(answer);
+      expect([calls(drawn.told), calls(drawn.busy)], `${status}`).toEqual([
+        [[words]],
+        [[true], [false]],
+      ]);
+    }
+  });
+
+  it("posts nothing while it is read again or out of date, and drops the answer of a page left", async () => {
+    const asked = server();
+    const again = action([], { ...APPROVE, payload: null });
+    expect(all(again.node, (each) => each.props.children === PRESS)[0]?.props.disabled).toBe(true);
+    button(again.node, PRESS)();
+    STALE.set(true);
+    runtime.refs = [];
+    const stale = action();
+    button(stale.node, CHECKING)();
+    expect(asked).toEqual([]);
+    STALE.set(false);
+    const mount = new AbortController();
+    runtime.signal = mount.signal;
+    runtime.refs = [];
+    const left = action();
+    button(left.node, PRESS)();
+    mount.abort();
+    const answer = reply(200, { said: "Approved" });
+    asked[0]?.answer(answer);
+    await read(answer);
+    expect([calls(left.told), calls(left.busy)]).toEqual([[], [[true]]]);
   });
 });

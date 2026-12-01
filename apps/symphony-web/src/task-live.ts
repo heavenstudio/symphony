@@ -21,7 +21,7 @@ import { readTaskGates, WORDS, workOf } from "./gates-model";
 import { type BoardRun, keepBoard, type PageBoard, Retry } from "./live";
 import { type Heard, type Part, Parts, type Shown } from "./parts";
 import { scoped } from "./project";
-import { getJson, said } from "./request";
+import { getJson, post, said } from "./request";
 import { field, holdPlace, list } from "./shared";
 import { holderHealth, merge, readItemChange, readListing, readTaskChange } from "./task";
 import { heardEntry, readHistory, readOffer, readTaskPage } from "./task-read";
@@ -29,6 +29,7 @@ import {
   type HeldWords,
   type ItemChange,
   type MachineWork,
+  TASK_ACTION_ROUTE,
   TASK_GATES_PATH,
   TASK_TIMELINE_PATH,
   TASK_TOKENS_PATH,
@@ -462,6 +463,31 @@ export function offerPart(scope: string, slug: string): Part<TaskOffer, TaskEven
           }
         : null,
   };
+}
+
+/**
+ * Take the offer `offer` of the task `slug`, in the checkout `scope`: its action posted with
+ * `payload`, the one the offer showed. What the server said back, none when it said no words, or
+ * why it was refused. A post takes no signal (the server may have acted on it): its caller checks
+ * its own once this answers.
+ */
+export async function takeOffer(
+  scope: string,
+  slug: string,
+  offer: TaskOffer,
+  payload: string,
+): Promise<string> {
+  try {
+    const done = await post(scoped(scope, TASK_ACTION_ROUTE), {
+      slug,
+      action: offer.action,
+      payload,
+    });
+    const words = field(done, "said");
+    return typeof words === "string" ? words : "";
+  } catch (error) {
+    return said(error);
+  }
 }
 
 /**
