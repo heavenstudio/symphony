@@ -21,6 +21,7 @@ fn kit(skills: Vec<Skill>) -> Shipped {
         skills,
         codex_rules: "prefix_rule(pattern=[\"just\"], decision=\"allow\")\n".to_string(),
         recipes: Some("tasks *ARGS:\n    @echo tasks\n".to_string()),
+        pi_extension: "export default function (pi) {}\n".to_string(),
     }
 }
 
@@ -183,18 +184,37 @@ fn a_stamped_skill_whose_stamp_names_no_digest_differs_from_it() {
 #[test]
 fn a_first_line_stamp_holds_the_digest_of_the_text_below_it() {
     let text = "tasks *ARGS:\n    @echo tasks\n";
-    let stamped = stamped_rules(text);
-    assert!(!differs_from_stamp(&stamped));
-    assert!(differs_from_stamp(&format!("{stamped}ours:\n    true\n")));
-    assert!(differs_from_stamp(&stamped.replacen("tasks", "task", 1)));
-    assert!(differs_from_stamp(&format!("# {MARK}\n{text}")));
-    assert!(differs_from_stamp(&format!(
-        "# {MARK} 0123456789abcdef\n{text}"
-    )));
+    let stamped = stamped(HASH, text);
+    assert!(!differs_from_stamp(HASH, &stamped));
+    assert!(differs_from_stamp(
+        HASH,
+        &format!("{stamped}ours:\n    true\n")
+    ));
+    assert!(differs_from_stamp(
+        HASH,
+        &stamped.replacen("tasks", "task", 1)
+    ));
+    assert!(differs_from_stamp(HASH, &format!("# {MARK}\n{text}")));
+    assert!(differs_from_stamp(
+        HASH,
+        &format!("# {MARK} 0123456789abcdef\n{text}")
+    ));
     // A stamp on its own, with or without its line's end: the empty text below it, as written.
-    assert!(!differs_from_stamp(&stamped_rules("")));
-    assert!(!differs_from_stamp(stamped_rules("").trim_end()));
-    assert!(differs_from_stamp(""));
+    assert!(!differs_from_stamp(HASH, &super::stamped(HASH, "")));
+    assert!(!differs_from_stamp(
+        HASH,
+        super::stamped(HASH, "").trim_end()
+    ));
+    assert!(differs_from_stamp(HASH, ""));
+    // The stamp is read in the comment its file opens it with, and no other.
+    let slashed = super::stamped(SLASHES, text);
+    assert!(slashed.starts_with(&format!("// {MARK} ")), "{slashed}");
+    assert!(!differs_from_stamp(SLASHES, &slashed));
+    assert!(differs_from_stamp(HASH, &slashed));
+    assert!(opens_with_stamp(SLASHES, &slashed));
+    assert!(!opens_with_stamp(HASH, &slashed));
+    assert!(!opens_with_stamp(SLASHES, &format!("// ours\n{slashed}")));
+    assert!(!opens_with_stamp(SLASHES, ""));
 }
 
 #[test]
@@ -2402,4 +2422,162 @@ fn the_binaries_init_looks_for_are_the_ones_the_installed_recipes_run() {
     let mut runs = RUNS.to_vec();
     symphony_board::order::sort_by(&mut runs, &Ord::cmp);
     assert_eq!(ran, runs);
+}
+
+/// The project file turning Pi on, or off.
+fn pi(tree: &Tree, on: bool) {
+    tree.write("symphony.toml", &format!("[agents.launch.on]\npi = {on}\n"));
+}
+
+fn has_pi(report: &Report) -> bool {
+    report.iter().any(|(entry, _)| entry == PI_ENTRY)
+}
+
+#[test]
+fn pi_left_out_or_off_gets_no_extension_and_the_run_says_nothing_of_it() {
+    for file in [None, Some("[agents.launch.on]\npi = false\ncodex = true\n")] {
+        let tree = Tree::new();
+        if let Some(text) = file {
+            tree.write("symphony.toml", text);
+        }
+        let report = init(&tree.root, &kit(vec![])).unwrap();
+        assert!(!has_pi(&report), "{file:?}: {report:?}");
+        assert!(!tree.path(".pi").exists(), "{file:?}");
+    }
+}
+
+#[test]
+fn where_the_project_turns_pi_on_its_extension_is_installed_stamped_and_kept_current() {
+    let tree = Tree::new();
+    pi(&tree, true);
+    let shipped = kit(vec![]);
+    let report = init(&tree.root, &shipped).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "installed");
+    let text = tree.read(PI_EXTENSION);
+    let (stamp, rest) = text.split_once('\n').unwrap();
+    assert!(stamp.starts_with("// symphony-stamp: "), "{text}");
+    assert_eq!(rest, shipped.pi_extension);
+    assert_eq!(
+        outcome(&init(&tree.root, &shipped).unwrap(), PI_ENTRY),
+        "current"
+    );
+
+    let mut newer = kit(vec![]);
+    newer.pi_extension.push_str("// a newer line\n");
+    assert_eq!(
+        outcome(&init(&tree.root, &newer).unwrap(), PI_ENTRY),
+        "updated"
+    );
+    assert!(tree.read(PI_EXTENSION).ends_with("// a newer line\n"));
+
+    // An edit below the stamp is written over, and the run says where the project's own goes.
+    tree.write(
+        PI_EXTENSION,
+        &format!("{}// ours\n", tree.read(PI_EXTENSION)),
+    );
+    let report = init(&tree.root, &newer).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), replaced(OWN_PI));
+    assert!(!tree.read(PI_EXTENSION).contains("// ours"));
+
+    // A copy with no stamp on its first line is the project's own, and stays as it is.
+    let own = format!("// ours\n{}", tree.read(PI_EXTENSION));
+    tree.write(PI_EXTENSION, &own);
+    let report = init(&tree.root, &newer).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "kept (the project's own)");
+    assert_eq!(tree.read(PI_EXTENSION), own);
+}
+
+#[test]
+fn the_shipped_extension_is_installed_whole_below_its_stamp() {
+    let tree = Tree::new();
+    pi(&tree, true);
+    let shipped = Shipped::builtin();
+    init(&tree.root, &shipped).unwrap();
+    let text = tree.read(PI_EXTENSION);
+    assert!(opens_with_stamp(SLASHES, &text), "{text}");
+    assert!(!differs_from_stamp(SLASHES, &text));
+    // What the extension promises: the hook it runs and the socket the board's callback finds.
+    for said in [
+        "\"hook\", \"tasks-beat\"",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "deliverAs: \"steer\"",
+    ] {
+        assert!(shipped.pi_extension.contains(said), "{said}");
+    }
+}
+
+#[test]
+fn turning_pi_off_takes_the_extension_init_wrote_away_with_the_folders_it_empties() {
+    let tree = Tree::new();
+    pi(&tree, true);
+    init(&tree.root, &kit(vec![])).unwrap();
+    pi(&tree, false);
+    let report = init(&tree.root, &kit(vec![])).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "removed");
+    assert!(!tree.path(".pi").exists());
+    // Gone, it is said no more.
+    assert!(!has_pi(&init(&tree.root, &kit(vec![])).unwrap()));
+
+    // An extension of the project's own beside it stays, and so do the folders that hold it.
+    pi(&tree, true);
+    init(&tree.root, &kit(vec![])).unwrap();
+    tree.write(".pi/extensions/ours.ts", "export default function () {}\n");
+    tree.write(".pi/settings.json", "{}\n");
+    pi(&tree, false);
+    let report = init(&tree.root, &kit(vec![])).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "removed");
+    assert!(!tree.path(PI_EXTENSION).exists());
+    assert_eq!(
+        tree.read(".pi/extensions/ours.ts"),
+        "export default function () {}\n"
+    );
+    assert_eq!(tree.read(".pi/settings.json"), "{}\n");
+}
+
+#[test]
+fn with_pi_off_a_copy_of_the_projects_own_stays_where_it_is() {
+    let tree = Tree::new();
+    pi(&tree, false);
+    tree.write(PI_EXTENSION, "// ours\n");
+    let report = init(&tree.root, &kit(vec![])).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "kept (the project's own)");
+    assert_eq!(tree.read(PI_EXTENSION), "// ours\n");
+
+    // A link is the project's own too, whatever it leads to, and so is a link leading nowhere.
+    let tree = Tree::new();
+    pi(&tree, true);
+    init(&tree.root, &kit(vec![])).unwrap();
+    tree.write("shared.ts", &tree.read(PI_EXTENSION));
+    std::fs::remove_file(tree.path(PI_EXTENSION)).unwrap();
+    std::os::unix::fs::symlink(tree.path("shared.ts"), tree.path(PI_EXTENSION)).unwrap();
+    for on in [false, true] {
+        pi(&tree, on);
+        let report = init(&tree.root, &kit(vec![])).unwrap();
+        assert_eq!(
+            outcome(&report, PI_ENTRY),
+            "kept (the project's own)",
+            "{on}"
+        );
+        assert!(is_link(&tree.path(PI_EXTENSION)));
+    }
+    std::fs::remove_file(tree.path("shared.ts")).unwrap();
+    pi(&tree, false);
+    let report = init(&tree.root, &kit(vec![])).unwrap();
+    assert_eq!(outcome(&report, PI_ENTRY), "kept (the project's own)");
+}
+
+#[test]
+fn a_project_file_that_does_not_load_leaves_pis_extension_as_it_is() {
+    let tree = Tree::new();
+    pi(&tree, true);
+    init(&tree.root, &kit(vec![])).unwrap();
+    let installed = tree.read(PI_EXTENSION);
+    for broken in ["[agents.launch.on]\npi = \"yes\"\n", "[project\n"] {
+        tree.write("symphony.toml", broken);
+        let mut newer = kit(vec![]);
+        newer.pi_extension.push_str("// a newer line\n");
+        let report = init(&tree.root, &newer).unwrap();
+        assert!(!has_pi(&report), "{broken}: {report:?}");
+        assert_eq!(tree.read(PI_EXTENSION), installed, "{broken}");
+    }
 }

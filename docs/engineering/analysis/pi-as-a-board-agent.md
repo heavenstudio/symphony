@@ -5,7 +5,9 @@ agent: started in a Herdr terminal as Claude Code and Codex are, carrying the bo
 handle, a heartbeat and a native callback, and running on a Claude subscription through the
 pi-claude-agent-sdk extension. Read from the sources at the commits named, and tried on a scratch
 board, a private port and a stand-in model on 2026-12-01, on an Apple Silicon Mac shared with other
-agents. Nothing is built into the product.
+agents. Its first step is built: the Symphony's Pi extension, which `symphony init` installs where a
+project turns Pi on ([Pi](../../operations/PI.md)), tried on a Claude model the same day
+([a real trial](#a-real-trial-on-a-claude-model)).
 
 The board task `docs/t3code-merge-evaluation` (its item 13) reads Pi and oh-my-pi as a harness for
 T3 Code: its Pi driver over RPC, the Agent Client Protocol, and a provider as the join between two
@@ -36,7 +38,8 @@ it, in one extension of about 100 lines; what the board lacks is a third kind in
 - **The subscription is unclear.** The extension named signs in through Pi's own login and keeps
   the token in Pi's file; Anthropic's pages, quoted [below](#the-claude-subscription), acknowledge
   Agent SDK and third-party use of a plan's limits and also reserve plan sign-in for Anthropic's
-  own applications. No real model turn was run.
+  own applications. The first trial ran on a stand-in model; the second ran through pi-claude-bridge,
+  as decided ([a real trial](#a-real-trial-on-a-claude-model)).
 - **On Claude models it adds little.** Through the extension, Claude Code answers every turn
   with its own tools turned off: Pi's four tools stand in for them, with no subagents, no
   background commands and no permission check. What Pi adds is other providers' models under one
@@ -311,11 +314,59 @@ reader takes Claude Code's lines (`"type":"assistant"`, `input_tokens`,
 tokens and no cost. Through the bridge, Pi's numbers are Claude Code's counts priced at API list
 prices.
 
+## A real trial on a Claude model
+
+On 2026-12-01 from 17:26 to 17:35, after the first step was built
+(`tools/pi-extension-installed-by-init`). Pi 1.7.0 and pi-claude-bridge 0.13.2 ran from the
+scratchpad, with `PI_CODING_AGENT_DIR` there and `~/.pi` never made. The project was a scratch
+repository whose project file turned Pi on, set up by that branch's `symphony init`, which
+installed the extension. There was one scratch task on its own board. Pi ran in an hc terminal
+with a clean environment, its prompt `/skill:work trial/pi-hello HANDLE` and its model
+`claude-bridge/claude-sonnet-5-5`.
+
+- **It did the task on real turns.** It claimed the task, posted its questioning, committed the
+  change on the task's branch and posted again, each with `just tasks … --as HANDLE`. All nine
+  shipped skills loaded, the three refused before among them.
+- **The callback found the extension's socket.** `just tasks callback --as HANDLE` with no address
+  registered `uds:/tmp/symphony-pi-UID/PID.sock`, with Pi's process as its owner. The model had
+  skipped that step of the skill until it was asked.
+- **The beats bound the session.** The first board command made while the board's server was up
+  bound Pi's session id in the keys folder, and the agents view showed the executor working and
+  live. A scratch board's PostgreSQL stops when the command that started it ends, and a beat never
+  starts one. Until a monitor (`just tasks attach`) held the server, the beats reached nothing.
+  That is how a scratch board works, not a fault of the extension.
+- **Messages arrived as turns.** One sent while Pi was idle was answered on the thread 8 seconds
+  later. One sent a few seconds into a 30-second command reached the model right after that
+  command's result. The model stopped to ask itself whether a message arriving after a tool result
+  was genuine, then answered it.
+- **Leaving cleaned up.** Pi quit with exit 0 and removed its socket, and the next message to its
+  handle went to its inbox. `hc send` types text for the model to read, so `/quit` sent that way
+  reached the model and not Pi; `hc keys … ctrl+d` quit it.
+- **No tokens on the task**, as expected. The bridge's Claude Code wrote its turns to a session
+  file under `~/.claude/projects/`, in the format the board's reader takes. A later token reader
+  could read that file in place of Pi's.
+
+**What B read and wrote**, against the card's table:
+
+- **Read:** the `claude` sign-in, since the turns ran with no `/login`, and
+  `~/.claude/settings.json`, whose one hook, Herdr's at `SessionStart`, does nothing outside a
+  Herdr pane.
+- **Wrote:** one session file under `~/.claude/projects/`, for the scratch folder (110 KB). Neither
+  `~/.claude.json`'s projects nor `~/.claude/history.jsonl` gained an entry for that folder. Pi's
+  `auth.json` is `{}`, so it kept no token.
+- **Not looked at:** whether a Claude Code process refreshed the token, since that means reading
+  the keychain.
+
+The table held. It does not name the bridge's own pointers in Pi's folder
+(`claude-bridge/sessions/`), but its last line covers them.
+
 ## What a pi kind would take
 
 The agent's kind is a string, `codex` or `claude`, with no type of its own; each place that tells
 them apart is a match, a `codex:` prefix on the stored conversation, or a two-slot array in the
-order of `AGENTS`. Today an unknown kind becomes Codex: `--kind pi` would start Codex.
+order of `AGENTS`. `just tasks launch --kind pi` is refused by its arguments, which name `codex` and
+`claude`; inside, an unknown kind becomes Codex. Pi's switch is there already (`PI`, which the
+project file alone holds), and the first step built the heartbeat and the board messages.
 
 | part | where | for Pi | size |
 |---|---|---|---|
@@ -323,16 +374,15 @@ order of `AGENTS`. Today an unknown kind becomes Codex: `--kind pi` would start 
 | the launch | `launch/mod.rs` (`claude_args`, `codex_args`, `prompt_text`, `open`), `launch/defaults.rs` (default models), `launch/off.rs` | `pi --approve --model M --session-id UUID "/skill:work SLUG HANDLE"`, the prompt on the command line | small |
 | the conversation | `launch/mod.rs` (`CODEX`, `resumable`, `agent_of`), `launch/restore.rs`, `launch/hc.rs` (`conversation`), `launch/cleanup.rs`, `launch/reap/closing.rs`, `launch/recover.rs`, `store/launches.rs`, `cli/agents.rs` | a `pi:` prefix (an unprefixed id is Claude's), Claude's path for the id, `--session ID` to restore | medium |
 | Herdr's reading | `launch/hc.rs` (`agent`), `launch/procs.rs` (`harmless`, `named`), `launch/reap.rs`, `launch/close.rs`, `launch/staff.rs` | `pi` from `status.app`, and a process whose name is `node` | small |
-| the heartbeat | `crates/symphony/src/init.rs` (`HEARTBEAT`, written into `.claude/settings.json`) | the extension, installed by init, into the project's `.pi/extensions/` (a trusted folder's) or Pi's agent folder | medium |
-| board messages | `crates/tasks/src/store/callbacks.rs` (`validate`, `deliver`), `cli/commands.rs` (detecting the address) | nothing to deliver: `uds:` and the envelope as they are; the extension registers its socket, or the board learns to detect it | small |
+| the heartbeat | `crates/symphony/src/init.rs` (`install_pi`), `crates/symphony/shipped/pi/symphony.ts` | built: the extension, installed by init into the project's `.pi/extensions/` | done |
+| board messages | `crates/tasks/src/store/callbacks.rs` (`validate`, `deliver`), `cli/commands.rs` (detecting the address) | built: the extension's socket, named in `CLAUDE_CODE_MESSAGING_SOCKET`, which `callback` detects as it is; nothing changed in the board | done |
 | tokens and cost | `crates/tasks/src/usage/transcript.rs`, `usage/price.rs` with `prices.toml` | a reader of Pi's lines, and whether to take Pi's cost or the board's prices | medium |
-| the skills | `crates/symphony/shipped/skills/`: `work`, `review-task` and `task-orchestrator`; `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | the three descriptions quoted, and Pi's `/skill:` form named | small |
+| the skills | `crates/symphony/shipped/skills/`: `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | Pi's `/skill:` form named; the three descriptions are quoted already | small |
 | tests | `crates/tasks/src/bin/fake-hc.rs`, `tests/launch/` (launch, restore, reap, off), the unit tests in `defaults.rs`, `startup.rs`, `hc.rs`, `bounds.rs` | a Pi case beside each Codex and Claude one | medium |
 
-**What a consuming project would install.** Node 22.19 or later and a pinned
-`@earendil-works/pi-coding-agent` on `PATH` as `pi`; for Claude models, a provider extension and
-its sign-in, as **pi-claude-subscription** decides; the Symphony's Pi extension, from
-`symphony init`. Its skills stay in `.agents/skills/`; Herdr and hc need nothing.
+**What a consuming project installs** is [Pi](../../operations/PI.md#what-a-project-installs)'s:
+Node and a pinned Pi, a model Pi reaches (pi-claude-bridge for Claude, as
+**pi-claude-subscription** decided), and the extension, from `symphony init`.
 
 - [r] **pi-first-step** — If the board takes Pi, what lands first? A: the small step: the Symphony's own Pi extension (its heartbeat and its board messages, as tried), installed by `symphony init`, and the three skills Pi refuses made valid; a person starts Pi on a task by hand and the board hears it, with no launch kind yet. B: the whole kind at once: `just tasks launch --kind pi`, its restore, Herdr's reading, the conversation record, a reader of Pi's tokens and the extension. Recommended: A. Approve and say A or B in the note, or comment. Not needed if **pi-board-agent** is B. *After:* pi-board-agent. [[analysis/pi-as-a-board-agent#What a pi kind would take]]
   [2026-12-01 12:40] agent — Posted for the board task `docs/pi-as-a-board-agent`.
@@ -369,8 +419,7 @@ what Claude Code needs hooks and a socket for and Codex does not have.
 
 ## What was not tried
 
-- A real model turn: the extension, its sign-in and its speed wait on
-  **pi-claude-subscription**.
 - oh-my-pi, read from its sources only; its RPC and the Agent Client Protocol are the T3 Code
   evaluation's.
-- A `--kind pi` launch: nothing was built, and the launch above was made by hand.
+- A launch: none is built, and both trials started Pi by hand.
+- A restore on a Claude model: the first trial's ran on the stand-in.
