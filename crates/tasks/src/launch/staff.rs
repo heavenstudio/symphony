@@ -254,6 +254,23 @@ struct ReviewTarget {
 
 /// Land-request tasks record their target in the opening line, rather than in their own slug.
 /// Other tasks use the executor's recorded branch, then their slug when never launched.
+/// `defaults` as the pass launches `task` under `open`, the open experiment: the trial's model for
+/// each role it changes where `task`, or the top-level task it is a slice of, found on `board`, is
+/// a trial task of it ([`crate::experiment::launched`]).
+fn launching(
+    defaults: &Defaults,
+    open: Option<&crate::experiment::Experiment>,
+    task: &Task,
+    board: &Board,
+) -> Defaults {
+    let find = |slug: &str| board.tasks.iter().find(|t| t.slug == slug);
+    crate::experiment::launched(
+        defaults.clone(),
+        open,
+        crate::experiment::top_level(task, find),
+    )
+}
+
 fn review_target(store: &Store, task: &Task, machine: &Machine) -> Result<ReviewTarget, Error> {
     let recorded = task
         .body
@@ -379,8 +396,8 @@ fn pass_inner(
         }
         // The cap counts every agent of the machine, whoever started it.
         let live = super::running::counted(&view.agents, &hc.live()?) + projected;
-        let launching = crate::experiment::launched(defaults.clone(), open.as_ref(), task)
-            .resolve_as(Some(role), None, None);
+        let launching =
+            launching(&defaults, open.as_ref(), task, &board).resolve_as(Some(role), None, None);
         // Who may not review it, by the rule the verdict and the land hold (`Held::unfresh`).
         let held = if role == "reviewer" {
             store.ever_held(&task.slug)?

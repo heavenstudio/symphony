@@ -285,6 +285,70 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_for_the_role_and_nothing_else
     );
 }
 
+/// A task `slug` under `parent`, in `arm` of the experiment `reviewer-sonnet` where one is given.
+fn filed(slug: &str, parent: Option<&str>, arm: Option<&str>) -> Task {
+    let fields = arm.map_or_else(Default::default, |arm| {
+        let board = [("arm", arm), (MARK, "reviewer-sonnet")]
+            .map(|(key, value)| (key.to_string(), serde_json::Value::from(value)));
+        std::iter::once((crate::red::FIELDS.to_string(), board.into_iter().collect())).collect()
+    });
+    Task {
+        branch: None,
+        id: 0,
+        slug: slug.into(),
+        title: slug.into(),
+        body: String::new(),
+        status: "ready".into(),
+        priority: 2,
+        parent: parent.map(Into::into),
+        created_by: String::new(),
+        created: 0.0,
+        updated: 0.0,
+        links: Vec::new(),
+        depends: Vec::new(),
+        roles: Vec::new(),
+        instruction: false,
+        fields,
+    }
+}
+
+#[test]
+fn a_subtask_runs_on_its_top_level_tasks_arm_however_deep() {
+    let tasks = [
+        filed("work/trial", None, Some(TRIAL)),
+        filed("work/trial/part", Some("work/trial"), None),
+        filed("work/trial/part/step", Some("work/trial/part"), None),
+        filed("work/orphan", Some("work/gone"), None),
+        filed("work/loop-a", Some("work/loop-b"), None),
+        filed("work/loop-b", Some("work/loop-a"), None),
+    ];
+    let find = |slug: &str| tasks.iter().find(|t| t.slug == slug);
+    for (slug, top) in [
+        ("work/trial", "work/trial"),
+        ("work/trial/part", "work/trial"),
+        ("work/trial/part/step", "work/trial"),
+        ("work/orphan", "work/orphan"),
+    ] {
+        assert_eq!(top_level(find(slug).unwrap(), find).slug, top, "{slug}");
+    }
+    // A line read as a loop ends after LINE steps, at the task it reached.
+    let ended = top_level(find("work/loop-a").unwrap(), find);
+    assert_eq!(ended.slug, "work/loop-a", "an even number of steps");
+    let e = experiment(Measure::Cost);
+    let step = top_level(find("work/trial/part/step").unwrap(), find);
+    let launched = launched(Defaults::default(), Some(&e), step);
+    assert_eq!(launched.models.of("reviewer"), Some("sonnet"));
+    assert_eq!(
+        super::launched(
+            Defaults::default(),
+            Some(&e),
+            find("work/trial/part").unwrap()
+        ),
+        Defaults::default(),
+        "the subtask's own fields hold no arm"
+    );
+}
+
 #[test]
 fn a_role_s_model_is_written_for_a_role_and_nothing_for_another_word() {
     let mut models = crate::launch::defaults::Models::default();

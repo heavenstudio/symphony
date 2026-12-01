@@ -326,8 +326,9 @@ impl Store {
     }
 
     /// `defaults` as a launch on the task `slug` takes them ([`crate::experiment::launched`]):
-    /// the trial's model for a role it changes, on a trial task of the open experiment. One read
-    /// where none is open or its trial changes no model, and the task's read besides.
+    /// the trial's model for a role it changes, on a trial task of the open experiment or a
+    /// subtask of one. One read where none is open or its trial changes no model, and the task's
+    /// and each parent's up its line besides.
     pub fn launching_on(&self, defaults: Defaults, slug: &str) -> Result<Defaults, Error> {
         let Some(open) = self.open_experiment()? else {
             return Ok(defaults);
@@ -335,8 +336,21 @@ impl Store {
         if open.trial.models.is_empty() {
             return Ok(defaults);
         }
-        let task = self.get(slug)?;
-        Ok(crate::experiment::launched(defaults, Some(&open), &task))
+        let top = self.top_level_task(self.get(slug)?)?;
+        Ok(crate::experiment::launched(defaults, Some(&open), &top))
+    }
+
+    /// The top-level task `task` runs its arm under ([`crate::experiment::top_level`]): itself, or
+    /// one read for each parent up its line.
+    pub fn top_level_task(&self, task: Task) -> Result<Task, Error> {
+        let mut top = task;
+        for _ in 0..crate::experiment::LINE {
+            let Some(parent) = top.parent.clone() else {
+                break;
+            };
+            top = self.get(&parent)?;
+        }
+        Ok(top)
     }
 
     /// The open experiment whose arm the task `slug` filed under `parent` takes: none where none

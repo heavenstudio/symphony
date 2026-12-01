@@ -198,6 +198,21 @@ fn an_experiment_opens_shows_its_arms_and_ends_by_hand() {
         said.contains(&"trial") && said.contains(&"control"),
         "{said:?}"
     );
+    // A slice says the arm it runs on is its top-level task's.
+    let trial = (0..8)
+        .map(|i| format!("work/filed-{i}"))
+        .find(|slug| symphony_board::experiment::arm_of(slug) == "trial")
+        .unwrap();
+    let slice = format!("{trial}/slice");
+    c.ok(&orch, &["create", &slice, "A slice", "--parent", &trial]);
+    let shown = c.ok(&orch, &["show", &slice]);
+    assert!(
+        shown.contains(&format!(
+            "\n  arm: trial, {trial}'s (experiment reviewer-sonnet: reviewer on sonnet; lines in \
+             the brief)\n"
+        )),
+        "{shown}"
+    );
     let limits = c.ok(&orch, &["limits"]);
     assert!(
         limits.ends_with(

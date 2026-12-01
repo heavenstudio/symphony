@@ -350,9 +350,9 @@ Nobody is asked at any step. The board keeps it and decides it
 - **Which tasks.** The top-level tasks filed while it is open, but the owner's (a save or a quick
   task, acknowledged on its one write, which waits on no read first), the regenerator's
   (`generated/`) and the loop's own (`dream/`, `refactor-review/`), which are no agent's work or
-  would try the loop on itself. A subtask takes none: its parent's figures hold
-  its work. A cancelled task is in no figure. An arm given by hand (`--arm`) is refused while one
-  is open.
+  would try the loop on itself. A subtask takes none of its own: its parent's figures hold its
+  work, and it runs on its top-level task's arm. A cancelled task is in no figure. An arm given by
+  hand (`--arm`) is refused while one is open.
 
 #### What differs between arms
 

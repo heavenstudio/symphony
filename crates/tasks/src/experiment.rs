@@ -551,9 +551,29 @@ pub fn model_for<'a>(
         .and_then(|experiment| experiment.trial_model(role))
 }
 
+/// The most parents a task's line is walked up to find its top-level task: past it the task
+/// reached stands for it, so a line read as a loop ends.
+pub const LINE: usize = 32;
+
+/// The top-level task whose arm `task` runs on: itself where it has no parent, else the top of
+/// its line of parents, each found by `find`. A subtask takes no arm of its own and gives no
+/// figure, as its parent's holds its work, but runs on its parent's arm. Where a parent cannot be
+/// found, the last task found stands for it.
+pub fn top_level<'a>(task: &'a Task, find: impl Fn(&str) -> Option<&'a Task>) -> &'a Task {
+    let mut top = task;
+    for _ in 0..LINE {
+        match top.parent.as_deref().and_then(&find) {
+            Some(parent) => top = parent,
+            None => break,
+        }
+    }
+    top
+}
+
 /// `defaults` as a launch on `task` takes them under `open`, the open experiment: the trial's
 /// model for each role it changes, as `[agents.models]` writes a role's, where `task` is a trial
-/// task of it ([`model_for`]); as they are for any other task.
+/// task of it ([`model_for`]); as they are for any other task. `task` is the top-level task of
+/// the one launched ([`top_level`]).
 pub fn launched(defaults: Defaults, open: Option<&Experiment>, task: &Task) -> Defaults {
     launched_on(defaults, open, task.experiment(), task.arm())
 }

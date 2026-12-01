@@ -3625,11 +3625,13 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   on any task. A trial task's brief gains the trial's lines in the same
   write, under a line naming the experiment. `just tasks show SLUG` prints
   `arm: trial (experiment NAME: reviewer on sonnet)`.
-- **The model of an arm.** While it is open, `just tasks launch` starts a
-  trial task's role on the trial's model for that role, and `just tasks
-  limits` says which role's model the trial changes, so an Agent launch
-  passes the model `show` names for the task. Once it ends every task takes
-  the settings in force.
+- **The model of an arm.** While it is open, `just tasks launch` and the
+  staffing pass start a trial task's role on the trial's model for that
+  role, and a subtask's on its top-level task's arm, which `show` prints on
+  it as `arm: trial, SLUG's (experiment NAME: …)`. `just tasks limits` says
+  which role's model the trial changes, so an Agent launch passes the model
+  `show` names for the task. Once it ends every task takes the settings in
+  force.
 - **The figures.** Each landed (done) task of the experiment gives one figure
   a measure: `cost`, the log of its cost at the board's prices with its
   subtasks' (none where nothing was recorded); `sent-back`, 1 where review

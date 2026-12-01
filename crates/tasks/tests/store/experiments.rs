@@ -562,13 +562,45 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
         }
     }
     let (trial, control) = (trial.unwrap(), control.unwrap());
-    let launched = store.launching_on(written.clone(), &trial).unwrap();
-    assert_eq!(launched.models.of("reviewer"), Some("sonnet"));
-    assert_eq!(launched.models.of("executor"), Some("opus"));
+    // A slice under each, and one under the trial's slice: each runs on its top-level task's arm.
+    for (parent, slice) in [
+        (&trial, format!("{trial}/slice")),
+        (&control, format!("{control}/slice")),
+    ] {
+        store
+            .create(&NewTask {
+                parent: Some(parent.clone()),
+                ..NewTask::new(&slice, "A slice", &b.orch)
+            })
+            .unwrap();
+    }
+    let step = format!("{trial}/slice/step");
+    store
+        .create(&NewTask {
+            parent: Some(format!("{trial}/slice")),
+            ..NewTask::new(&step, "A step", &b.orch)
+        })
+        .unwrap();
+    for slug in [trial.clone(), format!("{trial}/slice"), step.clone()] {
+        let launched = store.launching_on(written.clone(), &slug).unwrap();
+        assert_eq!(launched.models.of("reviewer"), Some("sonnet"), "{slug}");
+        assert_eq!(launched.models.of("executor"), Some("opus"), "{slug}");
+    }
+    assert_eq!(store.get(&step).unwrap().arm(), None);
     assert_eq!(
-        store.launching_on(written.clone(), &control).unwrap(),
-        written
+        store
+            .top_level_task(store.get(&step).unwrap())
+            .unwrap()
+            .slug,
+        trial
     );
+    for slug in [control.clone(), format!("{control}/slice")] {
+        assert_eq!(
+            store.launching_on(written.clone(), &slug).unwrap(),
+            written,
+            "{slug}"
+        );
+    }
     assert_eq!(
         store.launching_on(written.clone(), "work/before").unwrap(),
         written,

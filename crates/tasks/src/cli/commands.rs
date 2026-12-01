@@ -1032,14 +1032,26 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
             c.say(&format!("  {label}: {}", items.join(", ")));
         }
     }
-    if let Some(arm) = task.arm() {
+    // A subtask runs on the arm the board gave its top-level task, and says whose.
+    let top = match (&task.parent, task.arm()) {
+        (Some(_), None) => {
+            Some(store.top_level_task(task.clone())?).filter(|top| top.experiment().is_some())
+        }
+        _ => None,
+    };
+    let armed = top.as_ref().unwrap_or(&task);
+    if let Some(arm) = armed.arm() {
         // An arm the board gave says the experiment's and what its trial changes, which the
         // launch of a trial task takes: a record gone, or unread, leaves the name alone.
-        let under = task.experiment().map(|name| match store.experiment(name) {
+        let under = armed.experiment().map(|name| match store.experiment(name) {
             Ok(experiment) => format!(" (experiment {name}: {})", experiment.trial.said()),
             Err(_) => format!(" (experiment {name})"),
         });
-        c.say(&format!("  arm: {arm}{}", under.unwrap_or_default()));
+        let whose = top
+            .as_ref()
+            .map(|top| format!(", {}'s", top.slug))
+            .unwrap_or_default();
+        c.say(&format!("  arm: {arm}{whose}{}", under.unwrap_or_default()));
     }
     if let Some(kind) = task.kind() {
         c.say(&format!("  kind: {kind}"));
