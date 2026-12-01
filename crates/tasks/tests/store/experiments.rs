@@ -11,6 +11,8 @@ use std::path::Path;
 use symphony_board::experiment::{
     CONTROL, End, Experiment, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of,
 };
+use symphony_board::held::AskedTask;
+use symphony_board::people::Power;
 use symphony_board::schema::{ADDED, EXPERIMENTS};
 use symphony_board::{NewTask, Opening, Schema, Store};
 
@@ -257,6 +259,33 @@ fn a_task_filed_while_one_is_open_takes_the_arm_its_slug_gives_and_a_trial_brief
         .persist_owner_task(&NewTask::new("work/owner-asked", "Asked", "owner"), "r-1")
         .unwrap();
     assert_eq!((owner.arm(), owner.experiment()), (None, None));
+    // Nor a held task passed on, a person's quick task as that one is, held with a receipt or
+    // without, on a slug the trial would take, so an arm given would show in its brief too.
+    store
+        .add_person("ana", &[], &[Power::Speak], &b.orch)
+        .unwrap();
+    let ana = b.f.other().for_person("ana");
+    for (i, receipt) in [None, Some("r-2")].into_iter().enumerate() {
+        let slug = (0..)
+            .map(|n| format!("work/held-{i}-{n}"))
+            .find(|slug| arm_of(slug) == TRIAL)
+            .unwrap();
+        let asked = AskedTask {
+            title: format!("Held {i}"),
+            body: "Asked for.".into(),
+            priority: 2,
+            links: Vec::new(),
+            slug: Some(slug.clone()),
+        };
+        let held = ana.hold_task("ana", &asked, receipt).unwrap();
+        let passed = store.pass_task(held.id, "owner").unwrap();
+        assert_eq!(passed.slug, slug);
+        assert_eq!(
+            (passed.arm(), passed.experiment(), passed.body.as_str()),
+            (None, None, "Asked for."),
+            "held with {receipt:?}"
+        );
+    }
     // No arm by hand while it is open, whatever the task.
     for slug in ["work/hand-again", "dream/night-3"] {
         assert_eq!(

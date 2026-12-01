@@ -3723,7 +3723,8 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   `fields._board.arm` with `fields._board.experiment` naming the experiment.
   It gives none to a subtask, an owner's task (one filed with a receipt: a
   save, `docs/owner-save-N`, or a quick task, acknowledged on its one
-  creating transaction), the regenerator's task (`generated/outputs-at-…`),
+  creating transaction), a person's held task passed on, receipt or not,
+  as the quick task it is, the regenerator's task (`generated/outputs-at-…`),
   a `dream/` or a `refactor-review/` task, and refuses `--arm` given by hand
   on any task. A trial task's brief gains the trial's lines in the same
   write, under a line naming the experiment. `just tasks show SLUG` prints

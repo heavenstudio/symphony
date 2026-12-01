@@ -134,10 +134,11 @@ impl Store {
         // experiment the read before it found: one opened or ended between the two gives a task
         // filed that instant its arm or none, which no figure of an open experiment reads wrongly.
         // An owner's task, filed with a receipt, takes none and reads nothing first, so it is
-        // acknowledged on its one creating transaction.
-        let open = match receipt {
-            Some(_) => None,
-            None => self.arm_at_filing(&new.slug, parent, arm.is_some())?,
+        // acknowledged on its one creating transaction; a held task passed on is a person's quick
+        // task as one filed at once is, and takes none either, receipt or not.
+        let open = match (receipt, passing) {
+            (None, None) => self.arm_at_filing(&new.slug, parent, arm.is_some())?,
+            _ => None,
         };
         let (arm, experiment, brief) = match &open {
             Some(open) => {
