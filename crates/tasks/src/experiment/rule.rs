@@ -71,13 +71,12 @@ impl Gap {
     /// arm, as every measure is better lower.
     pub fn worse(&self, confidence: f64) -> Option<&'static str> {
         let beyond = self.lambda.is_some_and(|l| l >= threshold(confidence));
-        beyond.then(|| {
-            if self.trial.mean > self.control.mean {
-                TRIAL
-            } else {
-                CONTROL
-            }
-        })
+        let higher = if self.trial.mean > self.control.mean {
+            TRIAL
+        } else {
+            CONTROL
+        };
+        beyond.then_some(higher)
     }
 }
 

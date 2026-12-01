@@ -109,9 +109,11 @@ fn lines(experiment: &Experiment, now: Option<&crate::experiment::Reading>) -> V
         ));
     }
     if let Some(ended) = &experiment.ended {
-        let why = (!ended.why.is_empty())
-            .then(|| format!(": {}", ended.why))
-            .unwrap_or_default();
+        let why = if ended.why.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", ended.why)
+        };
         lines.push(format!(
             "  ended {} by {}: {} kept, {}{why}",
             local_minute(ended.at),

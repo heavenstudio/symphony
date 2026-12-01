@@ -293,9 +293,11 @@ impl Store {
         let reading = (experiment.readings.last())
             .map(|reading| format!(" Its last reading: {}.", experiment.reading_line(reading)))
             .unwrap_or_default();
-        let why = (!ended.why.is_empty())
-            .then(|| format!(" Why: {}.", ended.why))
-            .unwrap_or_default();
+        let why = if ended.why.is_empty() {
+            String::new()
+        } else {
+            format!(" Why: {}.", ended.why)
+        };
         let joined = said.join("; ");
         let mut first = joined.chars();
         let then = match first.next() {
