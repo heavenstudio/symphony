@@ -188,3 +188,64 @@ fn the_lint_flag_passes_on_clean_prose() {
     assert_eq!(code, 0, "{err}");
     assert!(out.contains("✅"), "{out}");
 }
+
+/// `git ARGS…` in `root`, by no one's own git settings, asserting it succeeds.
+fn git(root: &std::path::Path, args: &[&str]) {
+    let done = symphony_board::sys::output(
+        symphony_board::sys::Command::new("git")
+            .args(["-c", "commit.gpgsign=false", "-c", "user.name=T"])
+            .args(["-c", "user.email=t@example.com"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1"),
+    )
+    .unwrap();
+    assert!(done.status.success(), "git {args:?}: {done:?}");
+}
+
+/// A branch off `main` that posted the card `own`, and its page as its agent left it after the
+/// owner approved it: `words` on its line.
+fn closed_on_a_branch(words: &str) -> Tree {
+    let tree = Tree::new();
+    tree.write("docs/DECISIONS.md", "# D\n");
+    git(&tree.root, &["init", "-q", "-b", "main"]);
+    git(&tree.root, &["add", "-A"]);
+    git(&tree.root, &["commit", "-qm", "base"]);
+    git(&tree.root, &["checkout", "-q", "-b", "tools/edit"]);
+    let posted = "  [2026-11-01 09:00] agent — Posted.\n";
+    tree.write(
+        "docs/DECISIONS.md",
+        &format!("# D\n\n- [ ] **own** — Posted words.\n{posted}"),
+    );
+    git(&tree.root, &["add", "-A"]);
+    git(&tree.root, &["commit", "-qm", "post"]);
+    tree.write(
+        "docs/DECISIONS.md",
+        &format!("# D\n\n- [x] **own** — {words}\n{posted}  [2026-11-02 10:00] owner · approved\n"),
+    );
+    tree
+}
+
+#[test]
+fn the_lint_flag_refuses_a_closed_card_whose_words_changed_and_names_the_words_to_put_back() {
+    let tree = closed_on_a_branch("Rewritten words.");
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(
+        err.contains(
+            "docs/DECISIONS.md:3: card own says other words than the owner closed \
+             ([2026-11-02 10:00] owner · approved); put back the words of "
+        ),
+        "{err}"
+    );
+    assert!(err.contains("✖ 1 closed card(s) say other words"), "{err}");
+    // The owner's own save on the posted words passes.
+    let tree = closed_on_a_branch("Posted words.");
+    let (code, out, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("each closed card the words its owner closed"),
+        "{out}"
+    );
+}

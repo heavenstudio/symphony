@@ -70,7 +70,7 @@ main's, or one main changed after the branch forked, is skipped.
   edits kept, and the agent's commit carries them. An uncommitted edit of the card that a closing
   verdict meets is a change to what the owner decided, as one made after it would be ([versions and
   waiting decisions](#versions-and-waiting-decisions)): the card keeps the words the owner closed,
-  and the change is an agent line on it or a new card. A
+  and the change is an agent line on it or a new card, which `just symphony-status --lint` holds. A
   posted card asking the owner whose pictures, in what the branch wrote on it (its
   text or its lines, not main's), are not on disk in its worktree waits until they are: the server
   checks those files on a timer and posts the card when they land. `just symphony-cli docs-audit
@@ -559,6 +559,19 @@ is one of two kinds, never both:
 A question the approved choice does not answer is neither: it is a new card of
 its own, put to the owner only if no earlier verdict decides it ([before a card
 goes to the owner](#before-a-card-goes-to-the-owner)).
+
+**A closed card keeps its words.** A card whose latest verdict of the owner's
+approves or dismisses it keeps the words that verdict was given on: its line
+and the body above its first dated line, as the copy the owner read held them
+(on a branch, its last commit's). `just symphony-status --lint` refuses a
+checkout whose closed card says others, naming the commit whose copy holds the
+words to put back. It judges what the checkout adds to the default branch, its
+commits and its uncommitted files, so a rewrite a closing verdict met is
+refused before it is committed and passes once those words are back. A line
+under the card, a tidy's mark, the owner's own save and a card moved with its
+words change none of them. A card the owner reopened with a question, or set
+back to pending, is open until they close it again. The save holds none of it,
+so the owner's verdict is taken at once.
 
 ## Commenting in place
 
