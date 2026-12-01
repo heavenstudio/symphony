@@ -32,7 +32,9 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use symphony_api::gates::{CHECK, OWNER, REVIEW, ranked};
-use symphony_api::{Gate, GatePast, GateState, GatesSeen, Pending, PendingItem, TaskGates};
+use symphony_api::{
+    Gate, GatePast, GateState, GatesSeen, Pending, PendingItem, TaskGates, TaskOffer,
+};
 use symphony_board::cli::machine_work::recorded::{self, Record, Step};
 use symphony_board::lock::Recovered as _;
 use symphony_board::stamps::read;
@@ -618,6 +620,9 @@ pub struct Kept {
     ledgers: Mutex<HashMap<Who, Ledger>>,
     /// The shape of the last whole answer given for each task, by its checkout and slug.
     seen: Mutex<HashMap<(PathBuf, String), GatesSeen>>,
+    /// How many gates' rows the last offer given for each task sat on ([`Kept::offered`]), by its
+    /// checkout and slug.
+    offers: Mutex<HashMap<(PathBuf, String), usize>>,
     limits: Limits,
     /// How many answers have come back, whichever call made them ([`Kept::answered`]).
     answered: Arc<AtomicUsize>,
@@ -640,6 +645,7 @@ impl Kept {
         Self {
             ledgers: Mutex::new(HashMap::new()),
             seen: Mutex::new(HashMap::new()),
+            offers: Mutex::new(HashMap::new()),
             limits,
             answered: Arc::default(),
             inputs: inputs::Inputs::default(),
@@ -739,14 +745,21 @@ impl Kept {
     }
 
     /// How many gates the last answer given for the task `slug` in the project at `root` had, how
-    /// many it waited on and how many said no one and no time ([`answer`] keeps it): the room its
-    /// page holds before it reads them.
+    /// many it waited on and how many said no one and no time ([`answer`] keeps it), with how many
+    /// rows the last offer given for it sat on ([`Kept::offered`]): the room its page holds before
+    /// it reads them. None until an answer was given, whatever was offered.
     pub fn seen(&self, root: &Path, slug: &str) -> Option<GatesSeen> {
-        self.seen
-            .lock()
-            .recover()
-            .get(&(root.to_path_buf(), slug.to_string()))
-            .copied()
+        let key = (root.to_path_buf(), slug.to_string());
+        let seen = self.seen.lock().recover().get(&key).copied()?;
+        let offered = self.offers.lock().recover().get(&key).copied().unwrap_or(0);
+        Some(GatesSeen { offered, ..seen })
+    }
+
+    /// Keep where `offer`, just given for the task `slug` in the project at `root`, sits: on the
+    /// row of the gate it gives ([`stamps::gives`]) where it has a payload to post, else on none.
+    pub fn offered(&self, root: &Path, slug: &str, offer: &TaskOffer) {
+        let rows = usize::from(offer.payload.is_some() && stamps::gives(&offer.action).is_some());
+        (self.offers.lock().recover()).insert((root.to_path_buf(), slug.to_string()), rows);
     }
 
     /// Keep the shape of `answer`, given for its task in the project at `root`.
@@ -763,6 +776,10 @@ impl Kept {
     /// calls it when the board's tasks change.
     pub fn keep_open(&self, open: impl Fn(&str) -> bool) {
         self.seen.lock().recover().retain(|(_, slug), _| open(slug));
+        self.offers
+            .lock()
+            .recover()
+            .retain(|(_, slug), _| open(slug));
         self.inputs.keep_open(open);
     }
 

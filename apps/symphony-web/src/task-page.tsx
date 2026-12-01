@@ -29,6 +29,7 @@ import { FRESH, type Freshness, shown } from "./cache";
 import { chunkFailed, useChunk } from "./chunk";
 import { useFrame } from "./frame";
 import { TaskGatesPanel } from "./gates";
+import { answers } from "./gates-model";
 import { taskKind } from "./kind";
 import { PageNotices } from "./live";
 import { useMount } from "./mount";
@@ -42,10 +43,10 @@ import { currentRoute } from "./route";
 import { SelectField } from "./select";
 import type { GoToSessionProps } from "./session";
 import { sessionControl, viaParent } from "./session-control";
-import { field, STALE, useStore } from "./shared";
+import { STALE, useStore } from "./shared";
 import { load, save } from "./storage";
 import { TaskDiffPanel } from "./task-diff";
-import { LiveTask, offerPart, type Thread } from "./task-live";
+import { LiveTask, offerPart, type Thread, takeOffer } from "./task-live";
 import { readBrief } from "./task-read";
 import { Textarea } from "./textarea";
 import { TimelineSlot } from "./timeline-slot";
@@ -61,7 +62,7 @@ import type {
   TaskEntry,
   TaskOffer,
 } from "./wire";
-import { TASK_ACTION_ROUTE, TASK_HAND_ROUTE, TASK_PASS_ROUTE } from "./wire";
+import { TASK_HAND_ROUTE, TASK_PASS_ROUTE } from "./wire";
 import { CHECKING } from "./words";
 import { statusWords, WorkPhases } from "./work-phases";
 
@@ -500,9 +501,10 @@ export function recipients(roles: readonly Role[]): [string, string][] {
 
 /**
  * The thread's composer: a draft kept on this device as it is typed, its files, whom it goes to,
- * and the landing the task offers. A sent draft is cleared only on success, and only if the owner
- * has not edited it while the post ran. The message and the landing wait while the page may show
- * what is out of date; the draft stays editable.
+ * and the landing a plugin's action offers on the task (one that gives a gate is on that gate's
+ * row, gates.tsx). A sent draft is cleared only on success, and only if the owner has not edited it
+ * while the post ran. The message and the landing wait while the page may show what is out of
+ * date; the draft stays editable.
  */
 export function Composer({ slug, roles, approval }: ComposerProps) {
   const mount = useMount();
@@ -554,20 +556,8 @@ export function Composer({ slug, roles, approval }: ComposerProps) {
     if (working.current || STALE.get()) return;
     working.current = true;
     setBusy(true);
-    let told: string;
-    try {
-      const done = await post(url(TASK_ACTION_ROUTE), {
-        slug,
-        action: offer.action,
-        payload,
-      });
-      if (mount.aborted) return;
-      const words = field(done, "said");
-      told = typeof words === "string" ? words : "";
-    } catch (error) {
-      if (mount.aborted) return;
-      told = said(error);
-    }
+    const told = await takeOffer(currentRoute().scope, slug, offer, payload);
+    if (mount.aborted) return;
     setResult(told);
     working.current = false;
     setBusy(false);
@@ -971,9 +961,13 @@ export function TaskDetail({
   onChildren,
 }: TaskDetailProps) {
   const offer = usePart(offerPart(scope, slug)).value;
-  // The landing the task offers is its approve, deciding it: offered to whoever decides it alone.
+  // The landing the task offers decides it: offered to whoever decides it alone, on the row of the
+  // gate it gives (gates.tsx), else, a plugin's, under the message box.
+  const decider = decides(page?.owner);
   const approval =
-    offer !== undefined && offer.payload !== null && decides(page?.owner) ? offer : null;
+    offer !== undefined && offer.payload !== null && decider && answers(offer) === null
+      ? offer
+      : null;
   // The heights this browser last drew the head and the brief at, for their mock-ups: the task's
   // own in a window as wide, else those of the last task it drew there.
   const [heights] = useState(() => ({
@@ -1030,6 +1024,7 @@ export function TaskDetail({
         task={page?.task ?? null}
         seen={page?.gates ?? null}
         quiet={waiting}
+        decides={decider}
       />
       {page !== null && page.children_count > 0 && (
         <NearViewport id={`subtasks-${slug}`} height={60} onEnter={() => onChildren(false)}>

@@ -710,6 +710,7 @@ fn the_shape_of_a_tasks_last_answer_is_kept_by_its_checkout_and_slug() {
             count,
             waiting,
             unsigned,
+            offered: 0,
         })
     };
     assert_eq!(kept.seen(main, "tools/x"), seen(3, 2, 2));
@@ -755,6 +756,75 @@ fn a_task_that_closes_or_leaves_the_board_has_its_kept_shape_forgotten_in_every_
     assert_eq!(still, [true, true, false, false, false]);
     kept.keep_open(|_| false);
     assert_eq!(kept.seen(main, "tools/open"), None);
+}
+
+/// The owner's approve of a tip, as the Symphony offers it.
+fn approve() -> TaskOffer {
+    TaskOffer {
+        action: stamps::OWNER_APPROVE.into(),
+        label: "Approve 1a2b3c4".into(),
+        branch: "tools/x".into(),
+        payload: Some("1a2b3c4d5e6f".into()),
+    }
+}
+
+#[test]
+fn the_row_a_tasks_last_offer_sat_on_is_kept_with_its_shape_by_its_checkout_and_slug() {
+    let kept = Kept::default();
+    let (main, tree) = (Path::new("/repo"), Path::new("/repo-wt"));
+    let answer = TaskGates {
+        slug: "tools/x".into(),
+        gates: vec![
+            gate("owner", GateState::Held),
+            gate("review", GateState::Met),
+        ],
+        ..TaskGates::default()
+    };
+    let offered = |root| kept.seen(root, "tools/x").map(|seen| seen.offered);
+    // Offered before any answer: no shape to hold room by yet.
+    kept.offered(main, "tools/x", &approve());
+    assert_eq!(offered(main), None);
+    kept.saw(main, &answer);
+    kept.saw(tree, &answer);
+    assert_eq!(
+        kept.seen(main, "tools/x"),
+        Some(GatesSeen {
+            count: 2,
+            waiting: 1,
+            unsigned: 2,
+            offered: 1,
+        }),
+        "the answer's shape, the offer on the owner's row"
+    );
+    assert_eq!(
+        offered(tree),
+        Some(0),
+        "another checkout's offer is its own"
+    );
+    // A newer answer keeps where the offer sits; a newer offer says it again.
+    kept.saw(main, &answer);
+    assert_eq!(offered(main), Some(1));
+    let plugins = TaskOffer {
+        action: "land".into(),
+        ..approve()
+    };
+    let nothing = TaskOffer {
+        payload: None,
+        ..approve()
+    };
+    for (offer, why) in [
+        (plugins, "a plugin's offer gives no gate"),
+        (nothing, "an offer of nothing to post"),
+        (TaskOffer::default(), "nothing offered"),
+    ] {
+        kept.offered(main, "tools/x", &approve());
+        kept.offered(main, "tools/x", &offer);
+        assert_eq!(offered(main), Some(0), "{why}");
+    }
+    kept.offered(main, "tools/x", &approve());
+    kept.keep_open(|_| false);
+    kept.saw(main, &answer);
+    assert_eq!(offered(main), Some(0), "forgotten once the task closed");
 }
 
 #[test]
