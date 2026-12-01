@@ -28,6 +28,7 @@
 //! names is gone: a session resumed after a week reads on from where it stopped.
 
 use super::{Spent, Tokens, merged};
+use crate::sys::FileLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -109,21 +110,15 @@ struct Kept {
 
 /// One beat's hold on a key's ledger: what it read, to hand the board, and where the next read
 /// starts once it is closed.
+///
+/// The key is let go by name as it drops, not by closing the file alone ([`FileLock`]): a child
+/// started meanwhile holds the same open lock until its exec, refusing the next beat of the key.
 #[derive(Debug)]
 pub struct Ledger {
-    lock: File,
+    _lock: FileLock,
     file: PathBuf,
     kept: Kept,
     spent: Vec<Spent>,
-}
-
-impl Drop for Ledger {
-    /// The key is let go by name, not by closing the file alone: a child started meanwhile (by a
-    /// fork, before its exec closes what it inherited) holds the same open lock, which closing this
-    /// process's copy would leave held, refusing the next beat of the key.
-    fn drop(&mut self) {
-        let _ = self.lock.unlock();
-    }
 }
 
 impl Ledger {
@@ -141,7 +136,7 @@ impl Ledger {
             .write(true)
             .open(folder.join(format!("{key}.lock")))
             .ok()?;
-        lock.try_lock().ok()?;
+        let lock = FileLock::try_hold(lock).ok().flatten()?;
         let file = folder.join(format!("{key}.json"));
         let path = transcript.to_string_lossy().into_owned();
         let mut kept = match fs::read(&file) {
@@ -166,7 +161,7 @@ impl Ledger {
         let read = read(transcript, &mut kept).unwrap_or_default();
         let spent = merged(kept.pending.iter().cloned().chain(read));
         Some(Ledger {
-            lock,
+            _lock: lock,
             file,
             kept,
             spent,

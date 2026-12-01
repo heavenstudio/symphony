@@ -160,8 +160,8 @@ fn copies_of_the_locks_descriptors_kept_past_their_drop_hold_nothing() {
     let writes = Mutex::new(());
     let locks = PublicationLocks::take(&tree.root, &writes).unwrap();
     let copies = [
-        locks._commits.0.try_clone().unwrap(),
-        locks._file.as_ref().unwrap().0.try_clone().unwrap(),
+        locks._commits.file().try_clone().unwrap(),
+        locks._file.as_ref().unwrap().file().try_clone().unwrap(),
     ];
     drop(locks);
     assert!(lock_is_free(&tree.root, "verdict-commits.lock"));
