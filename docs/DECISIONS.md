@@ -33,6 +33,7 @@ A document's first card adds its line here.
 - [Configurable delivery workflows](workflow/analysis/configurable-delivery-workflow.md)
 - [Symphony behind a versioned contract](engineering/analysis/consumer-contract.md)
 - [A desktop Symphony app](product/analysis/desktop-client.md)
+- [Dreaming and the refactor review](workflow/analysis/dreaming.md)
 - [Historical personal-path treatment](operations/analysis/github-history-treatment.md)
 - [Optional GitHub integration](operations/analysis/github-integration.md)
 - [Landing through GitHub pull requests](workflow/analysis/github-pr-landing.md)
