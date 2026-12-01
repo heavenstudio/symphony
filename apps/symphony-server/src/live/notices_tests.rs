@@ -4,11 +4,13 @@
 //! by their way, and nobody else; a held message's line tells who may pass it on, of the task's
 //! group else of the board, never its author, and its pass, a person's line, tells no one, and a
 //! look that cannot read its held row tells it at the next that can; a comment held on a document
-//! tells who of its group may pass it on, with no word of it, as long as it waits; a board that
-//! names nobody tells no one but the person at the machine, once named, of what is theirs; and the
-//! worker hands what a wake finds and ends at the stop. A pass tells by the tick's look at the
-//! board's people, none while the board does not read, and one that cannot look still hands what is
-//! due; one that can hand nothing waits for a wake.
+//! tells who of its group may pass it on, with no word of it, as long as it waits; a task held for
+//! people tells every person of the board who may pass it on, never its author, else the person at
+//! the machine, once, and no one once passed on; a board that names nobody tells no one but the
+//! person at the machine, once named, of what is theirs; and the worker hands what a wake finds and
+//! ends at the stop. A pass tells by the tick's look at the board's people, none while the board
+//! does not read, and one that cannot look still hands what is due; one that can hand nothing waits
+//! for a wake.
 
 use super::super::Hub;
 use super::{Said, Turns};
@@ -557,6 +559,197 @@ fn a_held_comment_that_does_not_read_leaves_out_the_held_part_of_a_look_alone() 
     assert!(!passes.said.0.contains_key("held"), "the fault cleared");
 }
 
+/// The task `title` Ana files from the `+` sheet, held for people: its number and the link its
+/// notice gives, its card in the board's `concept` column.
+fn hold_task(telling: &Telling, author: &str, title: &str) -> (i64, String) {
+    let asked = symphony_board::held::AskedTask {
+        title: title.into(),
+        body: "The words a notice never carries.".into(),
+        priority: 1,
+        ..Default::default()
+    };
+    let person = telling.f.other().for_person(author);
+    let held = (person.hold_task(author, &asked, None)).unwrap();
+    (
+        held.id,
+        format!("{ORIGIN}/symphony/tasks#held-task-{}", held.id),
+    )
+}
+
+/// A task held for people (`symphony_board::held::HeldTask`) is no one's task yet, so it tells
+/// `held` to every person of the board who may pass it on, whatever their group, never its author,
+/// by the way each chose for questions: a link alone to its card on the board, none of its words.
+/// It tells once while it waits; one passed on before a look tells no one, and a pass tells no one
+/// either.
+#[test]
+fn a_held_task_tells_every_person_of_the_board_who_may_pass_it_never_its_author_once() {
+    let telling = Telling::new(false);
+    telling.whatsapp();
+    telling.direct_agents(&["bo", "cy"]);
+    let mut passes = turns();
+    passes.pass(&telling.hub);
+    let (lamps, link) = hold_task(&telling, "ana", "Lamps on the wide page");
+    passes.pass(&telling.hub);
+    let held = |way: &str, address: &str, link: &str| {
+        let (way, address) = (way.to_string(), address.to_string());
+        ("held".to_string(), way, address, link.to_string())
+    };
+    assert_eq!(
+        telling.told(),
+        [
+            held("email", BO_EMAIL, &link),
+            held("whatsapp", "+15551234567", &link)
+        ],
+        "bo and cy, of either group; ana wrote it and is told nothing"
+    );
+    let told = std::fs::read_to_string(telling.tree.path("machine/notices/told")).unwrap();
+    assert!(
+        !told.contains("Lamps") && !told.contains("never carries"),
+        "{told}"
+    );
+    // Once: another look tells no one again, and ana, who may pass it on since, is never told of
+    // hers; a task of bo's, who may, tells ana and cy, and not bo.
+    passes.pass(&telling.hub);
+    telling.direct_agents(&["ana"]);
+    passes.pass(&telling.hub);
+    assert_eq!(telling.told().len(), 2, "told once");
+    let (_, bos) = hold_task(&telling, "bo", "The footer");
+    passes.pass(&telling.hub);
+    assert_eq!(
+        telling.told()[2..],
+        [
+            held("slack", ANA_SLACK, &bos),
+            held("whatsapp", "+15551234567", &bos)
+        ]
+    );
+    // Passed on before a look found it: no one is told, and neither the pass of a told one nor
+    // the task each files tells anyone.
+    let (early, _) = hold_task(&telling, "ana", "Never mind");
+    (telling.f.store.pass_task(early, "owner")).unwrap();
+    (telling.f.store.pass_task(lamps, "owner")).unwrap();
+    telling.hub.observe(&telling.f.store);
+    passes.pass(&telling.hub);
+    passes.pass(&telling.hub);
+    assert_eq!(telling.told().len(), 4, "{:?}", telling.told());
+    let record = std::fs::read_to_string(telling.root.join("artifacts/notices.json")).unwrap();
+    assert!(!record.contains("Lamps"), "{record}");
+    assert!(
+        !record.contains(&format!("held-task:{lamps}\"")),
+        "a task passed on waits no more: {record}"
+    );
+}
+
+/// A held task no person of the board may pass on but its author tells the person at the machine,
+/// by the name they gave themselves, as they may pass every one on; while they gave none, the board
+/// alone tells them. Once a person of the board may, they are told, and the person at the machine
+/// no more of a task held from then on.
+#[test]
+fn a_held_task_nobody_of_the_board_may_pass_tells_the_person_at_the_machine() {
+    const STEFANO_SLACK: &str = "U07STEFANO";
+    let telling = Telling::new(false);
+    let mut passes = turns();
+    passes.pass(&telling.hub);
+    let (_, unnamed) = hold_task(&telling, "ana", "Lamps on the wide page");
+    passes.pass(&telling.hub);
+    assert!(telling.told().is_empty(), "no name given: no one");
+    let mut named = profiles();
+    let mut chat = serde_json::Map::new();
+    chat.insert("slack".into(), json!(STEFANO_SLACK));
+    named.people.push(Profile {
+        name: "stefano".into(),
+        chat,
+        preferences: [("question".to_string(), json!("slack"))]
+            .into_iter()
+            .collect(),
+        ..Profile::default()
+    });
+    named.machine = Some("stefano".into());
+    named.write(&telling.tree.path("machine")).unwrap();
+    // The name given since: what stood is taken as told; what is held after tells them.
+    passes.pass(&telling.hub);
+    assert!(telling.told().is_empty(), "{:?}", telling.told());
+    let (_, after) = hold_task(&telling, "ana", "The footer");
+    passes.pass(&telling.hub);
+    let to = |way: &str, address: &str, link: &str| {
+        let (way, address) = (way.to_string(), address.to_string());
+        ("held".to_string(), way, address, link.to_string())
+    };
+    assert_eq!(telling.told(), [to("slack", STEFANO_SLACK, &after)]);
+    // Bo may now: told of every task waiting, and the person at the machine of none held since.
+    telling.direct_agents(&["bo"]);
+    let (_, margins) = hold_task(&telling, "ana", "The margins");
+    passes.pass(&telling.hub);
+    assert_eq!(
+        telling.told()[1..],
+        [
+            to("email", BO_EMAIL, &unnamed),
+            to("email", BO_EMAIL, &after),
+            to("email", BO_EMAIL, &margins),
+        ]
+    );
+}
+
+/// A look whose read of the tasks held for people fails leaves them out alone, said once: the
+/// card that started waiting and the comment held on a document are told; once the held tasks
+/// read again, the one held meanwhile is told, and the one told before is not told again.
+#[test]
+fn a_held_task_that_does_not_read_leaves_out_the_held_tasks_of_a_look_alone() {
+    use symphony_board::held::Place as Left;
+    let telling = Telling::new(false);
+    telling.direct_agents(&["bo"]);
+    let mut passes = turns();
+    passes.pass(&telling.hub);
+    let (_, first) = hold_task(&telling, "ana", "Lamps on the wide page");
+    passes.pass(&telling.hub);
+    let held = |link: &str| {
+        let (way, address) = ("email".to_string(), BO_EMAIL.to_string());
+        ("held".to_string(), way, address, link.to_string())
+    };
+    assert_eq!(telling.told(), [held(&first)]);
+    let (meanwhile, later) = hold_task(&telling, "ana", "The footer");
+    let row = || (telling.f.store.raw()).row("held_message", json!(["task", meanwhile]));
+    row().set(json!({"stray": true})).unwrap();
+    let message = Left {
+        path: DOC.into(),
+        scope: None,
+        kind: "message".into(),
+        card: Some("old-grid".into()),
+        block: None,
+    };
+    let ana = telling.f.other().for_person("ana");
+    let comment = (ana.hold_on_document("ana", "Why grey?", &message)).unwrap();
+    std::fs::write(telling.root.join(DOC), page(true)).unwrap();
+    telling.hub.refresh_page("", &telling.root).unwrap();
+    passes.pass(&telling.hub);
+    passes.pass(&telling.hub);
+    let kinds: Vec<(String, String)> = (telling.told().into_iter())
+        .map(|(kind, _, _, link)| (kind, link.rsplit('#').next().unwrap().to_string()))
+        .collect();
+    let at = |kind: &str, anchor: String| (kind.to_string(), anchor);
+    assert_eq!(
+        kinds[1..],
+        [
+            at("card", "new-palette".into()),
+            at("card", "new-palette".into()),
+            at("held", format!("held-{}", comment.id)),
+        ],
+        "the rest told"
+    );
+    let said = passes.said.0.get("held tasks").cloned().unwrap_or_default();
+    assert!(said.starts_with("the tasks held for people: "), "{said}");
+    row().set(json!({"stray": null})).unwrap();
+    passes.pass(&telling.hub);
+    assert_eq!(
+        telling.told()[4..],
+        [held(&later)],
+        "the one held meanwhile alone"
+    );
+    assert!(
+        !passes.said.0.contains_key("held tasks"),
+        "the fault cleared"
+    );
+}
+
 /// With nobody of the task's group able to pass it on but its author, every person of the board
 /// who may is told; with nobody but its author on the whole board, no one is, as the person at the
 /// machine is told by the page.
@@ -728,6 +921,81 @@ fn who_is_told_of_a_held_message_is_who_may_pass_it_of_its_owner_else_of_the_boa
         Vec::<String>::new(),
         "its author"
     );
+}
+
+/// Who of a board is told of a task held for people, which is no one's yet: every person of the
+/// board who may pass it on, in the board's order, whatever their group, never its author; where
+/// none may, the person at the machine by the name they gave themselves, never where that name is
+/// its author's; while they gave none, no one. Each waits as `held` under `held-task:N`, linking
+/// its card on the board.
+#[test]
+fn who_is_told_of_a_held_task_is_every_person_of_the_board_who_may_else_the_machine() {
+    use super::held_tasks_waiting;
+    use crate::notices::runner::Told;
+    use symphony_board::held::{AskedTask, HeldTask};
+    use symphony_board::people::{Member, People};
+    let passes = [Power::Speak, Power::DirectAgents];
+    let member = |name: &str, group: &str, powers: &[Power]| Member {
+        name: name.into(),
+        groups: vec![group.into()],
+        powers: powers.to_vec(),
+        revision: 0,
+    };
+    let people = People {
+        members: vec![
+            member("ana", "design", &[Power::Speak]),
+            member("bo", "design", &passes),
+            member("cy", "engineering", &passes),
+        ],
+        ..People::default()
+    };
+    let held = |id: i64, author: &str| HeldTask {
+        id,
+        task: AskedTask::default(),
+        author: author.into(),
+        receipt: None,
+        at: 0.0,
+        passed: None,
+    };
+    let told = |people: &People, author: &str, machine: Option<&str>| {
+        let [waiting] = held_tasks_waiting(people, &[held(7, author)], machine)
+            .try_into()
+            .unwrap();
+        assert_eq!(
+            (waiting.key.as_str(), waiting.page.as_str()),
+            ("held-task:7", "/tasks#held-task-7")
+        );
+        assert_eq!(waiting.kind, symphony::notices::Kind::Held);
+        match waiting.told {
+            Told::These(told) => told,
+            Told::Whose(owning) => panic!("{owning:?}"),
+        }
+    };
+    assert_eq!(told(&people, "ana", None), ["bo", "cy"]);
+    assert_eq!(
+        told(&people, "ana", Some("stefano")),
+        ["bo", "cy"],
+        "the person at the machine only where none may"
+    );
+    assert_eq!(told(&people, "bo", None), ["cy"], "never its author");
+    let alone = People {
+        members: vec![
+            member("ana", "design", &[Power::Speak]),
+            member("bo", "design", &passes),
+        ],
+        ..People::default()
+    };
+    assert!(told(&alone, "bo", None).is_empty(), "the board tells them");
+    assert_eq!(told(&alone, "bo", Some("stefano")), ["stefano"]);
+    assert!(
+        told(&alone, "bo", Some("bo")).is_empty(),
+        "never its author, by whatever name"
+    );
+    assert_eq!(
+        told(&People::default(), "ana", Some("stefano")),
+        ["stefano"]
+    );
+    assert!(held_tasks_waiting(&people, &[], Some("stefano")).is_empty());
 }
 
 #[test]
@@ -1064,10 +1332,10 @@ fn a_branchs_proposal_written_for_one_person_tells_them_alone_as_its_verdict_rea
 }
 
 /// A tick's look at the board's people and map is the one read of them: the pass it wakes reads
-/// neither again, its one request the comments held on documents. Measured before, on the same
-/// board and before the pass read those comments: the tick's look made 2 requests and the pass 2
-/// more, its own people and map (4), where people are named, and 1 and 2 (3) on a board that
-/// names nobody.
+/// neither again, its two requests the comments held on documents and the tasks held for people.
+/// Measured before, on the same board and before the pass read those: the tick's look made 2
+/// requests and the pass 2 more, its own people and map (4), where people are named, and 1 and 2
+/// (3) on a board that names nobody.
 #[test]
 fn a_tick_and_the_pass_it_wakes_read_the_boards_people_once() {
     for (nobody, look) in [(false, 2), (true, 1)] {
@@ -1086,8 +1354,8 @@ fn a_tick_and_the_pass_it_wakes_read_the_boards_people_once() {
         passes.pass(&telling.hub);
         assert_eq!(
             count() - before,
-            look + 1,
-            "nobody={nobody}: the pass reads the held comments alone"
+            look + 2,
+            "nobody={nobody}: the pass reads the held comments and the held tasks alone"
         );
     }
 }

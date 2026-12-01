@@ -2712,8 +2712,14 @@ and asks, as a card's note is; on a task she may not decide it is held.
   the slug she asked for or one made from its title then (`inbox/…`), a dash and a number after it
   where a task has it, with `created by ana` and `passed on by bo` on its thread, and marks the row
   passed with that slug; the board gives the task an orchestrator as it gives the owner's quick
-  task. A second pass is refused naming who passed it. Those who may pass it on are not told by a
-  notice yet: they see it on the board.
+  task. A second pass is refused naming who passed it. Those who may pass it on are told a `held`
+  notice by the way each chose for questions, a link alone to its card on the board,
+  `tasks#held-task-N`, none of its words. It is no one's task yet, so they are every person of the
+  board who holds `speak` and `direct_agents`, never its author; where none does, the person at
+  the machine by the name they gave themselves, and until they give one the board alone tells
+  them. It tells once while it waits, and one passed on before a look found it tells no one. The
+  review queue does not list it: it waits in the board's `concept` column, as a held message waits
+  on its task's page.
 - **A build and a board a step apart** follow [the additive step rule](RELEASES.md): a build
   without the step never reads or writes the table, so it serves no agent the words, the board's
   line reads as any line, and it refuses a person without `direct_agents` a task's message, as
