@@ -277,13 +277,12 @@ and one that died says nothing more: its session ages from the last time it was 
 A command line its runner refuses before it builds anything (test names typed after the first
 with no `--`, an option it does not have, a recipe the justfile does not hold, a package or a
 target Cargo does not find) builds and runs nothing, so it says nothing about the commit it was
-typed at. As a run or a step ends red (an
-exit that is no timeout's and no signal's), its recorder reads its log once, as it reads its tests
-([RUNS](RUNS.md#tests)), and keeps the refusal's `error:` line, 240 characters at most, as
-`refused` in the run's record (`crates/tasks/src/runs/refused.rs`). The readers of the recorded
-runs at a tip, the `tests` stamp's, the land's, the task page's and `just tasks runs`, then pass
-it over: it is no run of its command there, neither a red nor a green
-([TASKS](TASKS.md#the-default-landing)).
+typed at. As a run or a step ends red (an exit that is no timeout's and no signal's), its
+recorder reads its log once, as it reads its tests ([RUNS](RUNS.md#tests)), and keeps the
+refusal's `error:` line, 240 characters at most, as `refused` in the run's record
+(`crates/tasks/src/runs/refused.rs`). The readers of the recorded runs at a tip, the `tests`
+stamp's, the land's, the task page's and `just tasks runs`, then pass it over: it is no run of
+its command there, neither a red nor a green ([TASKS](TASKS.md#the-default-landing)).
 
 It is told by the runner's own words, never by how long the run took or by its exit code: a test
 that fails at once is a red. The log, 64 KiB at most, ends in one of:
