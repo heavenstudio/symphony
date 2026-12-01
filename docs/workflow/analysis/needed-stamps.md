@@ -86,6 +86,7 @@ assessed needs, is `review`, which is today's rule.
 
     **Earlier verdicts checked.** **needed-stamps** (approved) put `review` on "what every agent runs or every client reads", which a rebuilt client is, so this would change it and is asked. **pin-waits-for-current-client** (approved A) makes a pin wait for main's client to be current; A shortens that wait and leaves the rule as it is.
   [2026-12-01 10:41] owner · approved — A
+  [2026-12-01 10:44] agent — A it is: filed as the board task tools/generated-outputs-land-without-review. A rebuilt client keeps its tests stamp (the comparison with a fresh build) and lands without a reviewer; a commit that touches anything else is reviewed as today.
 
 ### `pictures`
 
@@ -136,6 +137,7 @@ assessed needs, is `review`, which is today's rule.
 
     **Earlier verdicts checked.** **needed-stamps** (approved) made your stamp "your approve on the task's page: only what you asked to see before it lands", and said nothing of a merge after it. Your approve of the cards a task posted already outlasts a merge git makes on its own. No card decides a merge you did not see, so this is asked.
   [2026-12-01 10:42] owner · approved — A
+  [2026-12-01 10:47] agent — A it is: filed as the board task app/owner-approve-outlasts-merge, built once the approve-through-the-orchestrator command lands (same code). Until it is built I hold to the second half already: a task waiting on you alone is left as it is and merged once after your approve.
 
 ## The field
 
