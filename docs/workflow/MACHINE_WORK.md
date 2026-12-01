@@ -274,15 +274,15 @@ and one that died says nothing more: its session ages from the last time it was 
 
 ### A command its runner refused
 
-A command line its runner refuses before it reads the tree (test names typed after the first
-with no `--`, an option it does not have, a recipe the justfile does not hold) builds and runs
-nothing, so it says nothing about the commit it was typed at. As a run or a step ends red (an
-exit that is no timeout's and no signal's), its recorder reads its log once, as it reads its tests
-([RUNS](RUNS.md#tests)), and keeps the refusal's `error:` line, 240 characters at most, as
-`refused` in the run's record (`crates/tasks/src/runs/refused.rs`). The readers of the recorded
-runs at a tip, the `tests` stamp's, the land's, the task page's and `just tasks runs`, then pass
-it over: it is no run of its command there, neither a red nor a green
-([TASKS](TASKS.md#the-default-landing)).
+A command line its runner refuses before it builds anything (test names typed after the first
+with no `--`, an option it does not have, a recipe the justfile does not hold, a package or a
+target Cargo does not find) builds and runs nothing, so it says nothing about the commit it was
+typed at. As a run or a step ends red (an exit that is no timeout's and no signal's), its
+recorder reads its log once, as it reads its tests ([RUNS](RUNS.md#tests)), and keeps the
+refusal's `error:` line, 240 characters at most, as `refused` in the run's record
+(`crates/tasks/src/runs/refused.rs`). The readers of the recorded runs at a tip, the `tests`
+stamp's, the land's, the task page's and `just tasks runs`, then pass it over: it is no run of
+its command there, neither a red nor a green ([TASKS](TASKS.md#the-default-landing)).
 
 It is told by the runner's own words, never by how long the run took or by its exit code: a test
 that fails at once is a red. The log, 64 KiB at most, ends in one of:
@@ -292,15 +292,24 @@ that fails at once is a red. The log, 64 KiB at most, ends in one of:
   `For more information, try '--help'.`;
 - just's `error: justfile does not contain recipe …`, alone or with its `Did you mean …?`;
 - just's `error: recipe … got N arguments but takes M`, with its `usage:` and the recipe's line;
+- Cargo's `error: package ID specification … did not match any packages`, alone or with its
+  `help: a package with a similar name exists: …`, or a glob's
+  `error: package pattern(s) … not found in workspace …`;
+- Cargo's `error: no test target named … in …` (or `bench`, `bin`, `example`), alone, with its
+  `help: a target with a similar name exists: …`, and with any `help: available …:` lists of the
+  targets it has, a name on each line;
 
 and no line of it says work was done: a status line of Cargo's or nextest's (`Compiling`,
 `Finished`, `Running`, `FAIL`, a word ending at the twelfth column), or libtest's
-`running N tests` or `test result:`. So a compile error, a failing test, a test binary given an
-option it does not take (it was built first) and a command that said such a block and went on are
-reds. So is a run that keeps no log (its caller at a terminal), one a sweep finished for a
-recorder that died, and a refusal that reads the tree (Cargo's `no test target named`, a package
-it does not find). A command that did its work in words none of these lines knows, then ended on
-a refused runner's block, reads as refused: the one case the log cannot tell.
+`running N tests` or `test result:`. Cargo's `Blocking waiting for file lock on …`, said while
+another Cargo holds the lock before it reads a package's name, is no work. Cargo refuses a package
+or a target by name before it compiles anything, so a compile error, a failing test, a test
+binary given an option it does not take (it was built first) and a command that said such a
+block and went on are reds. So is a run that keeps no log (its caller at a terminal), one a sweep
+finished for a recorder that died, and a refusal the list does not hold (a feature the package
+lacks, a stale `Cargo.lock` under `--locked`, a manifest that does not parse). A command that did
+its work in words none of these lines knows, then ended on a refused runner's block, reads as
+refused: the one case the log cannot tell.
 
 The run's line in the day files keeps the `end` its exit says, `red`
 ([RUNS](RUNS.md#a-line)): the Runs page and the roll-up count it as a red run.

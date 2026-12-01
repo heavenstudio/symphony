@@ -977,8 +977,8 @@ its arguments as typed:
 | At the tip | What it is | What clears it |
 | --- | --- | --- |
 | a command's newest run red (a failing test, a compile error, a timeout, a kill) | a red: the stamp does not stand | the same command, typed the same, run again green at the tip |
-| a red run of a command that cannot pass at this commit (it names a test target or a package that is not there) | a red | a new commit only, where each stamp the task needs is given again |
-| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
+| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | a new commit only, where each stamp the task needs is given again |
+| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold, a package or a target Cargo does not find) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
 | a run still going or queued | not yet either | its end |
 
