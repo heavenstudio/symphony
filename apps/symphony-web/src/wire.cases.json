@@ -6440,6 +6440,7 @@
         "            count: self.gates.len(),",
         "            waiting: self.waiting().count(),",
         "            unsigned: self.gates.iter().filter(|gate| !gate.signed()).count(),",
+        "            offered: 0,",
         "        }",
         "    }"
       ]

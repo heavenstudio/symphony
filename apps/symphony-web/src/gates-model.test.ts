@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../crates/symphony-api/fixtures/task-gates.json";
 import {
+  answers,
   byline,
   civil,
   codeSpans,
@@ -655,6 +656,11 @@ describe("the room", () => {
     expect(Room.of(null, null)).toEqual(DEFAULT_ROOM);
     expect(Room.of(null, kept)).toEqual(kept);
     expect(Room.of(seen(4, 1), kept)).toEqual(kept);
+    const offered = { ...seen(4, 1), offered: 1 };
+    expect(Room.of(offered, kept), "the server's offer, at the height kept").toEqual({
+      seen: offered,
+      drawn: [390, 612],
+    });
     expect(Room.of(seen(4, 2), kept), "the server's, when it says otherwise").toEqual(
       room(4, 2, null),
     );
@@ -1002,6 +1008,16 @@ describe("what the server says of a task's last answer", () => {
       unsigned: 0,
     });
     expect(readGatesSeen({ count: 0 })).toEqual({ count: 0, waiting: 0, unsigned: 0 });
+    expect(readGatesSeen({ count: 3, waiting: 1, unsigned: 1, offered: 1 })).toEqual({
+      count: 3,
+      waiting: 1,
+      unsigned: 1,
+      offered: 1,
+    });
+    expect(
+      readGatesSeen({ count: 3, offered: 0 }),
+      "no offer on a row is left out, as on the wire",
+    ).toStrictEqual({ count: 3, waiting: 0, unsigned: 0 });
   });
 
   it.each([
@@ -1015,6 +1031,9 @@ describe("what the server says of a task's last answer", () => {
     ["a waiting of null", { count: 4, waiting: null }],
     ["an unsigned of null", { count: 4, unsigned: null }],
     ["an unsigned below zero", { count: 4, unsigned: -2 }],
+    ["an offered of null", { count: 4, offered: null }],
+    ["an offered below zero", { count: 4, offered: -1 }],
+    ["an offered as a word", { count: 4, offered: "1" }],
   ])("refuses %s, as serde would", (_, value) => {
     expect(readGatesSeen(value)).toBeNull();
   });
@@ -1025,5 +1044,25 @@ describe("what the server says of a task's last answer", () => {
       waiting: 0,
       unsigned: 0,
     });
+  });
+});
+
+describe("the gate an offer gives", () => {
+  const offer = (action: string) => ({
+    action,
+    label: "Approve 1a2b3c4",
+    branch: "b",
+    payload: "1a2b3c4",
+  });
+
+  it("is owner for the Symphony's own approve, whatever its payload", () => {
+    expect(answers(offer("owner-approve"))).toBe("owner");
+    expect(answers({ ...offer("owner-approve"), payload: null })).toBe("owner");
+  });
+
+  it("is none for an offer of nothing, a plugin's action, or a gate's own name", () => {
+    for (const action of ["", "land", "approve", "owner", "Owner-approve", "constructor"]) {
+      expect(answers(offer(action)), action).toBeNull();
+    }
   });
 });

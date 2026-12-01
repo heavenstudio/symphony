@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { drawn, FRESH } from "./cache";
 import { Parts, PartsContext, type Shown } from "./parts";
 import { STALE } from "./shared";
-import { LiveTask, offerPart, type TaskEvent, type Thread } from "./task-live";
+import { gatesPart, LiveTask, offerPart, type TaskEvent, type Thread } from "./task-live";
 import {
   Brief,
   type BriefRead,
@@ -546,6 +546,48 @@ describe("a task's page", () => {
     answer = { ...offer, payload: null };
     await parts.read(part);
     expect(detail({}, "composer", parts)).not.toContain("Land it");
+    mount.abort();
+  });
+
+  it("offers its owner's approve on the owner gate's row alone, never under the message box", async () => {
+    const approve = {
+      action: "owner-approve",
+      label: "Approve 1a2b3c4",
+      branch: "fixture/task",
+      payload: "1a2b3c4d5e6f",
+    };
+    const gates = {
+      slug: "fixture/task",
+      branch: "fixture/task",
+      gates: [
+        { name: "review", state: "met", by: "lucid-heron", detail: "Approved" },
+        { name: "owner", state: "held", detail: "Waits on the owner's approve of 1a2b3c4" },
+      ],
+    };
+    serving((url) => reply(200, url.startsWith("/api/task-gates") ? gates : approve));
+    const mount = new AbortController();
+    const parts = new Parts<TaskEvent>(mount.signal);
+    const offered = offerPart("", "fixture/task");
+    const read = gatesPart("", "fixture/task");
+    parts.open(offered);
+    parts.open(read);
+    await until(() => {
+      expect(parts.shown(offered).answered).toBe(true);
+      expect(parts.shown(read).answered).toBe(true);
+    });
+    const drawn = detail({}, "composer", parts);
+    expect(drawn.split("✓ Approve 1a2b3c4"), "one button").toHaveLength(2);
+    const owner = drawn.split('data-gate="owner"')[1]?.split("</li>")[0] ?? "";
+    expect(owner).toContain('<span class="gate-act"><button');
+    expect(owner).toContain(">✓ Approve 1a2b3c4</button>");
+    const composer = drawn.split('id="task-send"')[1] ?? "";
+    expect(composer).toContain(">Send</button>");
+    expect(composer).not.toContain("Approve");
+    expect(composer).not.toContain("approval-branch");
+    // One the server says does not decide the task is offered it nowhere.
+    const owned = { name: "design", kind: "group", by: "map", said: "from the area app" };
+    const others = aPage(undefined, { owner: { ...owned, decides: false } });
+    expect(detail({ page: others }, "composer", parts)).not.toContain("Approve 1a2b3c4");
     mount.abort();
   });
 });

@@ -2654,9 +2654,9 @@ export type TaskPage = {
    */
   local: boolean;
   /**
-   * How many gates the last answer the server gave for the task had, and how many it waited on:
-   * the room the page holds for its gates while it reads them. `None` while the server has given
-   * none since it started.
+   * How many gates the last answer the server gave for the task had, how many it waited on, and
+   * how many rows its last offer sat on: the room the page holds for its gates while it reads
+   * them. `None` while the server has given none since it started.
    */
   gates?: GatesSeen | null;
   /**
@@ -2809,7 +2809,17 @@ export type GatePast = {
 
 export type GateState = "missing" | "held" | "waived" | "met" | "unknown";
 
-export type GatesSeen = { count: number; waiting: number; unsigned: number };
+export type GatesSeen = {
+  count: number;
+  waiting: number;
+  unsigned: number;
+  /**
+   * How many of the gates' rows the last offer the server gave for the task sat on: the
+   * Symphony's own approve, on the `owner` gate's, which a page draws for one who decides the
+   * task alone. An answer alone never says it ([`TaskGates::seen`] gives none); left out at none.
+   */
+  offered?: number;
+};
 
 export type TaskAttempts = { attempts: Array<AttemptView> };
 

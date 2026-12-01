@@ -623,6 +623,9 @@ fn an_assessed_task_reads_its_stamps_at_the_tip_and_offers_the_owners_approve_un
         json!({"action": "owner-approve", "label": format!("Approve {short}"),
                "branch": "tools/own", "payload": tip})
     );
+    // The task's page then holds room for it on the owner's row.
+    let offered = || ask("/api/task-page?slug=tools/own").1["gates"]["offered"].clone();
+    assert_eq!(offered(), json!(1));
     let said = symphony::gates::stamps::approve_line(&tip).unwrap();
     f.store.say("tools/own", "owner", &said, None).unwrap();
     observe(shared.api.get().unwrap(), &f.store, &[]);
@@ -638,6 +641,7 @@ fn an_assessed_task_reads_its_stamps_at_the_tip_and_offers_the_owners_approve_un
     );
     let (_, offer) = ask("/api/task-offer?slug=tools/own");
     assert_eq!(offer["payload"], Value::Null, "{offer}");
+    assert_eq!(offered(), Value::Null, "no room for an offer of nothing");
 
     // A commit after it: the approve is stale, and the defaults are needed again.
     git(&root, &["checkout", "-q", "tools/own"]);
