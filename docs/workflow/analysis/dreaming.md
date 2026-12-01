@@ -176,7 +176,7 @@ neither.
   is reached. A dream and a refactor review are each one of their kind and do not wait for each
   other.
 
-- [ ] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
+- [x] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "a task that gets ran every X tickets (maybe 50?)", and the refactor one "could be less then 50".
 
     **What each means here.** Of the last 50 closes, 23 were agents' work and 3 release reds; 10 were the regenerator's client builds, 12 your document saves, 2 cancelled.
@@ -189,6 +189,8 @@ neither.
     **Off unless set.** `[dreams] every` and `refactor_every` are 0 when a project writes nothing, and this repository sets its numbers. A consuming project's board is its own data and its own choice.
 
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
+  [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
+  [2026-12-01 10:02] agent — A it is: 50 and 25 of the tasks agents worked and landed. Your note is the board task `tools/release-cadence-counts-agent-landings`: the release cadence stops counting the regenerator's builds and your saves toward a run.
 
 ## 3. What a proposal is
 
@@ -298,7 +300,7 @@ that a reviewer's mutation showed could not fail. Executors may not plant a faul
 (`workflow/tests-after`), reviewers may (**reviewer-mutations**, approved B), so a dream that
 wants executors to mutate puts a card, and applies nothing.
 
-- [ ] **dream-applied-kinds** — What a dream or a refactor review may change by itself, through the ordinary review and landing, with no card for you. A: refactors, docs that are wrong, a check that asks for more evidence, this repository's per-role pages and briefs, and the board's code where it falls short of what the rules ask; never `RULES.md`, the shipped skills, a limit, a budget, a model, a security rule or its own terms. B: A, and `RULES.md` wording that keeps each rule's meaning. C: refactors and wrong docs only; everything else a card. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Applied outright]]
+- [-] **dream-applied-kinds** — What a dream or a refactor review may change by itself, through the ordinary review and landing, with no card for you. A: refactors, docs that are wrong, a check that asks for more evidence, this repository's per-role pages and briefs, and the board's code where it falls short of what the rules ask; never `RULES.md`, the shipped skills, a limit, a budget, a model, a security rule or its own terms. B: A, and `RULES.md` wording that keeps each rule's meaning. C: refactors and wrong docs only; everything else a card. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Applied outright]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "Those changes should be either automatically applied or A/B experimented with to then be decided".
 
     **What each means.**
@@ -309,6 +311,7 @@ wants executors to mutate puts a card, and applies nothing.
     **Why A.** It is what was done with the one-off reviews of 2026-11-21: the 23 tasks two of them filed all landed with no card. `RULES.md`, money and the loop's own terms stay with you because a loop that changes the words its agents work under, its own budget or its own trigger is the risk this design exists to keep small.
 
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
+  [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
 
 ### Tried: an experiment
 
@@ -389,7 +392,7 @@ finding is closed in the next report. The tasks keep their arms, so the comparis
 These are applied or carded, and their effect is read before and after, with the week's pace and
 mix beside it, since before and after differ in more than the change.
 
-- [ ] **dream-experiments** — When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their slug and you would decide from each half's figures. How long does an experiment run? A: 50 tasks, then decided, as you said. B: read at 50, decided then only if the gap is larger than 50 tasks can show here, else run to 150 and decided then. C: no experiments yet: a change that cannot be applied outright is a card, and experiments come once a dream proposes one worth the wait. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Tried: an experiment]]
+- [-] **dream-experiments** — When a change can be given to half the tasks, the board would split the next tasks 50/50 by a hash of their slug and you would decide from each half's figures. How long does an experiment run? A: 50 tasks, then decided, as you said. B: read at 50, decided then only if the gap is larger than 50 tasks can show here, else run to 150 and decided then. C: no experiments yet: a change that cannot be applied outright is a card, and experiments come once a dream proposes one worth the wait. Recommended: B. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Tried: an experiment]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "A/B experimented with to then be decided (say after another 50 tasks in a 50/50 split)".
 
     **What 50 can show here.** 25 tasks an arm see only a change that halves or doubles a task's typical cost, or moves the share sent back by review (26.5 %) by 35 points. Smaller real effects read as noise at 50, and noise reads as an effect about one time in twenty.
@@ -400,6 +403,7 @@ mix beside it, since before and after differ in more than the change.
     **What it builds (A and B).** The arm named by the board from the slug's hash while an experiment is open, the launch's model per arm, and cost by arm beside `stats`' arms. One experiment at a time.
 
     **Earlier verdicts checked.** **process-ab-experiments** (approved B, 2026-11-08, on the board task `tools/board-experiments`) gave the board its arm label and each arm's figures; the build was then shrunk to the label alone, its assignment by slug hash and its winning rule dropped. A and B bring the assignment back, which that shrink took out, so this is asked. No rule picks a winner under any option: you decide.
+  [2026-12-01 10:02] owner · rejected — a human deciding goes against the principles of self improvement. The ideal scenario is that those changes can be ideally measured or compared, and if reasonable confidence arrives a given version should be kept. If no answer can be derived, the experiment can be kept for a bit longer for more data to be conclusive.
 
 ## 5. Risks
 
