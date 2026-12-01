@@ -26,11 +26,15 @@
 //! that tip, the newest, whatever lands came in between, else it ends.
 //!
 //! Where the project delivers by pull request (`[land] delivery`, [`super::delivery`]) a round
-//! commits nothing to the default branch and pushes nothing. What it made is kept as [`Pending`],
-//! then pointed at by a branch and filed as a task in review ([`Regenerator::propose`]), dispatched
-//! as a task moved to review is once the run lets go of its lock ([`dispatched`]), which an
-//! assessor reads and the host merges once its stamps stand, as any task, checked first as the
-//! regenerator's own ([`Landing::generated`]). While that record's inputs are the tip's, a round
+//! commits nothing to the default branch and pushes nothing. Its generators are made again at the
+//! commit made, recorded for the task that delivers it, each to pass and change nothing, else the
+//! round is red ([`Regenerator::again`]). Then what it made is kept as [`Pending`], pointed at by a
+//! branch and filed as a task in review ([`Regenerator::propose`]), whose needs at the commit the
+//! regenerator writes in code: `tests` alone, met by those runs, for a commit of the outputs alone,
+//! with no reviewer ([`assessed`]). It is dispatched as a task moved to review is once the run
+//! lets go of its lock ([`dispatched`]), and the host merges it once its stamps stand, as any
+//! task, checked first as the regenerator's own ([`Landing::generated`]). While that record's
+//! inputs are the tip's, a round
 //! makes nothing ([`Regenerator::waiting`]); once they are not, its task is cancelled, a pull
 //! request it was bound to is told ([`Regenerator::retract`]), and the newest tip is made. Nothing
 //! else is kept of what is to make: a start that never happened is made up for by any later one.
@@ -59,6 +63,7 @@ use super::{
     changed, clear, hold, on_paths, owns, run_git, same, short, signal_name, started, worktree,
 };
 use crate::cli::Env;
+use crate::stamps::Catalogue;
 use crate::sweep::git::{ancestor, rev, worktrees};
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -864,10 +869,7 @@ impl Regenerator<'_, '_> {
             Ok(made) => made,
             Err(why) => return stopped(why),
         };
-        if let Some(stray) = made
-            .iter()
-            .find(|name| !generators.iter().any(|g| owns(&g.outputs, name)))
-        {
+        if let Some(stray) = stray(&made, &generators) {
             return Round::Red {
                 tip: tip.into(),
                 line: format!(
@@ -1111,10 +1113,62 @@ impl Regenerator<'_, '_> {
     }
 
     /// The branch and the task `pending` names, each made only where it is not there: the branch
-    /// at the commit made, the task filed as the regenerator's reds are and moved to review, where
-    /// its assessor reads the head, and dispatched once the run lets go of its lock ([`dispatched`]).
-    /// It names no stamp and waives none.
+    /// at the commit made, the task filed as the regenerator's reds are and moved to review, its
+    /// needs at the head written ([`Self::assess`]), and dispatched once the run lets go of its
+    /// lock ([`dispatched`]).
     fn file(&mut self, pending: &Pending) -> Result<(), String> {
+        self.in_review(pending)?;
+        self.assess(pending);
+        Ok(())
+    }
+
+    /// The needs of the task `pending` names, in review with no assessment of the head, written
+    /// at the head as [`assessed`] decides, by a session the regenerator registers for it; else
+    /// left as they are, the catalogue's defaults or an assessor's, which the regenerator never
+    /// overwrites. One it cannot write is said, and left to an assessor.
+    fn assess(&mut self, pending: &Pending) {
+        let slug = &pending.slug;
+        let store = self.landing.store;
+        let main = self.landing.main.clone();
+        let written = (|| -> Result<Option<String>, String> {
+            let task = store.get(slug).map_err(|error| error.to_string())?;
+            let read = task.needs().and_then(|needs| needs.tip);
+            if task.status != "review" || read.as_deref() == Some(pending.head.as_str()) {
+                return Ok(None);
+            }
+            let head = rev(&main, &format!("refs/heads/{slug}")).unwrap_or_default();
+            let changed = run_git(
+                &main,
+                &["diff", "--name-only", "--no-renames", &pending.tip, &head],
+            )?;
+            let changed: Vec<String> = changed.lines().map(str::to_string).collect();
+            let generators = &self.landing.settings.generators;
+            let Some(why) = assessed(pending, slug, &head, &changed, generators) else {
+                return Err(format!(
+                    "its head {} is not the regenerator's commit of its outputs alone",
+                    short(&head)
+                ));
+            };
+            let catalogue = Catalogue::of(&main)?;
+            let filer = filer(store)?;
+            let set = store.set_needs_made(slug, &catalogue, pending, &filer, &why);
+            let _ = store.leave(&filer);
+            set.map(|_| Some(head)).map_err(|error| error.to_string())
+        })();
+        match written {
+            Ok(Some(head)) => {
+                self.say(&format!("{slug} needs tests alone at {}", short(&head)));
+            }
+            Ok(None) => {}
+            Err(why) => self.say(&format!(
+                "{slug}'s needs were not written ({why}): an assessor reads its head"
+            )),
+        }
+    }
+
+    /// The branch and the task `pending` names, each made only where it is not there, the task in
+    /// review: [`Self::file`] but its needs.
+    fn in_review(&mut self, pending: &Pending) -> Result<(), String> {
         let slug = &pending.slug;
         let default = self.landing.settings.default_branch.clone();
         let branch = format!("refs/heads/{slug}");
@@ -1208,6 +1262,13 @@ impl Regenerator<'_, '_> {
             &tip[..tip.len().min(12)],
             short(built)
         );
+        let path = (self.worktree.clone()).ok_or("the regenerator has no worktree")?;
+        if let Some(line) = self.again(&path, tip, &slug, made_by)? {
+            return Ok(Round::Red {
+                tip: tip.into(),
+                line,
+            });
+        }
         let pending = Pending {
             slug,
             tip: tip.into(),
@@ -1231,6 +1292,50 @@ impl Regenerator<'_, '_> {
                 self.landing.settings.default_branch
             ),
         })
+    }
+
+    /// Each generator of `made_by` made again in the worktree at `path`, at the commit made of
+    /// `tip`, recorded for the task `slug` that delivers it ([`Landing::logged_for`]): what the
+    /// generator records there (here `just client-check`, a fresh build compared with the commit)
+    /// is that task's `tests` ([`assessed`]). None once each passed and changed nothing; else the
+    /// red round's line, as a generator that does not make again what it made is red on the
+    /// default branch, and nothing is filed. Stopped where it could not run.
+    fn again(
+        &mut self,
+        path: &Path,
+        tip: &str,
+        slug: &str,
+        made_by: &[(Generator, Option<String>)],
+    ) -> Result<Option<String>, String> {
+        let default = self.landing.settings.default_branch.clone();
+        let at = format!("the commit made of {default} at {}", short(tip));
+        for (generator, _) in made_by {
+            let name = &generator.name;
+            self.say(&format!("making {name} again at {at}, for {slug}"));
+            match self.landing.logged_for(&generator.command, path, slug)? {
+                Ran::Passed => {}
+                Ran::Interrupted(signal) => {
+                    return Err(format!(
+                        "interrupted by {} while it made {name} again: nothing filed",
+                        signal_name(signal)
+                    ));
+                }
+                done => {
+                    return Ok(Some(format!(
+                        "the generator {name} {} made again at {at}; its output is in {}",
+                        self.landing.failed(done),
+                        self.landing.log.display()
+                    )));
+                }
+            }
+            if let Some(first) = changed(path)?.first() {
+                return Ok(Some(format!(
+                    "the generator {name} made again at {at} changed {first}: it does not make \
+                     what it made, and nothing was filed"
+                )));
+            }
+        }
+        Ok(None)
     }
 
     /// The regenerator's worktree at `path`, made when missing, checked out at `tip` with nothing
@@ -1706,13 +1811,8 @@ impl Landing<'_> {
                 &["diff", "--name-only", "--no-renames", &pending.tip, tip],
             )
             .map_err(here)?;
-            let stray = (changed.lines()).find(|name| {
-                !self
-                    .settings
-                    .generators
-                    .iter()
-                    .any(|g| owns(&g.outputs, name))
-            });
+            let changed: Vec<String> = changed.lines().map(str::to_string).collect();
+            let stray = stray(&changed, &self.settings.generators);
             let wrong = if pending.head != tip {
                 Some(format!(
                     "is not the commit the regenerator made ({})",
@@ -1785,6 +1885,47 @@ impl Landing<'_> {
             ))
         })())
     }
+}
+
+/// The first of `paths` that is none of `generators`' outputs; none where every one is.
+fn stray<'p>(paths: &'p [String], generators: &[Generator]) -> Option<&'p str> {
+    (paths.iter())
+        .find(|path| !generators.iter().any(|g| owns(&g.outputs, path)))
+        .map(String::as_str)
+}
+
+/// What the regenerator writes the task `slug` needs at `head`, its branch's tip, decided in code
+/// and never by a reading of it: `tests` alone, with its reason, where `pending`, its record, names
+/// that task at that commit and `changed`, the paths the commit changes on the tip it was made of,
+/// are `generators`' outputs alone. Its generators made again at the commit, recorded for the task
+/// ([`Regenerator::again`]), are that stamp's runs; `review` and `pictures` skip a commit of a
+/// generator's outputs alone (docs/workflow/analysis/needed-stamps.md). None for anything else: a
+/// task the record does not name, another commit, a path outside the outputs, or no change, whose
+/// needs stay the catalogue's defaults until an assessor reads it.
+pub fn assessed(
+    pending: &Pending,
+    slug: &str,
+    head: &str,
+    changed: &[String],
+    generators: &[Generator],
+) -> Option<String> {
+    if pending.slug != slug || pending.head != head || changed.is_empty() {
+        return None;
+    }
+    if stray(changed, generators).is_some() {
+        return None;
+    }
+    let outputs: Vec<&str> = (generators.iter())
+        .filter(|g| changed.iter().any(|path| owns(&g.outputs, path)))
+        .map(|g| g.outputs.as_str())
+        .collect();
+    Some(format!(
+        "tests: the regenerator's commit of {} alone, made of {}, its generators made again there \
+         for this task and changing nothing; review and pictures left out: a commit of a \
+         generator's outputs alone, checked by the regenerator, not read",
+        and(&outputs),
+        short(&pending.tip)
+    ))
 }
 
 /// What the commit or tree `commit` of the repository at `dir` holds at `output` (a generator's
@@ -2261,3 +2402,6 @@ pub fn admit(env: &Env) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,16 +7,32 @@ use std::time::Duration;
 use symphony_board::land::RECIPE;
 use symphony_board::land::regenerate::{self, PENDING, Pending, WITHDRAWN};
 
-/// How many times the bundle was made.
-fn made(r: &Repo) -> usize {
-    fs::read_to_string(r.dir.join("made"))
+/// Each time the bundle was made, a line: `made`, then the task it was made for, where it was made
+/// for one (`TASKS_TASK`).
+fn runs(r: &Repo) -> Vec<String> {
+    (fs::read_to_string(r.dir.join("made"))
         .unwrap_or_default()
-        .lines()
-        .count()
+        .lines())
+    .map(str::to_string)
+    .collect()
+}
+
+/// How many times the bundle was made of a tip: for no task.
+fn made(r: &Repo) -> usize {
+    runs(r).iter().filter(|line| *line == "made").count()
+}
+
+/// The tasks the bundle was made again for at the commit made of a tip, each time it was.
+fn again(r: &Repo) -> Vec<String> {
+    (runs(r).iter())
+        .filter_map(|line| line.strip_prefix("made "))
+        .map(str::to_string)
+        .collect()
 }
 
 /// The project file of a project that delivers by pull request and makes `gen/out.txt` of
-/// `src/*.txt`, counting each time it does; with `key`, by the key those sources hash to.
+/// `src/*.txt`, counting each time it does and the task it does it for; with `key`, by the key
+/// those sources hash to.
 fn manifest(r: &Repo, key: bool) -> String {
     let keys = if key {
         "keys = { \"the bundle\" = [\"sh\", \"-c\", \"cat src/*.txt | cksum\"] }\n"
@@ -25,7 +41,7 @@ fn manifest(r: &Repo, key: bool) -> String {
     };
     format!(
         "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
-         \"-c\", \"echo made >> '{}'; mkdir -p gen && cat src/*.txt > gen/out.txt\"] }}]\n{keys}",
+         \"-c\", \"echo made $TASKS_TASK >> '{}'; mkdir -p gen && cat src/*.txt > gen/out.txt\"] }}]\n{keys}",
         r.dir.join("made").display()
     )
 }
@@ -131,21 +147,34 @@ fn a_round_files_what_it_made_as_a_task_and_commits_nothing_to_the_default_branc
         git(&r.root, &["diff", "--name-only", &tip, &made_as.head]),
         "gen/out.txt"
     );
-    // A task in review, which nothing assessed and no stamp was waived for.
+    // Made again at the commit made, for its task, before the task was filed: once.
+    assert_eq!((made(&r), again(&r)), (1, vec![made_as.slug.clone()]));
+    // A task in review, which the regenerator assessed at its head as needing its tests alone.
     let task = r.board.store.get(&made_as.slug).unwrap();
     assert_eq!(task.status, "review");
     assert_eq!(
         task.title,
         format!("Regenerate the bundle for main at {}", &tip[..7])
     );
+    let needs = task.needs().unwrap();
+    assert_eq!(
+        (needs.stamps, needs.tip.as_deref()),
+        (vec!["tests".to_string()], Some(made_as.head.as_str()))
+    );
+    assert!(
+        needs
+            .why
+            .starts_with("tests: the regenerator's commit of gen/ alone, made of "),
+        "{}",
+        needs.why
+    );
+    // Its generator records no test here, so its tests are missing at the head, and nothing else.
     let host = Host::new(&r, &bare);
     let orch = r.board.session("orchestrator");
     let (_, refused) = landed(&r, &made_as.slug, &orch, &host);
     let refused = refused.unwrap_err();
-    assert!(
-        refused.contains("no assessment names what") || refused.contains("approve"),
-        "{refused}"
-    );
+    assert!(refused.contains("tests"), "{refused}");
+    assert!(!refused.contains("review"), "{refused}");
     assert!(!host.verbs().contains(&"merge".to_string()));
     assert_eq!(head(&bare, "main"), tip);
     // Where it stands: not current, and not being made.
@@ -188,6 +217,94 @@ fn one_input_key_is_generated_once_however_often_it_is_asked_and_main_moves() {
     assert_eq!(pending(&r).unwrap(), first);
     assert_eq!(head(&r.root, "main"), moved);
     assert_eq!(r.board.store.tasks(None).unwrap().len(), 1, "one task");
+}
+
+#[test]
+fn its_outputs_alone_land_on_the_test_made_again_at_the_head_with_no_reviewer_and_no_assessor() {
+    let (r, bare) = generating(true);
+    round(&r, None).1.unwrap();
+    let made_as = pending(&r).unwrap();
+    let slug = made_as.slug.as_str();
+    // What its generator records when made again at the head, for its task: here a stand-in, as a
+    // project's generator records it (`just client-check`, a test of the committed client).
+    assert_eq!(again(&r), [slug]);
+    ran(&r, slug, &made_as.head, "just bundle-check", 0);
+    let host = Host::new(&r, &bare);
+    let orch = r.board.session("orchestrator");
+    let (said, result) = landed(&r, slug, &orch, &host);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let squash = head(&bare, "main");
+    assert!(
+        line.starts_with(&format!("landed {slug} on main at {}", &squash[..12])),
+        "{line}"
+    );
+    assert_eq!(
+        host.verbs(),
+        ["publish", "arm", "merge", "result", "landed"]
+    );
+    let published = host.request("publish");
+    assert_eq!(published["snapshot"]["eligible"], true);
+    // Landed by its tests alone: no approve, and the land says the needs it stood on.
+    let thread = r.board.store.thread(slug).unwrap();
+    let verdicts: Vec<&str> = (thread.iter())
+        .filter(|m| m.kind == "verdict")
+        .map(|m| m.text.as_str())
+        .collect();
+    assert_eq!(verdicts.len(), 1, "{verdicts:?}");
+    assert!(
+        verdicts[0].contains(&format!("its needs (tests) stood at {}", made_as.head)),
+        "{verdicts:?}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
+    assert_eq!(status(&r, slug), "done");
+}
+
+#[test]
+fn a_generator_that_does_not_make_again_what_it_made_is_red_and_nothing_is_filed() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    // Each run writes what it was made for into its output, as a build that differs each time.
+    let manifest = format!(
+        "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt && echo x$TASKS_TASK >> \
+         gen/out.txt\"] }}]\n"
+    );
+    project_file(&r, &manifest);
+    remote(&r);
+    let tip = head(&r.root, "main");
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.contains(&format!(
+            "the generator the bundle made again at the commit made of main at {} changed \
+             gen/out.txt: it does not make what it made, and nothing was filed",
+            &tip[..7]
+        )),
+        "{line}\n{said}"
+    );
+    assert!(pending(&r).is_none());
+    assert_eq!(
+        git(
+            &r.root,
+            &[
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/heads/generated"
+            ]
+        ),
+        ""
+    );
+    let red = r.board.store.get(regenerate::RED).unwrap();
+    assert!(
+        r.board
+            .store
+            .tasks(None)
+            .unwrap()
+            .iter()
+            .all(|t| t.slug == red.slug),
+        "only its red is filed"
+    );
 }
 
 #[test]
@@ -1157,8 +1274,8 @@ fn a_task_it_files_is_dispatched_as_one_moved_to_review_and_merged_once_approved
     let (said, result) = round_with(&r, &on);
     assert!(result.unwrap().contains("awaiting delivery"), "{said}");
     assert!(!said.contains("its dispatch"), "{said}");
-    // That dispatch, run: its pull request opened with nothing assessed, eligible pending, and
-    // the host's merge armed.
+    // That dispatch, run: its pull request opened assessed by the regenerator, eligible pending
+    // on its tests, and the host's merge armed.
     let host = Host::new(&r, &bare);
     let (actor, ended) = replayed(&r, &starts[0], &host);
     assert_eq!(actor, orch);

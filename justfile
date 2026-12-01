@@ -143,9 +143,10 @@ release *ARGS:
 agent-send *ARGS:
     @tools/rs-bin.sh agent-send "$@"
 
-# Rebuild the client and refuse drift from the client embedded at this pin.
+# Rebuild the client and refuse drift from the client embedded at this pin: a test of the committed
+# client, recorded as one, which the regenerator's task meets its `tests` with.
 client-check OUT="build/verified-client":
-    @{{record}} --pipeline client --step client-check build "just client-check" just --justfile {{quote(justfile())}} _client-check {{quote(OUT)}}
+    @{{record}} --pipeline client --step client-check test "just client-check" just --justfile {{quote(justfile())}} _client-check {{quote(OUT)}}
 
 [private]
 _client-check OUT:

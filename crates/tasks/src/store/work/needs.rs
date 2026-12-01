@@ -6,6 +6,7 @@
 //! that executed the task or work under it, orchestrates or orchestrated it, or filed it, writes
 //! none, and any other session may.
 
+use crate::land::regenerate::Pending;
 use crate::stamps::{Catalogue, Needs};
 use crate::store::{Change, Error, Say, Store, Task, refused};
 use crate::{Held, Unfresh};
@@ -38,6 +39,49 @@ impl Store {
         slug: &str,
         catalogue: &Catalogue,
         needs: &Needs,
+    ) -> Result<Task, Error> {
+        self.write_needs(slug, catalogue, needs, None)
+    }
+
+    /// The regenerator's needs of the task its record `made` names, at the commit it made, by `by`,
+    /// a session of the kind that files its tasks ([`crate::red::FILER`]), for the reason `why`:
+    /// `tests` alone, as [`crate::land::regenerate::assessed`] decided in code from what that
+    /// commit changes, never by a reading of it. The same write and line as [`Store::set_needs`],
+    /// without the assessor's rule, as the regenerator filed and executed the task; refused for any
+    /// task the record does not name, and to a writer of another kind.
+    pub(crate) fn set_needs_made(
+        &self,
+        slug: &str,
+        catalogue: &Catalogue,
+        made: &Pending,
+        by: &str,
+        why: &str,
+    ) -> Result<Task, Error> {
+        if made.slug != slug {
+            return Err(refused(format!(
+                "the regenerator writes the needs of {}, the task its record names, alone: not \
+                 {slug}, which an assessor reads",
+                made.slug
+            )));
+        }
+        let needs = Needs {
+            stamps: vec![crate::land::needs::TESTS.into()],
+            tip: Some(made.head.clone()),
+            by: by.into(),
+            why: why.into(),
+            import: None,
+        };
+        self.write_needs(slug, catalogue, &needs, Some(made))
+    }
+
+    /// The needs written, their writer held to the assessor's rule, or, for the regenerator's
+    /// commit `made`, of the kind that files its tasks.
+    fn write_needs(
+        &self,
+        slug: &str,
+        catalogue: &Catalogue,
+        needs: &Needs,
+        made: Option<&Pending>,
     ) -> Result<Task, Error> {
         let handle = needs.by.as_str();
         let why = needs.why.trim();
@@ -91,7 +135,15 @@ impl Store {
                 )));
             }
             let orchestrates = view.holds(handle, "orchestrator");
-            if let Some(why) = held.unfresh(handle, &task.created_by, orchestrates) {
+            if made.is_some() {
+                let kind = view.session(handle).map(|row| row.kind.as_str());
+                if kind != Some(crate::red::FILER) {
+                    return Err(refused(format!(
+                        "{handle} is no session of the regenerator's: the needs of what it made \
+                         are its own, else an assessor's"
+                    )));
+                }
+            } else if let Some(why) = held.unfresh(handle, &task.created_by, orchestrates) {
                 return Err(refused(unfresh(slug, handle, why)));
             }
             let was = Needs::of(&task.fields).map_or_else(|| defaults.clone(), |n| n.stamps);
@@ -103,3 +155,6 @@ impl Store {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

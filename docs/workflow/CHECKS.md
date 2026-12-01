@@ -37,7 +37,9 @@ landing](TASKS.md#the-default-landing)). A change to a test or a check (`[land] 
 keeps `review`, since a loosened test or check is how a red turns green unfixed. A change of
 settings' values needs `tests` alone, the settings check ([by kind](#evidence-by-kind-of-change)).
 A commit of a generator's outputs alone (the client distribution rebuilt from main) needs no
-`pictures`: its pictures were its source tasks'.
+`pictures`, since its pictures were its source tasks', and no `review`. It needs `tests` alone,
+which the regenerator writes itself: its generators run again at the commit, recorded for its
+task ([TASKS](TASKS.md#what-the-generators-make-delivered-by-a-pull-request)).
 
 A gate that must give way for one task gives way by its orchestrator's recorded decision, never
 by a word in a terminal: a limit raised, or a waivable stamp waived at one tip
@@ -897,9 +899,10 @@ main's newest tip after it ([TASKS](TASKS.md#the-regenerator)). This project's o
 client distribution. Its key (`tools/client-key.sh`, the hash of the client's package) skips a tip
 whose client inputs and committed distribution passed before; otherwise `just client-check`
 builds the client fresh and compares it with the committed one, and only when they differ does
-`just client-update` rebuild it and `just client-check` compare again, the change committed on a
-branch of its own and delivered as the task `generated/outputs-at-TIP-COMMIT`
-([TASKS](TASKS.md#what-the-generators-make-delivered-by-a-pull-request)). A branch commits no
+`just client-update` rebuild it and `just client-check` compare again. The change is committed
+on a branch of its own, `just client-check` runs once more at that commit for the task that
+delivers it, and it is delivered as the task `generated/outputs-at-TIP-COMMIT`, which lands on
+that test with no reviewer ([TASKS](TASKS.md#what-the-generators-make-delivered-by-a-pull-request)). A branch commits no
 distribution: a land refuses a head that changes one, before anything is published, and tells its
 executor to put it back as main has it. Between a land and the delivery of the regenerator's task
 main's committed client is behind its sources: `just tasks regenerate --status` says how far,
