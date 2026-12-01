@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { HeldTasks } from "./board-held";
+import { HeldTasks, namesHeld } from "./board-held";
 import { linkedSlug, linkedTask } from "./boardlink";
 import { focusedLink, focusedSlug, takeFocus, useKeptPlace } from "./boardplace";
 import {
@@ -1163,13 +1163,14 @@ export function TaskBoard({
   // Resolve the address before the selected column mounts, so its row can land directly under
   // the header. A saved phone tab never takes precedence over an explicit row address.
   const destination = linked === null ? "" : waitingStage(work, linked, connected);
+  // The stage the address leads to: the linked row's, or for a held task's card (board-held.tsx)
+  // the concept column, which draws it.
+  const leads = namesHeld(address) ? "concept" : destination;
   if (followed !== address && (slug === "" || linked !== null)) {
     setFollowed(address);
-    if (linked !== null) {
-      if (tabs.includes(destination)) setSelected(destination);
-      setOpened(
-        stages.includes(destination) || (phone && tabs.includes(destination)) ? "" : destination,
-      );
+    if (leads !== "") {
+      if (tabs.includes(leads)) setSelected(leads);
+      setOpened(stages.includes(leads) || (phone && tabs.includes(leads)) ? "" : leads);
     }
   }
   useLinkedPage(
@@ -1224,7 +1225,7 @@ export function TaskBoard({
       now={now}
       cancelled={count("cancelled")}
       onCancelled={toggleCancelled}
-      eager={slug !== "" && destination === status}
+      eager={leads !== "" && leads === status}
       held={status === "concept" && wait === "" && search === "" ? scope : undefined}
     />
   );

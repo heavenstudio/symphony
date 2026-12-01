@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HeldCard,
   HeldTasks,
+  heldAnchor,
   keptCount,
+  landsOn,
+  namesHeld,
   passTask,
   readHeldTask,
   readHeldTasks,
@@ -76,7 +79,7 @@ describe("the held tasks, as the server sends them", () => {
 
 describe("a held task's card", () => {
   const card = (passes: boolean) =>
-    renderToStaticMarkup(<HeldCard scope="" task={LAMPS} passes={passes} />);
+    renderToStaticMarkup(<HeldCard scope="" task={LAMPS} passes={passes} onPassed={() => {}} />);
 
   it("says it is held, its title, who filed it and its priority, and Pass on for one who may", () => {
     const markup = card(true);
@@ -95,9 +98,39 @@ describe("a held task's card", () => {
   it("draws no Pass on for one who may not, and no opener where it has no brief", () => {
     expect(card(false)).not.toContain("Pass on");
     const bare = renderToStaticMarkup(
-      <HeldCard scope="" task={{ ...LAMPS, body: "" }} passes={false} />,
+      <HeldCard scope="" task={{ ...LAMPS, body: "" }} passes={false} onPassed={() => {}} />,
     );
     expect(bare).not.toContain("card-more");
+  });
+});
+
+describe("a link to a held task's card", () => {
+  it("names the card by its task's number, and only such a card", () => {
+    expect(heldAnchor(4)).toBe("held-task-4");
+    expect(namesHeld("held-task-4")).toBe(true);
+    expect(namesHeld("held-task-120")).toBe(true);
+    for (const other of [
+      "",
+      "held-task-",
+      "held-task-x",
+      "held-task-4b",
+      "row-held-task-4",
+      "held-4",
+    ]) {
+      expect(namesHeld(other)).toBe(false);
+    }
+  });
+
+  it("lands on one of the held tasks drawn, and on no other card or task", () => {
+    const held = [LAMPS, { ...LAMPS, id: 9 }];
+    expect(landsOn(held, "held-task-9")).toBe(true);
+    expect(landsOn(held, "held-task-4")).toBe(true);
+    // One passed on since, or another anchor of the board's.
+    expect(landsOn(held, "held-task-5")).toBe(false);
+    expect(landsOn(held, "row-held-task-4")).toBe(false);
+    expect(landsOn(held, "column-concept")).toBe(false);
+    expect(landsOn(held, "")).toBe(false);
+    expect(landsOn([], "held-task-4")).toBe(false);
   });
 });
 
