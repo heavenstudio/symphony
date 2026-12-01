@@ -389,7 +389,7 @@ pub fn lines(people: &People, profiles: &Profiles) -> Vec<String> {
         }
         let by = profile.map(services).unwrap_or_default();
         line.push_str(&if by.is_empty() {
-            "  no sign-in: reaches no board".to_string()
+            "  no sign-in".to_string()
         } else {
             format!("  signs in by {}", by.join(", "))
         });
