@@ -832,7 +832,7 @@ fn a_runners_drop_lets_its_lock_go_while_a_child_holds_a_copy() {
     let people = people();
     let first = started(&tree, &people, vec![]);
     // A copy of the descriptor as a fork hands it to its child, kept past the drop.
-    let copy = first._held.0.try_clone().unwrap();
+    let copy = first._held.file().try_clone().unwrap();
     drop(first);
     let (again, _) = opened(&tree);
     assert_eq!(again.cursor(), Some(10), "the record as the first left it");

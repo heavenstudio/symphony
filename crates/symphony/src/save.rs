@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde_json::{Value, json};
 use symphony_board::NewAsk;
 use symphony_board::lock::Recovered as _;
+use symphony_board::sys::FileLock;
 
 use symphony_plugin::Actor;
 
@@ -1368,10 +1369,10 @@ fn task_action(
 }
 
 /// The write lock a save shares with the lander ([`commit::write_lock`]), unlocked as it drops,
-/// as every lock the committer takes is ([`commit::Held`]): closed alone, it would stay held by a
+/// as every lock the committer takes is ([`FileLock`]): closed alone, it would stay held by a
 /// copy of its descriptor a child another thread spawned keeps until its exec, past the save.
-fn held_write_lock(root: &Path) -> Result<Option<commit::Held>, String> {
-    Ok(commit::write_lock(root)?.map(commit::Held))
+fn held_write_lock(root: &Path) -> Result<Option<FileLock>, String> {
+    Ok(commit::write_lock(root)?.map(FileLock::held))
 }
 
 /// The verdicts that close a card: once one is given, nothing more is asked of the owner.
