@@ -50,7 +50,7 @@ fn task_filing(f: &Fixture) {
                 .join("artifacts/symphony-quick-tasks/.receipts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
         )
         .unwrap();
-    receipt.lock().unwrap();
+    let receipt = symphony_board::sys::FileLock::hold(receipt).unwrap();
     let original = json!({"request":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "title":"HTTP filed task", "body":"Private board body", "page":"/docs/TOPIC.md#one", "priority":1});
     let progress = f.post("/api/quick-task", &original).status(200).json();
     assert_eq!(
@@ -75,7 +75,7 @@ fn task_filing(f: &Fixture) {
         .json()["slug"],
         "inbox/http-filed-task-2"
     );
-    receipt.unlock().unwrap();
+    drop(receipt);
     assert_eq!(
         f.post("/api/quick-task", &original).status(200).json()["slug"],
         "inbox/http-filed-task"

@@ -278,8 +278,10 @@ fn previously_empty_300_trees_reuse_complete_proofs_and_known_blockers_skip_whol
     }
     let held_path = r.dir.join("held-removal");
     fs::write(&held_path, "private removal bytes\n").unwrap();
-    let held = File::options().write(true).open(&held_path).unwrap();
-    held.try_lock().unwrap();
+    let _held = symphony_board::sys::FileLock::attempt(
+        File::options().write(true).open(&held_path).unwrap(),
+    )
+    .unwrap();
     for (number, tree) in trees.iter().enumerate() {
         fs::remove_file(admin(&r, tree).join("HEAD.lock")).unwrap();
         if number < REMOVAL_TREES {
@@ -366,8 +368,9 @@ fn lock_disappearance_rechecks_nested_source_and_clean_cache_keeps_both_final_st
     );
     let removal = admin(&r, &tree).join("symphony-sweep-remove.lock");
     fs::write(&removal, "held removal bytes\n").unwrap();
-    let held = File::options().write(true).open(&removal).unwrap();
-    held.try_lock().unwrap();
+    let held =
+        symphony_board::sys::FileLock::attempt(File::options().write(true).open(&removal).unwrap())
+            .unwrap();
     write(&tree, "sim/new.gd", "newer source\n");
     let (out, calls) = cli(&r);
     assert_eq!(calls, 0);

@@ -320,6 +320,10 @@ fn lock_file(root: &Path, name: &str) -> Result<File, String> {
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let _wait = PublicationStage::start(format_args!("acquire lock {name}"));
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none; write_lock hands this File to a consumer's guard (tests/consumer_api.rs), and shared_lock holds it by FileLock::held"
+    )]
     file.lock()
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(file)
@@ -374,6 +378,10 @@ impl Backlog {
             .append(true)
             .open(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a waiter-only holder (symphony_board::sys::file_lock): the marker's one taker, older_backlogs, tries it again within retry_conflicts' poll, so a copy a child keeps for a moment costs it one more round and fails nothing"
+        )]
         held.lock()
             .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Self {
@@ -2231,12 +2239,9 @@ impl OutputJob {
 
     fn recover_opened(root: &Path, path: &Path, file: File) -> Result<Option<Self>, String> {
         use std::os::unix::fs::MetadataExt as _;
-        match file.try_lock() {
-            Ok(()) => {}
-            Err(std::fs::TryLockError::WouldBlock) => return Ok(None),
-            Err(std::fs::TryLockError::Error(e)) => return Err(e.to_string()),
-        }
-        let held = FileLock::held(file);
+        let Some(held) = FileLock::try_hold(file).map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
         let current = match std::fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

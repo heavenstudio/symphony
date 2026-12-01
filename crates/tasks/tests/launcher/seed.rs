@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime};
+use symphony_board::sys::FileLock;
 
 /// The environment a fixture's run starts without: no target folder, no seed setting, no git
 /// repository of its own and no compiler of the caller's choosing.
@@ -348,8 +349,7 @@ fn a_build_holding_the_main_checkouts_lock_past_the_wait_leaves_the_worktree_to_
     let f = Seeding::new("locked");
     let (source, target) = (f.main.join(".target/debug"), f.wt.join(".target"));
     // Cargo's build holds its folder's lock, alone, for as long as it builds.
-    let lock = File::open(source.join(".cargo-lock")).unwrap();
-    lock.lock().unwrap();
+    let lock = FileLock::hold(File::open(source.join(".cargo-lock")).unwrap()).unwrap();
     let refused = format!(
         "symphony seed: no clone of {} (its build held the lock past 1s, or the volume refused); building from nothing\n",
         source.display()
@@ -365,7 +365,7 @@ fn a_build_holding_the_main_checkouts_lock_past_the_wait_leaves_the_worktree_to_
     assert!(!target.exists());
     f.no_staging_left();
 
-    lock.unlock().unwrap();
+    drop(lock);
     let ran = f.cargo(&f.wt, &[("SYMPHONY_SEED_WAIT", "1")]);
     assert!(ran.err.contains("starts as a clone of"), "{}", ran.err);
     assert_eq!(ran.ok(), Seeding::built(&target));
@@ -521,8 +521,7 @@ fn a_seed_ended_by_a_signal_ends_its_clone_and_leaves_nothing() {
     let lock_file = f.main.join(".target/debug/.cargo-lock");
     // A build holds the main checkout's lock, so the clone waits for it under the lock tool, a job
     // of the seed's.
-    let lock = File::open(&lock_file).unwrap();
-    lock.lock().unwrap();
+    let lock = FileLock::hold(File::open(&lock_file).unwrap()).unwrap();
     for (signal, name) in TRAPPED {
         let said = f.base.join(format!("said-{name}"));
         let mut seed = f.seed(&said, &[]);
@@ -539,7 +538,7 @@ fn a_seed_ended_by_a_signal_ends_its_clone_and_leaves_nothing() {
         let ended = Seeding::end(&mut seed, &how, &said);
         f.left_nothing(ended, signal, &how, &said);
     }
-    lock.unlock().unwrap();
+    drop(lock);
 }
 
 /// A bash startup file (`BASH_ENV`) under which a seed sends itself `signal` before the `step`-th
@@ -579,8 +578,8 @@ fn a_signal_at_any_step_of_the_clones_start_ends_the_clone_too() {
     let f = Seeding::new("signalled-starting");
     // A build holds the main checkout's lock, so the clone's job waits on it and only the signal
     // ends the seed.
-    let lock = File::open(f.main.join(".target/debug/.cargo-lock")).unwrap();
-    lock.lock().unwrap();
+    let lock =
+        FileLock::hold(File::open(f.main.join(".target/debug/.cargo-lock")).unwrap()).unwrap();
     // A trap runs between two of the seed's commands: the first step comes between the job's fork
     // and the seed's record of it, and from the fifth on the signal comes before its wait.
     for step in 1..=5 {
@@ -601,7 +600,7 @@ fn a_signal_at_any_step_of_the_clones_start_ends_the_clone_too() {
             f.left_nothing(ended, signal, &how, &said);
         }
     }
-    lock.unlock().unwrap();
+    drop(lock);
 }
 
 /// A bash startup file (`BASH_ENV`) under which a seed's `finish`, once it has closed the job's
@@ -637,8 +636,8 @@ fn a_second_signal_once_the_first_ones_finish_closed_the_jobs_fifo_ends_the_seed
     let f = Seeding::new("signalled-twice");
     // A build holds the main checkout's lock, so the clone's job waits on it until the first
     // signal.
-    let lock = File::open(f.main.join(".target/debug/.cargo-lock")).unwrap();
-    lock.lock().unwrap();
+    let lock =
+        FileLock::hold(File::open(f.main.join(".target/debug/.cargo-lock")).unwrap()).unwrap();
     let [term, int, hup] = TRAPPED;
     for ((first, first_name), (second, second_name)) in [(hup, term), (term, hup), (int, term)] {
         let case = format!("{first_name}-{second_name}");
@@ -662,7 +661,7 @@ fn a_second_signal_once_the_first_ones_finish_closed_the_jobs_fifo_ends_the_seed
         assert_eq!(at, "job=\"\"\n", "{how}");
         f.left_nothing(ended, second, &how, &said);
     }
-    lock.unlock().unwrap();
+    drop(lock);
 }
 
 #[cfg(target_os = "macos")]

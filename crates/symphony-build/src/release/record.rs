@@ -341,6 +341,10 @@ pub(crate) fn lock(common: &Path) -> Result<Lock, String> {
         .truncate(false)
         .open(&path)
         .map_err(|e| symphony::text::os_error(&e, &path))?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the release record's Lock (symphony_board::sys::file_lock): it keeps its file whichever way the take went, to read who holds it, and lets go by name in its own Drop"
+    )]
     let taken = file.try_lock();
     Ok(Lock {
         folder,
@@ -1554,7 +1558,10 @@ mod tests {
     /// Whether another open of the lock at `path` finds it held.
     fn busy(path: &Path) -> bool {
         let file = File::options().read(true).write(true).open(path).unwrap();
-        matches!(file.try_lock(), Err(TryLockError::WouldBlock))
+        matches!(
+            symphony_board::sys::FileLock::attempt(file),
+            Err((_, TryLockError::WouldBlock))
+        )
     }
 
     /// The folder a build older than the rename kept the runs in, made again and its lock held by
@@ -1575,7 +1582,7 @@ mod tests {
             .write(true)
             .open(old.join(LOCK))
             .unwrap();
-        theirs.try_lock().unwrap();
+        let theirs = symphony_board::sys::FileLock::attempt(theirs).unwrap();
 
         let ours = lock(&common).unwrap();
         assert!(
@@ -1593,7 +1600,7 @@ mod tests {
         assert!(read(&ours.folder).is_empty(), "its records are not read");
         assert!(old.join("runs/old.json").exists(), "nor moved");
         assert!(!folder(&common).join("runs").exists());
-        theirs.unlock().unwrap();
+        drop(theirs);
     }
 
     /// A child another thread forks while the run's lock is held keeps a copy of the lock's file
@@ -1609,6 +1616,10 @@ mod tests {
         let held = lock(&common).unwrap();
         assert!(held.taken.is_ok());
         let bare = File::create(closed.join(LOCK)).unwrap();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a lock let go by its close alone, past the guard: the case it exists for, shown held by the child's copy"
+        )]
         bare.try_lock().unwrap();
         let child = MidSpawn::caught(
             std::process::Command::new("true"),

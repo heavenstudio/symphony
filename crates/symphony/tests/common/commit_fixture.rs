@@ -404,11 +404,10 @@ impl Fixture {
             .write(true)
             .open(&paths[0])
             .unwrap();
-        assert!(matches!(
-            held.try_lock(),
-            Err(std::fs::TryLockError::WouldBlock)
-        ));
-        held
+        match symphony_board::sys::FileLock::attempt(held) {
+            Err((held, std::fs::TryLockError::WouldBlock)) => held,
+            other => panic!("the job does not hold its lock: {other:?}"),
+        }
     }
     fn pending_job_for(&self, rel: &str) -> std::fs::File {
         let root = self.root();
@@ -428,11 +427,10 @@ impl Fixture {
                     .join(path.file_stem().unwrap()),
             )
             .unwrap();
-        assert!(matches!(
-            held.try_lock(),
-            Err(std::fs::TryLockError::WouldBlock)
-        ));
-        held
+        match symphony_board::sys::FileLock::attempt(held) {
+            Err((held, std::fs::TryLockError::WouldBlock)) => held,
+            other => panic!("the job does not hold its lock: {other:?}"),
+        }
     }
     fn clean_publication_state(&self) {
         let root = self.root();

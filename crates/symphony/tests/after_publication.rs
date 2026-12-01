@@ -194,7 +194,7 @@ fn a_failed_publish_restores_main_and_index_and_the_next_verdict_lands() {
             );
             let finished = f.pending_job();
             drop(release);
-            finished.lock().unwrap();
+            let _finished = symphony_board::sys::FileLock::hold(finished).unwrap();
             assert_eq!(git(&root, &["rev-parse", "main"]), main);
             assert_eq!(git(&root, &["ls-files", "-s"]), index);
             assert_eq!(
@@ -667,8 +667,7 @@ fn a_plain_save_preparing_across_land_keeps_its_page_and_a_clean_checkout() {
                 "the fast worker's page stays in place across release"
             );
             drop(prepare);
-            done.lock().unwrap();
-            done.unlock().unwrap();
+            drop(symphony_board::sys::FileLock::hold(done).unwrap());
             assert_eq!(
                 f.main("docs/b.md"),
                 note,

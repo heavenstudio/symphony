@@ -455,7 +455,7 @@ fn the_startup_lock_is_free_once_dropped_whatever_copy_of_its_descriptor_lives_o
     assert!(next.is_some(), "the copy kept the dropped lock held");
     assert!(taker().is_none(), "a third took the next one's lock");
     assert!(
-        copy.try_lock().is_err(),
+        FileLock::attempt(copy).is_err(),
         "the copy took the next one's lock"
     );
 }
