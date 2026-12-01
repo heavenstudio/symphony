@@ -3642,8 +3642,9 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   read by hand and reads nothing that is not due. A read takes the mixture
   sequential test on the measure and on its guard
   ([how](analysis/dreaming.md#how-it-is-decided)), with at least 10 figures
-  an arm, and ends the experiment where the guard is read worse in one arm
-  (the other kept), else where the measure is read better in one (it kept),
+  an arm, and ends the experiment where the guard is read worse in the trial
+  (control kept; read worse in control it decides nothing), else where the
+  measure is read better in one (it kept),
   else at `ceiling` landed tasks (the arm named at opening kept, no
   difference seen); else it runs on. Each read is a line of the record.
 - **What an end writes.** The kept arm, the end it came to and each arm's

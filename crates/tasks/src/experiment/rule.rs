@@ -3,7 +3,9 @@
 //! time a set point comes. Its chance of ever naming a winner where none is stays under one minus
 //! the confidence however many times it is read and wherever it stops (Ville's inequality), which
 //! a fixed-sample test read at each set point does not; it needs no number of reads fixed in
-//! advance and is a closed form (docs/workflow/analysis/dreaming.md, how it is decided).
+//! advance and is a closed form (docs/workflow/analysis/dreaming.md, how it is decided). The guard
+//! only vetoes, keeping control, so the chance of keeping a trial where nothing changed is the
+//! measure's alone.
 //!
 //! Pure: [`judge`] is given each arm's figures and the experiment's terms, and says which arm is
 //! kept, or that it runs on.
@@ -107,7 +109,9 @@ pub fn threshold(confidence: f64) -> f64 {
     1.0 / (1.0 - confidence)
 }
 
-/// What a read concludes: the arm kept and the end it came to, or none, and it runs on.
+/// What a read concludes: the arm kept and the end it came to, or none, and it runs on. The guard
+/// only vetoes: read worse in the trial it ends the experiment keeping control, and read worse in
+/// control it decides nothing, so only the measure named before the start can keep the trial.
 pub fn judge(
     measure: &Gap,
     guard: &Gap,
@@ -116,8 +120,8 @@ pub fn judge(
     keep_at_ceiling: &str,
 ) -> Option<(&'static str, End)> {
     let other = |arm: &str| if arm == TRIAL { CONTROL } else { TRIAL };
-    if let Some(worse) = guard.worse(settings.confidence) {
-        return Some((other(worse), End::Guard));
+    if guard.worse(settings.confidence) == Some(TRIAL) {
+        return Some((CONTROL, End::Guard));
     }
     if let Some(worse) = measure.worse(settings.confidence) {
         return Some((other(worse), End::Winner));

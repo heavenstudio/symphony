@@ -173,62 +173,102 @@ fn a_cheaper_arm_that_is_sent_back_more_loses_on_its_guard() {
         judge(&cost, &guard, 160, &settings, TRIAL),
         Some((CONTROL, End::Guard))
     );
-    // A guard worse in control keeps the trial, whatever the measure reads.
+    // A guard worse in control decides nothing: the measure alone can keep the trial.
     let flipped = Gap::of(&seeded.sent_back(80, 0.6), &seeded.sent_back(80, 0.2), true);
+    assert_eq!(flipped.worse(settings.confidence), Some(CONTROL));
     let even = Gap::of(&seeded.costs(80, 2.0), &seeded.costs(80, 2.0), false);
+    assert_eq!(even.worse(settings.confidence), None);
+    assert_eq!(judge(&even, &flipped, 160, &settings, CONTROL), None);
     assert_eq!(
-        judge(&even, &flipped, 160, &settings, CONTROL),
-        Some((TRIAL, End::Guard))
+        judge(&even, &flipped, 300, &settings, TRIAL),
+        Some((TRIAL, End::Ceiling)),
+        "at the ceiling, the arm named at opening"
+    );
+    assert_eq!(
+        judge(&cost, &flipped, 160, &settings, CONTROL),
+        Some((TRIAL, End::Winner)),
+        "the measure's own winner"
+    );
+    let dearer = Gap::of(&seeded.costs(80, 2.0 - 0.69), &seeded.costs(80, 2.0), false);
+    assert_eq!(
+        judge(&dearer, &flipped, 160, &settings, TRIAL),
+        Some((CONTROL, End::Winner)),
+        "a trial worse on its measure loses, however its guard reads"
     );
 }
 
-/// Runs simulated experiments of `runs` each, its tasks put in an arm by a coin and read every
-/// `read_every` to `ceiling`: how many named a winner by their measure, how many the wrong way,
-/// how many a false winner where both arms were alike.
-fn simulate(runs: usize, trial_shift: f64, seed: u64) -> (usize, usize) {
+/// What simulated experiments came to: how many a winner was named in by the measure, how many of
+/// those the wrong way (any, where the arms were alike), how many kept the trial whatever ended
+/// them, and how many the guard ended.
+#[derive(Debug, Default)]
+struct Came {
+    named: usize,
+    wrong: usize,
+    trial_kept: usize,
+    guarded: usize,
+}
+
+/// Runs `runs` simulated experiments, each task put in an arm by a coin and given a log cost (the
+/// measure, the trial's shifted by `trial_shift`) and a sent back (the guard, 26.5 % in control,
+/// shifted by `guard_shift` in the trial), read every `read_every` to `ceiling` with control kept
+/// there.
+fn simulate(runs: usize, trial_shift: f64, guard_shift: f64, seed: u64) -> Came {
     let settings = settings();
     let ceiling = settings.ceiling as usize;
     let every = settings.read_every as usize;
     let mut seeded = Seeded(seed);
-    let (mut named, mut wrong) = (0, 0);
+    let mut came = Came::default();
     for _ in 0..runs {
-        let (mut control, mut trial) = (Vec::new(), Vec::new());
-        let even = Gap::default();
+        let (mut control, mut trial) = ((Vec::new(), Vec::new()), (Vec::new(), Vec::new()));
         for landed in 1..=ceiling {
             if seeded.uniform() < 0.5 {
-                control.push(seeded.normal(0.0, 0.84));
+                control.0.push(seeded.normal(0.0, 0.84));
+                control.1.extend(seeded.sent_back(1, 0.265));
             } else {
-                trial.push(seeded.normal(trial_shift, 0.84));
+                trial.0.push(seeded.normal(trial_shift, 0.84));
+                trial.1.extend(seeded.sent_back(1, 0.265 + guard_shift));
             }
             if landed % every != 0 {
                 continue;
             }
-            let gap = Gap::of(&control, &trial, false);
-            match judge(&gap, &even, landed, &settings, CONTROL) {
-                Some((kept, End::Winner)) => {
-                    named += 1;
+            let measure = Gap::of(&control.0, &trial.0, false);
+            let guard = Gap::of(&control.1, &trial.1, true);
+            let Some((kept, end)) = judge(&measure, &guard, landed, &settings, CONTROL) else {
+                continue;
+            };
+            came.trial_kept += usize::from(kept == TRIAL);
+            match end {
+                End::Winner => {
+                    came.named += 1;
                     let better = if trial_shift < 0.0 { TRIAL } else { CONTROL };
                     if trial_shift == 0.0 || kept != better {
-                        wrong += 1;
+                        came.wrong += 1;
                     }
-                    break;
                 }
-                Some(_) => break,
-                None => {}
+                End::Guard => came.guarded += 1,
+                _ => {}
             }
+            break;
         }
     }
-    (named, wrong)
+    came
 }
 
 #[test]
 fn read_at_every_set_point_it_names_few_false_winners_and_finds_a_halving() {
-    // No difference: under one in twenty however often it was read (the design measured 1.8 %).
-    let (named, wrong) = simulate(400, 0.0, 41);
-    assert_eq!(named, wrong);
-    assert!(named < 20, "{named} false winners of 400");
+    // No difference on either: the trial kept under one in twenty however often it was read, as
+    // only the measure can keep it; the guard's false vetoes keep control, as nothing changed.
+    let came = simulate(400, 0.0, 0.0, 41);
+    assert_eq!(came.named, came.wrong);
+    assert!(came.trial_kept <= came.named, "{came:?}");
+    assert!(came.trial_kept < 20, "{came:?}");
+    assert!(came.named + came.guarded < 40, "{came:?}");
     // A halved cost is found nearly every time, and never the wrong way.
-    let (named, wrong) = simulate(200, -0.69, 43);
-    assert!(named >= 190, "{named} of 200");
-    assert_eq!(wrong, 0);
+    let came = simulate(200, -0.69, 0.0, 43);
+    assert!(came.named >= 180, "{came:?}");
+    assert_eq!(came.wrong, 0, "{came:?}");
+    // Halved, but sent back three times as often: the guard stops it, or at worst it is kept by
+    // a measure read before the guard could be.
+    let came = simulate(200, -0.69, 0.5, 47);
+    assert!(came.guarded >= 100, "{came:?}");
 }

@@ -405,7 +405,9 @@ At each read, for each of the two measures, from the arms' figures:
 At 95 % that is a gap of 0.89 standard deviations at 25 tasks an arm, 0.61 at 50 and 0.36 at 150.
 Then, in this order:
 
-1. **The guard read worse** in one arm: the other arm is kept.
+1. **The guard read worse in the trial**: control is kept. The guard only vetoes: read worse in
+   control it decides nothing, so only the measure named before the start can keep the trial, and
+   the chance of keeping one where nothing changed stays the measure's.
 2. **The measure read better** in one arm: it is kept.
 3. **The ceiling reached**, the experiment's landed tasks at least `ceiling`: the arm named at
    opening is kept, the cheaper model or the arm without the lines, and the record says no
@@ -437,6 +439,23 @@ Measured on simulated arms with this board's spreads (a log cost of standard dev
 | cost a fifth less | 31 % | 200 | never |
 | sent back halved, to 13 % | 48 % | 200 | never |
 | sent back a quarter of today's, 6.5 % | 96 % | 125 | never |
+
+Those rows read the measure alone. Read as the rule reads them, cost guarded by sent back, with
+control kept at the ceiling (simulated as `experiment::rule`'s tests do, 1,000 runs a row, 2,000
+for the first):
+
+| what is true | the trial kept | the guard ended it, control kept |
+|---|---|---|
+| no difference in either | 0.9 %, each false | 0.4 % |
+| cost halved | 100 % | none |
+| cost halved, sent back doubled to 53 % | 75 % | 25 % |
+| cost halved, sent back to 76.5 % | 18.5 % | 81.5 % |
+| cost alike, sent back doubled | 1.1 % | 95 % |
+
+A guard reads a harm only once it is beyond chance, as the measure reads its saving: a halved cost
+is 0.82 standard deviations and read at about 75 tasks, sent back doubled from 26.5 % is 0.54 and
+read later. So the guard stops a harm larger than the saving bought with it, and a smaller one
+only some of the time.
 
 - **95 %** keeps false winners under 2 %; at 90 % they rise to 3 % for an answer to a third less
   in cost at 125 tasks instead of 150.

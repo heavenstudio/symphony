@@ -404,7 +404,7 @@ fn a_record_reads_back_as_written_and_says_itself_in_a_line() {
     });
     assert!(
         e.line()
-            .ends_with("; ended: control kept, the guard read worse in the other")
+            .ends_with("; ended: control kept, the guard read worse in the trial")
     );
 }
 

@@ -295,7 +295,7 @@ impl Settings {
 pub enum End {
     /// The measure was read better in the arm kept.
     Winner,
-    /// The guard was read worse in the arm not kept.
+    /// The guard was read worse in the trial, and control kept: the guard only vetoes.
     Guard,
     /// Its landed tasks reached the ceiling with no answer: no difference seen.
     Ceiling,
@@ -308,7 +308,7 @@ impl End {
     pub fn said(self) -> &'static str {
         match self {
             End::Winner => "the measure read better in it",
-            End::Guard => "the guard read worse in the other",
+            End::Guard => "the guard read worse in the trial",
             End::Ceiling => "the ceiling came with no difference seen",
             End::ByHand => "ended by hand",
         }
