@@ -308,11 +308,14 @@ says.
   last edit: a run before an edit is evidence of the text before it. Typed so, each is a test
   run the recorder keeps with its commit
   ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests)), so its reviewer reads it as
-  recorded, like any test. A guide, or a document under `docs/` but `docs/history/`, a card's own
-  lines and a register region aside, also runs the check for the owner's words in the shapes the
-  guides gave them, dated or straight-quoted (`just test-rs -p symphony-app --test hooks
-  owner_words`, RULES.md `docs/no-ledger-in-documents`), and its reviewer reads for any other
-  shape. For a shipped skill, `just symphony-cli init --root .` run so the installed copies and
+  recorded, like any test. Any doc but one under `docs/history/` also runs the hooks target's
+  checks of what a text holds, which neither of those nor `just lint-rs` runs
+  (`just test-rs -p symphony-app --test hooks -- owner_words card_homes size_lines`): no owner's
+  words in the shapes the guides gave them, dated or straight-quoted, a card's own lines and a
+  register region aside (RULES.md `docs/no-ledger-in-documents`), and its reviewer reads for any
+  other shape; the register's line for each document that holds a card
+  ([DECISIONS](../DECISIONS.md#documents-that-hold-cards)); and each file a session reads first
+  within its [size line](#size-budgets). For a shipped skill, `just symphony-cli init --root .` run so the installed copies and
   their stamps are current, and the shipped skills' tests
   (`just test-rs -p symphony-app --lib init`). It runs no other test.
 - **A change of settings** (values of `symphony.toml` for settings the Symphony already reads,
