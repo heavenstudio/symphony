@@ -80,7 +80,8 @@ fn cadence_lines(fixture: &Fixture, now: f64) -> String {
 }
 
 /// The line the counts say from the line's start, with no release and no run on record.
-const START: &str = "the line's start: no release and no run on record, so every landing counts";
+const START: &str =
+    "the line's start: no release and no run on record, so the count takes the whole line";
 
 #[test]
 fn a_night_starts_once_enough_tasks_have_landed_since_the_last_release() {
@@ -161,6 +162,46 @@ fn a_night_starts_once_enough_tasks_have_landed_since_the_last_release() {
         "{out}"
     );
     assert_eq!(fixture.runs().len(), 1, "{out}");
+}
+
+#[test]
+fn the_regenerators_landings_and_the_saves_count_nothing_and_a_due_run_takes_mains_whole_tip() {
+    let fixture = counting(2);
+    let one = landing(&fixture, "tools/one");
+    let made = landing(&fixture, "generated/outputs-at-3b1875dd162f-c1572f6");
+    let out = due(&fixture, NOW, &made, 0);
+    assert!(
+        out.contains(&format!(
+            "landings: 1 on origin/main since {START}, not counting 1 of the regenerator's; the \
+             last tools/one ({})\nnext run: after 1 more landing (1 of 2), or the scheduled run\n",
+            &one[..12]
+        )),
+        "{out}"
+    );
+    let saved = landing(&fixture, "docs/owner-save-4");
+    let out = due(&fixture, NOW, &saved, 0);
+    assert!(
+        out.contains("not counting 1 of the regenerator's and 1 document save; the last tools/one"),
+        "{out}"
+    );
+    assert!(fixture.runs().is_empty(), "neither starts a run");
+
+    // The count is reached by a landing whose command never ran; the next save to land asks,
+    // and the run is of the line's tip, the save included.
+    landing(&fixture, "tools/two");
+    let tip = landing(&fixture, "docs/owner-save-5");
+    let out = due(&fixture, NOW, &tip, 0);
+    assert!(
+        out.contains("release: green; tagged release-2026-11-12, pushed to origin"),
+        "{out}"
+    );
+    assert_eq!(fixture.tagged("release-2026-11-12"), tip);
+    let run = fixture.runs().pop().unwrap();
+    assert_eq!(
+        run["cause"],
+        format!("2 landings since {START}, the last tools/two")
+    );
+    assert_eq!(run["commit"], tip.as_str());
 }
 
 #[test]

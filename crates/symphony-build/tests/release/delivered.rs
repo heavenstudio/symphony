@@ -116,7 +116,7 @@ fn the_count_takes_a_squash_by_its_receipt_and_a_due_count_starts_one_run_howeve
         counted(&fixture, NOW),
         format!(
             "landings: 2 on origin/main since the line's start: no release and no run on record, \
-             so every landing counts; the last b/two ({})\n\
+             so the count takes the whole line; the last b/two ({})\n\
              next run: after 1 more landing (2 of 3), or the scheduled run\n",
             &two.squash[..12]
         ),
@@ -135,7 +135,7 @@ fn the_count_takes_a_squash_by_its_receipt_and_a_due_count_starts_one_run_howeve
         format!("release: d/three landed ({})\n", &three.squash[..12]),
         format!(
             "landings: 3 on origin/main since the line's start: no release and no run on record, \
-             so every landing counts; the last d/three ({})\n",
+             so the count takes the whole line; the last d/three ({})\n",
             &three.squash[..12]
         ),
         "release: green; tagged release-2026-11-12, pushed to origin\n".to_string(),
@@ -192,7 +192,7 @@ fn a_landing_whose_on_land_never_ran_is_counted_and_its_run_starts_at_the_next_c
         counted(&fixture, NOW + 60.0),
         format!(
             "landings: 2 on origin/main since the line's start: no release and no run on record, \
-             so every landing counts; the last b/two ({})\n\
+             so the count takes the whole line; the last b/two ({})\n\
              next run: due: 2 of 2 landed; the next landing starts it, or `just release --due`\n",
             &receipt.squash[..12]
         )

@@ -1,17 +1,19 @@
 //! The release cadence counted in landings (docs/workflow/RELEASES.md): a run on main's tip is due once
-//! `[releases] every_landings` tasks (20 unless the project says) have landed on the default
-//! branch since the last release, or since a later run that checked something, so a red run is
-//! counted from as a release is and never asked for again on every landing after it. A landing is
-//! a commit on the default branch's first-parent line that is the merge `just land` makes,
-//! "Merge branch 'SLUG'", or the squash a pull request delivered, which its land's receipt names
-//! and git bears out ([`super::receipts`]): never a commit taken for one by its subject or its
-//! patch. The count is read from the line and the receipts each time, so a landing whose
-//! `on_land` never ran is counted by the next count all the same, and one counted twice is one.
-//! With no release and no run on record, the first count takes every landing on the line. A run
-//! in progress is never doubled: while one holds the lock, the count waits for it. It reads the
-//! remote's main as this checkout last fetched or pushed it (its own default branch when it has no
-//! such ref), the release tags here, the receipts and the run records, with git and the files
-//! alone: it fetches, builds and writes nothing.
+//! `[releases] every_landings` tasks agents worked (20 unless the project says) have landed on
+//! the default branch since the last release, or since a later run that checked something, so a
+//! red run is counted from as a release is and never asked for again on every landing after it. A
+//! landing is a commit on the default branch's first-parent line that is the merge `just land`
+//! makes, "Merge branch 'SLUG'", or the squash a pull request delivered, which its land's receipt
+//! names and git bears out ([`super::receipts`]): never a commit taken for one by its subject or
+//! its patch. Of those, what the regenerator made and a document save delivered as a task of its
+//! own add nothing to the count ([`Kind`]): neither is an agent's work, and the run the count
+//! starts verifies main's tip whole, them included. The count is read from the line and the
+//! receipts each time, so a landing whose `on_land` never ran is counted by the next count all the
+//! same, and one counted twice is one. With no release and no run on record, the first count
+//! takes every landing on the line. A run in progress is never doubled: while one holds the lock,
+//! the count waits for it. It reads the remote's main as this checkout last fetched or pushed it
+//! (its own default branch when it has no such ref), the release tags here, the receipts and the
+//! run records, with git and the files alone: it fetches, builds and writes nothing.
 //!
 //! The hosted clock ([`Clock`]) is a second reason for a run, only where the project has its
 //! releases verified on GitHub's runners (`[releases] hosted`): short of the count, a run on main's
@@ -22,7 +24,9 @@
 
 use std::path::Path;
 
+use symphony::commit::pending::BRANCHES as SAVES;
 use symphony::reports::git::landing_slug;
+use symphony_board::land::regenerate::SLUGS as GENERATED;
 use symphony_board::sys::pid_alive;
 
 use super::git::{commit, git, short};
@@ -36,6 +40,44 @@ use super::tags::Release;
 pub(crate) struct Landing {
     pub(crate) commit: String,
     pub(crate) slug: String,
+}
+
+impl Landing {
+    /// What brought it ([`Kind::of`] its slug).
+    pub(crate) fn kind(&self) -> Kind {
+        Kind::of(&self.slug)
+    }
+}
+
+/// What brought a landing to the line, told by its slug alone, whether a merge's subject or a
+/// receipt gave it: the one reading of which landings the release cadence counts
+/// (docs/workflow/RELEASES.md, "The count"), which the dream's count follows
+/// (docs/workflow/analysis/dreaming.md, "What counts").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// A task agents worked, a red's fix among them: the one the count counts.
+    Worked,
+    /// What the regenerator made of the line (`generated/outputs-at-…`,
+    /// [`symphony_board::land::regenerate::SLUGS`]): a build of what landed before it.
+    Generated,
+    /// A document save delivered as a task of its own (`docs/owner-save-N`,
+    /// [`symphony::commit::pending::BRANCHES`]): the owner's, or an agent's replies and tidies kept
+    /// the same way.
+    Saved,
+}
+
+impl Kind {
+    /// The kind of the landing of `slug`: the regenerator's and a save's by the names they are
+    /// filed under, the board's dispatch's reading too; any other an agent's work.
+    pub(crate) fn of(slug: &str) -> Kind {
+        if slug.starts_with(GENERATED) {
+            Kind::Generated
+        } else if slug.starts_with(SAVES) {
+            Kind::Saved
+        } else {
+            Kind::Worked
+        }
+    }
 }
 
 /// The landings on `tip`'s first-parent line of the default branch `branch` after `base` (the
@@ -135,9 +177,9 @@ impl Since {
             Since::Run { id, result, commit } => {
                 format!("the run {id} on {} ({result})", short(commit))
             }
-            Since::Start => {
-                "the line's start: no release and no run on record, so every landing counts".into()
-            }
+            Since::Start => "the line's start: no release and no run on record, so the count \
+                             takes the whole line"
+                .into(),
         }
     }
 }
@@ -262,7 +304,8 @@ pub(crate) struct Cadence {
     pub(crate) line: String,
     pub(crate) tip: String,
     pub(crate) since: Since,
-    /// Newest first.
+    /// Every landing since, newest first: the count is of the agents' work among them
+    /// ([`Cadence::counted_landings`]).
     pub(crate) landings: Vec<Landing>,
     /// The run holding the lock, when its process lives.
     pub(crate) running: Option<Running>,
@@ -273,9 +316,45 @@ pub(crate) struct Cadence {
 }
 
 impl Cadence {
+    /// The landings the count counts, newest first: the agents' work ([`Kind::Worked`]).
+    fn counted_landings(&self) -> impl Iterator<Item = &Landing> {
+        (self.landings.iter()).filter(|landing| landing.kind() == Kind::Worked)
+    }
+
+    /// How many the count counts.
+    fn count(&self) -> usize {
+        self.counted_landings().count()
+    }
+
+    /// The newest landing the count counts.
+    fn last(&self) -> Option<&Landing> {
+        self.counted_landings().next()
+    }
+
     /// Whether enough have landed for the count's run.
     fn counted(&self) -> bool {
-        self.landings.len() >= usize::try_from(self.every).unwrap_or(usize::MAX)
+        self.count() >= usize::try_from(self.every).unwrap_or(usize::MAX)
+    }
+
+    /// What landed and was not counted, as the `landings:` line says it after the count: nothing
+    /// when every landing counted.
+    fn left_out(&self) -> String {
+        let of = |kind: Kind| (self.landings.iter()).filter(|l| l.kind() == kind).count();
+        let mut parts = Vec::new();
+        match of(Kind::Generated) {
+            0 => {}
+            made => parts.push(format!("{made} of the regenerator's")),
+        }
+        match of(Kind::Saved) {
+            0 => {}
+            1 => parts.push("1 document save".to_string()),
+            saves => parts.push(format!("{saves} document saves")),
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!(", not counting {}", parts.join(" and "))
+        }
     }
 
     /// Whether the line's tip is the commit last judged: the newest release, or a later run that
@@ -313,8 +392,7 @@ impl Cadence {
     /// What starts a run it makes due, as its record keeps it.
     pub(crate) fn cause(&self) -> String {
         let last = self
-            .landings
-            .first()
+            .last()
             .map(|landing| format!(", the last {}", landing.slug))
             .unwrap_or_default();
         match &self.held {
@@ -328,13 +406,13 @@ impl Cadence {
                     "the hosted clock, every {} min: {}; {} landings since {}{last}",
                     clock.map_or(0, |clock| clock.every),
                     clock.map(Clock::last_said).unwrap_or_default(),
-                    self.landings.len(),
+                    self.count(),
                     self.since.said()
                 )
             }
             _ => format!(
                 "{} landings since {}{last}",
-                self.landings.len(),
+                self.count(),
                 self.since.said()
             ),
         }
@@ -369,7 +447,7 @@ impl Cadence {
             Since::Start => format!(
                 "release: due: the first count, {} landings from {}'s start with no release and no \
                  run on record: a run on its tip starts now\n",
-                self.landings.len(),
+                self.count(),
                 self.line
             ),
             _ => format!("release: due: a run on {}'s tip starts\n", self.line),
@@ -413,16 +491,16 @@ impl Cadence {
     /// The lines `--status` and `--due` say: what has landed, what the next run waits for and,
     /// where the project has one, what the hosted clock waits for.
     pub(crate) fn lines(&self) -> String {
-        let count = self.landings.len();
+        let count = self.count();
         let last = self
-            .landings
-            .first()
+            .last()
             .map(|landing| format!("; the last {} ({})", landing.slug, short(&landing.commit)))
             .unwrap_or_default();
         let mut text = format!(
-            "landings: {count} on {} since {}{last}\n",
+            "landings: {count} on {} since {}{}{last}\n",
             self.line,
-            self.since.said()
+            self.since.said(),
+            self.left_out()
         );
         let every = usize::try_from(self.every).unwrap_or(usize::MAX);
         let next = match &self.running {
@@ -807,6 +885,187 @@ mod tests {
         assert_eq!(elsewhere.len(), 4);
     }
 
+    /// The slug the regenerator files a round's outputs under, of `tip` and the commit made of it.
+    const GENERATED_SLUG: &str = "generated/outputs-at-3b1875dd162f-c1572f6";
+
+    #[test]
+    fn the_kind_of_a_landing_is_told_by_the_name_it_was_filed_under() {
+        for (slug, kind) in [
+            ("app/task-page-approve-at-the-gate", Kind::Worked),
+            ("tests/release-red-verify", Kind::Worked),
+            ("tests/main-red-regenerate-2", Kind::Worked),
+            ("dream/2026-12-01", Kind::Worked),
+            ("refactor-review/2026-12-01", Kind::Worked),
+            ("docs/owner-saves-explained", Kind::Worked),
+            ("docs/dreaming-and-refactor-cadence", Kind::Worked),
+            ("generated/a-file", Kind::Worked),
+            (
+                "tools/generated/outputs-at-3b1875dd162f-c1572f6",
+                Kind::Worked,
+            ),
+            (GENERATED_SLUG, Kind::Generated),
+            ("docs/owner-save-660", Kind::Saved),
+        ] {
+            assert_eq!(Kind::of(slug), kind, "{slug}");
+        }
+        let landing = Landing {
+            commit: "c".repeat(40),
+            slug: "docs/owner-save-7".into(),
+        };
+        assert_eq!(landing.kind(), Kind::Saved);
+    }
+
+    /// `slug` delivered from `main` as a pull request's squash, its receipt kept with the
+    /// `operation` the land records for it.
+    fn delivered(root: &Path, slug: &str, operation: &str) -> Receipt {
+        let receipt = receipts::tests::deliver(root, slug, "main");
+        let receipt = Receipt {
+            operation: operation.into(),
+            ..receipt
+        };
+        receipts::tests::keep(root, &receipt);
+        receipt
+    }
+
+    #[test]
+    fn the_regenerators_landings_and_the_saves_add_nothing_and_an_agents_adds_one() {
+        let tree = Tree::new();
+        // Delivered by merge: a task's, the regenerator's and a save's.
+        let (root, merges) = repository(&tree, &["a/one", GENERATED_SLUG, "docs/owner-save-3"]);
+        let folder = tree.path("records");
+        let count = |every: u32| of(&root, &folder, &[], every, "origin", "main", None, None);
+        let at = count(2).unwrap();
+        let kinds: Vec<Kind> = at.landings.iter().map(Landing::kind).collect();
+        assert_eq!(kinds, [Kind::Saved, Kind::Generated, Kind::Worked]);
+        assert!(!at.due());
+        assert_eq!(
+            at.lines(),
+            format!(
+                "landings: 1 on main since the line's start: no release and no run on record, so \
+                 the count takes the whole line, not counting 1 of the regenerator's and 1 \
+                 document save; the last a/one ({})\n\
+                 next run: after 1 more landing (1 of 2), or the scheduled run\n",
+                short(&merges[0])
+            )
+        );
+        // Delivered by pull request, as the receipts here are: the regenerator's squash is
+        // recorded `generated`, a save's `task`, as an agent's is.
+        delivered(
+            &root,
+            "generated/outputs-at-aaaaaaaaaaaa-bbbbbbb",
+            "generated",
+        );
+        delivered(&root, "docs/owner-save-17", "task");
+        let at = count(2).unwrap();
+        assert_eq!((at.landings.len(), at.count()), (5, 1));
+        assert!(!at.due(), "however many of them land");
+        assert!(
+            at.lines().contains(
+                ", not counting 2 of the regenerator's and 2 document saves; the last a/one ("
+            ),
+            "{}",
+            at.lines()
+        );
+        let two = delivered(&root, "b/two", "task");
+        let at = count(2).unwrap();
+        assert!(at.due(), "{}", at.lines());
+        // A save on top: still due, and the run is of the line's tip, the save included.
+        let save = delivered(&root, "docs/owner-save-18", "task");
+        let at = count(2).unwrap();
+        assert!(at.due());
+        assert_eq!(at.tip, save.squash, "main's tip whole");
+        assert_eq!(at.tip, commit(&root, "main").unwrap());
+        assert_eq!(
+            at.cause(),
+            "2 landings since the line's start: no release and no run on record, so the count \
+             takes the whole line, the last b/two"
+        );
+        assert!(at.lines().contains(&format!(
+            "not counting 2 of the regenerator's and 3 document saves; the last b/two ({})",
+            short(&two.squash)
+        )));
+        assert!(
+            at.starts()
+                .starts_with("release: due: the first count, 2 landings from main's")
+        );
+        // Counted from a release on the save: what came after it, alone.
+        let release = (
+            Release::parse("release-2026-12-01").unwrap(),
+            save.squash.clone(),
+        );
+        let after = of(&root, &folder, &[release], 1, "origin", "main", None, None).unwrap();
+        assert_eq!((after.landings.len(), after.count()), (0, 0));
+        delivered(
+            &root,
+            "generated/outputs-at-cccccccccccc-ddddddd",
+            "generated",
+        );
+        let release = (
+            Release::parse("release-2026-12-01").unwrap(),
+            save.squash.clone(),
+        );
+        let after = of(&root, &folder, &[release], 1, "origin", "main", None, None).unwrap();
+        assert_eq!((after.landings.len(), after.count()), (1, 0));
+        assert!(!after.due(), "a build of what was released starts nothing");
+        assert_eq!(
+            after.lines().lines().next().unwrap(),
+            format!(
+                "landings: 0 on main since release-2026-12-01 ({}), not counting 1 of the \
+                 regenerator's",
+                short(&save.squash)
+            )
+        );
+    }
+
+    #[test]
+    fn the_lines_say_what_was_not_counted_and_name_the_last_counted() {
+        let mut mixed = cadence(20, 2, None);
+        let landing = |n: u8, slug: &str| Landing {
+            commit: format!("{n:0>40}"),
+            slug: slug.into(),
+        };
+        mixed.landings = vec![
+            landing(9, "docs/owner-save-9"),
+            landing(8, GENERATED_SLUG),
+            landing(7, "docs/owner-save-8"),
+            landing(1, "tools/task-1"),
+            landing(6, GENERATED_SLUG),
+            landing(0, "tools/task-0"),
+        ];
+        assert_eq!(
+            mixed.lines(),
+            "landings: 2 on origin/main since release-2026-11-12 (aaaaaaaaaaaa), not counting 2 of \
+             the regenerator's and 2 document saves; the last tools/task-1 (000000000000)\n\
+             next run: after 18 more landings (2 of 20), or the scheduled run\n"
+        );
+        assert_eq!(
+            mixed.cause(),
+            "2 landings since release-2026-11-12 (aaaaaaaaaaaa), the last tools/task-1"
+        );
+        mixed
+            .landings
+            .retain(|landing| landing.kind() == Kind::Saved);
+        assert_eq!(
+            mixed.lines().lines().next().unwrap(),
+            "landings: 0 on origin/main since release-2026-11-12 (aaaaaaaaaaaa), not counting 2 \
+             document saves"
+        );
+        assert_eq!(
+            mixed.cause(),
+            "0 landings since release-2026-11-12 (aaaaaaaaaaaa)"
+        );
+        mixed.landings.truncate(1);
+        assert!(
+            mixed
+                .lines()
+                .contains("(aaaaaaaaaaaa), not counting 1 document save\n"),
+            "{}",
+            mixed.lines()
+        );
+        mixed.landings = vec![landing(8, GENERATED_SLUG)];
+        assert!((mixed.lines()).contains("(aaaaaaaaaaaa), not counting 1 of the regenerator's\n"));
+    }
+
     #[test]
     fn the_count_starts_after_the_newest_release_or_a_later_run_that_checked_something() {
         let tree = Tree::new();
@@ -941,7 +1200,8 @@ mod tests {
         let mut start = cadence(20, 2, None);
         start.since = Since::Start;
         assert!(start.lines().contains(
-            "since the line's start: no release and no run on record, so every landing counts;"
+            "since the line's start: no release and no run on record, so the count takes the \
+             whole line;"
         ));
     }
 

@@ -1188,8 +1188,9 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
 
 ### The count
 
-- **The count** is `[releases] every_landings` in `symphony.toml`, 20 unless the project says. `0`
-  turns the cadence off, and then only the scheduled run or `just release` releases.
+- **The count** is `[releases] every_landings` in `symphony.toml`, 20 unless the project says, of
+  the landings agents worked (*What counts*, below). `0` turns the cadence off, and then only the
+  scheduled run or `just release` releases.
 - **A landing** is a merge on the main line's first-parent line whose subject names a branch:
   "Merge branch 'SLUG'", the merge `just land` makes, or "Merge branch 'SLUG' into BRANCH", git's
   own made by hand. A merge of the default branch itself ("Merge branch 'main' into SLUG", a task
@@ -1207,6 +1208,30 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
   and no run starts by landings until a person has judged it; `just release` by hand still runs.
   Merges and squashes count on one line together, and a line with no receipt counts as it always
   did.
+- **What counts** is a landing of a task agents worked, a red's fix and a release candidate's fix
+  among them; what the regenerator made and a document save add nothing ([the owner's
+  A](analysis/dreaming.md#2-the-trigger), 2026-12-01). They are told by the slug the landing's
+  merge subject or receipt names, the one reading (`Kind` in
+  `crates/symphony-build/src/release/cadence.rs`), and the board's dispatch tells them by the same
+  names:
+
+  | a landing | counted | its slug |
+  |---|---|---|
+  | a task agents worked: a feature, a fix, a red's fix, a dream, a refactor review | yes | any other |
+  | what the regenerator made of the line ([TASKS](TASKS.md#the-regenerator)) | no | `generated/outputs-at-…` |
+  | a document save delivered as a task of its own: the owner's, or an agent's replies and tidies kept the same way | no | `docs/owner-save-N` |
+
+  Neither is an agent's work: the regenerator's is a build of what landed before it, whose task
+  counted, and a save is documents, which the server reads from the checkout and no release
+  builds. So a stretch of them starts no run, and the line says what it left out (`landings: 1 on
+  origin/main since …, not counting 2 of the regenerator's and 1 document save; the last tools/g
+  (…)`). What a run verifies is unchanged: it takes main's tip whole, so every commit on the line,
+  counted or not, is in the next run. A main that gains nothing but saves is released by the next
+  run the count starts, the scheduled run where one is installed, the hosted clock (which runs a
+  tip any commit moved) or `just release`: no floor brings one sooner. At this repository's mix
+  (the last 200 landings to 2026-12-01: 148 agents' work, 32 the regenerator's, 20 saves), a run
+  starts about every 27 landings rather than every 20. A dream's count
+  ([dreaming](analysis/dreaming.md#what-counts)) leaves out the same two kinds by this reading.
 - **Counted since** the newest release on that line, or a later run that checked something on it,
   green or red, whichever is nearer the tip. A run that stopped short before its first check (a
   fetch that failed, a process in its folders) is not counted from. So a red tip is counted from
@@ -1236,7 +1261,7 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
   `just release` does: the full verification, the tag and its push, each red filed, then the
   refresh. A tip that cannot be built so is said, and its run goes on from the linked build, which
   meets the same red in its checks. The record names what started it (`cause`: `20 landings since
-  release-…, the last SLUG`). A red run files its reds, as any release run does. The link comes
+  release-…, the last SLUG`, the newest counted). A red run files its reds, as any release run does. The link comes
   from `just release`: every run of the recipe in the main checkout, `--status` too, builds
   `symphony-build` and makes the link or renews it (`tools/rs-bin.sh --link symphony-build` does
   it alone), and from a count the linked build handed over because it could not load the project
