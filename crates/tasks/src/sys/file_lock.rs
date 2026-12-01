@@ -1,14 +1,16 @@
 //! A file's lock, held, and let go explicitly as it drops ([`FileLock`]): the guard every lock of
-//! the workspace a taker may be refused by is held by, the board's, the app's and the server's
-//! alike. Clippy refuses a lock taken past it (`disallowed-methods` in the workspace's clippy.toml
-//! and each crate's copy of it), so a new holder cannot write its own again. Those it does not hold
-//! say why where they stand, in an `#[expect]` of their own: the server's reload lease and the
-//! board's postgres slots, each handed to a child that keeps it, which an unlock as it drops would
-//! free; symphony-build's release record `Lock`, which keeps its file whichever way the take went,
-//! to read who holds it, and lets go by name itself; symphony-github's `Locked`, in a crate that
-//! links no board; and the holders whose every taker waits for them (blocking, or polling), which a
-//! copy a child keeps for a moment delays and never refuses. A test that holds a lock past it says
-//! so too: in a crate that links no board, handed to a child, or as the bare lock this replaces.
+//! the workspace is held by, the board's, the app's and the server's alike, whether its takers may
+//! be refused by it or only wait for it. Clippy refuses a lock taken past it (`disallowed-methods`
+//! in the workspace's clippy.toml and each crate's copy of it), so a new holder cannot write its
+//! own again. Those it does not hold say why where they stand, in an `#[expect]` of their own: the
+//! server's reload lease and the board's postgres slots, each handed to a child that keeps it,
+//! which an unlock as it drops would free; symphony-build's release record `Lock`, which keeps its
+//! file whichever way the take went, to read who holds it, and lets go by name itself;
+//! symphony-github's `Locked`, in a crate that links no board; and the server locks of
+//! `symphony::commit` (its `lock_file`), whose every taker blocks on them, so a copy a child keeps
+//! for a moment delays one and refuses none, and which its `write_lock` hands a consumer as the
+//! bare `File`. A test that holds a lock past it says so too: in a crate that links no board,
+//! handed to a child, or as the bare lock this replaces.
 
 use std::fs::{File, TryLockError};
 use std::io;
@@ -228,23 +230,73 @@ mod tests {
         drop(copy);
     }
 
-    /// A shared holder waited for its exclusive holder and holds beside another shared one; let
-    /// go, a copy of its descriptor kept or not, it leaves the lock to an exclusive taker.
+    /// A shared hold waits in the kernel while an exclusive holder holds the lock, neither taking
+    /// it nor giving up, and takes it once that one lets go: a shared lock, which another shared
+    /// taker holds beside. The waiter opens its file before it starts and says its thread right
+    /// before the take, so what waits in the kernel from then on is the take; and it says so the
+    /// moment the take returns, which a look reads again after seeing it wait, so a take that did
+    /// not wait is caught however its thread spends what follows. The look is macOS's
+    /// ([`crate::socket::drain::waiting_in_the_kernel`]).
+    #[cfg(target_vendor = "apple")]
     #[test]
-    fn a_shared_hold_waits_out_an_exclusive_one_and_lets_go_whatever_copy_lives_on() {
-        let scratch = Scratch::new("hold-shared");
+    fn a_shared_hold_waits_in_the_kernel_while_an_exclusive_one_holds_and_takes_it_once_let_go() {
+        use crate::socket::drain;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+        let scratch = Scratch::new("wait-shared");
         let exclusive = FileLock::hold(open(&scratch.lock())).unwrap();
+        let (id, taken) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicBool::new(false)));
         let waiter = std::thread::spawn({
-            let path = scratch.lock();
-            move || FileLock::hold_shared(open(&path)).unwrap()
+            let (id, taken, file) = (Arc::clone(&id), Arc::clone(&taken), open(&scratch.lock()));
+            move || {
+                id.store(drain::thread_id(), Ordering::SeqCst);
+                let shared = FileLock::hold_shared(file);
+                taken.store(true, Ordering::SeqCst);
+                shared.unwrap()
+            }
         });
+        let backstop = test_time::backstop(std::time::Duration::from_secs(10));
+        test_time::until_true("the shared taker waits or is done", backstop, || {
+            let id = id.load(Ordering::SeqCst);
+            taken.load(Ordering::SeqCst)
+                || waiter.is_finished()
+                || (id != 0 && drain::waiting_in_the_kernel(id))
+        })
+        .unwrap_or_else(|stall| panic!("{stall}"));
+        assert!(
+            !taken.load(Ordering::SeqCst) && !waiter.is_finished(),
+            "the shared take returned while an exclusive holder held the lock"
+        );
         drop(exclusive);
         let shared = waiter.join().unwrap();
         let beside = FileLock::attempt_shared(open(&scratch.lock()))
             .expect("a shared holder holds beside another");
-        let copy = shared.file().try_clone().unwrap();
         assert!(FileLock::try_hold(open(&scratch.lock())).unwrap().is_none());
         drop((shared, beside));
+        assert!(FileLock::try_hold(open(&scratch.lock())).unwrap().is_some());
+    }
+
+    /// A shared hold of a free lock refuses an exclusive taker, alone or beside another shared
+    /// holder, until it lets go; let go, a copy of its descriptor kept or not, it leaves the lock
+    /// to that taker.
+    #[test]
+    fn a_shared_hold_holds_beside_another_and_lets_go_whatever_copy_lives_on() {
+        let scratch = Scratch::new("hold-shared");
+        let shared = FileLock::hold_shared(open(&scratch.lock())).unwrap();
+        assert!(
+            FileLock::try_hold(open(&scratch.lock())).unwrap().is_none(),
+            "a shared hold took nothing"
+        );
+        let beside = FileLock::attempt_shared(open(&scratch.lock()))
+            .expect("a shared holder holds beside another");
+        let copy = shared.file().try_clone().unwrap();
+        drop(beside);
+        assert!(
+            FileLock::try_hold(open(&scratch.lock())).unwrap().is_none(),
+            "the shared hold let go with the one beside it"
+        );
+        drop(shared);
         assert!(
             FileLock::try_hold(open(&scratch.lock())).unwrap().is_some(),
             "the copy kept the dropped shared lock held"
