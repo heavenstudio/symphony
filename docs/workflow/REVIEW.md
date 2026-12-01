@@ -619,19 +619,21 @@ answer should change a document, say so as a comment or on a card.
 sheet with two modes. *Chat* is an ask: on a document page it hangs on that
 document and heading; from any other page (board, queue, tasks) it lands on
 `docs/README.md` and names the page it came from. The answer shows in the
-sheet. *Add task* files a task on the board as the owner, in `concept`,
-priority 2 unless you pick one, slug `inbox/<title>` unless you give one, with
-the page linked. The draft is kept in this browser, so a
+sheet. *Add task* files a task on the board under the name of whoever files
+it, in `concept`, priority 2 unless you pick one, slug `inbox/<title>` unless
+you give one, with the page linked. The draft is kept in this browser, so a
 reload loses nothing. While a task's outcome is uncertain, the sheet shows
 **Checking save…** and keeps the draft locked until it confirms the task or
 shows a refusal. After a reload, open the sheet and use **Check save** to
 resolve that same submission. A refusal keeps the text editable for another
 try; a confirmed save clears it and links to the task. The server retains
-pending task text until confirmation, then keeps only a small receipt.
-The page draws `+` only for one who may write both of its routes: the person
-at the machine, and a person a board named who holds speak and direct agents
-([TASKS](TASKS.md#people)); a page served for nobody in particular
-has none. Its routes: [storage and routes](#storage-and-routes).
+pending task text until confirmation, then keeps only a small receipt. The
+page draws `+` for one who may file a task: the person at the machine, and a
+person a board named who holds speak. Its *Chat* tab is drawn for one who may
+chat as well, holding direct agents too, so one who holds speak alone has the
+*Add task* tab alone, and the `+` says *Add a task* for them
+([TASKS](TASKS.md#people)). A page served for nobody in particular has no `+`.
+Its routes: [storage and routes](#storage-and-routes).
 
 ## Attaching files
 

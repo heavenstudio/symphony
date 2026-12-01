@@ -681,6 +681,7 @@ impl Project {
             profile: String::new(),
             machine: None,
             may_quick: false,
+            may_chat: false,
         }
     }
 

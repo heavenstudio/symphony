@@ -47,18 +47,19 @@ describe("the frame", () => {
     expect(markup).not.toContain("pending-nav");
   });
 
-  it("draws no + for one who may not chat or add a task", async () => {
+  it("draws no + for one who may not add a task, and names it for adding one alone", async () => {
     page();
-    const view = (may_quick?: boolean) => ({
+    const view = (may_quick?: boolean, may_chat?: boolean) => ({
       name: "",
       register: "",
       nav: [],
       entrypoints: [],
       ...(may_quick === undefined ? {} : { may_quick }),
+      ...(may_chat === undefined ? {} : { may_chat }),
     });
-    const served = async (may_quick?: boolean) => {
+    const served = async (may_quick?: boolean, may_chat?: boolean) => {
       vi.resetModules();
-      const element = { textContent: JSON.stringify(view(may_quick)) };
+      const element = { textContent: JSON.stringify(view(may_quick, may_chat)) };
       vi.stubGlobal("document", { getElementById: () => element });
       const { Frame: Served } = await import("./frame");
       return renderToStaticMarkup(
@@ -67,10 +68,15 @@ describe("the frame", () => {
         </Served>,
       );
     };
-    expect(await served(false)).not.toContain('id="quick-open"');
-    expect(await served(true)).toContain('id="quick-open"');
+    expect(await served(false, false)).not.toContain('id="quick-open"');
+    const both = 'id="quick-open" type="button" aria-label="Chat or add a task"';
+    expect(await served(true)).toContain(both);
+    // One who may add a task and not chat (speak alone) has a + that says only what it does.
+    expect(await served(true, false)).toContain(
+      'id="quick-open" type="button" aria-label="Add a task"',
+    );
     // A view that does not say it is one that may, as a server that never said it drew + for all.
-    expect(await served()).toContain('id="quick-open"');
+    expect(await served()).toContain(both);
   });
 
   it("opens the header with the Symphony's mark and wordmark, which are no link", () => {
