@@ -330,7 +330,7 @@ order of `AGENTS`. Today an unknown kind becomes Codex: `--kind pi` would start 
 its sign-in, as **pi-claude-subscription** decides; the Symphony's Pi extension, from
 `symphony init`. Its skills stay in `.agents/skills/`; Herdr and hc need nothing.
 
-- [ ] **pi-first-step** — If the board takes Pi, what lands first? A: the small step: the Symphony's own Pi extension (its heartbeat and its board messages, as tried), installed by `symphony init`, and the three skills Pi refuses made valid; a person starts Pi on a task by hand and the board hears it, with no launch kind yet. B: the whole kind at once: `just tasks launch --kind pi`, its restore, Herdr's reading, the conversation record, a reader of Pi's tokens and the extension. Recommended: A. Approve and say A or B in the note, or comment. Not needed if **pi-board-agent** is B. *After:* pi-board-agent. [[analysis/pi-as-a-board-agent#What a pi kind would take]]
+- [x] **pi-first-step** — If the board takes Pi, what lands first? A: the small step: the Symphony's own Pi extension (its heartbeat and its board messages, as tried), installed by `symphony init`, and the three skills Pi refuses made valid; a person starts Pi on a task by hand and the board hears it, with no launch kind yet. B: the whole kind at once: `just tasks launch --kind pi`, its restore, Herdr's reading, the conversation record, a reader of Pi's tokens and the extension. Recommended: A. Approve and say A or B in the note, or comment. Not needed if **pi-board-agent** is B. *After:* pi-board-agent. [[analysis/pi-as-a-board-agent#What a pi kind would take]]
   [2026-12-01 12:40] agent — Posted for the board task `docs/pi-as-a-board-agent`.
 
     **Why A.** It is the part the trial showed working, about 100 lines of TypeScript and three quoted lines, and it lets real turns (on whatever **pi-claude-subscription** allows) show what the kind would be launched into before the launcher, restore, reaping and accounting are written for it: the table under this card, about a dozen files in `crates/tasks` and their tests.
@@ -338,6 +338,7 @@ its sign-in, as **pi-claude-subscription** decides; the Symphony's Pi extension,
     **B** is that table at once: a kind the board launches, restores, reaps and prices like the other two.
 
     **Earlier verdicts checked.** **settings-agent-off** (approved, A) holds for either: the kind gets its switch, and off refuses its launch.
+  [2026-12-01 16:38] owner · approved — A
 
 ## Beside Claude Code and Codex
 
