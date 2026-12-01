@@ -1373,9 +1373,21 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   review](#a-land-dispatched-at-review)). Each step is made only where it is not there, so a run
   cut short at any of them is gone on from by the next, which makes nothing again and dispatches
   what nothing dispatched.
-- **Assessed as any task.** The regenerator names no stamp and waives none. An assessor reads the
-  head, the catalogue decides what it needs, and each write after it dispatches the task again,
-  so the host merges it once the last stamp stands, with nobody running a land; `just land
+- **Made again, recorded for the task.** Before anything is recorded or filed, each generator
+  that made the commit runs again in the regenerator's worktree at that commit, with
+  `TASKS_TASK` naming the task, so what it records there is the task's: here the client's check,
+  a test of the committed client against a fresh build. A generator that fails there, or changes
+  anything, makes the round red, and nothing is filed; so does one that records no green test of
+  the task there (a check its recorder did not answer runs unrecorded), each recorder of the
+  task's waited for to write its end.
+- **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
+  writes its needs at the head: `tests` alone, where code finds the head is the commit its record
+  names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
+  That write skips the assessor's rule, and nothing but the regenerator reaches it: it is refused
+  for a task the record does not name ([needed stamps](analysis/needed-stamps.md#review)). An
+  assessment of the head that is already there is never overwritten, read in the write itself, so
+  an assessor that adds `review` keeps it. Each write after it dispatches the task again, so the
+  host merges it once the last stamp stands, with nobody running a land; `just land
   generated/outputs-at-TIP-COMMIT` delivers one whose merge did not come. Either way it is the
   same journal, the same squash, the same proof and receipt, whose `operation` says `generated`.
   The host is asked nothing a task's land does not ask.
