@@ -70,7 +70,8 @@ What a task leaves on the board, which both tasks read:
   ([the third example](#a-conclusion-the-board-can-only-cancel)). Then, for each finding, what
   [applied, or tried](#4-applied-or-tried) allows: a task filed ready, an experiment opened, or
   a card where the thing it decides is said.
-- **Who runs it.** An executor on the `work` skill, its brief the dream's template, on the model
+- **Who runs it.** An executor on the `work` skill, its brief
+  [the dream's template](../../../.agents/skills/task-orchestrator/dream-brief.md), on the model
   `[agents.models]` names for an executor (today `opus`). A role of its own in `[agents.models]`
   is a setting to add only if its model should differ.
 - **What it costs.** The analysis tasks run here so far cost $11.03 (`tests/slow-tests-reviewed`,
@@ -100,10 +101,8 @@ What a task leaves on the board, which both tasks read:
 ### What neither touches
 
 - the board's data: both read it and write only their own task, its thread and what they file;
-- `RULES.md`, a card's lines or a verdict, which change only as [applied, or
-  tried](#4-applied-or-tried) says;
-- a budget, a size line, a cap, a limit, a model, the release cadence or their own count, brief,
-  skill and settings: a loop does not set its own terms;
+- a card's lines or an owner's verdict: a finding against a verdict is a new card that quotes it,
+  never a change;
 - behaviour, for the refactor review: a refactor changes no output, status or stored value, and
   every existing test stays as it is;
 - a file an open task holds, named on the thread before each slice;
@@ -127,6 +126,10 @@ time, never added to.
 | a cancelled task | no | nothing landed; 2 of the last 50, 19 of the last 400 |
 | a subtask | no | its parent counts once |
 | a task sent back after it closed and landed again | once | as `just tasks stats` counts done per day |
+
+The release cadence takes the same count ([its card](#dream-trigger)) once
+`tools/release-cadence-counts-agent-landings` lands; until then it counts every landing
+([RELEASES](../RELEASES.md#the-cadence)).
 
 The dream still reads what the count leaves out. Measured over the closes of the last 11 days:
 
@@ -173,7 +176,7 @@ neither.
   is reached. A dream and a refactor review are each one of their kind and do not wait for each
   other.
 
-- [x] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
+- [r] **dream-trigger** — A dream (a task that reads the closed tasks and changes what they show should change) and a refactor review would each be filed by the board after a set number of tasks close, with nobody asking. Which closes count, and how many? A: 50 and 25 of the tasks agents worked and landed, leaving out the regenerator's builds and your own saves. B: 50 and 25 of every closed task, as "tickets" says. C: by the calendar, once a week each, whatever closed. Recommended: A. In each, a project that writes no number has neither. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#2. The trigger]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "a task that gets ran every X tickets (maybe 50?)", and the refactor one "could be less then 50".
 
     **What each means here.** Of the last 50 closes, 23 were agents' work and 3 release reds; 10 were the regenerator's client builds, 12 your document saves, 2 cancelled.
@@ -188,6 +191,7 @@ neither.
     **Earlier verdicts checked.** No card sets a dream or any count of tasks. The release cadence counts landings for a release run, which this leaves alone.
   [2026-12-01 09:59] owner · approved — A. same type of count should apply to the release candidates too.
   [2026-12-01 10:02] agent — A it is: 50 and 25 of the tasks agents worked and landed. Your note is the board task `tools/release-cadence-counts-agent-landings`: the release cadence stops counting the regenerator's builds and your saves toward a run.
+  [2026-12-01 10:23] agent · resolved
 
 ## 3. What a proposal is
 
@@ -228,7 +232,7 @@ finds, not what it would apply: each names the kind of change and whether it cou
 - **Change.** While a task waits on nothing but the owner's approve, it is not merged to stay
   current; it is merged once, after the approve, if its pull request then conflicts, and the
   owner's approve carries over a merge whose own reviewer approves it. The kind: the owner's
-  stamp, so a card for the owner.
+  stamp, a task like any finding.
 - **Seen by.** The rounds after a task's first approve, and their cost, on the tasks that need
   the owner's stamp. Two in 149 tasks is too few to split; each such task is read.
 
@@ -276,39 +280,26 @@ finds, not what it would apply: each names the kind of change and whether it cou
 ## 4. Applied, or tried
 
 The ask names two ways for a change: applied outright, or tried in an experiment and then decided.
-Neither leaves a finding waiting on the owner: what may be applied is filed and landed, what is
-tried runs and is decided once, and only what the owner alone decides is a card. The
-[first step](#6-a-smallest-first-step) may still start by reporting alone.
+Neither leaves a finding waiting on the owner: what is applied is filed and landed, what is tried
+runs and is decided once, and only a finding against an owner's verdict is a card.
 
 ### Applied outright
 
 An applied change is a task the dream files, ready, with the finding as its brief and the measure
-in it. It is carried and landed by the ordinary landing: its assessor names the stamps its diff
-needs from the catalogue ([needed stamps](needed-stamps.md)), a fresh reviewer approves it where
-`review` applies (a skill, a rule, a check or code), and its pull request merges once they stand.
-Nothing new is built for it.
+in it, whatever it changes: a refactor, a doc, a check, a per-role page or a brief, the board's
+code, a setting, `RULES.md`, a shipped skill, the dream's own template and skill
+([its card](#dream-applied-kinds)). No list of kinds holds a finding back. It is carried and
+landed by the ordinary landing: its assessor names the stamps its diff needs from the catalogue
+([needed stamps](needed-stamps.md)), a fresh reviewer approves it where `review` applies (a skill,
+a rule, a check or code), and its pull request merges once they stand. Nothing new is built for
+it.
 
-What may be applied this way, without the owner:
-
-- a refactor that changes no behaviour (the refactor review's findings);
-- a doc or a guide that says something the code does not do;
-- a check that asks for more evidence, never less;
-- this repository's own words for one role (`.agents/skills/ROLE/project.md`), a brief
-  template, the orchestrator's habits;
-- the board's code where it falls short of what its docs or the rules ask of it.
-
-What needs the owner, as a card, whatever a dream finds:
-
-- `RULES.md` and the shipped skills, which every agent and every project reads;
-- a budget, a size line, a cap, a `[limits]` value, the release cadence, a model in
-  `[agents.models]` (money), a security rule or who may do what on the board;
-- the dream's and the refactor review's own counts, templates, skills and settings;
-- anything an owner's verdict decided: a finding that disagrees with one is a new card that links
-  it ([before a card goes to the owner](../REVIEW.md#before-a-card-goes-to-the-owner)), never a
-  change. Example: 2 of the 39 `changes` verdicts among the last 200 closes named a new test that
-  a reviewer's mutation showed could not fail. Executors may not plant a fault
-  (`workflow/tests-after`), reviewers may (**reviewer-mutations**, approved B), so a dream that
-  wants executors to mutate puts a card, and applies nothing.
+What a finding does not do is reverse an owner's verdict: one that disagrees with a verdict is a
+new card that links it ([before a card goes to the owner](../REVIEW.md#before-a-card-goes-to-the-owner)),
+never a change. Example: 2 of the 39 `changes` verdicts among the last 200 closes named a new test
+that a reviewer's mutation showed could not fail. Executors may not plant a fault
+(`workflow/tests-after`), reviewers may (**reviewer-mutations**, approved B), so a dream that
+wants executors to mutate puts a card, and applies nothing.
 
 - [-] **dream-applied-kinds** — What a dream or a refactor review may change by itself, through the ordinary review and landing, with no card for you. A: refactors, docs that are wrong, a check that asks for more evidence, this repository's per-role pages and briefs, and the board's code where it falls short of what the rules ask; never `RULES.md`, the shipped skills, a limit, a budget, a model, a security rule or its own terms. B: A, and `RULES.md` wording that keeps each rule's meaning. C: refactors and wrong docs only; everything else a card. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Applied outright]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "Those changes should be either automatically applied or A/B experimented with to then be decided".
@@ -323,6 +314,7 @@ What needs the owner, as a card, whatever a dream finds:
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
   [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
   [2026-12-01 10:02] agent — Taken as decided by your words: no list of kinds. A dream files every finding as a task, whatever it changes, and each lands by the ordinary review and stamps. The first dream (`dream/2026-12-01`) has been told, and this document is being rewritten to say so (`skills/orchestrator-page-counts-dreams`).
+  [2026-12-01 10:22] agent — Applied on the board task `skills/orchestrator-page-counts-dreams`. "Applied outright" now says a dream files every finding as a task, whatever it changes (`RULES.md`, a shipped skill, a setting, its own template and skill among them), and each lands by its assessor's stamps and review like any task. No list of kinds is kept. "What neither touches", "5. Risks" and the first example no longer hold anything back for a card, and the dream's brief beside the orchestrator's page files by the same rule. One line stays: a finding that disagrees with a verdict you gave is a new card that links it, never a change (`RULES.md` `review/decided-is-not-asked`). Your note is about what a dream may change, not about reversing your own decisions; say so if you meant that too.
 
 ### Tried: an experiment
 
@@ -420,10 +412,10 @@ mix beside it, since before and after differ in more than the change.
 ## 5. Risks
 
 - **A loop that edits the words its own agents work under.** A dream that changes a skill changes
-  the next dream's executors too. Kept small: the dream's own template, skill, counts and settings
-  are the owner's ([applied, or tried](#4-applied-or-tried)), each applied change names its finding
-  and measure, a fresh reviewer reads it, and the next dream reads that measure first. A change
-  that made it worse is undone by a task of its own, never edited in place.
+  the next dream's executors too. Kept small: each applied change names its finding and measure,
+  lands by its assessor's stamps and a fresh reviewer as any task does, and the next dream reads
+  that measure first. A change that made it worse is undone by a task of its own, never edited in
+  place.
 - **Drift from the owner's rulings.** A dream reads the cards before it proposes. A finding that
   goes against an approved card is a new card linking it, never a change, and a card it posts says
   which verdicts it checked ([REVIEW](../REVIEW.md#before-a-card-goes-to-the-owner)). An earlier
@@ -452,11 +444,17 @@ The smallest thing that answers whether dreams pay: the dream alone, by count, w
   gains the count, the counted closes since the newest `dream/` task, read from `just tasks list
   --all --json` at each pass, and the dream's brief as a template. At 50 it files `dream/DATE`.
 - **The dream as a task.** An executor on the `work` skill reads the window, writes its report
-  under `docs/history/dreams/`, and files each finding as [applied, or tried](#4-applied-or-tried)
-  allows; for an experiment, a card until experiments exist.
+  under `docs/history/dreams/`, and files each finding as a task
+  ([applied outright](#applied-outright)); experiments are
+  `tools/experiments-decided-by-their-figures`'s, and a dream opens none.
 - **Then judged.** After two dreams, their findings, what landed of them, what they cost and what
   moved say whether to build the count into the board's land, add the refactor review, and open
   experiments.
+
+The orchestrator counts and files dreams from
+[its page](../../../.agents/skills/task-orchestrator/project.md#dreams), with
+[the dream's brief](../../../.agents/skills/task-orchestrator/dream-brief.md) beside it; the
+count in the land and the refactor review are not built.
 
 - [x] **dream-first-step** — What comes first. A: dreams alone, counted and filed by the orchestrator from its page with no code, each filing its findings as tasks from its first run. B: the same, but the first two only report: their findings come to you as one card each to read before anything is filed. C: everything at once: the count in the board, the refactor review beside the dream, and experiments. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#6. A smallest first step]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`.
