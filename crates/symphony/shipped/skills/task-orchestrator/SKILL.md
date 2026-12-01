@@ -79,8 +79,9 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
      the branch's tip they saw, the words quoted as said. The line names you; record only words
      the owner said.
    - A task whose work landed with another task's branch, leaving none of its own, is closed
-     with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, never a
-     verdict of yours.
+     with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, and one
+     that concluded with a result and no diff with `--result POST`, the post holding it, never
+     cancelled: neither is a verdict of yours.
    - Cancel work no longer wanted: `just tasks move SLUG cancelled --reason "why" --as HANDLE`.
 9. Post only a review-ready tip, a request for review or a block, a collision, a finding, a
    verdict or a question, addressed `--to @executor`, `--to @reviewer` or a handle. Never

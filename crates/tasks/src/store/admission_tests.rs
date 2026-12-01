@@ -338,6 +338,17 @@ fn the_board_writers_neither_move_nor_staff_a_task_the_workflow_holds() {
     explicit(f.store.move_to("sim/a", "in_progress", "orch"));
     explicit(f.store.take_role("sim/a", "birch", "reviewer"));
     explicit(f.store.move_to("sim/a", "cancelled", "owner"));
+    // Its orchestrator's close as concluded, by a post of its result on its thread, is a move
+    // too: the workflow's edges close it, so it is refused the same way and nothing moves.
+    let post = f.store.say("sim/a", "orch", "measured", None).unwrap();
+    assert_eq!(
+        refused(
+            f.store
+                .close_concluded("sim/a", "orch", post.id, "measured")
+        ),
+        crate::store::workflow::explicit_action("sim/a")
+    );
+    assert_eq!(f.store.get("sim/a").unwrap().status, "ready");
     // A reservation is the board's coordination, as a launch makes it: it stands on held
     // work, admission refuses another's claim while it is live, and the reserver's own claim
     // consumes it.

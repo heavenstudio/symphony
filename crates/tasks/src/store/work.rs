@@ -17,6 +17,10 @@ use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod concluded;
+pub use concluded::{CONCLUDED, ConcludedLine, concluded_by, concluded_line};
+pub(crate) use concluded::{concluded_command, subtask_refusal};
+
 mod covered;
 
 mod gates;
@@ -211,8 +215,9 @@ pub(super) fn reason_line(status: &str, reason: &str) -> String {
 }
 
 /// Whether `move` may take a task from `current` to `target`. `done` is only reached by a verdict, a
-/// landing, `done` on a subtask or a close as covered by another's landing ([`Store::close_covered`]);
-/// it is left only by an approved task no landing has closed, back to review ([`approved`], [`Store::move_to`]).
+/// landing, `done` on a subtask, a close as covered by another's landing ([`Store::close_covered`])
+/// or a close as concluded by the post holding a task's result ([`Store::close_concluded`]); it is
+/// left only by an approved task no landing has closed, back to review ([`approved`], [`Store::move_to`]).
 pub fn can_transition(current: &str, target: &str) -> bool {
     TRANSITIONS
         .iter()
@@ -222,7 +227,9 @@ pub fn can_transition(current: &str, target: &str) -> bool {
 /// What a move [`can_transition`] refuses says: that `slug` cannot go from `current` to `status`,
 /// then what takes it on, as `board` ([`Store::board_command`]) reaches it. Its reviewer's verdict
 /// closes work in review, work in progress goes to review first, and either, when its work landed
-/// with another task's, closes as covered by that landing ([`Store::close_covered`]); its executor
+/// with another task's, closes as covered by that landing ([`Store::close_covered`]), and work in
+/// progress that concluded with a result and no diff as concluded ([`Store::close_concluded`]); its
+/// executor
 /// closes a subtask with `done`, a done task goes only back to review while the approve that left
 /// it done stands (`approve_stands`, [`approved`]), else it moves no further and what it needs is a
 /// new task, and any other move is told where `current` goes, or that it goes nowhere.
@@ -245,8 +252,9 @@ pub(crate) fn cannot_move(
         ),
         ("in_progress", "done") => format!(
             "it goes to review first: {board} move {slug} review; or, when its work landed with \
-             another task's, {}",
-            covered_command(board, slug)
+             another task's, {}; or, when it concluded with a result and no diff, {}",
+            covered_command(board, slug),
+            concluded_command(board, slug)
         ),
         // A subtask never goes to review: a done one moves no further.
         ("done", _) if !subtask && approve_stands => format!(
@@ -1321,7 +1329,8 @@ mod tests {
                 false,
                 false,
                 "it goes to review first: B move a/b review; or, when its work landed with \
-                 another task's, B done a/b NOTE --covered-by OTHER",
+                 another task's, B done a/b NOTE --covered-by OTHER; or, when it concluded with \
+                 a result and no diff, B done a/b NOTE --result POST",
             ),
             (
                 "in_progress",

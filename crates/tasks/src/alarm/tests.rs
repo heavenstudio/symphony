@@ -95,6 +95,10 @@ fn every_line_the_board_writes_on_a_change_of_status_says_which() {
             ),
             Step::Covered,
         ),
+        (
+            verdict("concluded by #7, which holds its result; closed by x: not adopted"),
+            Step::Covered,
+        ),
     ];
     for (line, expected) in cases {
         assert_eq!(step(&line), expected, "{}", line.text);
@@ -137,6 +141,47 @@ fn a_covered_close_closes_the_status_the_line_before_it_left() {
     );
     assert!(rests_on_before("done", &alone));
     assert_eq!(opening(&alone).status, Some("done"));
+}
+
+/// A concluded close is read as a covered one: from progress, its usual place, the task spent no
+/// time in review, which a landing's reading would count against the pipeline.
+#[test]
+fn a_concluded_close_closes_the_status_the_line_before_it_left() {
+    let concluded = crate::concluded_line(2, "x", "not adopted");
+    let lines = [
+        line("sim/a", 1, 1.0 * HOUR, "system", "x claimed it"),
+        line("sim/a", 2, 2.0 * HOUR, "msg", "the result"),
+        line("sim/a", 3, 3.0 * HOUR, "verdict", &concluded),
+    ];
+    let refs: Vec<&Line> = lines.iter().collect();
+    assert_eq!(
+        timeline("done", 0.0, &refs, 0.0, None),
+        vec![
+            (0.0, Some("ready")),
+            (1.0 * HOUR, Some("in_progress")),
+            (3.0 * HOUR, Some("done")),
+        ]
+    );
+    // From blocked, it closes blocked.
+    let blocked = [
+        line(
+            "sim/a",
+            1,
+            1.0 * HOUR,
+            "system",
+            "x moved it ready → blocked",
+        ),
+        line("sim/a", 3, 3.0 * HOUR, "verdict", &concluded),
+    ];
+    let refs: Vec<&Line> = blocked.iter().collect();
+    assert_eq!(
+        timeline("done", 0.0, &refs, 0.0, None),
+        vec![
+            (0.0, Some("ready")),
+            (1.0 * HOUR, Some("blocked")),
+            (3.0 * HOUR, Some("done")),
+        ]
+    );
 }
 
 #[test]

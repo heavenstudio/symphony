@@ -1020,18 +1020,21 @@ fn a_landing_by_its_needed_stamps_names_the_tip_they_stood_on() {
     assert_eq!(approving(&messages), vec![tip.to_string()]);
 }
 
+/// `messages`, each a kind and a text, as the board shapes a thread.
+fn thread(messages: &[(&str, &str)]) -> Vec<serde_json::Value> {
+    (messages.iter())
+        .map(|(kind, text)| serde_json::json!({"kind": kind, "text": text}))
+        .collect()
+}
+
 #[test]
 fn only_a_threads_last_verdict_closing_it_as_covered_names_the_covering_landing() {
     let line = symphony_board::covered_line("tests/x", &"c".repeat(40), "otter", "its fix");
-    let thread = |messages: &[(&str, &str)]| -> Vec<serde_json::Value> {
-        (messages.iter())
-            .map(|(kind, text)| serde_json::json!({"kind": kind, "text": text}))
-            .collect()
-    };
-    let covered = Some(Covered {
+    let covering = |messages: &[serde_json::Value]| closing(messages);
+    let covered = Some(Closed::Covered(Covered {
         task: "tests/x".into(),
         commit: "c".repeat(12),
-    });
+    }));
     assert_eq!(
         covering(&thread(&[("verdict", "approve: abc"), ("verdict", &line)])),
         covered
@@ -1052,6 +1055,31 @@ fn only_a_threads_last_verdict_closing_it_as_covered_names_the_covering_landing(
         None
     );
     assert_eq!(covering(&[]), None);
+}
+
+#[test]
+fn only_a_threads_last_verdict_closing_it_as_concluded_names_the_post() {
+    let line = symphony_board::concluded_line(42, "otter", "measured, not adopted");
+    let concluded = Some(Closed::Concluded { post: 42 });
+    assert_eq!(
+        closing(&thread(&[
+            ("verdict", "changes: again"),
+            ("verdict", &line)
+        ])),
+        concluded
+    );
+    assert_eq!(
+        closing(&thread(&[("verdict", &line), ("message", "a word after")])),
+        concluded,
+        "a message is no verdict"
+    );
+    assert_eq!(
+        closing(&thread(&[("verdict", &line), ("verdict", "approve: def")])),
+        None,
+        "a verdict after the close stands over it"
+    );
+    assert_eq!(closing(&thread(&[("message", &line)])), None);
+    assert_eq!(closing(&thread(&[("verdict", "concluded by #42")])), None);
 }
 
 /// A scratch repository on `main`.
@@ -1104,12 +1132,14 @@ impl Scratch {
 }
 
 /// A board of the test's own: each task's status, the approves on each thread, the landing each
-/// task was closed as covered by, and the open red of each key; and what the settle asked.
+/// task was closed as covered by, the post each task was closed as concluded by, and the open red
+/// of each key; and what the settle asked.
 #[derive(Default)]
 struct Fake {
     statuses: Vec<(String, String)>,
     approves: Vec<(String, Vec<String>)>,
     covered: Vec<(String, Covered)>,
+    concluded: Vec<(String, i64)>,
     open: Vec<(String, String)>,
     asked: RefCell<Vec<String>>,
 }
@@ -1130,11 +1160,15 @@ impl Board for Fake {
             .unwrap_or_default())
     }
 
-    fn covered(&self, slug: &str) -> Result<Option<Covered>, String> {
-        self.asked.borrow_mut().push(format!("covered {slug}"));
-        Ok((self.covered.iter())
+    fn closed(&self, slug: &str) -> Result<Option<Closed>, String> {
+        self.asked.borrow_mut().push(format!("closed {slug}"));
+        let covered = (self.covered.iter())
             .find(|(known, _)| known == slug)
-            .map(|(_, covered)| covered.clone()))
+            .map(|(_, covered)| Closed::Covered(covered.clone()));
+        let concluded = (self.concluded.iter())
+            .find(|(known, _)| known == slug)
+            .map(|(_, post)| Closed::Concluded { post: *post });
+        Ok(covered.or(concluded))
     }
 
     fn open_red(&self, key: &str) -> Result<Option<String>, String> {
@@ -1470,6 +1504,65 @@ fn a_red_whose_task_is_cancelled_with_no_landing_is_answered_and_one_done_waits_
     );
     assert_eq!(candidate.reds[2].answer, None);
     assert_eq!(candidate.reds[2].seen.as_deref(), Some("review"));
+    assert_eq!(candidate.commit, tip, "a fix made elsewhere moves nothing");
+}
+
+/// A red whose task concluded with a result and no diff (a red fixed outside this repository, or
+/// one the machine caused) is answered as a cancelled one is: no land is waited for, and the
+/// candidate moves nowhere. One done by an approve still waits for its land.
+#[test]
+fn a_red_whose_task_is_done_by_a_concluded_close_is_answered_as_a_cancelled_one() {
+    let tree = Tree::new();
+    let scratch = Scratch::new(&tree);
+    let tip = scratch.commit("a.txt", "candidate\n", "the candidate");
+    let size = "tests/release-red-size";
+    let mut candidate = Candidate::of(&run(
+        "r1",
+        &tip,
+        vec![verify(true, false), ran("size", 1, Vec::new())],
+    ));
+    let board = Fake {
+        statuses: vec![(SLUG.into(), "done".into()), (size.into(), "done".into())],
+        concluded: vec![(SLUG.into(), 26071)],
+        open: vec![
+            ("verify-tests".into(), SLUG.into()),
+            ("size".into(), size.into()),
+        ],
+        ..Fake::default()
+    };
+    let said = settle(
+        &mut candidate,
+        &line(&scratch, &tip, Some(&tip)),
+        &board,
+        NOW + 60.0,
+        BOUNDS,
+    );
+    assert_eq!(
+        candidate.reds[0].answer,
+        Some(Answer::Closed {
+            status: "concluded".into()
+        })
+    );
+    assert_eq!(candidate.reds[0].seen, None);
+    assert_eq!(
+        said,
+        vec![format!(
+            "{SLUG} is concluded by #26071 with no landing: its red is answered, its fix made \
+             outside this repository"
+        )]
+    );
+    let told = candidate.reds[0].status();
+    assert!(
+        told.ends_with(
+            "answered: its task concluded with no landing, its fix made outside this repository"
+        ),
+        "{told}"
+    );
+    assert_eq!(candidate.reds[1].answer, None, "approved, not landed");
+    assert_eq!(
+        candidate.reds[1].seen.as_deref(),
+        Some("approved, waiting for its land")
+    );
     assert_eq!(candidate.commit, tip, "a fix made elsewhere moves nothing");
 }
 

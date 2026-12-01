@@ -1,12 +1,16 @@
-//! `just tasks done SLUG NOTE --covered-by OTHER`: a task whose work landed with another task's
-//! branch, closed as covered by that landing by its executor or orchestrator, with no reviewer's
-//! verdict ([`Store::close_covered`], whose module doc says why it is no approve). The board cannot
-//! see the repository, so this reads it first, from a checkout of it, as a move back to review
-//! does (`crate::land::reopenable`): the commit `OTHER`'s landing names is on the default branch,
-//! and `SLUG` has no work of its own the default branch lacks where the board records its executors
-//! working ([`places`]): commits on its branches, at a worktree's HEAD (a detached one too), or
-//! changes in a worktree no commit holds. Such work needs its own review and land, so the close
-//! refuses, naming it. What the board records nothing of, it cannot read: the closer checks that.
+//! The closes of a task with no work of its own, by its executor or orchestrator, with no reviewer's
+//! verdict: `just tasks done SLUG NOTE --covered-by OTHER`, a task whose work landed with another
+//! task's branch, closed as covered by that landing ([`close`], [`Store::close_covered`], whose
+//! module doc says why it is no approve), and `just tasks done SLUG NOTE --result POST`, a
+//! top-level task that concluded with a result and no diff, closed as concluded by the post on its
+//! thread that holds it ([`conclude`], [`Store::close_concluded`]). The board cannot see the
+//! repository, so these read it first, from a checkout of it, as a move back to review does
+//! (`crate::land::reopenable`): for a covered close, the commit `OTHER`'s landing names is on the
+//! default branch; for either, `SLUG` has no work of its own the default branch lacks where the
+//! board records its executors working ([`places`]): commits on its branches, at a worktree's HEAD
+//! (a detached one too), or changes in a worktree no commit holds. Such work needs its own review
+//! and land, so the close refuses, naming it. What the board records nothing of, it cannot read:
+//! the closer checks that.
 
 use crate::cli::Env;
 use crate::land::Settings;
@@ -14,7 +18,7 @@ use crate::sweep::git::{ancestor, git, rev, stdout};
 use crate::sweep::trigger;
 use crate::{Error, Store, Task};
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// How many of a branch's own commits, or of a worktree's changed paths, a refusal names, the rest
 /// counted.
@@ -60,10 +64,8 @@ pub fn places(store: &Store, slug: &str) -> Result<Vec<Place>, Error> {
 
 /// `slug` closed by `handle` as covered by `other`'s landing, with `note`, once the repository `env`
 /// runs in says the landing's commit is on its default branch and `slug` has no work of its own
-/// there: no commit the default branch lacks on the branch named as its slug, on the branches
-/// recorded for its executors ([`places`]), or at the HEAD of a linked worktree of theirs, and no
-/// change in such a worktree that no commit holds. Refused, with nothing written, from outside a
-/// checkout of the repository, as the board cannot tell either there.
+/// there ([`no_work_of_its_own`]). Refused, with nothing written, from outside a checkout of the
+/// repository, as the board cannot tell either there.
 pub fn close(
     store: &Store,
     env: Option<&Env>,
@@ -74,33 +76,104 @@ pub fn close(
 ) -> Result<Task, Error> {
     let named = store.covering(other)?;
     let task = store.get(slug)?;
-    let unknown = || {
+    let repository = Repository::of(env, || {
         Error::Refused(format!(
             "{slug} is closed as covered only from a checkout of its repository, which says \
              whether {other}'s landing is on the default branch and what {slug}'s own branch holds"
         ))
-    };
-    let common = env
-        .and_then(|env| crate::git::common_dir(&env.cwd).ok())
-        .ok_or_else(unknown)?;
-    let main = trigger::main_checkout(&common).ok_or_else(unknown)?;
-    let default = Settings::of(main).map_err(Error::Refused)?.default_branch;
-    let tip = format!("refs/heads/{default}");
-    let commit = rev(main, &format!("{named}^{{commit}}"))
-        .filter(|commit| ancestor(main, commit, &tip))
+    })?;
+    let default = &repository.default;
+    let commit = rev(&repository.main, &format!("{named}^{{commit}}"))
+        .filter(|commit| ancestor(&repository.main, commit, &repository.tip()))
         .ok_or_else(|| {
             Error::Refused(format!(
                 "{other}'s landing names {named}, which {default} does not hold: {slug} is closed \
                  as covered only by a landing on {default}"
             ))
         })?;
+    let closing = format!("a close as covered by {other}");
+    no_work_of_its_own(store, &repository, &task, &closing)?;
+    store.close_covered(slug, handle, other, &commit, note)
+}
+
+/// `slug`, top-level, closed by `handle` as concluded by `post`, the post on its thread that holds
+/// its result, with `note`, once the repository `env` runs in says it has no work of its own
+/// ([`no_work_of_its_own`]): a task with a diff is reviewed and landed, never concluded. A subtask
+/// is refused before the repository is read, as its executor's `done` closes it into its parent.
+/// Refused, with nothing written, from outside a checkout of the repository; the board checks the
+/// roles, the status and the post ([`Store::close_concluded`]).
+pub fn conclude(
+    store: &Store,
+    env: Option<&Env>,
+    slug: &str,
+    post: i64,
+    handle: &str,
+    note: &str,
+) -> Result<Task, Error> {
+    let task = store.get(slug)?;
+    if task.parent.is_some() {
+        return Err(crate::store::subtask_refusal(&store.board_command(), slug));
+    }
+    let repository = Repository::of(env, || {
+        Error::Refused(format!(
+            "{slug} is closed as concluded only from a checkout of its repository, which says \
+             what {slug}'s own branch holds"
+        ))
+    })?;
+    no_work_of_its_own(store, &repository, &task, "a close as concluded")?;
+    store.close_concluded(slug, handle, post, note)
+}
+
+/// The repository a close reads: its common dir, its main checkout and the default branch there.
+struct Repository {
+    common: PathBuf,
+    main: PathBuf,
+    default: String,
+}
+
+impl Repository {
+    /// The repository `env` runs in; `unknown` outside a checkout of one, and what its project
+    /// file says is wrong where the default branch cannot be read from it.
+    fn of(env: Option<&Env>, unknown: impl Fn() -> Error) -> Result<Repository, Error> {
+        let common = env
+            .and_then(|env| crate::git::common_dir(&env.cwd).ok())
+            .ok_or_else(&unknown)?;
+        let main = trigger::main_checkout(&common).ok_or_else(&unknown)?;
+        let main = main.to_path_buf();
+        let default = Settings::of(&main).map_err(Error::Refused)?.default_branch;
+        Ok(Repository {
+            common,
+            main,
+            default,
+        })
+    }
+
+    /// The default branch's ref.
+    fn tip(&self) -> String {
+        format!("refs/heads/{}", self.default)
+    }
+}
+
+/// Refused, naming what it found, while `task` has work of its own the repository's default branch
+/// lacks where the board records its executors working ([`places`]): a commit on the branch named
+/// as its slug, on its own branch or on one recorded for an executor, at the HEAD of a linked
+/// worktree of theirs (a detached one too), or a change in such a worktree that no commit holds.
+/// That work needs its own review and land, not `closing` (what the refusal calls the close).
+fn no_work_of_its_own(
+    store: &Store,
+    repository: &Repository,
+    task: &Task,
+    closing: &str,
+) -> Result<(), Error> {
+    let (slug, main, default) = (&task.slug, &repository.main, &repository.default);
+    let tip = repository.tip();
     let places = places(store, slug)?;
     let own = |what: String| {
         Error::Refused(format!(
-            "{what}: that work needs its own review and land, not a close as covered by {other}"
+            "{what}: that work needs its own review and land, not {closing}"
         ))
     };
-    let mut branches = vec![slug.to_string()];
+    let mut branches = vec![slug.clone()];
     for branch in task.branch.iter().chain(places.iter().map(|p| &p.branch)) {
         if !branch.is_empty() && !branches.contains(branch) {
             branches.push(branch.clone());
@@ -120,7 +193,7 @@ pub fn close(
             )));
         }
     }
-    let common = common.canonicalize().unwrap_or(common);
+    let common = (repository.common.canonicalize()).unwrap_or_else(|_| repository.common.clone());
     let mut seen = BTreeSet::new();
     for place in &places {
         let worktree = Path::new(&place.worktree);
@@ -149,13 +222,13 @@ pub fn close(
         if !changed.is_empty() {
             return Err(Error::Refused(format!(
                 "{at}, which holds changes no commit has ({}: {}): commit them for their own \
-                 review and land, or drop them, before a close as covered by {other}",
+                 review and land, or drop them, before {closing}",
                 counted(changed.len(), "path"),
                 listed(&changed)
             )));
         }
     }
-    store.close_covered(slug, handle, other, &commit, note)
+    Ok(())
 }
 
 /// The commits of `reference` that `tip` (the default branch) does not hold, read in `dir`, oldest
