@@ -213,7 +213,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ),
             (
                 "done",
-                "close a subtask, or a task covered by another's landing",
+                "close a subtask, or a task covered by a landing or concluded",
             ),
             (
                 "land",
@@ -1072,21 +1072,27 @@ options:
     ),
     (
         "done",
-        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] slug note
+        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] [--result POST]
+                       slug note
 "#,
-        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] slug note
+        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] [--result POST]
+                       slug note
 
 Close a subtask, by its executor, with what came of it. With --covered-by, close
 a task whose work landed with another task's branch, by its executor or
 orchestrator, with no reviewer's verdict: OTHER is done and landed, its merge
-on the default branch. It refuses while the task has work the default branch
-lacks where the board records its executors working: commits on the branch
-named as its slug, on a launch's branch or on an in-process executor's (as
-tasks agents shows it), at the HEAD of such a worktree, detached too, or
-changes there no commit has. It does not read the main checkout's changes, an
-executor's earlier checkouts, where one whose session left worked, stashes or
-other branches: check those. The thread names OTHER, the commit and who closed
-it; the close is no approve, so no landing goes by it.
+on the default branch. With --result, close a top-level task that concluded
+with a result and no diff (a measurement, a run made once), by its executor or
+orchestrator, with no reviewer's verdict: POST is the number of the post on its
+own thread that holds the result (#26071 or 26071). Either refuses while the
+task has work the default branch lacks where the board records its executors
+working: commits on the branch named as its slug, on a launch's branch or on an
+in-process executor's (as tasks agents shows it), at the HEAD of such a
+worktree, detached too, or changes there no commit has. It does not read the
+main checkout's changes, an executor's earlier checkouts, where one whose
+session left worked, stashes or other branches: check those. The thread names
+OTHER and the commit, or POST, and who closed it; the close is no approve, so
+no landing goes by it, and it counts as done.
 
 positional arguments:
   slug
@@ -1096,6 +1102,7 @@ options:
   -h, --help          show this help message and exit
   --as ACTOR
   --covered-by OTHER  close it as covered by OTHER's landing
+  --result POST       close it as concluded, its result in post POST
 "#,
     ),
     (

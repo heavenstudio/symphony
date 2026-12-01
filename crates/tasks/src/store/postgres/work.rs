@@ -24,6 +24,9 @@ pub(in crate::store) struct Creating {
     pub(in crate::store) group: bool,
     /// A custom workflow is active, and it starts at the initial pair (`super::workflow::PLACED`).
     pub(in crate::store) placed: bool,
+    /// It is a held task passed on (`super::held::passing_task`): the held row is marked passed in
+    /// the same write, and the passer's line follows the one that says who created it.
+    pub(in crate::store) passed: bool,
 }
 
 /// The task, its dependencies and parent there, its assignee a session, and a slug nobody took.
@@ -96,6 +99,10 @@ pub(in crate::store) fn create(new: &Creating) -> String {
         block.push_str(UNPLACED);
         block.push('\n');
     }
+    if new.passed {
+        block.push_str(&super::held::passing_task());
+        block.push('\n');
+    }
     block.push_str(CREATE);
     block.push('\n');
     if new.placed {
@@ -126,6 +133,10 @@ pub(in crate::store) fn create(new: &Creating) -> String {
     }
     block.push_str(&said("v ->> 'said'"));
     block.push('\n');
+    if new.passed {
+        block.push_str(&super::held::passed_task_line());
+        block.push('\n');
+    }
     block.push_str(&block_cancelled_dependencies(false));
     block
 }
@@ -589,6 +600,7 @@ mod tests {
             kind: false,
             group: false,
             placed: false,
+            passed: false,
         };
         let placed = |acts| Creating {
             placed: true,
@@ -647,6 +659,26 @@ mod tests {
             ..new(false, false, false, false)
         });
         assert!(group.contains(marks[4].as_str()) && !group.contains(marks[3].as_str()));
+        // A held task's pass marks its row before the task is made, and says who passed it after
+        // the line that says who created it; no other filing names the held table.
+        let (passing, passer) = (
+            super::super::held::passing_task(),
+            super::super::held::passed_task_line(),
+        );
+        let passed = create(&Creating {
+            passed: true,
+            receipt: true,
+            ..new(false, false, false, false)
+        });
+        in_order(
+            &passed,
+            &[
+                UNPLACED, &passing, CREATE, &marks[0], &said, &passer, &blocks,
+            ],
+        );
+        for other in [&bare, &all, &red, &kind, &group, &at_initial] {
+            assert!(!other.contains("held_message"), "{other}");
+        }
     }
 
     #[test]

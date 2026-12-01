@@ -79,6 +79,7 @@ pub(crate) const READS: &[&str] = &[
     symphony_api::PEOPLE_PATH,
     symphony_api::CARD_OWNERS_PATH,
     symphony_api::DOCUMENT_HELD_PATH,
+    symphony_api::HELD_TASKS_PATH,
     symphony_api::workflow::WORKFLOW_PATH,
     symphony_api::workflow::WORKFLOW_ACTIONS_PATH,
     symphony_api::workflow::WORKFLOW_GUARDS_PATH,
@@ -648,6 +649,7 @@ async fn over_hub(shared: &Arc<Shared>, hub: Arc<Hub>, asked: Asked, request: Re
         | symphony_api::TASK_COSTS_PATH
         | symphony_api::CARD_OWNERS_PATH
         | symphony_api::DOCUMENT_HELD_PATH
+        | symphony_api::HELD_TASKS_PATH
         | "/api/task-history" => board_read(shared, hub, &asked, &request).await,
         _ => {
             let hosted = crate::hosted::admission(&request).is_some();
@@ -910,6 +912,11 @@ async fn board_read(
                 let passes = writer.may(symphony_api::DOCUMENT_PASS_ROUTE, || store.people());
                 document_held(&store, &root, &scope, &rel, passes).map(|held| no_store(Json(held)))
             }
+            // A hosted visitor reads them and passes none on, as with a document's held comments.
+            symphony_api::HELD_TASKS_PATH => {
+                let passes = writer.may(symphony_api::HELD_TASK_PASS_ROUTE, || store.people());
+                held_tasks(&store, passes).map(|held| no_store(Json(held)))
+            }
             "/api/task-page" => store.get(&slug).map_err(task_failure).and_then(|record| {
                 let owner = symphony::owners::task(&store, &record, &asker.0, asker.1)
                     .map_err(|e| unavailable(&e.to_string(), ""))?;
@@ -975,6 +982,29 @@ fn document_held(
         .map(|(_, text, _)| text);
     let held = symphony::save::drawn_held(text.as_deref(), held);
     Ok(symphony_api::DocumentHeld { held, passes })
+}
+
+/// The tasks held for people on `store`'s board, not passed on yet, oldest first, and whether the
+/// one reading may pass them on (`passes`): what the board's `concept` column draws
+/// ([`symphony_api::HeldTasks`]). A board's agents read none of it (`symphony_board::held`).
+fn held_tasks(
+    store: &symphony_board::Store,
+    passes: bool,
+) -> Result<symphony_api::HeldTasks, Failed> {
+    let held = store
+        .held_tasks()
+        .map_err(|e| unavailable(&e.to_string(), ""))?;
+    let held = (held.into_iter())
+        .map(|held| symphony_api::HeldQuickTask {
+            id: held.id,
+            author: held.author,
+            title: held.task.title,
+            body: held.task.body,
+            priority: held.task.priority,
+            at: held.at,
+        })
+        .collect();
+    Ok(symphony_api::HeldTasks { held, passes })
 }
 
 /// A document's cards' owners refused: a route no page is, 404, as a document's read answers it,

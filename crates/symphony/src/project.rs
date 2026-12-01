@@ -200,6 +200,9 @@ pub struct Agents {
     pub worktrees: Option<String>,
     pub launch: Launch,
     pub models: Models,
+    /// Pi's switch, `[agents.launch.on] pi`, off when left out: whether `symphony init` installs
+    /// Pi's extension (`crate::init`). No launch starts Pi yet.
+    pub pi: bool,
 }
 
 /// The defaults a launch takes when it names none; `None` leaves the board's own.
@@ -794,6 +797,8 @@ impl Project {
                 reviewer: a.models.reviewer,
                 assessor: a.models.assessor,
             },
+            // A value that is no switch is refused with its line as the board reads it.
+            pi: a.launch.on.pi.is_some_and(|on| on.as_bool() == Some(true)),
         };
         let mut v = file.verdicts;
         checked_generators("[verdicts]", &mut v.generators)?;

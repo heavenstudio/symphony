@@ -12,7 +12,7 @@ use symphony_board::cli::agents::{Began, Pane};
 use symphony_board::cli::probes::{branch_of, hc_terminals, landed, machine, slot_runs, split};
 use symphony_board::git::{checkout, linked};
 use symphony_board::sweep::trigger::now as wall_clock;
-use symphony_board::sys::{Command, boot_clock};
+use symphony_board::sys::{Command, FileLock, boot_clock};
 
 mod completeness;
 
@@ -61,10 +61,8 @@ fn holder(path: &Path, pid: u32, worktree: &str, extra: &str) {
 }
 
 /// The file at `path` locked as its holder locks it, until the result is dropped.
-fn locked(path: &Path) -> File {
-    let file = File::options().read(true).append(true).open(path).unwrap();
-    file.lock().unwrap();
-    file
+fn locked(path: &Path) -> FileLock {
+    FileLock::hold(File::options().read(true).append(true).open(path).unwrap()).unwrap()
 }
 
 // -- the slot locks --------------------------------------------------------------------
@@ -136,7 +134,7 @@ fn a_slot_nobody_holds_is_no_run_though_it_keeps_its_last_holders_name() {
     let held = locked(&path);
     // Keep a second descriptor alive, as another thread or child may do. Dropping
     // just the first descriptor would not release the shared lock description.
-    let inherited = held.try_clone().unwrap();
+    let inherited = held.file().try_clone().unwrap();
     let runs = slot_runs(&slots).unwrap();
     assert_eq!(
         runs.len(),
@@ -147,7 +145,7 @@ fn a_slot_nobody_holds_is_no_run_though_it_keeps_its_last_holders_name() {
     assert_eq!(runs[0].phase, "holding");
     assert_eq!(runs[0].handle.as_deref(), Some("amber-heron"));
 
-    held.unlock().unwrap();
+    drop(held);
     for _ in 0..2 {
         assert!(
             slot_runs(&slots).unwrap().is_empty(),
@@ -155,8 +153,7 @@ fn a_slot_nobody_holds_is_no_run_though_it_keeps_its_last_holders_name() {
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), last_holder);
         let after = File::options().read(true).append(true).open(&path).unwrap();
-        after.try_lock().expect("looking left the slot free");
-        after.unlock().unwrap();
+        FileLock::attempt(after).expect("looking left the slot free");
     }
     drop(inherited);
 }
@@ -190,7 +187,7 @@ fn a_slot_file_that_names_no_pid_is_skipped() {
     fs::write(slots.join("slot-1.lock"), "not json").unwrap();
     fs::write(slots.join("slot-2.lock"), r#"{"pid": "12"}"#).unwrap();
     fs::write(slots.join("slot-3.lock"), "[1]").unwrap();
-    let _held: Vec<File> = (0..4)
+    let _held: Vec<FileLock> = (0..4)
         .map(|i| locked(&slots.join(format!("slot-{i}.lock"))))
         .collect();
     assert!(slot_runs(&slots).unwrap().is_empty());
@@ -212,7 +209,7 @@ fn a_standing_place_in_the_line_is_a_run_waiting_in_arrival_order() {
     holder(&slots.join("slot-x.place"), me, "/wt/not-a-number", "");
     holder(&slots.join("slot-²².place"), me, "/wt/not-ascii", "");
     holder(&slots.join("slot.place-new"), me, "/wt/unnamed", "");
-    let _standing: Vec<File> = [12, 3]
+    let _standing: Vec<FileLock> = [12, 3]
         .iter()
         .map(|seq| locked(&slots.join(format!("slot-{seq:012}.place"))))
         .chain(["slot-x.place", "slot-²².place", "slot.place-new"].map(|n| locked(&slots.join(n))))

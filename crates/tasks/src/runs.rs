@@ -150,23 +150,24 @@ thread_local! {
 
 /// `file` locked, tried again every [`LOCK_LOOK`] for at most `wait`; none when it stayed held
 /// that long.
-pub(crate) fn lock_within(file: File, wait: Duration) -> io::Result<Option<FileLock>> {
+pub(crate) fn lock_within(mut file: File, wait: Duration) -> io::Result<Option<FileLock>> {
     let deadline = Instant::now() + wait;
     loop {
         #[cfg(test)]
         LOCK_TRIES.set(LOCK_TRIES.get() + 1);
-        match file.try_lock() {
-            Ok(()) => return Ok(Some(FileLock(file))),
-            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+        file = match FileLock::attempt(file) {
+            Ok(held) => return Ok(Some(held)),
+            Err((file, TryLockError::WouldBlock)) if Instant::now() < deadline => {
                 #[expect(
                     clippy::disallowed_methods,
                     reason = "no-timed-waits baseline: tries a file lock again until a deadline, where a blocking lock is the event"
                 )]
                 std::thread::sleep(LOCK_LOOK);
+                file
             }
-            Err(TryLockError::WouldBlock) => return Ok(None),
-            Err(TryLockError::Error(error)) => return Err(error),
-        }
+            Err((_, TryLockError::WouldBlock)) => return Ok(None),
+            Err((_, TryLockError::Error(error))) => return Err(error),
+        };
     }
 }
 
@@ -549,11 +550,10 @@ mod tests {
         fs::write(elsewhere.join("keep.log"), "x\n").unwrap();
         std::os::unix::fs::symlink(&elsewhere, logs.join("2026-01-03")).unwrap();
         // Held, the lock prunes nothing.
-        let holder = File::create(dir.join(LOCK)).unwrap();
-        holder.lock().unwrap();
+        let holder = FileLock::hold(File::create(dir.join(LOCK)).unwrap()).unwrap();
         append(&dir, &ended("a", NOW, "t", false), NOW, BRIEF_WAIT).unwrap();
         assert!(logs.join("2026-01-01").exists(), "pruned without the lock");
-        holder.unlock().unwrap();
+        drop(holder);
         append(&dir, &ended("b", NOW, "t", false), NOW, LOCK_WAIT).unwrap();
         for kept in [
             "2026-10-28",
@@ -576,8 +576,7 @@ mod tests {
     fn a_lock_held_too_long_is_not_waited_for_and_nothing_is_pruned() {
         let dir = scratch("held");
         fs::write(dir.join("2000-01-01.jsonl"), "{}\n").unwrap();
-        let holder = File::create(dir.join(LOCK)).unwrap();
-        holder.lock().unwrap();
+        let holder = FileLock::hold(File::create(dir.join(LOCK)).unwrap()).unwrap();
         let began = Instant::now();
         append(&dir, &ended("a", NOW, "t", false), NOW, LOCK_WAIT).unwrap();
         assert!(began.elapsed() >= LOCK_WAIT);
@@ -613,7 +612,7 @@ mod tests {
                 .ok()
         });
         assert_eq!((first.as_deref(), last.as_deref()), (Some("a"), Some("b")));
-        holder.unlock().unwrap();
+        drop(holder);
         fs::remove_dir_all(&dir).unwrap();
     }
 

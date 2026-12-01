@@ -325,6 +325,10 @@ fn writes_held(site: &Native) -> std::fs::File {
         .append(true)
         .open(home.join("verdict-writes.lock"))
         .unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the server's write lock, held as a save holds it, in a crate that links no board and so no symphony_board::sys::FileLock"
+    )]
     lock.lock().unwrap();
     lock
 }

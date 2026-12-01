@@ -677,7 +677,8 @@ fn landing_finishes_work_held_blocked_or_taken_back_in_progress_but_never_work_n
         format!(
             "sim/other cannot go from in_progress to done; it goes to review first: {board} move \
                  sim/other review; or, when its work landed with another task's, {board} done \
-                 sim/other NOTE --covered-by OTHER",
+                 sim/other NOTE --covered-by OTHER; or, when it concluded with a result and no \
+                 diff, {board} done sim/other NOTE --result POST",
             board = f.store.board_command()
         )
     );

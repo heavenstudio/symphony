@@ -8,6 +8,7 @@ use crate::cli::machine_work::recorded::{
     Step,
 };
 use crate::sweep::trigger::now;
+use crate::sys::FileLock;
 use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -78,8 +79,8 @@ fn path(folder: &Path, id: &str) -> PathBuf {
     folder.join(OPERATIONS).join(format!("{id}.json"))
 }
 
-/// `record` written in `folder`, its lease held by the file returned.
-fn running(folder: &Path, record: &Record) -> File {
+/// `record` written in `folder`, its lease held by the lock returned.
+fn running(folder: &Path, record: &Record) -> FileLock {
     let at = path(folder, &record.operation_id);
     let lease = OpenOptions::new()
         .write(true)
@@ -87,14 +88,14 @@ fn running(folder: &Path, record: &Record) -> File {
         .truncate(false)
         .open(at.with_extension("lease"))
         .unwrap();
-    lease.lock().unwrap();
+    let lease = FileLock::hold(lease).unwrap();
     recorded::write(&at, record).unwrap();
     lease
 }
 
 /// A recorder gone: its lock let go, as its process ending lets it go.
-fn gone(lease: File) {
-    lease.unlock().unwrap();
+fn gone(lease: FileLock) {
+    drop(lease);
 }
 
 fn ids(found: &Found) -> Vec<(&str, Step)> {
@@ -543,9 +544,7 @@ fn a_sweep_clears_a_record_no_live_recorder_holds_and_no_reader_reads_at_once_an
     // A live recorder's lease before its first record, and beside one that cannot be read.
     let (four, five) = ("4".repeat(32), "5".repeat(32));
     let lease = |id: &str| {
-        let file = File::create(path(&dir, id).with_extension("lease")).unwrap();
-        file.lock().unwrap();
-        file
+        FileLock::hold(File::create(path(&dir, id).with_extension("lease")).unwrap()).unwrap()
     };
     let held = [lease(&four), lease(&five)];
     fs::write(path(&dir, &five), "{").unwrap();
@@ -640,11 +639,10 @@ fn a_sweep_lets_go_the_lease_of_an_operation_its_recorder_finished_without_keepi
 fn a_sweep_another_recorder_is_making_is_left_to_it() {
     let dir = folder("busy");
     gone(running(&dir, &record(ONE, Step::Running)));
-    let lock = File::create(dir.join(recorded::LOCK)).unwrap();
-    lock.lock().unwrap();
+    let lock = FileLock::hold(File::create(dir.join(recorded::LOCK)).unwrap()).unwrap();
     assert!(recorded::sweep(&dir, now()).unwrap().is_empty());
     assert!(recorded::read(&dir).uncertain, "still lost, not finished");
-    lock.unlock().unwrap();
+    drop(lock);
     assert_eq!(recorded::sweep(&dir, now()).unwrap().len(), 1);
     // A folder no recorder made yet has nothing to sweep and is not made by one.
     let never = dir.join("never");
@@ -664,8 +662,7 @@ fn an_earlier_run_is_waited_for_until_it_ends_unless_its_command_still_runs() {
         |label: &str| recorded::pending(&dir, ONE, before, |found: &Record| found.label == label);
     // An earlier lease, held, its record not written yet: it may yet be the run repeated.
     let lease = path(&dir, TWO).with_extension("lease");
-    let held = File::create(&lease).unwrap();
-    held.lock().unwrap();
+    let held = FileLock::hold(File::create(&lease).unwrap()).unwrap();
     assert!(pending("cargo test --locked"));
     // Its command still runs: it had not ended when this run was asked for.
     fs::write(&lease, format!("{}\n", std::process::id())).unwrap();
@@ -691,10 +688,10 @@ fn an_earlier_run_is_waited_for_until_it_ends_unless_its_command_still_runs() {
     recorded::write(&path(&dir, TWO), &record(TWO, Step::Finished)).unwrap();
     assert!(!pending("cargo test --locked"));
     recorded::write(&path(&dir, TWO), &found).unwrap();
-    held.unlock().unwrap();
+    drop(held);
     assert!(!pending("cargo test --locked"));
     // Its own lease, and one made after it was asked for, are no earlier run's.
-    held.lock().unwrap();
+    let _held = FileLock::hold(File::open(&lease).unwrap()).unwrap();
     assert!(!recorded::pending(&dir, TWO, before, |_| true));
     assert!(!recorded::pending(&dir, ONE, before - 20.0, |_| true));
     fs::remove_dir_all(&dir).unwrap();
@@ -724,8 +721,7 @@ fn a_run_of_the_task_is_waited_for_until_its_recorder_lets_go_and_no_other_work_
     assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
     // A lease held before its first record may be the task's: waited for, past a bound of none.
     let early = path(&dir, FIVE).with_extension("lease");
-    let held = File::create(&early).unwrap();
-    held.lock().unwrap();
+    let held = FileLock::hold(File::create(&early).unwrap()).unwrap();
     assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
     gone(held);
     assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
@@ -823,15 +819,14 @@ fn the_history_rotates_at_its_bound_keeping_the_one_before_and_dropping_older() 
 #[test]
 fn the_history_waits_to_rotate_while_another_recorder_sweeps() {
     let dir = folder("rotation-held");
-    let lock = File::create(dir.join(recorded::LOCK)).unwrap();
-    lock.lock().unwrap();
+    let lock = FileLock::hold(File::create(dir.join(recorded::LOCK)).unwrap()).unwrap();
     let mut n = 0;
     while fs::metadata(dir.join(HISTORY)).map_or(0, |meta| meta.len()) < ROTATE_BYTES {
         recorded::keep(&dir, &padded(n)).unwrap();
         n += 1;
     }
     assert!(!dir.join(ROTATED).exists(), "rotated under another's lock");
-    lock.unlock().unwrap();
+    drop(lock);
     recorded::keep(&dir, &padded(n)).unwrap();
     assert!(!dir.join(HISTORY).exists());
     assert_eq!(recorded::history(&dir).unwrap().len(), n + 1);

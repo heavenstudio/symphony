@@ -627,6 +627,22 @@ fn a_done_task_with_an_assessment_reads_its_stamps_and_a_covered_close_stays_wai
 }
 
 #[test]
+fn a_done_task_with_an_assessment_closed_as_concluded_keeps_its_review_waived() {
+    // Done by a concluded close: it has no work of its own to review, needed or not.
+    let concluded = symphony_board::concluded_line(4, "quiet-plover", "not adopted");
+    let thread = [
+        line(4, "msg", "quiet-plover", "measured: not adopted"),
+        line(5, "verdict", "quiet-plover", &concluded),
+    ];
+    for needs in [assessed(&["review"], Some(TIP)), assessed(&[], Some(TIP))] {
+        let gates = read(&task("done", Some(needs)), &thread, &[], Some(TIP));
+        assert_eq!(gates[1].state, GateState::Waived);
+        assert_eq!(gates[1].detail, "Concluded, its result #4");
+        assert!(!left_out(&gates[1]), "its lane stays: {:?}", gates[1]);
+    }
+}
+
+#[test]
 fn only_a_stamp_left_out_by_an_assessment_or_by_default_goes_without_a_timeline_lane() {
     let named = |gates: &[Gate]| -> Vec<String> {
         (gates.iter())

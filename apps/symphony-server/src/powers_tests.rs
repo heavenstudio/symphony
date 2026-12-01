@@ -52,6 +52,7 @@ fn deciding_speaking_to_agents_uploading_and_directing_attempts_need_what_the_ru
         "/api/quick-chat",
         symphony_api::TASK_PASS_ROUTE,
         symphony_api::DOCUMENT_PASS_ROUTE,
+        symphony_api::HELD_TASK_PASS_ROUTE,
     ] {
         assert_eq!(
             needs(route),
@@ -61,7 +62,8 @@ fn deciding_speaking_to_agents_uploading_and_directing_attempts_need_what_the_ru
     }
     // A task's message, a document's comment and a card's message are speaking alone: the board
     // holds them when their writer may not direct agents. Filing a task is speaking alone too: it
-    // is filed in `concept` and starts no agent.
+    // is filed in `concept` and starts no agent, and held for people where its filer may not
+    // direct agents.
     for route in [
         "/api/task-message",
         "/api/comment",

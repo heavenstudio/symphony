@@ -115,13 +115,26 @@ describe("a task save's reply", () => {
       checking: "Checking whether the task was saved…",
     });
     expect(saveOutcome({ pending: false, slug: "a", error: null })).toEqual({ saved: "a" });
+    // Held for people: confirmed, under its number, until someone passes it on.
+    expect(saveOutcome({ held: 7 })).toEqual({ held: 7 });
+    expect(saveOutcome({ held: 7, pending: true, error: "x" })).toEqual({ checking: "x" });
     for (const reply of [{}, { slug: "" }, { slug: "  " }, { slug: " " }, { error: "x" }]) {
       expect(() => saveOutcome(reply)).toThrow("The server did not confirm a saved task");
     }
   });
 
   it("is an unknown outcome when it cannot be read", () => {
-    for (const reply of [null, "saved", [], { slug: 7 }, { pending: "yes" }, { error: 1 }]) {
+    for (const reply of [
+      null,
+      "saved",
+      [],
+      { slug: 7 },
+      { pending: "yes" },
+      { error: 1 },
+      { held: "7" },
+      { held: 0 },
+      { held: 1.5 },
+    ]) {
       let thrown: unknown;
       try {
         saveOutcome(reply);

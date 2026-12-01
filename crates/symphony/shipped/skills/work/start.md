@@ -11,8 +11,9 @@
    - Is it still needed? Already done, overtaken by another change, about a state that no longer
      exists, a case nobody has?
    - Is the brief's way the simplest that solves it? A problem met once is solved once: run the
-     commands or a throwaway script, say what ran and what came of it, and stop, with no
-     committed tool, tests or review round. Code is committed only for what will run again.
+     commands or a throwaway script, post what ran and what came of it, and stop, with no
+     committed tool, tests or review round: that post closes the task as concluded
+     ([finish.md](finish.md)). Code is committed only for what will run again.
 
    A no to either goes to the orchestrator (`--to @orchestrator`) with the smaller alternative,
    which may be cancelling the task; do not build the brief as written while you wait

@@ -41,7 +41,7 @@ mod hand_tests;
 #[cfg(test)]
 mod lock_tests;
 
-pub const ROUTES: [&str; 19] = [
+pub const ROUTES: [&str; 20] = [
     "/api/postpone",
     "/api/decision",
     "/api/comment",
@@ -49,6 +49,7 @@ pub const ROUTES: [&str; 19] = [
     "/api/task-message",
     symphony_api::TASK_PASS_ROUTE,
     symphony_api::DOCUMENT_PASS_ROUTE,
+    symphony_api::HELD_TASK_PASS_ROUTE,
     "/api/task-priority",
     "/api/task-field",
     "/api/task-cancel",
@@ -534,6 +535,7 @@ impl Saves {
                 .settings_refused(actor)
                 .and_then(|()| self.setting(scope, payload, actor)),
             "/api/quick-chat" | "/api/quick-task" => self.quick(scope, route, payload, actor),
+            symphony_api::HELD_TASK_PASS_ROUTE => self.pass_task(actor, payload),
             _ => Err(Failure {
                 status: 404,
                 error: "no such route".into(),
@@ -1123,6 +1125,16 @@ impl Saves {
             by: found.author.clone(),
         };
         Ok((value, ask, told))
+    }
+
+    /// The held task `payload`'s `id` passed on by `actor` ([`symphony_api::HELD_TASK_PASS_ROUTE`]):
+    /// filed as its author's task, the passer's name on it beside theirs
+    /// ([`symphony_board::Store::pass_task`]); its answer, the task's slug. Refused, with nothing
+    /// written: no task held by that number, and one passed on already.
+    fn pass_task(&self, actor: &Actor, payload: &Value) -> Result<Value, Failure> {
+        let id = (payload["id"].as_i64()).ok_or("id must be a held task's number".to_string())?;
+        let task = self.store_for(actor)?.pass_task(id, actor.name())?;
+        Ok(json!({"ok": true, "slug": task.slug}))
     }
 
     fn ask(

@@ -662,7 +662,11 @@ page draws `+` for one who may file a task: the person at the machine, and a
 person a board named who holds speak. Its *Chat* tab is drawn for one who may
 chat as well, holding direct agents too, so one who holds speak alone has the
 *Add task* tab alone, and the `+` says *Add a task* for them
-([TASKS](TASKS.md#people)). A page served for nobody in particular has no `+`.
+([TASKS](TASKS.md#people)). Their task is held for people: no agent sees it
+until someone who may direct agents passes it on from the board's `concept`
+column, and the sheet says it is held there and links the board
+([TASKS](TASKS.md#words-held-for-people)). A page served for nobody in
+particular has no `+`.
 Its routes: [storage and routes](#storage-and-routes).
 
 ## Attaching files
@@ -760,7 +764,9 @@ without postponements.
 cards moves (and every minute, for one only a branch has), and an owner's write refreshes it at once.
 About 160 worktrees take ~3 s to scan on a busy machine; a check that nothing moved is stat calls.
 
-**The `+` sheet** ([asking](#asking)). Routes: `POST /api/quick-chat`, `POST /api/quick-task`.
+**The `+` sheet** ([asking](#asking)). Routes: `POST /api/quick-chat`, `POST /api/quick-task`; a
+task it held for people is read by `GET /api/held-tasks` and passed on by
+`POST /api/held-task-pass`.
 
 **Uploads** ([attaching files](#attaching-files)).
 

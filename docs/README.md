@@ -120,6 +120,9 @@ none of the repositories around this one: its board runs on the machine's Postgr
   GitHub and signs that header: setting it up from a Google client or a GitHub OAuth app to a
   signed-in visitor, what it does with a request, how a visitor signs in, its cookies and sign-out,
   and what is refused.
+- [Pi](operations/PI.md) — Pi as an agent on the board, off unless the project turns it on: the
+  extension `symphony init` installs for its heartbeat and the board's messages, what a project
+  installs, starting it on a task by hand, and what is not there yet.
 - [Operating the board](operations/BOARD_OPERATIONS.md) — the board's store and the schema
   contract between its builds, which build moves a live board, who writes it, its server,
   snapshots and holds, what the command may write, stuck servers, a board that went back or was

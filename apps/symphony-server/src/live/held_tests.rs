@@ -43,6 +43,26 @@ fn a_held_comment_moved_is_one_event_on_every_page() {
     assert_eq!(event["changes"], json!([{"region": "held", "data": {}}]));
 }
 
+#[test]
+fn a_held_task_moved_is_one_event_on_every_page_carrying_nothing_of_it() {
+    let tree = Tree::new();
+    let root = repository(&tree);
+    let hub = Hub::new(&root, &root.join("build/client"));
+    hub.refresh_page("", &root).unwrap();
+    let before = hub.cursor("").unwrap();
+    let quiet = hub.pages.read().unwrap()[""].history.len();
+    hub.held_tasks_moved();
+    let pages = hub.pages.read().unwrap();
+    let history = &pages[""].history;
+    assert_eq!(history.len(), quiet + 1, "one event");
+    let event: Value = serde_json::from_str(&history.back().unwrap().json).unwrap();
+    assert_eq!(event["version"], before + 1);
+    assert_eq!(
+        event["changes"],
+        json!([{"region": "held-tasks", "data": {}}])
+    );
+}
+
 /// A project with design's and engineering's documents and a branch's worktree, its scratch board
 /// naming ana, bo and cy unless `nobody`, and its hub, main's page and the branch's read. The
 /// board is not the project's own, so the hub's own read of it fails, and a tick reads it.

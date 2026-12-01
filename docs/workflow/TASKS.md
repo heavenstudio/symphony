@@ -174,8 +174,9 @@ landing finishes work still held blocked as it does work in review. It
 refuses work in progress, but finishes a task taken back to `in_progress`
 after its last read of it, as main moved: that branch is on main, so the
 landing tells its executor that further changes go in a new task. No other
-command closes work in progress but a subtask's `done` and a close as covered by another
-task's landing ([above](#a-task-another-landing-covers)). `landed` takes the statuses this landing
+command closes work in progress but a subtask's `done`, a close as covered by another
+task's landing ([below](#a-task-another-landing-covers)) and a close as concluded by the post
+holding its result ([below](#a-task-that-concludes)). `landed` takes the statuses this landing
 closes (`from`; review and blocked when it names none) and checks them against
 the status its write reads; its answer names the one it found, and a close from
 `in_progress` addresses the verdict to `@executor` in that write.
@@ -344,8 +345,9 @@ answered `unknown`, the rule above holds, so the lane errs toward showing the
 owner what may wait on them. The lane is read again when the board, a message,
 a waiting card or a kept answer changes.
 
-**`done` is reached only by a reviewer's `approve`, a landing, for a subtask its executor's `done`, or a close as covered by another
-task's landing ([above](#a-task-another-landing-covers)).** A session
+**`done` is reached only by a reviewer's `approve`, a landing, for a subtask its executor's `done`, a close as covered by another
+task's landing ([below](#a-task-another-landing-covers)), or a close as concluded by the post holding
+a task's result ([below](#a-task-that-concludes)).** A session
 that ever executed a task, or a work subtask of it at any depth, gives it no verdict, whatever
 role it holds since. Nor does a session that requested the work: one that
 orchestrates the task or ever did, or that filed it. The board refuses it the reviewer's role
@@ -369,8 +371,8 @@ can hold one task at once, one role each:
 
 | role | how | may |
 |---|---|---|
-| orchestrator | `just tasks role SLUG orchestrator`, or `just tasks create` by an orchestrator session | coordinate: spawn the others, follow the thread; close it as covered or cancel it; one a task |
-| executor | `just tasks claim SLUG` | do the work, move it to `review`; close it as covered or cancel it |
+| orchestrator | `just tasks role SLUG orchestrator`, or `just tasks create` by an orchestrator session | coordinate: spawn the others, follow the thread; close it as covered or concluded, or cancel it; one a task |
+| executor | `just tasks claim SLUG` | do the work, move it to `review`; close it as covered or concluded, or cancel it |
 | reviewer | `just tasks role SLUG reviewer` | give the verdict: `approve` (done) or `changes` (back to the executor); one a task: another is refused, naming it, until it is lost or left, or joins beside it saying why (`--beside WHY`, a post of its own after its join line; `just tasks launch --role reviewer` takes it too) |
 | reserved | `just tasks reserve SLUG` | hold it for later, for an hour, so nobody else claims it |
 
@@ -426,6 +428,43 @@ just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
   repository first (`crates/tasks/src/covering.rs`), refusing from outside a checkout of it; the
   board itself checks the roles, the statuses and the landing's line (`Store::close_covered`). A
   refused `done` of a top-level task, and a refused move to done, name the command.
+
+### A task that concludes
+
+A top-level task that concludes with a result and no diff of its own (a measurement, a run made
+once, a question answered, as RULES.md `workflow/simplest-thing-that-solves-it` asks) has nothing
+to land, and is not abandoned. It closes done, naming the post on its thread that holds its
+result, as a covered close names the landing. Its executor or its orchestrator, the session
+holding that role on it, closes it in any open status with no reviewer's verdict:
+
+```sh
+just tasks say SLUG "the result" --as HANDLE   # sent #26071 on SLUG
+just tasks done SLUG "what came of it" --result 26071 --as HANDLE
+```
+
+- **The post holds the result.** POST (`26071`, or `#26071` as the thread shows it) is a post on
+  the task's own thread, whoever wrote it. A number no line of that thread has is refused, and
+  so is a line that is no post (the board's own line, a verdict); the refusal says which.
+- **Top-level, with no work of its own.** A subtask is refused, naming its executor's `done`,
+  which closes it into its parent. The task's own work is read as for a covered close
+  ([above](#a-task-another-landing-covers)): commits the default branch lacks, or changes no commit
+  has, where the board records its executors working refuse, naming them, as a diff is reviewed
+  and landed. It reads nothing else, and from outside a checkout of the repository it refuses.
+- **Said on the thread.** Its line, the task's verdict, names the post and who closed it:
+  `concluded by #POST, which holds its result; closed by HANDLE: NOTE`. The task is done, and the
+  orchestrator hears it as it hears a verdict. The task page's review gate shows it waived,
+  `Concluded, its result #POST`, linking the post: never as approved, nor as a bug fix landed with
+  no review.
+- **No approve, and done.** As a covered close, it leaves no approve standing: `just land SLUG`
+  refuses it and it never goes back to review. It is done wherever the board counts work done,
+  as any verdict but `changes` closes a task ([Where the time goes](#where-the-time-goes)): `just
+  tasks stats` gives it a lead time and its day in done per day, and the Reports page its hour's
+  Tasks done, never a cancel.
+- **Read in the repository.** The command line reads the repository first
+  (`crates/tasks/src/covering.rs`, `conclude`); the board itself checks the roles, the status, the
+  subtask and the post (`Store::close_concluded`). A task a custom workflow holds refuses it as any move,
+  `explicit_action_required`, and closes by the edges its workflow declares
+  ([WORKFLOW](WORKFLOW.md#built-in-behavior)).
 
 Work that is no longer wanted is cancelled instead, by its executor or its orchestrator, in any
 open status: `just tasks move SLUG cancelled --reason "why" --as HANDLE`. Once work has started
@@ -698,8 +737,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),
   which answers it once that land advanced the candidate; one covered by any other landing has
   its fix on main and not in the candidate, which is dropped. A red fixed outside this
-  repository is answered by its task cancelled, saying where; one done otherwise waits for its
-  land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
+  repository is answered by its task cancelled, saying where, or closed as concluded by the post
+  holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
   never merges `release-candidate`, which an advance moves to a head main's history does not
   hold: one started before that advance is rebased onto it while not yet published or approved,
   a new head, and left as it is after, its land dropping the candidate. And a fix that changes
@@ -918,7 +957,7 @@ holds](#the-limit-on-the-tasks-an-orchestrator-holds)):
   task. It takes no place under the limit and no slot. Ten minutes after its approve, its
   orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
   assessor still writes what it needs ([Needed stamps](#needed-stamps)). A task done by a landing, by a close
-  as covered by another's landing or by a subtask's `done` never carries the mark.
+  as covered by another's landing or as concluded, or by a subtask's `done` never carries the mark.
 
 A task's own story (`--for`, the filer's work, its parent session, the task above it, the one it
 had) names its orchestrator while that one is live and under its limit. Otherwise the rule: the
@@ -1374,7 +1413,11 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed; so does one that records no green test of
   the task there (a check its recorder did not answer runs unrecorded), each recorder of the
-  task's waited for to write its end.
+  task's waited for to write its end. A recorder that had not written its end when that wait ran
+  out (the recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded
+  machine's often does, so that round is stopped, never red: its line says a recorder of it had
+  not written its end, nothing is filed, and the next round makes the tip again for a task of
+  its own.
 - **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
   writes its needs at the head: `tests` alone, where code finds the head is the commit its record
   names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
@@ -1494,7 +1537,8 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   timeout_seconds` or writes outside its outputs lands nothing and files
   `tests/main-red-regenerate` at p0, marked red, or adds a line to the one open while
   it stays red; the next round that passes closes it, and a later red files
-  `tests/main-red-regenerate-2`, and on.
+  `tests/main-red-regenerate-2`, and on. A round that stopped (a signal, a step it could not
+  take) files and closes nothing, and the next land's round makes main's tip again.
 - **The check no land runs.** Where `[land] check = false` keeps `[verdicts] check` out
   of the land, as this repository keeps the docs audit, each round runs it on what it left
   main holding: the commit it landed, which holds whatever main gained during the build
@@ -1624,7 +1668,8 @@ why.
   land, which reads the repository, tells that an approve stands over that merge
   ([the default landing](#the-default-landing)). A task done with no round, its assessment not having waived `review`,
   landed without review: missing. A task done by a covered close
-  ([below](#a-task-another-landing-covers)) says so.
+  ([above](#a-task-another-landing-covers)) or a concluded one ([above](#a-task-that-concludes))
+  says so, waived.
 - **tests**: the board's recorder's runs ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests))
   of the task and the work under it, at the tip: met when the newest run there of each
   build and test command the task ran is green and one test run is among them; missing
@@ -2448,9 +2493,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
-  `speak`, as it is filed in `concept` and starts no agent
+  ask, its reply, the quick chat and passing a held message, a held comment or a held task on
+  (`/api/task-pass`, `/api/document-pass`, `/api/held-task-pass`) need `speak` and
+  `direct_agents`; a quick task needs `speak`, as it is filed in `concept` and starts no agent,
+  held for people where its filer lacks `direct_agents`
   ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
@@ -2652,6 +2698,22 @@ and asks, as a card's note is; on a task she may not decide it is held.
   else's queue, count or feed says it is there, a hosted visitor's none, and an agent's queue
   (`just symphony-status --open`, the triage queue) reads the documents alone. The
   note beside a verdict is no message: one who may decide a card writes it with the verdict.
+- **A task filed from the `+` sheet** by such a person is held for people, and is no task until
+  someone who may pass a held message on passes it on
+  ([its card](../product/analysis/users-and-identity.md#held-task-agent-sees)): a row of the same
+  table, numbered apart from a message and a comment, with her title, brief, priority, the
+  document it was sent from and the slug she asked for, if any. No agent's read has it, its slug
+  included, as none is made yet: no list, `show`, `next`, search, PULL, GIVEN or NEW line, no
+  callback and no `tasks api` or agents API answer. The save answers its number (`{"held": N}`),
+  the same when asked again, and the sheet says the task is held on the board. The board's
+  `concept` column draws it first for people (`/api/held-tasks`), the state `held`, its title,
+  her name and its priority, its brief once opened, and Pass on for those who may pass a held
+  message on. A pass (`/api/held-task-pass`) files it as hers in one write, in `concept`, under
+  the slug she asked for or one made from its title then (`inbox/…`), a dash and a number after it
+  where a task has it, with `created by ana` and `passed on by bo` on its thread, and marks the row
+  passed with that slug; the board gives the task an orchestrator as it gives the owner's quick
+  task. A second pass is refused naming who passed it. Those who may pass it on are not told by a
+  notice yet: they see it on the board.
 - **A build and a board a step apart** follow [the additive step rule](RELEASES.md): a build
   without the step never reads or writes the table, so it serves no agent the words, the board's
   line reads as any line, and it refuses a person without `direct_agents` a task's message, as
@@ -3481,7 +3543,7 @@ both sides.
 | `blocked: cancelled dependencies: … (was STATUS)` | blocked |
 | `unblocked: no cancelled dependency left; back to STATUS` | the status it names |
 | a `changes` verdict | review back to in progress: a bounce |
-| any other verdict (`approve`, a subtask's `done`, a landing) | done |
+| any other verdict (`approve`, a subtask's `done`, a landing, a covered or concluded close) | done |
 
 The lines are replayed in the order of their message ids, the order they were
 written in: a line's time is its writer's clock, so one dated before the line

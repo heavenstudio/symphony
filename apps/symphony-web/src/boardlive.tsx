@@ -214,6 +214,10 @@ export function readChanges(value: unknown): Change[] | null {
     } else if (["task-counts", "task-recent-counts", "workflow"].includes(region as string)) {
       // A workflow activated: the counts say its generation, by which the board reads it.
       read.push({ region: "counts" });
+    } else if (region === "held-tasks") {
+      // A task held for people, or one passed on: the board reads again, its held tasks with it
+      // (`board-held.tsx`).
+      read.push({ region: "counts" });
     } else if (region === "tasks-status") {
       const available = field(data, "available");
       read.push({
