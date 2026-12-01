@@ -22,9 +22,9 @@ filed from here, by hand, until the count is built into the land.
         and (.slug | test("^(generated|dream)/|^docs/owner-save-") | not))] | length'
   ```
 
-- At 50, file `dream/DATE` from [the brief](#the-brief), its blanks filled, and staff
-  it as any task. While a `dream/` task is open no second is filed: the count goes on from its
-  filing, and the next is filed once it has closed and the count is reached.
+- At 50, file `dream/DATE` from [the brief](#the-brief), its blanks filled, and staff it as any
+  task. While a `dream/` task is open no second is filed: the count goes on from its filing, and
+  the next is filed once it has closed and the count is reached.
 - Once the second dream has landed, put the owner a card at
   [then judged](../../../docs/workflow/analysis/dreaming.md#6-a-smallest-first-step) for each
   step it names: whether to build the count into the land, and whether to add the refactor
@@ -34,9 +34,9 @@ filed from here, by hand, until the count is built into the land.
 
 ## The brief
 
-Fill each blank: DATE is today's date, PREV the date in the newest `dream/` task's slug, N the count, FIRST and LAST the
-first and last counted task of the window. Write the brief, from **What and why** to the end, to
-a file in your scratchpad and file it:
+Fill each blank: DATE is today's date, PREV the date in the newest `dream/` task's slug, N the
+count, FIRST and LAST the first and last counted task of the window. Write the brief, from
+**What and why** to the end, to a file in your scratchpad and file it:
 
 ```sh
 just tasks create dream/DATE "A dream: what the N tasks landed since dream/PREV show should change" --body-file FILE --link "docs/workflow/analysis/dreaming.md#The dream" --as HANDLE
