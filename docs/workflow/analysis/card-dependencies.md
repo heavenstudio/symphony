@@ -240,6 +240,25 @@ no longer in the documents).
 
     **Earlier verdicts checked.** **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards. The queue ranking cards by what each gates predates every card here; no card decides it.
   [2026-12-01 09:55] owner · rejected — needs design/images.
+  [2026-12-01 10:00] agent — Replaced by **card-dependency-queue-pictures**: the same choice, drawn. The queue and a waiting card's page under each option, wide and on a phone.
+
+- [ ] **card-dependency-queue-pictures** — The same choice, drawn: how the queue and a card's page show a card that waits on another. The pictures show the three dreaming cards that wait on dream-first-step, beside two cards from another folder. A: order only, as the queue does today: dream-first-step comes first ("gates 3 cards"), the waiting cards follow in their turn with another folder's card between them, and a waiting card's page shows its own "After: dream-first-step." line; nothing built. B: as A, but the waiting cards come right after dream-first-step, each with a linked "after dream-first-step" mark in the queue and on its page; built. C: held back: the waiting cards leave the queue until dream-first-step is answered, its row says "3 cards wait on it", and each waiting card's page says "waits on dream-first-step"; built. Recommended: A. Approve and say A, B or C in the note, or comment. *Replaces:* card-dependency-queue. [[analysis/card-dependencies#Order, and a waiting card shown]]
+  [2026-12-01 10:00] agent — Posted for the board task `docs/card-dependencies`, with the pictures your rejection of **card-dependency-queue** asked for: "needs design/images." Drawn by hand on this machine's queue and the dreaming page, nothing built. The two product cards are made up, to show another folder's cards.
+
+    **A, order only.** In the queue, dream-first-step is second and the cards waiting on it come after a product card. On its page, a waiting card shows its own line. ![The queue under A](card-dependencies/queue-a-wide.webp) ![The queue under A, on a phone](card-dependencies/queue-a-phone.webp) ![A waiting card's page under A](card-dependencies/page-a-wide.webp) ![A waiting card's page under A, on a phone](card-dependencies/page-a-phone.webp)
+
+    **B, kept together and marked.** The three waiting cards come right after dream-first-step, each marked "after dream-first-step", and the same mark on the page links to it. ![The queue under B](card-dependencies/queue-b-wide.webp) ![The queue under B, on a phone](card-dependencies/queue-b-phone.webp) ![A waiting card's page under B](card-dependencies/page-b-wide.webp) ![A waiting card's page under B, on a phone](card-dependencies/page-b-phone.webp)
+
+    **C, held back.** The queue holds dream-first-step alone of the four, with "3 cards wait on it", and a waiting card's page says it waits. ![The queue under C](card-dependencies/queue-c-wide.webp) ![The queue under C, on a phone](card-dependencies/queue-c-phone.webp) ![A waiting card's page under C](card-dependencies/page-c-wide.webp) ![A waiting card's page under C, on a phone](card-dependencies/page-c-phone.webp)
+
+    **What each means for you.**
+    - **A** answers "which first", and the line on a waiting card names the card before it. Another folder's cards can come between the two, since the queue takes the folders in turn.
+    - **B** keeps a set together and shows each waiting card's link to the first. The queue and the page change.
+    - **C** never shows you a card whose question may disappear, but you come back once for each level. Each of the 8 answered sets here was answered at one sitting, within 7 minutes.
+
+    **Why A.** It is what the queue already does, and order was what was missing on the dreaming cards. B is worth building once cards of different folders are seen coming between a set's cards.
+
+    **Earlier verdicts checked.** Your rejection of **card-dependency-queue** asked for pictures and chose nothing. **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards. No card decides it.
 
 ### When the card waited on is answered
 
@@ -253,10 +272,13 @@ card and quoting the answer. An answer never changes another card's verdict with
 - **It narrows it**: one option left is the case above. Otherwise a new card with the options left
   names the waiting card in `*Replaces:*`, and the tidy dismisses the old one as superseded. Both
   exist today.
-- **It empties it**: today the card waits for the owner's ⊘ Dismiss, as graphql-library did. Of
-  the 99 approvals on cards that offer letters here, 12 do not begin with the letter, such as "We
-  will move to B in the future. Just not yet.", which meant not B for now. So reading the letter
-  alone would get about one answer in eight wrong.
+- **It empties it**: the agent recording the answer dismisses the card (`[~]`). Its dated line
+  quotes the answer and names the card it waited on, and it is written only when the card's own
+  line said beforehand which answer does that. Any word of the owner's on the card reopens it
+  ([its card](#card-dependency-not-needed)). Today the card waits for the owner's ⊘ Dismiss, as
+  graphql-library did. A tool reading the letter alone is not used: of the 99 approvals on cards
+  that offer letters here, 12 do not begin with the letter, such as "We will move to B in the
+  future. Just not yet.", which meant not B for now.
 - **It sets the order only**: nothing is written.
 
 - [x] **card-dependency-not-needed** — When your answer on one card makes another card unnecessary, that card today waits for your ⊘ Dismiss, as graphql-library did a minute after you answered graphql. This decides who takes it off. A: as today: the agent recording your answer writes a line on it saying it is no longer needed and why, and you dismiss it. B: that agent dismisses it, with a dated line quoting your answer and naming the card it waited on, but only when its own line said, before you answered, which answer makes it unnecessary; any word of yours on it reopens it. C: the Symphony dismisses it at the next tidy when your answer's letter is not the one the card names. Recommended: B. Approve and say A, B or C in the note, or comment. *After:* card-dependency-form. [[analysis/card-dependencies#When the card waited on is answered]]
@@ -271,6 +293,7 @@ card and quoting the answer. An answer never changes another card's verdict with
 
     **Earlier verdicts checked.** On **release-main-while-candidate-open** you wrote "this should had been auto approve/triaged, its basically what was decided in the other card", and on **release-candidate-name** "should also had been auto approved". Those decide a card another answer settles, which is auto-approved (`review/auto-approve-what-is-decided`), and this card does not ask it. They do not say what happens to a card that an answer makes unnecessary. Your dismissal of **graphql-library** carried no words.
   [2026-12-01 09:55] owner · approved — B
+  [2026-12-01 10:00] agent — Recorded: B. When an answer makes a card unnecessary, the agent recording that answer dismisses the card (`[~]`). Its dated line quotes your answer and names the card it waited on, and it is written only when the card's own line said beforehand which answer does that. A word of yours on the card reopens it. REVIEW.md's `[~]` row gains that case, and the steps that record verdicts (`apply-review`, `chat-doc`) say it. With **card-dependency-first-step** answered A, that writing can be filed now. Nothing in it waits on how the queue shows a waiting card.
 
 ## 4. What it must not become
 
