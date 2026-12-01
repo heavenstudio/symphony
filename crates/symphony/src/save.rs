@@ -845,17 +845,11 @@ impl Saves {
         } else {
             original
         };
-        if route == "/api/decision"
-            && let Some(file) = &file
-        {
-            closes_only_posted(
-                &root,
-                file,
-                &original,
-                string(payload, "slug"),
-                string(payload, "state"),
-            )?;
-        }
+        // A verdict on a branch's card is taken whatever its agent left uncommitted there, a draft
+        // or a posted card it is changing: the edit below writes the card's mark and the owner's
+        // line into this file, the agent's text kept. An uncommitted change the verdict meets is
+        // the agent's to settle as one made after it (docs/workflow/REVIEW.md).
+        //
         // A merge stopped on the branch's file: the page showed its last committed copy, and an
         // answer on a card goes on the branch's side of the conflicts.
         let conflict = file
@@ -1373,42 +1367,6 @@ fn task_action(
 /// copy of its descriptor a child another thread spawned keeps until its exec, past the save.
 fn held_write_lock(root: &Path) -> Result<Option<FileLock>, String> {
     Ok(commit::write_lock(root)?.map(FileLock::held))
-}
-
-/// The verdicts that close a card: once one is given, nothing more is asked of the owner.
-const CLOSING: [&str; 4] = ["approved", "dismissed", "resolved", "auto-approved"];
-
-/// Refuses a verdict that closes the card `slug` (`state`, [`CLOSING`]) unless the copy of it in
-/// `text`, the file `file` of the worktree at `root`, is the one its branch posted. A card the
-/// branch's HEAD commit does not hold is a draft; one whose worktree copy says anything HEAD's
-/// does not besides the owner's lines (another text, an agent's line) is being changed by its
-/// agent ([`branches::changed_since`]). A verdict never covers what the owner has not seen; a
-/// question, a rejection or a message is saved and counts.
-fn closes_only_posted(
-    root: &Path,
-    file: &str,
-    text: &str,
-    slug: &str,
-    state: &str,
-) -> Result<(), Failure> {
-    if !CLOSING.contains(&state) {
-        return Ok(());
-    }
-    let refused = |error: String| Err(Failure { status: 409, error });
-    let head = crate::merging::head_text(root, file).unwrap_or_default();
-    let head = register::parse_decisions(&crate::text::splitlines(&head));
-    let Some(posted) = head.iter().find(|card| card.slug == slug) else {
-        return refused(format!(
-            "{slug} is a draft, not posted yet: its branch has not committed it and its agent may still change it, so it cannot be {state} now. Ask about it or reject it; close it once it is posted"
-        ));
-    };
-    let here = branches::file_cards(root, file, text);
-    match here.iter().find(|card| card.slug == slug) {
-        Some(here) if branches::changed_since(here, posted) => refused(format!(
-            "{slug} has changes its branch has not posted: its agent is changing it in its worktree, so it cannot be {state} now. Ask about it or reject it; close it once its agent commits"
-        )),
-        _ => Ok(()),
-    }
 }
 
 /// The files the owner attached to a post, as paths the receiving agent opens: an upload line

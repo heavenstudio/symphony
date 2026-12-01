@@ -463,24 +463,6 @@ fn since_a_merge_a_card_is_its_committed_copy_and_what_was_saved_on_its_side() {
 }
 
 #[test]
-fn a_copy_is_changed_by_anything_but_the_owners_dated_lines() {
-    let posted = card(POSTED);
-    let asked = card(
-        "- [?] **c** — Pick one.\n  [2026-11-11 10:00] agent — Posted.\n  [2026-11-11 11:00] owner · question — Which?\n  <!-- review:unseen-owner aa:1 bb:1 -->\n",
-    );
-    assert!(!changed_since(&asked, &posted));
-    assert!(!changed_since(&posted, &posted));
-    let rewritten = card("- [ ] **c** — Pick two.\n  [2026-11-11 10:00] agent — Posted.\n");
-    assert!(changed_since(&rewritten, &posted));
-    let added = card(&format!("{POSTED}  [2026-11-11 11:00] agent — More.\n"));
-    assert!(changed_since(&added, &posted));
-    let undated = card(&format!("{POSTED}  A note no one dated.\n"));
-    assert!(changed_since(&undated, &posted));
-    let dropped = card("- [ ] **c** — Pick one.\n");
-    assert!(changed_since(&dropped, &posted), "a line taken out");
-}
-
-#[test]
 fn rewriting_existing_proposal_content_differs_from_appending_a_reply() {
     let original = card(&format!(
         "{POSTED}  [2026-11-11 10:01] agent — A: original option.\n    With details.\n"

@@ -47,6 +47,32 @@ describe("the frame", () => {
     expect(markup).not.toContain("pending-nav");
   });
 
+  it("draws no + for one who may not chat or add a task", async () => {
+    page();
+    const view = (may_quick?: boolean) => ({
+      name: "",
+      register: "",
+      nav: [],
+      entrypoints: [],
+      ...(may_quick === undefined ? {} : { may_quick }),
+    });
+    const served = async (may_quick?: boolean) => {
+      vi.resetModules();
+      const element = { textContent: JSON.stringify(view(may_quick)) };
+      vi.stubGlobal("document", { getElementById: () => element });
+      const { Frame: Served } = await import("./frame");
+      return renderToStaticMarkup(
+        <Served route={{ path: "queue", scope: "", document: false, folder: false }}>
+          <p>page</p>
+        </Served>,
+      );
+    };
+    expect(await served(false)).not.toContain('id="quick-open"');
+    expect(await served(true)).toContain('id="quick-open"');
+    // A view that does not say it is one that may, as a server that never said it drew + for all.
+    expect(await served()).toContain('id="quick-open"');
+  });
+
   it("opens the header with the Symphony's mark and wordmark, which are no link", () => {
     page();
     expect(draw("queue")).toContain(

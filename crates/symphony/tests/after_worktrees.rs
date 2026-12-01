@@ -18,6 +18,8 @@ mod posted;
 mod routes;
 #[path = "after_worktrees/saving.rs"]
 mod saving;
+#[path = "after_worktrees/uncommitted.rs"]
+mod uncommitted;
 // How a test makes a channel ([`test_channel::channel`]).
 #[path = "common/test_channel.rs"]
 mod test_channel;
@@ -31,6 +33,7 @@ use symphony_board::sys::{Command, Spawning as _};
 use common::Tree;
 use in_flight::{Scan, ended_early, in_flight, scan_end};
 use serde_json::json;
+use symphony::register::State;
 use symphony::{branches, docview, render::Render, versions};
 use symphony_api::{Document, DocumentChange};
 
@@ -540,13 +543,40 @@ fn an_answer_in_a_finished_worktree_shows_under_the_owners_line_on_mains_card_an
 }
 
 #[test]
-fn a_verdict_that_closes_a_draft_is_refused_until_its_branch_posts_it() {
-    saving::a_closing_verdict_on_a_draft_waits_for_its_post();
+fn a_verdict_on_a_draft_is_taken_at_once() {
+    uncommitted::a_verdict_on_a_draft_is_taken_at_once();
 }
 
 #[test]
-fn a_verdict_that_closes_a_posted_card_its_agent_is_changing_is_refused_until_committed() {
-    saving::a_closing_verdict_waits_while_its_agent_changes_a_posted_card();
+fn an_approve_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands() {
+    isolated(
+        "an_approve_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands",
+        |_| uncommitted::a_verdict_under_an_uncommitted_edit(State::Approved, ""),
+    );
+}
+
+#[test]
+fn a_dismissal_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands() {
+    isolated(
+        "a_dismissal_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands",
+        |_| uncommitted::a_verdict_under_an_uncommitted_edit(State::Dismissed, ""),
+    );
+}
+
+#[test]
+fn a_rejection_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands() {
+    isolated(
+        "a_rejection_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands",
+        |_| uncommitted::a_verdict_under_an_uncommitted_edit(State::Rejected, "Not this way."),
+    );
+}
+
+#[test]
+fn a_question_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands() {
+    isolated(
+        "a_question_under_an_agents_uncommitted_edit_is_taken_at_once_and_lands",
+        |_| uncommitted::a_verdict_under_an_uncommitted_edit(State::Question, "Which menu?"),
+    );
 }
 
 #[test]

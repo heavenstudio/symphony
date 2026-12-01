@@ -31,7 +31,7 @@
   ],
   "views": [
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": [] },
+      "view": { "name": "", "register": "", "nav": [], "entrypoints": [], "may_quick": false },
       "routes": [
         ["", false, false],
         ["queue", false, false],
@@ -81,7 +81,14 @@
       "readme": "docs/README.md"
     },
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": [], "base": "/alpha" },
+      "view": {
+        "name": "",
+        "register": "",
+        "nav": [],
+        "entrypoints": [],
+        "base": "/alpha",
+        "may_quick": false
+      },
       "routes": [
         ["", false, false],
         ["queue", false, false],
@@ -131,7 +138,13 @@
       "readme": "docs/README.md"
     },
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": ["docs", "design"] },
+      "view": {
+        "name": "",
+        "register": "",
+        "nav": [],
+        "entrypoints": ["docs", "design"],
+        "may_quick": false
+      },
       "routes": [
         ["", false, false],
         ["queue", false, false],
@@ -181,7 +194,7 @@
       "readme": "docs/README.md"
     },
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": [""] },
+      "view": { "name": "", "register": "", "nav": [], "entrypoints": [""], "may_quick": false },
       "routes": [
         ["", true, true],
         ["queue", false, false],
@@ -238,7 +251,8 @@
           { "label": "▤ shelf", "title": "▤ shelf", "href": "/shelf", "document": "docs/SHELF.md" },
           { "label": "◇ maps", "title": "◇ maps", "href": "/maps/", "document": "docs/MAPS.md" }
         ],
-        "entrypoints": []
+        "entrypoints": [],
+        "may_quick": false
       },
       "routes": [
         ["", false, false],

@@ -371,12 +371,6 @@ pub(crate) fn file_cards(root: &Path, file: &str, text: &str) -> Vec<Decision> {
     one::since_merge(cards(&conflict.ours()), &cards(&head), &cards(&theirs))
 }
 
-/// Whether `worktree`, a card's copy in a worktree's file, says anything its branch's posted copy
-/// `posted` does not besides the owner's dated lines ([`one::changed_since`]).
-pub(crate) fn changed_since(worktree: &Decision, posted: &Decision) -> bool {
-    one::changed_since(worktree, posted)
-}
-
 fn shape(card: &Decision) -> Shape {
     Shape {
         state: card.state.as_str().to_string(),

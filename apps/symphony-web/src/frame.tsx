@@ -418,16 +418,19 @@ export function Frame({ route, children }: FrameProps) {
               <a href="#top">↑ top</a>
             </nav>
           )}
-          <Button
-            id="quick-open"
-            type="button"
-            aria-label="Chat or add a task"
-            aria-controls="quick-sheet"
-            aria-expanded={open}
-            onClick={quickOpen}
-          >
-            +
-          </Button>
+          {/* For one who may chat and add a task alone (`ProjectView.may_quick`). */}
+          {view.may_quick !== false && (
+            <Button
+              id="quick-open"
+              type="button"
+              aria-label="Chat or add a task"
+              aria-controls="quick-sheet"
+              aria-expanded={open}
+              onClick={quickOpen}
+            >
+              +
+            </Button>
+          )}
         </div>
       </RefreshedContext.Provider>
     </FrameContext.Provider>

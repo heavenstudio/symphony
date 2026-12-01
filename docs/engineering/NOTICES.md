@@ -123,13 +123,16 @@ replacement's first read. Its module doc is `apps/symphony-server/src/notices.rs
   to the person at the machine (a thread line to `owner` that no person wrote), a reviewer's
   verdict, the board's line of a held message, a line to `owner` whose number is a message's
   held on its task, and a comment held on a document, not passed on yet. What stood when the
-  server first looked at a project is taken as told.
+  server first looked at a project is taken as told, and so is what stood when the person at the
+  machine gave themselves a name, for them: they are told of what starts waiting after.
 - **Who is told.** Whose the thing is, by the board's map of places and the name written on it
-  ([TASKS](../workflow/TASKS.md#which-group-a-thing-belongs-to)): each member of its group, or the
-  person it is written to. The person at the machine has no profile, so a board that names nobody
-  tells no one. A held message tells those who may pass it on (`speak` and `direct_agents`, what
-  its pass needs), never its author: those of whose the task is, else every person of the board
-  who may, else no one, the person at the machine told by the page
+  ([TASKS](../workflow/TASKS.md#which-group-a-thing-belongs-to)): each member of its group, the
+  person it is written to, or the person at the machine, by the profile of the name they gave
+  themselves; on a board that names nobody every thing is theirs. Until they give themselves a
+  name they have no profile, and a thing of theirs tells no one. A held message tells those who
+  may pass it on (`speak` and `direct_agents`, what its pass needs), never its author: those of
+  whose the task is, else every person of the board who may, else no one, and the person at the
+  machine too, once named, of a task of theirs; until then the page tells them
   ([TASKS](../workflow/TASKS.md#words-held-for-people)). Its link is its place on the task page,
   `/task/SLUG#message-N`. A comment held on a document tells those of whose its card or its
   document is who may pass it on, else every person of the board who may, never its author, once

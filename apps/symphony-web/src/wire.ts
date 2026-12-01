@@ -156,6 +156,12 @@ export type ProjectView = {
    * and their lines read `owner`.
    */
   machine?: PersonName | null;
+  /**
+   * Whether who reads the page may chat and add a task from the `+` sheet every page draws: they
+   * may write what `/api/quick-chat` and `/api/quick-task` need, and the page draws `+` for them
+   * alone. Said only where they may not; a page served for nobody in particular says so.
+   */
+  may_quick?: boolean;
 };
 
 export type PersonName = {
