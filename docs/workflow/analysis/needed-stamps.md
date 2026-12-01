@@ -77,7 +77,7 @@ assessed needs, is `review`, which is today's rule.
   leaves the failing test its task names unchanged; a hotfix restoring
   something wholly broken, read afterwards as its postmortem.
 
-- [ ] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
+- [x] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 7).
 
     **What the reviewer reads.** That the commit changes the client's built files alone, on main's tip. The regenerator builds them from main's own sources and cancels a build main has moved past.
@@ -85,6 +85,7 @@ assessed needs, is `review`, which is today's rule.
     - **B** keeps a second reader on what every page loads.
 
     **Earlier verdicts checked.** **needed-stamps** (approved) put `review` on "what every agent runs or every client reads", which a rebuilt client is, so this would change it and is asked. **pin-waits-for-current-client** (approved A) makes a pin wait for main's client to be current; A shortens that wait and leaves the rule as it is.
+  [2026-12-01 10:41] owner · approved — A
 
 ### `pictures`
 
