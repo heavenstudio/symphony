@@ -738,7 +738,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   which answers it once that land advanced the candidate; one covered by any other landing has
   its fix on main and not in the candidate, which is dropped. A red fixed outside this
   repository is answered by its task cancelled, saying where, or closed as concluded by the post
-  holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
+  holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land.
+  Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
   never merges `release-candidate`, which an advance moves to a head main's history does not
   hold: one started before that advance is rebased onto it while not yet published or approved,
   a new head, and left as it is after, its land dropping the candidate. And a fix that changes
@@ -2711,9 +2712,9 @@ and asks, as a card's note is; on a task she may not decide it is held.
   message on. A pass (`/api/held-task-pass`) files it as hers in one write, in `concept`, under
   the slug she asked for or one made from its title then (`inbox/…`), a dash and a number after it
   where a task has it, with `created by ana` and `passed on by bo` on its thread, and marks the row
-  passed with that slug; the board gives the task an orchestrator as it gives the owner's quick
-  task. A second pass is refused naming who passed it. Those who may pass it on are told a `held`
-  notice by the way each chose for questions, a link alone to its card on the board,
+  passed with that slug; the board gives the task an orchestrator as it gives any quick task. A
+  second pass is refused naming who passed it. Those who may pass it on are told a `held` notice
+  by the way each chose for questions, a link alone to its card on the board,
   `tasks#held-task-N`, none of its words. It is no one's task yet, so they are every person of the
   board who holds `speak` and `direct_agents`, never its author; where none does, the person at
   the machine by the name they gave themselves, and until they give one the board alone tells
