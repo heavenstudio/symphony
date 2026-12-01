@@ -1226,12 +1226,13 @@ fn a_second_watcher_ends_at_once_while_one_runs() {
     dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
     let path = lands(&r).join(dispatch::WATCH_LOCK);
     fs::write(&path, "the watcher (pid 1)").unwrap();
-    let held = fs::OpenOptions::new().read(true).open(&path).unwrap();
-    held.lock().unwrap();
+    let held =
+        symphony_board::sys::FileLock::hold(fs::OpenOptions::new().read(true).open(&path).unwrap())
+            .unwrap();
     let (_, line, rested) = watched(&r, &host, dispatch::seconds(), 1, &[]);
     assert_eq!(line, "the watcher (pid 1) runs already: nothing started");
     assert_eq!(rested, 0);
-    held.unlock().unwrap();
+    drop(held);
 }
 
 // -- cancelled -------------------------------------------------------------------------------------
@@ -2026,11 +2027,11 @@ fn an_arming_starts_the_watcher_where_none_runs_and_none_while_one_does() {
         .truncate(false)
         .open(&path)
         .unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(held).unwrap();
     let (said, result) = dispatched_with(&r, SLUG, &people.exe, &host, &on);
     result.unwrap();
     assert!(!said.contains("the watcher"), "{said}");
-    held.unlock().unwrap();
+    drop(held);
     assert_eq!(fs::read_to_string(&record).unwrap().lines().count(), 1);
 }
 

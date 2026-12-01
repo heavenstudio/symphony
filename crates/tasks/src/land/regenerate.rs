@@ -28,7 +28,8 @@
 //! Where the project delivers by pull request (`[land] delivery`, [`super::delivery`]) a round
 //! commits nothing to the default branch and pushes nothing. Its generators are made again at the
 //! commit made, recorded for the task that delivers it, each to pass and change nothing, else the
-//! round is red ([`Regenerator::again`]). Then what it made is kept as [`Pending`], pointed at by a
+//! round is red ([`Regenerator::again`]), or stopped while a recorder of the task had not written
+//! its end ([`untested`]). Then what it made is kept as [`Pending`], pointed at by a
 //! branch and filed as a task in review ([`Regenerator::propose`]), whose needs at the commit the
 //! regenerator writes in code: `tests` alone, met by those runs, for a commit of the outputs alone,
 //! with no reviewer ([`assessed`]). It is dispatched as a task moved to review is once the run
@@ -65,6 +66,7 @@ use super::{
 use crate::cli::Env;
 use crate::cli::machine_work::recorded;
 use crate::stamps::Catalogue;
+use crate::stamps::read::Reading;
 use crate::sweep::git::{ancestor, rev, worktrees};
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -473,37 +475,33 @@ pub(super) fn lock_file(folder: &Path) -> Result<File, String> {
 /// leaves the file naming it, and the lock free. The name is written in place, as the lock is the
 /// file's, in one write: a land reading it meanwhile finds it empty ([`holder`]) or whole.
 pub(super) fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
-    let file = lock_file(folder)?;
-    match file.try_lock() {
-        Ok(()) => {
-            let pid = std::process::id();
-            let name = match started(i64::from(pid)) {
-                Some(start) => format!("the regenerator (pid {pid}, started {start})"),
-                None => format!("the regenerator (pid {pid})"),
-            };
-            let mut named = &file;
-            let _ = named.set_len(0);
-            let _ = named.seek(SeekFrom::Start(0));
-            let _ = named.write_all(name.as_bytes());
-            Ok(Some(sys::FileLock(file)))
-        }
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
-    }
+    let Some(held) =
+        sys::FileLock::try_hold(lock_file(folder)?).map_err(|e| at(&folder.join(LOCK), &e))?
+    else {
+        return Ok(None);
+    };
+    let pid = std::process::id();
+    let name = match started(i64::from(pid)) {
+        Some(start) => format!("the regenerator (pid {pid}, started {start})"),
+        None => format!("the regenerator (pid {pid})"),
+    };
+    let mut named = held.file();
+    let _ = named.set_len(0);
+    let _ = named.seek(SeekFrom::Start(0));
+    let _ = named.write_all(name.as_bytes());
+    Ok(Some(held))
 }
 
 /// Who holds the regenerator's lock in the lands' `folder`, its `file` opened there ([`lock_file`]),
 /// in words, and what it makes since when; none when no process holds it, one that died included.
 /// A lock taken and not yet named is another regenerator's.
-pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, String> {
-    match file.try_lock() {
-        // Let go by name, not by the close alone: a child another thread started meanwhile holds
-        // the same open lock until its exec, and a regenerator starting then would be refused.
-        Ok(()) => {
-            let _ = file.unlock();
-            Ok(None)
-        }
-        Err(TryLockError::WouldBlock) => {
+pub(super) fn holder(file: File, folder: &Path) -> Result<Option<String>, String> {
+    match sys::FileLock::attempt(file) {
+        // Let go by name as it drops, not by the close alone: a child another thread started
+        // meanwhile holds the same open lock until its exec, and a regenerator starting then would
+        // be refused.
+        Ok(_free) => Ok(None),
+        Err((mut file, TryLockError::WouldBlock)) => {
             let mut named = String::new();
             let _ = file.read_to_string(&mut named);
             let named = match named.trim() {
@@ -522,7 +520,7 @@ pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, St
                 .unwrap_or_default();
             Ok(Some(format!("{named}{making}")))
         }
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
+        Err((_, TryLockError::Error(e))) => Err(at(&folder.join(LOCK), &e)),
     }
 }
 
@@ -1305,7 +1303,8 @@ impl Regenerator<'_, '_> {
     /// is that task's `tests` ([`assessed`]). None once each passed and changed nothing, and a
     /// green test of the task stands at `head` ([`Self::tested`]); else the red round's line, as a
     /// generator that does not make again what it made is red on the default branch, and nothing
-    /// is filed. Stopped where it could not run.
+    /// is filed. Stopped where it could not run, or where a recorder of the task had not written
+    /// its end when the wait for it ran out.
     fn again(
         &mut self,
         path: &Path,
@@ -1341,15 +1340,16 @@ impl Regenerator<'_, '_> {
                 )));
             }
         }
-        Ok(self.tested(slug, head, &at))
+        self.tested(slug, head, &at)
     }
 
     /// None once a green test of `slug` stands at `head`, as the generators made again there
     /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
-    /// else the red round's line. A command whose recorder did not answer in time runs unrecorded
-    /// (`tools/record.sh`'s probe), and a task filed with no test of its head would wait in review
-    /// on `tests` with nobody staffed to run one.
-    fn tested(&self, slug: &str, head: &str, at: &str) -> Option<String> {
+    /// else what [`untested`] makes of the reading: the red round's line, or the stopped round's
+    /// where a recorder had not written its end by then. A command whose recorder did not answer in
+    /// time runs unrecorded (`tools/record.sh`'s probe), and a task filed with no test of its head
+    /// would wait in review on `tests` with nobody staffed to run one.
+    fn tested(&self, slug: &str, head: &str, at: &str) -> Result<Option<String>, String> {
         let env = self.landing.env;
         let folder = recorded::folder(env);
         let ended = folder.as_ref().is_none_or(|folder| {
@@ -1358,19 +1358,7 @@ impl Regenerator<'_, '_> {
         });
         let runs = (folder.as_deref()).map(recorded::runs).unwrap_or_default();
         let reading = crate::stamps::read::tests(&runs, head, |task| task == slug);
-        if reading.met {
-            return None;
-        }
-        let still = if ended {
-            ""
-        } else {
-            "; a recorder of it had not written its end"
-        };
-        Some(format!(
-            "the generators made again at {at} recorded no green test of {slug} there ({}{still}): \
-             its tests would never stand, and nothing was filed",
-            reading.detail
-        ))
+        untested(&reading, ended, slug, at)
     }
 
     /// The regenerator's worktree at `path`, made when missing, checked out at `tip` with nothing
@@ -1927,6 +1915,38 @@ fn stray<'p>(paths: &'p [String], generators: &[Generator]) -> Option<&'p str> {
     (paths.iter())
         .find(|path| !generators.iter().any(|g| owns(&g.outputs, path)))
         .map(String::as_str)
+}
+
+/// What `reading`, the `tests` stamp of the task `slug` at the commit `at` names, read once each
+/// recorder of the task's was waited for, `ended` when each had written its end by then, makes of
+/// the generators made again there ([`Regenerator::tested`]): none where it is met. Else, every
+/// recorder having ended, the red round's line: what ran there is no green test of the task, and
+/// its tests would never stand. Else the stopped round's line, never a red: the reading may have
+/// missed a green run whose recorder was still writing its end, which a loaded machine makes
+/// ordinary, so nothing is filed or judged and the next round makes the tip again, reading its own.
+fn untested(
+    reading: &Reading,
+    ended: bool,
+    slug: &str,
+    at: &str,
+) -> Result<Option<String>, String> {
+    if reading.met {
+        return Ok(None);
+    }
+    let read = format!(
+        "the generators made again at {at} recorded no green test of {slug} there ({}",
+        reading.detail
+    );
+    if ended {
+        Ok(Some(format!(
+            "{read}): its tests would never stand, and nothing was filed"
+        )))
+    } else {
+        Err(format!(
+            "{read}; a recorder of it had not written its end): nothing was filed, and the next \
+             round makes it again"
+        ))
+    }
 }
 
 /// What the regenerator writes the task `slug` needs at `head`, its branch's tip, decided in code

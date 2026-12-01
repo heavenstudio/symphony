@@ -1,6 +1,7 @@
-//! What the regenerator decides of its own task's needs without a repository or a board:
-//! [`assessed`] from the record and the paths its commit changes. Its write, refused for any other
-//! task, is `crate::store::work::needs`'s; a round on a scratch repository is
+//! What the regenerator decides of its own task without a repository or a board: its needs,
+//! [`assessed`] from the record and the paths its commit changes, and what the reading of its
+//! tests at the commit makes of the round ([`untested`]). Its write, refused for any other task,
+//! is `crate::store::work::needs`'s; a round on a scratch repository is
 //! `tests/sweep/land_delivery/generated.rs`'s.
 
 use super::*;
@@ -150,4 +151,50 @@ fn stray_names_the_first_path_outside_every_generators_outputs() {
     assert_eq!(stray(&changed, &[client(), manifest()]), Some("README.md"));
     assert_eq!(stray(&changed[..1], &[client(), manifest()]), None);
     assert_eq!(stray(&changed[..1], &[client()]), Some("gen/manifest.json"));
+}
+
+/// Where the generators were made again in [`untested`]'s lines.
+const AT: &str = "the commit made of main at 3b1875d";
+
+/// A reading of the task's tests at the commit made: met, else not, saying `detail`.
+fn reading(met: bool, detail: &str) -> Reading {
+    Reading {
+        met,
+        detail: detail.into(),
+        ..Reading::default()
+    }
+}
+
+#[test]
+fn a_green_test_at_the_commit_passes_whether_or_not_every_recorder_ended() {
+    let green = reading(true, "Tests are green at c1572f6");
+    assert_eq!(untested(&green, true, SLUG, AT), Ok(None));
+    // Another of the task's recorders still writing its end takes nothing from a green one read.
+    assert_eq!(untested(&green, false, SLUG, AT), Ok(None));
+}
+
+#[test]
+fn no_green_test_once_every_recorder_ended_is_red() {
+    let none = reading(false, "No build or test recorded for it at c1572f6");
+    assert_eq!(
+        untested(&none, true, SLUG, AT),
+        Ok(Some(format!(
+            "the generators made again at {AT} recorded no green test of {SLUG} there (No build \
+             or test recorded for it at c1572f6): its tests would never stand, and nothing was \
+             filed"
+        )))
+    );
+}
+
+#[test]
+fn no_green_test_while_a_recorder_had_not_written_its_end_stops_the_round_and_is_never_red() {
+    let running = reading(false, "`just client-check` is still running at c1572f6");
+    assert_eq!(
+        untested(&running, false, SLUG, AT),
+        Err(format!(
+            "the generators made again at {AT} recorded no green test of {SLUG} there (`just \
+             client-check` is still running at c1572f6; a recorder of it had not written its \
+             end): nothing was filed, and the next round makes it again"
+        ))
+    );
 }

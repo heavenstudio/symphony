@@ -1413,7 +1413,11 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed; so does one that records no green test of
   the task there (a check its recorder did not answer runs unrecorded), each recorder of the
-  task's waited for to write its end.
+  task's waited for to write its end. A recorder that had not written its end when that wait ran
+  out (the recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded
+  machine's often does, so that round is stopped, never red: its line says a recorder of it had
+  not written its end, nothing is filed, and the next round makes the tip again for a task of
+  its own.
 - **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
   writes its needs at the head: `tests` alone, where code finds the head is the commit its record
   names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
@@ -1533,7 +1537,8 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   timeout_seconds` or writes outside its outputs lands nothing and files
   `tests/main-red-regenerate` at p0, marked red, or adds a line to the one open while
   it stays red; the next round that passes closes it, and a later red files
-  `tests/main-red-regenerate-2`, and on.
+  `tests/main-red-regenerate-2`, and on. A round that stopped (a signal, a step it could not
+  take) files and closes nothing, and the next land's round makes main's tip again.
 - **The check no land runs.** Where `[land] check = false` keeps `[verdicts] check` out
   of the land, as this repository keeps the docs audit, each round runs it on what it left
   main holding: the commit it landed, which holds whatever main gained during the build
@@ -2488,9 +2493,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
-  `speak`, as it is filed in `concept` and starts no agent
+  ask, its reply, the quick chat and passing a held message, a held comment or a held task on
+  (`/api/task-pass`, `/api/document-pass`, `/api/held-task-pass`) need `speak` and
+  `direct_agents`; a quick task needs `speak`, as it is filed in `concept` and starts no agent,
+  held for people where its filer lacks `direct_agents`
   ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
@@ -2692,6 +2698,22 @@ and asks, as a card's note is; on a task she may not decide it is held.
   else's queue, count or feed says it is there, a hosted visitor's none, and an agent's queue
   (`just symphony-status --open`, the triage queue) reads the documents alone. The
   note beside a verdict is no message: one who may decide a card writes it with the verdict.
+- **A task filed from the `+` sheet** by such a person is held for people, and is no task until
+  someone who may pass a held message on passes it on
+  ([its card](../product/analysis/users-and-identity.md#held-task-agent-sees)): a row of the same
+  table, numbered apart from a message and a comment, with her title, brief, priority, the
+  document it was sent from and the slug she asked for, if any. No agent's read has it, its slug
+  included, as none is made yet: no list, `show`, `next`, search, PULL, GIVEN or NEW line, no
+  callback and no `tasks api` or agents API answer. The save answers its number (`{"held": N}`),
+  the same when asked again, and the sheet says the task is held on the board. The board's
+  `concept` column draws it first for people (`/api/held-tasks`), the state `held`, its title,
+  her name and its priority, its brief once opened, and Pass on for those who may pass a held
+  message on. A pass (`/api/held-task-pass`) files it as hers in one write, in `concept`, under
+  the slug she asked for or one made from its title then (`inbox/…`), a dash and a number after it
+  where a task has it, with `created by ana` and `passed on by bo` on its thread, and marks the row
+  passed with that slug; the board gives the task an orchestrator as it gives the owner's quick
+  task. A second pass is refused naming who passed it. Those who may pass it on are not told by a
+  notice yet: they see it on the board.
 - **A build and a board a step apart** follow [the additive step rule](RELEASES.md): a build
   without the step never reads or writes the table, so it serves no agent the words, the board's
   line reads as any line, and it refuses a person without `direct_agents` a task's message, as

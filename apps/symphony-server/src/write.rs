@@ -167,6 +167,14 @@ pub(crate) async fn answer(shared: &Arc<Shared>, request: Request) -> Response {
             hub.held_moved();
             hub.wake_notices();
         }
+        // A task held for people, or one passed on: open boards read theirs again.
+        let task_held = route == "/api/quick-task"
+            && (result.as_ref()).is_ok_and(|value| value.get("held").is_some());
+        if (task_held || (result.is_ok() && route == symphony_api::HELD_TASK_PASS_ROUTE))
+            && let Some(hub) = shared.api.get()
+        {
+            hub.held_tasks_moved();
+        }
         if result.is_ok() && route == "/api/task-cancel" && shared.one_server() {
             let root = shared.root.clone();
             let slug = payload["slug"].as_str().unwrap_or("").to_string();

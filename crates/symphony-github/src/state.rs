@@ -225,6 +225,10 @@ impl Store {
     /// # Errors
     ///
     /// Another process holds it: nothing waits.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Locked, past the workspace's one guard (symphony_board::sys::file_lock): this crate links no workspace crate, and Locked lets go by name in its own Drop"
+    )]
     pub fn lock(&self) -> Result<Locked, String> {
         let path = self.path("lock");
         let file = OpenOptions::new()

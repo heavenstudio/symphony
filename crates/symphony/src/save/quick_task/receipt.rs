@@ -368,14 +368,16 @@ mod tests {
         let tree = Tree::new();
         let payload = json!({"title":"Task"});
         let first = open(&tree.root, &payload);
-        let guard = File::create(first.path.parent().unwrap().join(".publish")).unwrap();
-        guard.lock().unwrap();
+        let guard = symphony_board::sys::FileLock::hold(
+            File::create(first.path.parent().unwrap().join(".publish")).unwrap(),
+        )
+        .unwrap();
         let second = Receipt::open(&tree.root, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "", &payload)
             .unwrap_or_else(|e| panic!("{}", e.error))
             .expect("another identity is independent");
         assert!(second.fresh);
         assert!(second.completed().is_none());
-        guard.unlock().unwrap();
+        drop(guard);
     }
 
     #[test]

@@ -41,6 +41,10 @@ impl Local {
             .custom_flags(libc::O_NOFOLLOW)
             .open(folder.join(format!("{}.lock", id.as_str())))
             .map_err(io_failure)?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none"
+        )]
         lock.lock().map_err(io_failure)?;
         Ok((lock, folder.join(id.as_str())))
     }

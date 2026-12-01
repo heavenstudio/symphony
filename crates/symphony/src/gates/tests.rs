@@ -539,13 +539,14 @@ fn runs_are_the_historys_and_the_operations_still_in_the_folder_each_once() {
     let path = operations.join(format!("{}.json", going.operation_id));
     recorded::write(&path, &going).unwrap();
     // A run going on counts while its recorder holds its lease.
-    let lease = std::fs::File::create(path.with_extension("lease")).unwrap();
-    lease.lock().unwrap();
+    let lease = symphony_board::sys::FileLock::hold(
+        std::fs::File::create(path.with_extension("lease")).unwrap(),
+    )
+    .unwrap();
     let found = runs(&folder);
     assert_eq!(found, [again.clone(), going.clone()]);
     // Let go as a recorder lets go: unlocked, then closed. Its close alone would leave the lock
     // with a child another test's thread forked meanwhile, until that child's exec.
-    lease.unlock().unwrap();
     drop(lease);
     assert_eq!(
         runs(&folder),

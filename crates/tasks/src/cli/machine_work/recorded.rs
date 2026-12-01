@@ -373,14 +373,10 @@ fn held(path: &Path) -> Option<bool> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Some(false),
         Err(_) => return None,
     };
-    match file.try_lock_shared() {
-        Ok(()) => {
-            // A forked child may still hold this description after our file closes.
-            file.unlock().ok()?;
-            Some(false)
-        }
-        Err(TryLockError::WouldBlock) => Some(true),
-        Err(TryLockError::Error(_)) => None,
+    match FileLock::attempt_shared(file) {
+        Ok(_free) => Some(false),
+        Err((_, TryLockError::WouldBlock)) => Some(true),
+        Err((_, TryLockError::Error(_))) => None,
     }
 }
 
@@ -436,10 +432,8 @@ pub fn ended(folder: &Path, ours: impl Fn(&Record) -> bool, within: Duration) ->
         };
         let (tell, heard) = crate::channel::channel();
         std::thread::spawn(move || {
-            if file.lock_shared().is_ok() {
-                // A forked child may still hold this description after our file closes.
-                let _ = file.unlock();
-            }
+            // Let go by name as it drops: a forked child may still hold this description.
+            let _ = FileLock::hold_shared(file);
             let _ = tell.send(());
         });
         let left = deadline.saturating_duration_since(Instant::now());
@@ -686,11 +680,7 @@ fn try_locked(folder: &Path) -> io::Result<Option<FileLock>> {
         .create(true)
         .truncate(false)
         .open(folder.join(LOCK))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(FileLock(file))),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(error),
-    }
+    FileLock::try_hold(file)
 }
 
 /// Every operation the history of `folder` keeps, oldest first, each once: [`ROTATED`], then

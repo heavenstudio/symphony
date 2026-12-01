@@ -26,6 +26,11 @@ pub(in crate::save) struct Record {
     /// and for `owner`, who is the person at the machine by that word alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     machine: bool,
+    /// Whether `by` may not direct agents, so the task is held for people until someone who may
+    /// passes it on ([`symphony_board::Store::hold_task`]), `slug` the one they asked for or none:
+    /// decided once, at its first dispatch. Left out for a task filed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    held: bool,
     payload: Value,
 }
 
@@ -38,6 +43,28 @@ impl Record {
     /// Whether the one who asked for it is the person at the machine ([`Record::machine`]).
     pub(in crate::save) fn machine(&self) -> bool {
         self.machine
+    }
+
+    /// Whether the task is held for people, not filed ([`Record::held`]).
+    pub(in crate::save) fn held(&self) -> bool {
+        self.held
+    }
+
+    /// Who asked for it, by their short name.
+    pub(in crate::save) fn by(&self) -> &str {
+        &self.by
+    }
+
+    /// What a held task's pass files ([`symphony_board::Store::hold_task`]): its words, and the slug
+    /// its author asked for, none where they gave none.
+    pub(in crate::save) fn asked(&self) -> symphony_board::held::AskedTask {
+        symphony_board::held::AskedTask {
+            title: self.title.clone(),
+            body: self.body.clone(),
+            priority: self.priority,
+            links: self.links.clone(),
+            slug: Some(self.slug.clone()).filter(|slug| !slug.is_empty()),
+        }
     }
 
     pub(in crate::save) fn task(&self) -> symphony_board::NewTask {
@@ -126,6 +153,7 @@ pub(in crate::save) fn reserve(
     payload: &Value,
     new: &symphony_board::NewTask,
     machine: bool,
+    held: bool,
 ) -> Result<Record, Failure> {
     if let Some(record) = load(root, identity, scope, payload)? {
         return Ok(record);
@@ -151,6 +179,7 @@ pub(in crate::save) fn reserve(
             .filter(|by| !by.is_empty())
             .unwrap_or_else(the_machines_person),
         machine: machine && new.by != the_machines_person(),
+        held,
         payload: json!([scope, payload]),
     };
     let result = (|| {
@@ -242,6 +271,7 @@ mod tests {
                     &payload,
                     &task("inbox/one"),
                     false,
+                    false,
                 ))
             });
             let two = scope.spawn(|| {
@@ -251,6 +281,7 @@ mod tests {
                     "",
                     &payload,
                     &task("inbox/two"),
+                    false,
                     false,
                 ))
             });
@@ -270,6 +301,7 @@ mod tests {
             "",
             &payload,
             &task("inbox/different-choice"),
+            false,
             false,
         ));
         assert_eq!(repeated.slug, records[0].slug);
@@ -315,7 +347,10 @@ mod tests {
             by: "ana".into(),
             ..task("inbox/new")
         };
-        let kept = ok(reserve(&tree.root, &identity, "", &payload, &other, false));
+        let kept = ok(reserve(
+            &tree.root, &identity, "", &payload, &other, false, false,
+        ));
+        assert!(!kept.held(), "an old record files its task");
         assert_eq!(
             (kept.slug.as_str(), kept.task().by.as_str()),
             ("inbox/old", "owner")
@@ -347,6 +382,7 @@ mod tests {
                 &payload,
                 &by(name),
                 machine,
+                false,
             ));
             assert_eq!((made.task().by.as_str(), made.machine()), (name, kept));
             let text = std::fs::read_to_string(path(&tree.root, &identity)).unwrap();
@@ -354,6 +390,52 @@ mod tests {
             let read = ok(load(&tree.root, &identity, "", &payload)).unwrap();
             assert_eq!((read.task().by.as_str(), read.machine()), (name, kept));
         }
+    }
+
+    /// A task held for people keeps that it is, and the slug its author asked for or none, so a
+    /// save checked again after a restart holds it as its first dispatch decided.
+    #[test]
+    fn a_held_record_keeps_that_it_is_held_and_the_slug_asked_for() {
+        let tree = test_tree::Tree::new();
+        let payload = json!({"title":"First owner task"});
+        for (letter, slug, asked) in [("g", "", None), ("h", "tools/lamps", Some("tools/lamps"))] {
+            let identity = letter.repeat(32);
+            let new = symphony_board::NewTask {
+                by: "ana".into(),
+                ..task(slug)
+            };
+            let made = ok(reserve(
+                &tree.root, &identity, "", &payload, &new, false, true,
+            ));
+            let read = ok(load(&tree.root, &identity, "", &payload)).unwrap();
+            for record in [&made, &read] {
+                assert!(record.held());
+                assert_eq!(record.by(), "ana");
+                assert_eq!(
+                    record.asked(),
+                    symphony_board::held::AskedTask {
+                        title: "First owner task".into(),
+                        body: "Original resolved details".into(),
+                        priority: 1,
+                        links: vec!["docs/PROBE.md#probe".into()],
+                        slug: asked.map(String::from),
+                    }
+                );
+            }
+            let text = std::fs::read_to_string(path(&tree.root, &identity)).unwrap();
+            assert!(text.contains("\"held\":true"), "{text}");
+        }
+        let filed = ok(reserve(
+            &tree.root,
+            &"i".repeat(32),
+            "",
+            &payload,
+            &task("inbox/filed"),
+            false,
+            false,
+        ));
+        let text = std::fs::read_to_string(path(&tree.root, &"i".repeat(32))).unwrap();
+        assert!(!filed.held() && !text.contains("\"held\""), "{text}");
     }
 
     #[test]
@@ -383,6 +465,7 @@ mod tests {
             "",
             &payload,
             &task("inbox/task"),
+            false,
             false,
         )
         .err()

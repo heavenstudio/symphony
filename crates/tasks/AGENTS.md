@@ -82,6 +82,9 @@ targets are the folders of `tests/` with a `main.rs` that says what each holds (
 - **Children**: `sys.rs` and `sys/`, over the leaf `crates/process-cwd`.
 - **A poisoned lock**: `lock.rs`'s `Recovered`, the one recovery the library and the server take
   too, and the only one this crate's `clippy.toml` lets its code take.
+- **A file's lock**: `sys/file_lock.rs`'s `FileLock`, which every crate of the workspace takes a
+  file lock through: clippy refuses std's takes anywhere else (the workspace's `clippy.toml`), and
+  the module doc names the holders it does not hold and why.
 
 ## Invariants a change keeps
 

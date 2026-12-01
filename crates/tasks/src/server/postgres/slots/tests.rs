@@ -417,8 +417,7 @@ fn a_start_whose_folder_lock_stays_held_past_the_backstop_is_refused_saying_so()
     let folder = Folder::new("taking");
     let slots = folder.slots(1);
     drop(slots.take(quiet).unwrap());
-    let other = File::open(folder.0.join(TAKING)).unwrap();
-    other.lock().unwrap();
+    let other = crate::sys::FileLock::hold(File::open(folder.0.join(TAKING)).unwrap()).unwrap();
     let refused = slots
         .clone()
         .backstop(Duration::from_millis(100))
@@ -433,6 +432,6 @@ fn a_start_whose_folder_lock_stays_held_past_the_backstop_is_refused_saying_so()
         )),
         "{refused}"
     );
-    other.unlock().unwrap();
+    drop(other);
     assert_eq!(slots.take(quiet).unwrap().index(), 0);
 }

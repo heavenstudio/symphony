@@ -233,6 +233,10 @@ impl Slots {
         let until = Instant::now() + self.backstop;
         let path = self.folder.join(TAKING);
         let file = open(&path)?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "slots' hand-off (sys::file_lock): a Locked slot is handed to the server's supervisor, closed and never unlocked, which a FileLock's drop would let go; it lets go by name in its own Drop otherwise"
+        )]
         match file.try_lock() {
             Ok(()) => return Ok(Locked::new(0, file)),
             Err(TryLockError::WouldBlock) => {}
@@ -279,6 +283,10 @@ impl Slots {
     fn look(&self, index: usize, wants: bool, seen: &mut Seen) -> Result<(), ServerError> {
         let path = self.path(index);
         let mut file = open(&path)?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "slots' hand-off (sys::file_lock): a Locked slot is handed to the server's supervisor, closed and never unlocked, which a FileLock's drop would let go; it lets go by name in its own Drop otherwise"
+        )]
         match file.try_lock() {
             Ok(()) => {
                 let locked = Locked::new(index, file);
@@ -514,6 +522,10 @@ fn first_granted(files: Vec<(usize, File)>, until: Instant) -> std::io::Result<O
         let spawned = std::thread::Builder::new()
             .name(format!("slot {index}"))
             .spawn(move || {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "slots' hand-off (sys::file_lock): a Locked slot is handed to the server's supervisor, closed and never unlocked, which a FileLock's drop would let go; it lets go by name in its own Drop otherwise"
+                )]
                 let granted = loop {
                     match file.lock() {
                         Err(problem) if problem.kind() == ErrorKind::Interrupted => {}

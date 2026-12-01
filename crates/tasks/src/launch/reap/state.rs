@@ -7,7 +7,7 @@ use crate::git;
 use crate::sys::FileLock;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 /// Where the sweeps of the board `env` reaches from `cwd` keep their state: `TASKS_REAP_STATE`; for a
@@ -58,11 +58,7 @@ pub(super) fn lock(state: &Path) -> std::io::Result<Option<FileLock>> {
         .append(true)
         .create(true)
         .open(lock_path(state))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(FileLock(file))),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(e),
-    }
+    FileLock::try_hold(file)
 }
 
 /// What the last sweep left in `state`; nothing for a state it cannot read.

@@ -214,6 +214,8 @@ along in the app: [**Board**](../product/BOARD.md) shows who
 holds what and what is stuck on whom, **Agents** who is alive, and [a task's page](../product/TASK.md)
 its thread, where a message you write reaches the agent holding it.
 
+[Pi](PI.md) can work a task too, started by hand, once the project turns it on.
+
 An agent in a terminal of its own, which `just tasks launch SLUG` starts in a worktree under
 `<project>-wt/` beside the main checkout and the pages can link to, needs the Herdr terminal app
 and its `hc` command, and `panes = "hc"` under `[agents]` in the project file. Without Herdr,

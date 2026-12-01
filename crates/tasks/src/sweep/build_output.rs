@@ -43,6 +43,7 @@ use super::holder::{Holder, RELEASE_BUILD_DAYS};
 use super::{Facts, Index, Options, canonical, git, inside, size};
 use crate::Store;
 use crate::cli::machine_work::recorded;
+use crate::sys;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -333,9 +334,9 @@ fn remove_unlocked(path: &Path, folder: &Path, o: &Options) -> bool {
         let Ok(file) = fs::File::open(&lock) else {
             return false;
         };
-        if file.try_lock().is_err() {
+        let Ok(Some(file)) = sys::FileLock::try_hold(file) else {
             return false;
-        }
+        };
         held.push(file);
     }
     (o.pause)("locked", &folder.to_string_lossy());

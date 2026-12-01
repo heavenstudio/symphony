@@ -133,14 +133,13 @@ fn a_recorded_test_puts_the_task_its_session_holds_in_test_while_it_runs_and_bac
     assert_eq!(finished.task.as_deref(), Some("tools/recorded"));
 }
 
-/// A running record of `id`'s, written to `folder` with its lease held by the file returned.
-fn running(folder: &Path, id: &str, task: &str) -> std::fs::File {
+/// A running record of `id`'s, written to `folder` with its lease held by the lock returned.
+fn running(folder: &Path, id: &str, task: &str) -> symphony_board::sys::FileLock {
     let operations = folder.join(work::OPERATIONS);
     std::fs::create_dir_all(&operations).unwrap();
     beat(folder, id, task, 1000.0);
     let lease = std::fs::File::create(operations.join(format!("{id}.lease"))).unwrap();
-    lease.lock().unwrap();
-    lease
+    symphony_board::sys::FileLock::hold(lease).unwrap()
 }
 
 /// `id`'s record in `state` for `task`, as its recorder writes it when it beats at `beat_at`.

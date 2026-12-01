@@ -406,6 +406,155 @@ fn a_generator_that_records_no_test_at_the_commit_it_made_is_red_and_nothing_is_
     assert_eq!(slugs, [regenerate::RED]);
 }
 
+/// A FIFO the bundle's check, made again for a task, holds open while it waits for a line: its
+/// recorder holds its lease until then. Dropped, it lets the check go, so no check outlives the
+/// test.
+struct Held(PathBuf);
+
+impl Held {
+    fn at(path: PathBuf) -> Held {
+        fifo(&path);
+        Held(path)
+    }
+
+    /// The check let go: a line written to its FIFO, where it holds it open; else nothing waits.
+    fn release(&self) {
+        use std::io::Write as _;
+        use std::os::unix::fs::OpenOptionsExt as _;
+        // Never blocking: with no check holding it, the open is refused and nothing is to let go.
+        let opened = (fs::OpenOptions::new().write(true))
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&self.0);
+        if let Ok(mut fifo) = opened {
+            fifo.write_all(b"go\n").unwrap();
+        }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+fn fifo(path: &Path) {
+    use crate::children::Child as _;
+    let made = symphony_board::sys::output(symphony_board::sys::Command::of("mkfifo").arg(path));
+    assert!(made.unwrap().status.success(), "mkfifo {}", path.display());
+}
+
+#[test]
+fn a_round_whose_recorder_had_not_written_its_end_is_stopped_and_the_next_one_lands_as_usual() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    let held = Held::at(r.dir.join("held"));
+    let started = r.dir.join("started");
+    fifo(&started);
+    // Made again for a task while `held` is there, its check runs in a process group of its own,
+    // which the land does not end with the generator's, and holds its recorder's lease until the
+    // test lets it go: a recorder past the regenerator's wait, as on a loaded machine. The generator
+    // returns once that check runs, its lease taken, or once its recorder ended without running it.
+    // Without `held`, it records its check as `manifest`'s does.
+    let script = r.dir.join("bundle.sh");
+    let (scale, times) = SCALED;
+    fs::write(
+        &script,
+        format!(
+            "echo made $TASKS_TASK >> '{made}'\n\
+             mkdir -p gen && cat src/*.txt > gen/out.txt || exit 1\n\
+             [ -n \"$TASKS_TASK\" ] || exit 0\n\
+             if [ -p '{held}' ]; then\n\
+             \x20 set -m\n\
+             \x20 {{ {scale}={times} \"$BUNDLE_TASKS\" run --phase test --label 'just bundle-check' \
+             -- sh -c 'exec 3<>\"$1\"; echo held > \"$2\"; read -r go <&3' check '{held}' \
+             '{started}'; echo ended 1<>'{started}'; }} </dev/null >/dev/null 2>&1 &\n\
+             \x20 read -r check < '{started}'\n\
+             \x20 [ \"$check\" = held ]\n\
+             else\n\
+             \x20 \"$BUNDLE_TASKS\" run --phase test --label 'just bundle-check' -- true\n\
+             fi\n",
+            made = r.dir.join("made").display(),
+            held = held.0.display(),
+            started = started.display(),
+        ),
+    )
+    .unwrap();
+    project_file(
+        &r,
+        &format!(
+            "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = \
+             [\"sh\", \"{}\"] }}]\n",
+            script.display()
+        ),
+    );
+    let bare = remote(&r);
+    let tip = head(&r.root, "main");
+
+    // The regenerator waits its recorder's own bound for the check's end (no scratch board's
+    // scale), which the check outlives whatever the machine's load.
+    let mut out = Vec::new();
+    let unscaled = landing(&r, &[(BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks"))]);
+    let result = regenerate::run_by(&r.board.store, &unscaled, &mut out, None);
+    let said = String::from_utf8(out).unwrap();
+    let line = result.expect_err(&said);
+    let first = again(&r);
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].starts_with(&format!("{}{}-", regenerate::SLUGS, &tip[..12])));
+    assert!(
+        line.starts_with(&format!(
+            "the generators made again at the commit made of main at {} recorded no green test \
+             of {} there (",
+            &tip[..7],
+            first[0]
+        )) && line.ends_with(
+            "; a recorder of it had not written its end): nothing was filed, and the next round \
+             makes it again"
+        ),
+        "{line}\n{said}"
+    );
+    // Stopped, never red: nothing filed, not even a red, and no branch made.
+    assert!(pending(&r).is_none());
+    assert!(r.board.store.tasks(None).unwrap().is_empty());
+    let branches = [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/heads/generated",
+    ];
+    assert_eq!(git(&r.root, &branches), "");
+
+    // The check let go, its recorder writes its end; the next round makes the tip again, for a
+    // task of its own, and that one lands as usual on the test its generator recorded.
+    held.release();
+    let backstop = test_time::backstop(Duration::from_secs(60));
+    assert!(recorded::ended(&work(&r), |_| true, backstop));
+    fs::remove_file(&held.0).unwrap();
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let made_as = pending(&r).unwrap();
+    let slug = made_as.slug.as_str();
+    assert!(
+        line.contains(&format!("awaiting delivery by pull request as {slug}")),
+        "{line}"
+    );
+    assert_eq!(again(&r), [first[0].as_str(), slug]);
+    let slugs: Vec<String> = (r.board.store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, [slug]);
+    let host = Host::new(&r, &bare);
+    let orch = r.board.session("orchestrator");
+    let (said, result) = landed(&r, slug, &orch, &host);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.starts_with(&format!("landed {slug} on main at ")),
+        "{line}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
+    assert_eq!(status(&r, slug), "done");
+    assert!(r.board.store.get(regenerate::RED).is_err());
+}
+
 #[test]
 fn an_assessment_of_the_head_is_never_overwritten_by_a_later_round() {
     let (r, _bare) = generating(true);
@@ -1074,8 +1223,10 @@ fn the_land_waits_for_a_regenerator_that_runs_when_it_must_read_a_key() {
     let (r, bare) = generating(true);
     let (made_as, orch) = assessed(&r);
     on_main(&r, "sim/other.gd", "extends Node\n");
-    let lock = fs::File::open(lands(&r).join("regenerate.lock")).unwrap();
-    lock.try_lock().unwrap();
+    let lock = symphony_board::sys::FileLock::attempt(
+        fs::File::open(lands(&r).join("regenerate.lock")).unwrap(),
+    )
+    .unwrap();
     let host = Host::new(&r, &bare);
     let refused = landed(&r, &made_as.slug, &orch, &host).1.unwrap_err();
     assert!(

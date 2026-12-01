@@ -298,9 +298,8 @@ impl Home {
             .append(true)
             .open(&path)
             .map_err(io("could not open", &path))?;
-        symphony::reload::lock_until(&lock, stopping)
-            .map_err(|why| ServerError::Io(format!("could not lock {}: {why}", path.display())))?;
-        Ok(FileLock::held(lock))
+        symphony::reload::lock_until(lock, stopping)
+            .map_err(|why| ServerError::Io(format!("could not lock {}: {why}", path.display())))
     }
 
     /// The server `pid` is, when it is this folder's: running, with `serve --home <this folder>` on

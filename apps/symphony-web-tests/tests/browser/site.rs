@@ -311,6 +311,10 @@ impl Site {
             ("/api/pending", serde_json::json!({"items": [], "docs": []})),
             ("/api/task-board", example_listing("review")),
             (
+                symphony_api::HELD_TASKS_PATH,
+                serde_json::json!({"held": [], "passes": true}),
+            ),
+            (
                 "/api/agent-page",
                 serde_json::json!({
                     "view": {"generated": 0.0, "probes": {"panes": "ok", "slots": "ok"}, "agents": []},

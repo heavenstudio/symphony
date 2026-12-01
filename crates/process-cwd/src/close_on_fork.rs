@@ -40,6 +40,10 @@ mod tests {
         let mut options = OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
         let file = close_on_fork(&mut options).open(&path).unwrap();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a lock taken on the descriptor this opens, in a crate that links no board and so no symphony_board::sys::FileLock"
+        )]
         file.try_lock().unwrap();
         std::fs::write(&path, "held").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "held");

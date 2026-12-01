@@ -10,7 +10,7 @@ use crate::common::NOW;
 use crate::{Case, git, repository, run, scratch};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -272,7 +272,7 @@ impl Monitor {
         since: f64,
         handle: Option<&str>,
         recipe: &str,
-    ) -> File {
+    ) -> sys::FileLock {
         fs::write(
             self.repo.join("symphony.toml"),
             "[board]\nslot_locks = \".git/test-slots\"\n",
@@ -295,8 +295,7 @@ impl Monitor {
             .append(true)
             .open(&path)
             .unwrap();
-        held.lock().unwrap();
-        held
+        sys::FileLock::hold(held).unwrap()
     }
 
     /// `branch` with a commit of its own, merged into main.

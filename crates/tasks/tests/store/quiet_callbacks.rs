@@ -123,7 +123,7 @@ fn a_stale_child_running_a_test_leaves_idle_callback_rows_unchanged() {
         .write(true)
         .open(&path)
         .unwrap();
-    slot.lock().unwrap();
+    let slot = symphony_board::sys::FileLock::hold(slot).unwrap();
     let o = listen_orchestrator(&f, "parent", BUSY_PULL);
     f.advance(91.0);
     assert_eq!(f.health("child"), Health::Stale);
@@ -156,7 +156,7 @@ fn a_stale_child_running_a_test_leaves_idle_callback_rows_unchanged() {
         callback_state(&f, "parent")["seen"]["children"]["child"],
         "Live"
     );
-    slot.unlock().unwrap();
+    drop(slot);
     f.store.dispatch_callbacks().unwrap();
     // Ending the test restores raw health: lost, said once the run no longer holds it, and its
     // task orphaned.
