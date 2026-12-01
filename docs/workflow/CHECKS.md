@@ -285,11 +285,10 @@ says.
 - **Weight added to a shipped binary** (a dependency or a dependency's feature, a library the
   binary did not reach before): `just size-check` at the tip, its lines on the thread, every binary within its
   line ([a red at the size check](#a-red-at-the-size-check)).
-- **A change to what the client is built from**: `just client-size` at the tip, after the
-  `just client-update` its tests and pictures build and before the distribution is put back, its
-  lines on the thread, its newest build
-  grown past no build's share of the client's line ([size budgets](#size-budgets)); no release
-  build.
+- **A change to what the client is built from**: `just client-size` at the tip, which builds the
+  client as `just client-update` does and then reads it, in place of the client-update its tests
+  and pictures need, its lines on the thread, its newest build grown past no build's share of the
+  client's line ([size budgets](#size-budgets)); no release build.
 - **The kit's or a helper's public items** (what a project links at the version it names,
   [RELEASES](RELEASES.md#packages-on-cratesio)): the package's own tests, and the packages test
   (`crates/symphony/tests/packages.rs`), which fails a kit package that builds with a member
@@ -821,11 +820,11 @@ main's tip. No task's gate runs it, as it costs a release build of the whole wor
 task whose change adds weight to a shipped binary ([a red at the size check](#a-red-at-the-size-check)).
 
 A task that changes what the client is built from reads the client's line alone, with no release
-build: `just client-size` (`symphony-build size-budget ROOT --client`), after its
-`just client-update`, from the distribution that build left, and before
-`git checkout -- apps/symphony-server/client/public` puts main's back: run after it, it reads the
-build HEAD commits, says the client builds as HEAD's does or was not built, and measures nothing
-of the change, though it records green. It prints the newest build's weight
+build: `just client-size` (`symphony-build size-budget ROOT --client`). Its recipe runs
+`just client-update` first and reads the distribution that build left, so a run measures the
+checkout's own sources whatever the folder held, the distribution main commits included; a task
+runs it in place of a client-update of its own, before its tests and pictures, and puts the
+distribution back after them. It prints the newest build's weight
 beside the newest build HEAD commits (the default branch's as the branch has it, since a branch
 commits no distribution), the kept builds counted as above beside the line, and the newest build
 beside a build's share of the line: the line less `index.html` and `builds.json`, over the builds
@@ -835,9 +834,13 @@ line are no red of the reading, which the builds before the newest put there and
 run's check judges. A newest build heavier than both its share and the build HEAD commits is red,
 by the bytes past the heavier of the two: a build past its share as main's already was is red only
 by what it grew. The build HEAD commits is the one the regenerator last committed, so a branch
-that merged main after a client landing and before its regeneration reads that landing's growth
-as its own; the landings since the distribution's last commit
-(`git log -- apps/symphony-server/client/public`) that changed `apps/symphony-web` say whose it is.
+that merged main after a client landing and before its regeneration holds that landing's sources
+and not its build. The reading names those landings: main's commits, from the distribution's last
+change to the branch's merge base with main, that changed what `tools/client-key.sh` keys
+(`apps/symphony-web` but its guides, and `apps/symphony-server/src/notices.css`). With any, its
+growth beside HEAD's build is theirs and the branch's together, and one past the share is not
+judged: the release run's check judges it. A landing that changed only the client's tests is
+named as well until the next regeneration, as its build is the same and none follows it.
 
 What every agent reads at the start of a session has lines as well, in bytes, in
 `crates/symphony/tests/hooks/size_lines.toml`: `RULES.md`, the root guide and the three package

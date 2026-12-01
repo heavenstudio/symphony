@@ -246,7 +246,7 @@ fn a_build_past_its_share_as_heads_already_was_is_red_only_by_what_it_grew() {
     assert!(
         line(&out, "newest client build").ends_with(
             "1,100 bytes, the newest build HEAD commits: this checkout's client builds as HEAD's \
-             does, or was not built (`just client-update`)"
+             does, or was not built (`just client-size` builds it first)"
         ),
         "{out}"
     );
@@ -299,6 +299,125 @@ fn the_build_head_commits_is_read_from_head_not_from_the_build_before_the_newest
     );
 }
 
+/// `path` under `tree` written with `subject` and committed as `subject`, with what the index holds
+/// already: its short hash.
+fn land(tree: &Tree, path: &str, subject: &str) -> String {
+    tree.write(path, subject);
+    git(tree, &["add", "--", path]);
+    git(tree, &["commit", "-q", "--no-verify", "-m", subject]);
+    let done = symphony::children::output(
+        symphony::children::git()
+            .args(["log", "-1", "--format=%h"])
+            .current_dir(&tree.root),
+    )
+    .unwrap();
+    String::from_utf8(done.stdout).unwrap().trim().to_string()
+}
+
+#[test]
+fn mains_client_landings_since_its_distribution_are_named_and_a_growth_past_is_not_blamed() {
+    // A share of 1,050. The task branches off before main's landings, commits a client change of
+    // its own, then merges main before the regenerator's build of them lands.
+    let tree = checkout(&MAIN, 3_150);
+    git(&tree, &["checkout", "-q", "-b", "task"]);
+    land(&tree, "apps/symphony-web/src/own.tsx", "app/task-own");
+    git(&tree, &["checkout", "-q", "main"]);
+    let page = land(&tree, "apps/symphony-web/src/page.tsx", "app/page");
+    land(&tree, "apps/symphony-web/AGENTS.md", "docs/client-guide");
+    let notices = land(&tree, "apps/symphony-server/src/notices.css", "app/notices");
+    land(&tree, "crates/elsewhere.rs", "tools/elsewhere");
+    git(&tree, &["checkout", "-q", "task"]);
+    git(&tree, &["merge", "-q", "--no-edit", "main"]);
+    // The landings that changed what the client is built from, newest first: neither the guide's,
+    // nor one outside the client, nor the task's own.
+    let lags = format!(
+        "size-budget: HEAD's build lags    2 landings of main that changed what the client is \
+         built from since it was generated: {notices} app/notices, {page} app/page; what the \
+         newest build weighs beside it is their growth and this checkout's together\n"
+    );
+    // Within its share: the lag said, no red.
+    publish(&tree, &[("d", 1_020), ("c", 1_000), ("b", 1_000)]);
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(out.contains(&lags), "{out}");
+    assert!(
+        line(&out, "a build's share").ends_with("the newest build is 30 within it"),
+        "{out}"
+    );
+    // 30 past its share: theirs or the task's, not blamed.
+    publish(&tree, &[("d", 1_080), ("c", 1_000), ("b", 1_000)]);
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(out.contains(&lags), "{out}");
+    assert!(
+        line(&out, "a build's share").ends_with(
+            "the newest build is 30 past the heavier of it and the build HEAD commits, which is \
+             not judged here: HEAD's build lags 2 landings of main (above), whose growth it may \
+             be, and the release run's size check judges it"
+        ),
+        "{out}"
+    );
+    // The regenerator's build of them lands and the task merges it: nothing lags, and a growth
+    // past the heavier of its share and that build is the task's red.
+    git(&tree, &["checkout", "-q", "main"]);
+    publish(&tree, &[("e", 1_060), ("c", 1_000), ("b", 1_000)]);
+    git(&tree, &["add", "-A", "--", CLIENT]);
+    land(&tree, "crates/generated.rs", "generated/outputs-at-main");
+    git(&tree, &["checkout", "-q", "task"]);
+    git(&tree, &["merge", "-q", "--no-edit", "main"]);
+    publish(&tree, &[("f", 1_100), ("e", 1_060), ("c", 1_000)]);
+    let (code, out, err) = run(&tree);
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(!out.contains("HEAD's build lags"), "{out}");
+    assert!(
+        err.starts_with("size-budget: the newest client build is 1,100 bytes, 40 past")
+            && err.contains("or the 1,060 of the newest build HEAD commits, which is heavier"),
+        "{err}"
+    );
+    // One landing after it, named alone.
+    git(&tree, &["checkout", "-q", "main"]);
+    let after = land(&tree, "apps/symphony-web/src/after.tsx", "app/after");
+    git(&tree, &["checkout", "-q", "task"]);
+    git(&tree, &["merge", "-q", "--no-edit", "main"]);
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        line(&out, "HEAD's build lags").contains(&format!(
+            "1 landing of main that changed what the client is built from since it was \
+             generated: {after} app/after;"
+        )),
+        "{out}"
+    );
+}
+
+#[test]
+fn the_default_branch_is_the_projects_and_one_with_no_merge_base_is_an_error() {
+    let tree = checkout(&MAIN, 4_500);
+    git(&tree, &["branch", "-m", "main", "trunk"]);
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(
+        err.starts_with(
+            "symphony-build size-budget: the landings the distribution HEAD commits lags, whose \
+             growth it holds: git merge-base HEAD main failed: "
+        ),
+        "{err}"
+    );
+    // The branch the project file names.
+    tree.write("symphony.toml", "[project]\ndefault_branch = \"trunk\"\n");
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    // A blank one, which the board and the land refuse too.
+    tree.write("symphony.toml", "[project]\ndefault_branch = \" \"\n");
+    let (code, _, err) = run(&tree);
+    assert_eq!(code, 2);
+    assert_eq!(
+        err,
+        "symphony-build size-budget: the landings the distribution HEAD commits lags, whose \
+         growth it holds: [project] default_branch is empty\n"
+    );
+}
+
 #[test]
 fn a_share_is_the_line_less_the_page_over_the_builds_the_folder_keeps() {
     let reading = |line: u64, builds: Vec<u64>, keep: usize, page: u64, committed: u64| Reading {
@@ -315,6 +434,10 @@ fn a_share_is_the_line_less_the_page_over_the_builds_the_folder_keeps() {
         committed: Committed {
             shell: "shell.js".into(),
             weight: committed,
+        },
+        lag: Lag {
+            branch: "main".into(),
+            landings: Vec::new(),
         },
     };
     // Its bound, though it holds fewer; rounded down, so three builds of it are within the line.
@@ -434,17 +557,19 @@ fn this_checkouts_committed_distribution_reads_at_head() {
 }
 
 #[test]
-fn the_client_size_recipe_reads_the_client_alone_through_the_recorder_and_builds_nothing() {
+fn the_client_size_recipe_builds_the_client_then_reads_it_alone_through_the_recorder() {
+    // The client's build first, so a reading never weighs a folder no build of this checkout left;
+    // then the reading, with no binary built for release.
     let justfile =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../justfile")).unwrap();
     let recipe: Vec<&str> = (justfile.lines())
-        .skip_while(|line| *line != "client-size:")
-        .skip(1)
-        .take_while(|line| line.starts_with("    "))
+        .skip_while(|line| !line.starts_with("client-size:"))
+        .take_while(|line| line.starts_with("client-size:") || line.starts_with("    "))
         .collect();
     assert_eq!(
         recipe,
         [
+            "client-size: client-update",
             "    @{{record}} --pipeline size build \"just client-size\" tools/rs-bin.sh \
              symphony-build size-budget . --client"
         ]
