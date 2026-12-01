@@ -582,4 +582,12 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
         written,
         "ended"
     );
+    // A trial that changes no model reads no task for a launch.
+    b.open(&b.experiment("plainer-briefs", Measure::Lead, &[], "Say less."));
+    assert_eq!(
+        store
+            .launching_on(written.clone(), "work/never-filed")
+            .unwrap(),
+        written
+    );
 }

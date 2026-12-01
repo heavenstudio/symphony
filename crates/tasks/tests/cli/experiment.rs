@@ -268,3 +268,63 @@ fn an_experiment_opens_shows_its_arms_and_ends_by_hand() {
         &["create", "work/by-hand", "By hand", "--arm", "faster"],
     );
 }
+
+#[test]
+fn a_read_that_is_due_says_what_it_read_and_what_the_end_kept() {
+    let (c, _root) = in_project(
+        "experiment-read",
+        "[experiments]\non = true\nread_every = 1\nceiling = 1\n",
+    );
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    c.ok(&orch, &["create", "dream/night-1", "A dream"]);
+    c.ok(&orch, &["role", "dream/night-1", "orchestrator"]);
+    c.ok(
+        &orch,
+        &[
+            "experiment",
+            "open",
+            "plainer-briefs",
+            "--from",
+            "dream/night-1",
+            "--measure",
+            "lead",
+            "--lines",
+            "Say less.",
+        ],
+    );
+    c.ok(&orch, &["create", "work/one", "One"]);
+    c.ok(&worker, &["claim", "work/one"]);
+    let store = c.store();
+    store
+        .landed(
+            "work/one",
+            &worker,
+            "landed on main",
+            false,
+            &["in_progress"],
+        )
+        .unwrap();
+    let read = c.ok(&orch, &["experiment", "read"]);
+    let lines: Vec<&str> = read.lines().collect();
+    assert!(
+        lines[0].starts_with("experiment plainer-briefs: 1 landed; lead: "),
+        "{read}"
+    );
+    assert!(
+        lines[0].ends_with("; control kept: the ceiling came with no difference seen"),
+        "{read}"
+    );
+    assert!(
+        lines[1].starts_with(
+            "Experiment plainer-briefs ended: control kept, the ceiling came with no difference \
+             seen (1 landed tasks)."
+        ),
+        "{read}"
+    );
+    assert_eq!(lines.len(), 2, "control kept: nothing more to do: {read}");
+    assert_eq!(
+        c.ok(&orch, &["experiment", "read"]),
+        "no experiment is open: nothing to read\n"
+    );
+}
