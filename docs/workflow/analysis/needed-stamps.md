@@ -38,7 +38,8 @@ Symphony has no reader for is refused where the file is read.
 ## The default catalogue
 
 Every stamp names the tip it was given at and stands on that commit alone: a later commit, a merge
-of the default branch included, needs it again. `tests` and `pictures` are the executor's to
+of the default branch included, needs it again, but for the owner's approve carried over such a
+merge ([below](#owner)). `tests` and `pictures` are the executor's to
 produce, `review` a fresh reviewer's, `owner` the owner's. The default, what a task nobody has
 assessed needs, is `review`, which is today's rule.
 
@@ -111,7 +112,14 @@ assessed needs, is `review`, which is today's rule.
 
 - **Met:** the owner's own approve naming the tip, given on the task's page, or said in chat to
   the task's orchestrator, who records it (`just tasks owner-ok`,
-  [TASKS](../TASKS.md#needed-stamps)).
+  [TASKS](../TASKS.md#needed-stamps)). Or that approve of an earlier tip of the task, carried to
+  the tip when every commit since is a merge of the default branch (two parents, the second a
+  commit the default branch holds, its conflict settled by git or by hand) and a fresh reviewer's
+  approve names the tip: the merge is the reviewer's to read, and the owner is not asked again.
+  The task waits on that reviewer, never on the owner, and a commit of its own after the approve
+  asks the owner again ([the card](#owner-approve-outlasts-merge), A). That a task waiting on
+  the owner alone is left as it is until they approve, and merged once after, is the
+  orchestrator's conduct ([its page](../../../.agents/skills/task-orchestrator/project.md)).
 - **Applies:** a result the owner asked, in the brief or on the thread, to see before it lands: a
   new page or look, a behaviour they will use themselves.
 - **Skips:** anything else. A fresh reviewer stands for the owner, and nothing waits on the owner
