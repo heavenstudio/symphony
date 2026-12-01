@@ -148,13 +148,13 @@ four screens on a phone.
 
 A task's kind is a field of its own, chosen when the task is filed, from a short list:
 **feature**, **fix**, **red**, **tests** and **docs**. Its slug stays its name and its branch,
-and is not read as its kind: a slug's first part says one only by habit, and a task the owner
-files from a page is `inbox/` until its orchestrator names it again. Only top-level tasks are
+and is not read as its kind: a slug's first part says one only by habit, and a task filed
+from a page is `inbox/` until its orchestrator names it again. Only top-level tasks are
 counted, so a subtask needs none.
 
 - **Who names it, and when.** The filer, at filing: `just tasks create … --kind KIND`, the board
   API's create (`kind`), and the create-task skill, which names one for every task it files. The
-  release run's red filer names `red`. A task the owner files from a page has none until its
+  release run's red filer names `red`. A task filed from a page has none until its
   orchestrator names one as it briefs it, with `just tasks kind SLUG KIND`, as `just tasks
   priority` sets a priority. The regenerator's deliveries name none: they are no work of a kind.
 - **None by default.** A task may have none, so a project's own tooling that files a task
