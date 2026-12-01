@@ -10,9 +10,10 @@
 //!   `git` processes, once a commit;
 //! - whether a tip holds work of its own ([`super::own_commits`]), by that tip and the default
 //!   branch's;
-//! - what the cards a task's branch posted say of its `owner` stamp at a tip
-//!   (`symphony_board::stamps::posted::read`), by that tip and the default branch's: a few `git`
-//!   processes, read only where the owner's approve on the thread does not name the tip.
+//! - what the cards a task's branch posted say of its `owner` stamp at a tip, with the commits an
+//!   approve on its thread carries to the tip from (`symphony_board::stamps::posted::read_by`), by
+//!   that tip and the default branch's: a few `git` processes, read only where the owner's approve
+//!   on the thread does not name the tip.
 //!
 //! The refs themselves (the branch's tip, the default branch's, the main checkout's head) are
 //! resolved on every read, as nothing cheaper says a ref has not moved.

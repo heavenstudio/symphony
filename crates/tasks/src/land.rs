@@ -2310,7 +2310,9 @@ impl Landing<'_> {
     }
 
     /// The refusal of a land whose task lacks the stamps `missing` at `tip` ([`needs::refusal`]),
-    /// said on the thread to its executor when a stamp of its is missing. One waiting on the owner
+    /// said on the thread to its executor when a stamp of its is missing, and one waiting on a
+    /// fresh reviewer alone, to whom the owner's approve of an earlier tip carries
+    /// ([`needs::reviewer_alone`]), to its orchestrator, to staff one. One waiting on the owner
     /// alone is said to its orchestrator, and waits: held blocked from review
     /// ([`Store::hold_blocked_on`], which keeps its slot, the block naming the owner's stamp,
     /// `check:owner`, which the line reads as his decision, [`crate::waits_on::OWNER_APPROVE`]),
@@ -2321,7 +2323,12 @@ impl Landing<'_> {
         let slug = self.slug;
         let (line, to) = needs::refusal(slug, tip, missing);
         let at = short(tip);
-        let then = if !needs::owner_alone(missing) {
+        let then = if needs::reviewer_alone(missing) {
+            format!(
+                "Staff a fresh reviewer for it in review, which approves naming {at}: the owner's \
+                 approve of an earlier tip carries to it then, and the owner is not asked again"
+            )
+        } else if !needs::owner_alone(missing) {
             format!(
                 "Give them at {at}, then land it again: a commit after it goes back to review, \
                  where what it needs is read again"

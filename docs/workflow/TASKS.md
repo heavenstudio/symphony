@@ -225,7 +225,9 @@ reader ([Needed stamps](#needed-stamps)): an owner's approve on the task's threa
 `unblocked: the owner approved 1a2b3c4; back to review` (one its orchestrator recorded from
 chat, `unblocked: the owner approved 1a2b3c4, recorded from chat by HANDLE; back to review`), or
 the owner's approve of every card the branch posted, committed, with nothing after it but the
-owner's lines and merges of the default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`; a
+owner's lines and merges of the default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`, or
+the owner's approve of an earlier tip carried to it, `unblocked: the owner approved 9f8e7d6,
+carried to 1a2b3c4; back to review`; a
 decider's ([People](#people)) is said as theirs, `unblocked: ana approved 1a2b3c4`; an approve
 of another commit, or an owner's line no commit carries, ends nothing. The machine's one server
 judges both on its board clock,
@@ -540,9 +542,12 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   closes it with no verdict) or done by an approve standing; in progress or ready it is
   refused to `@executor`, to move it to review. Each other stamp is read at the tip: `tests`
   the task's recorded runs there, by [what clears what](#what-clears-a-red-run), `pictures` a post naming the tip with a picture, `owner` the owner's approve of the
-  tip, or of every card the task's branch posted ([Needed stamps](#needed-stamps)). A missing one refuses, naming each and who gives it: `tests` or `pictures` to
+  tip, or of every card the task's branch posted, or of an earlier tip that only merges of the
+  default branch came after once a fresh reviewer approves the tip ([Needed stamps](#needed-stamps)). A missing one refuses, naming each and who gives it: `tests` or `pictures` to
   `@executor`, at that tip; `review`, or an assessment of another tip, to `@orchestrator`, to
-  start an assessor or staff a fresh reviewer; one waiting on `owner` alone, to
+  start an assessor or staff a fresh reviewer; an owner's approve that carries once a fresh
+  reviewer approves the tip, to `@orchestrator`, to staff one, holding nothing; one waiting on
+  `owner` alone, to
   `@orchestrator`, holds the task blocked from review (`Store::hold_blocked_on`, keeping its
   slot, on `check:owner`, the owner's approve of the tip, which reads as his decision: [what a
   task waits on](#what-a-task-waits-on)), or leaves it done by its approve, until the owner approves the tip
@@ -1626,11 +1631,14 @@ why.
   `approve`, or of a person holding `decide` on the board ([People](#people)), or the owner's
   approve said in chat that the task's orchestrator recorded ([Needed stamps](#needed-stamps)),
   drawn as the owner's with who recorded it, `Approved by the owner at 1a2b3c4, recorded from
-  chat by HANDLE`: met; held until then. Needed or not, it is held while a card the task posted
+  chat by HANDLE`: met; held until then. The owner's approve of an earlier tip carried over
+  merges of the default branch ([Needed stamps](#needed-stamps)) is met once a fresh reviewer's
+  approve names the tip, and missing, not held, until then, the gate naming both commits. Needed or not, it is held while a card the task posted
   waits on the owner, by the sign-off lane's rule above. Until the task page is ported
   ([the design](analysis/needed-stamps.md#the-task-page)), its approval offers the stamp:
   where no plugin's board action offers anything, the Symphony's own, `owner-approve`,
-  offers `Approve SHORT` while the task needs the stamp at its tip and has none there, open
+  offers `Approve SHORT` while the task needs the stamp at its tip and has none there, nor an
+  approve carried to it, open
   or done by an approve no landing has closed (where a land waiting on the owner leaves it),
   and posts the owner's line `approve TIP`, the whole tip, through `POST /api/task-action`,
   refused unless its payload is one commit's id.
@@ -1773,8 +1781,20 @@ landing](#the-default-landing)).
   branch that is git's own merge of its two parents. Any other commit after it, code, a document or
   a card's text, keeps it from standing, whoever reviewed it: the owner asked for a look of their
   own, and its reading names that commit. Met by the cards, the reading names them, `Approved by the
-  owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. It is
-  never waived.
+  owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. The
+  owner's approve of an earlier tip of the task, on the thread or recorded from chat, carries to T
+  where every commit on T's first-parent line since it is a merge of the default branch
+  (`land::carried::of_default`, the rule by which a reviewer's approve stands over a merge: two
+  parents, the second a commit the default branch holds, git's own merge or one whose conflict was
+  settled by hand) and the thread's newest review verdict is a fresh reviewer's approve naming T
+  (`read::reviewed`, the land holding that reviewer to its rule for an approve,
+  `land::independent`): `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
+  branch to 5e6f7a8, which HANDLE approved`. Before that approve it reads `… once a fresh reviewer
+  approves it`: the land gives it to a fresh reviewer, to `@orchestrator`, holding nothing on the
+  owner, and the task page's gate reads it missing, with no Approve offered. A commit of the
+  task's own after the approve ends it, and the owner is asked again. That a task waiting on the
+  owner alone is left as it is until they approve, and merged once after, is the orchestrator's
+  conduct ([its page](../../.agents/skills/task-orchestrator/project.md)). It is never waived.
 - **The owner's approve said in chat** reaches the board through the task's orchestrator, as the
   page's Approve does through the page: `just tasks owner-ok SLUG --tip TIP --words WORDS --as
   HANDLE` (`Store::record_owner_approve`, `crates/tasks/src/store/work/owner_approve.rs`), run in
