@@ -429,3 +429,33 @@ fn recovery_reads_whole_paths_and_only_this_homes_server() {
         assert_eq!(home.parse(42, &bad), None, "{bad}");
     }
 }
+
+/// The startup lock is let go by name as it drops: a copy of its descriptor kept past the drop, as
+/// a child the start spawned keeps one until its exec, does not hold it from the next starter,
+/// and a third is refused while that one holds it.
+#[test]
+fn the_startup_lock_is_free_once_dropped_whatever_copy_of_its_descriptor_lives_on() {
+    let tree = crate::testing::Tree::new();
+    let home = Home::new(
+        &tree.path(MACHINE),
+        Path::new("/bin/symphony-server"),
+        Path::new("/r"),
+        0,
+        vec![],
+    );
+    let taker = || {
+        let file = OpenOptions::new().append(true).open(home.dir().join(LOCK));
+        FileLock::try_hold(file.unwrap()).unwrap()
+    };
+    let held = home.lock().unwrap();
+    let copy = held.file().try_clone().unwrap();
+    assert!(taker().is_none(), "the starter holds it");
+    drop(held);
+    let next = taker();
+    assert!(next.is_some(), "the copy kept the dropped lock held");
+    assert!(taker().is_none(), "a third took the next one's lock");
+    assert!(
+        copy.try_lock().is_err(),
+        "the copy took the next one's lock"
+    );
+}

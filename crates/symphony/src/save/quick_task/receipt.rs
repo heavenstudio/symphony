@@ -8,10 +8,11 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use symphony_board::sys::FileLock;
 
 /// The lock stays owned through preflight, dispatch and confirmation.
 pub(in crate::save) struct Receipt {
-    file: Lease,
+    file: FileLock,
     path: PathBuf,
     root: PathBuf,
     identity: String,
@@ -28,22 +29,9 @@ enum Claim {
 }
 
 struct Prepared {
-    file: Lease,
+    file: FileLock,
     fresh: bool,
     preparation_error: Option<String>,
-}
-
-/// A held lock, released before its descriptor closes. The lock belongs to the open file
-/// description, and every spawn or fork on another thread copies this descriptor into its child
-/// until that child's exec: close-on-exec, which std sets in the open call itself, closes the copy
-/// only there. Closing this descriptor alone would leave the lock with that child, and the next
-/// open of the receipt would find it locked.
-struct Lease(File);
-
-impl Drop for Lease {
-    fn drop(&mut self) {
-        let _ = self.0.unlock();
-    }
 }
 
 fn failure(path: &Path, cause: impl std::fmt::Display) -> Failure {
@@ -66,12 +54,12 @@ fn preflight_failure(
     error
 }
 
-fn lock(file: File, path: &Path) -> Result<Option<Lease>, Failure> {
-    match file.try_lock() {
-        Ok(()) => Ok(Some(Lease(file))),
-        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
-        Err(error) => Err(failure(path, error)),
-    }
+/// The receipt `file` at `path`, locked without waiting: none while another holds it. Held, it is
+/// released before its descriptor closes ([`FileLock`]): a spawn on another thread copies the
+/// descriptor into its child until that child's exec, and a close alone would leave the lock with
+/// that child, and the next open of the receipt finding it locked.
+fn lock(file: File, path: &Path) -> Result<Option<FileLock>, Failure> {
+    FileLock::try_hold(file).map_err(|error| failure(path, error))
 }
 
 fn different_text() -> Failure {
@@ -153,19 +141,19 @@ fn claim(root: &Path, identity: &str, path: &Path, fingerprint: &str) -> Result<
             .write(true)
             .open(&part)
             .map_err(|error| preflight_failure(root, identity, &part, error))?;
-        let mut file = lock(file, &part)?
+        let file = lock(file, &part)?
             .ok_or_else(|| failure(&part, "the private receipt is unexpectedly locked"))?;
         let preparation_error = file
-            .0
+            .file()
             .write_all(fingerprint.as_bytes())
-            .and_then(|()| file.0.sync_all())
+            .and_then(|()| file.file().sync_all())
             .err()
             .map(|error| error.to_string());
         if preparation_error.is_some() {
             // A published empty receipt seals an attempt that cannot dispatch.
-            file.0
+            file.file()
                 .set_len(0)
-                .and_then(|()| file.0.sync_all())
+                .and_then(|()| file.file().sync_all())
                 .map_err(|error| failure(&part, error))?;
         }
         match std::fs::hard_link(&part, path) {
@@ -221,18 +209,18 @@ impl Receipt {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         let Claim::Held(Prepared {
-            mut file,
+            file,
             fresh,
             preparation_error,
         }) = claim(root, identity, &path, &fingerprint)?
         else {
             return Ok(None);
         };
-        file.0
+        file.file()
             .seek(SeekFrom::Start(0))
             .map_err(|error| failure(&path, error))?;
         let mut bytes = Vec::new();
-        file.0
+        file.file()
             .read_to_end(&mut bytes)
             .map_err(|error| failure(&path, error))?;
         if bytes.len() < 64 {
@@ -257,7 +245,9 @@ impl Receipt {
         };
         if !fresh {
             // A replay can read bytes whose writer could not confirm their durability.
-            file.0.sync_all().map_err(|error| failure(&path, error))?;
+            file.file()
+                .sync_all()
+                .map_err(|error| failure(&path, error))?;
             sync_directories(
                 root,
                 path.parent().expect("a receipt path includes its folder"),
@@ -302,7 +292,7 @@ impl Receipt {
             _ => return result,
         };
         let bytes = serde_json::to_vec(&terminal).expect("JSON value serializes");
-        let file = &mut self.file.0;
+        let mut file = self.file.file();
         let persisted = file
             .seek(SeekFrom::Start(64))
             .and_then(|_| file.write_all(&bytes))
@@ -528,7 +518,7 @@ mod tests {
         let fingerprint = receipt.fingerprint.clone();
         let mut child = Command::new("/bin/cat")
             .stdin(Stdio::piped())
-            .stdout(receipt.file.0.try_clone().unwrap())
+            .stdout(receipt.file.file().try_clone().unwrap())
             .spawn()
             .unwrap();
         drop(receipt);

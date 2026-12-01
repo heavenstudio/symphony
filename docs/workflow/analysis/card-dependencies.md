@@ -287,6 +287,41 @@ no longer in the documents).
     **Earlier verdicts checked.** Your note on **card-dependency-queue-pictures** gives the shape, and this card asks only whether the drawing is it. **owner-asks-place** and **held-on-document-waits-where** decide what else the queue lists, not the order of its cards.
   [2026-12-01 10:32] owner · rejected — the idea is right, the design is terrible. redo.
   [2026-12-01 10:36] agent — Understood: the tree stays, the drawing goes. It is being designed again as the board task docs/card-dependency-queue-tree-redesign: at least three different directions from the real queue, wide, phone and dark, with a waiting card visibly under and tied to its root instead of a full row pushed right. A replacement card follows here.
+  [2026-12-01 11:16] agent — Replaced by **card-dependency-queue-tree-2**: three drawings of the same idea, each from the queue's own client, wide and on a phone, with A recommended.
+
+- [ ] **card-dependency-queue-tree-2** — Which drawing of the queue's tree: the cards others wait on (the roots) in their turn, each with the cards that wait on it under it. In all three, a waiting card is its title alone, with no rank and no Later, since Later on its root takes it along. A: branches: a line leaves the root's rank and ends in an arrow at each card waiting on it. B: folded: one row a root, whose "3 waiting" button beside Later opens what waits on it. C: held together: a root and what waits on it share one box, and each waiting card's arrow turns back up to it. Recommended: A. Approve and say A, B or C in the note, or comment. *Replaces:* card-dependency-queue-tree. [[analysis/card-dependencies#Order, and a waiting card shown]]
+  [2026-12-01 11:16] agent — Posted for the board task `docs/card-dependency-queue-tree-redesign`, from your rejection of **card-dependency-queue-tree**: "the idea is right, the design is terrible. redo." The idea stays as you gave it, and this card asks only the drawing. Each picture is the queue's own client with the tree drawn in it by a scratch build, on a project holding the real cards' text; none of that build lands. The dreaming pictures add a root with one waiting card, the common case.
+
+    **The three, on the dreaming cards.** ![Branches, A](card-dependencies/tree2-a-dreaming-wide.webp) ![Folded, B](card-dependencies/tree2-b-dreaming-closed-wide.webp) ![Held together, C](card-dependencies/tree2-c-dreaming-wide.webp)
+
+    **What the rejected drawing got wrong.** A waiting card was a full row pushed right, with its own Later, so a group of four was four rows and four buttons. Its arrow was a glyph that pointed at nothing, and "gates 3 cards" was grey text.
+
+    **In all three.** A waiting card shows its document only when it is not its root's, and has no Later, since it cannot move from under its root. A root's rank is filled where its grey line said "gates 3 cards". Two roots that one card waits on are listed together: under A that card takes a line from each, under B it is under both, and under C the two share its box. A chain steps in once a level.
+
+    **What each means for you.**
+    - **A** shows every waiting card at once, each tied to its root by a line, and the queue stays one list.
+    - **B** is the shortest queue: one row a root, and what waits on it one press away.
+    - **C** makes each group one block, at the cost of a box and a band more on the page.
+
+    **Why A.** It is your description drawn: the root, the cards that wait on it under it, and an arrow from one to each of the others. It hides nothing, draws nothing twice and adds no box or button. B puts away what you asked to see under the root, and C adds borders where the queue should get calmer.
+
+    **What it costs.** Any of the three: the queue sends each card's `*After:*` line, and its order and its rows change. The page and the board do not. It is built after the writing you approved on **card-dependency-first-step**.
+
+    **Earlier verdicts checked.** Your note on **card-dependency-queue-pictures** gives the shape, and your rejection of **card-dependency-queue-tree** keeps it, so no option changes it. **card-dependency-form** chose the `*After:*` line the tree is read from, and **card-dependency-not-needed** what happens to a waiting card once its root is answered; neither decides the drawing.
+  [2026-12-01 11:16] agent — B open, then a card under two roots beside a chain of three, under each:
+
+    **B, open.** ![The dreaming cards, folded open](card-dependencies/tree2-b-dreaming-open-wide.webp)
+
+    **Two roots, and a chain of three.** header-on-a-phone waits on the two header cards, and blueprint-record on projects-per-repository, which waits on boards-per-project. ![A card under two roots and a chain of three, in branches](card-dependencies/tree2-a-two-roots-and-chain-wide.webp) ![A card under two roots and a chain of three, folded open](card-dependencies/tree2-b-two-roots-and-chain-open-wide.webp) ![A card under two roots and a chain of three, held together](card-dependencies/tree2-c-two-roots-and-chain-wide.webp)
+  [2026-12-01 11:16] agent — On a phone, and A in dark:
+
+    **A.** ![The dreaming cards under their roots, A, on a phone](card-dependencies/tree2-a-dreaming-phone.webp) ![A card under two roots, and a chain of three, A, on a phone](card-dependencies/tree2-a-two-roots-and-chain-phone.webp)
+
+    **A in dark.** ![The dreaming cards under their roots, A, in dark](card-dependencies/tree2-a-dreaming-dark-wide.webp) ![A card under two roots, and a chain of three, A, in dark](card-dependencies/tree2-a-two-roots-and-chain-dark-wide.webp) ![The dreaming cards under their roots, A, in dark on a phone](card-dependencies/tree2-a-dreaming-dark-phone.webp) ![A card under two roots, and a chain of three, A, in dark on a phone](card-dependencies/tree2-a-two-roots-and-chain-dark-phone.webp)
+
+    **B.** ![The dreaming cards folded, B, on a phone](card-dependencies/tree2-b-dreaming-closed-phone.webp) ![The dreaming cards open, B, on a phone](card-dependencies/tree2-b-dreaming-open-phone.webp) ![A card under two roots, and a chain of three, open, B, on a phone](card-dependencies/tree2-b-two-roots-and-chain-open-phone.webp)
+
+    **C.** ![The dreaming cards held together, C, on a phone](card-dependencies/tree2-c-dreaming-phone.webp) ![A card under two roots, and a chain of three, C, on a phone](card-dependencies/tree2-c-two-roots-and-chain-phone.webp)
 
 ### When the card waited on is answered
 

@@ -393,7 +393,7 @@ pub fn start(env: &Env, main: &Path, settings: &Settings) -> Option<String> {
         let common = crate::git::common_dir(main).map_err(|e| e.to_string())?;
         let folder = lands(&common);
         fs::create_dir_all(&folder).map_err(|e| at(&folder, &e))?;
-        if let Some(running) = holder(&folder)? {
+        if let Some(running) = holder(lock_file(&folder)?, &folder)? {
             return Ok(Started::Running(running));
         }
         // The land's own build, which holds the regenerator it starts: a link to the main
@@ -452,7 +452,7 @@ fn lands(common: &Path) -> PathBuf {
 }
 
 /// The regenerator's lock file in the lands' `folder`, opened.
-fn lock_file(folder: &Path) -> Result<File, String> {
+pub(super) fn lock_file(folder: &Path) -> Result<File, String> {
     let path = folder.join(LOCK);
     OpenOptions::new()
         .read(true)
@@ -467,7 +467,7 @@ fn lock_file(folder: &Path) -> Result<File, String> {
 /// and its start, as a land names its lock: none while another holds it. A regenerator that died
 /// leaves the file naming it, and the lock free. The name is written in place, as the lock is the
 /// file's, in one write: a land reading it meanwhile finds it empty ([`holder`]) or whole.
-fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
+pub(super) fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
     let file = lock_file(folder)?;
     match file.try_lock() {
         Ok(()) => {
@@ -487,14 +487,17 @@ fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
     }
 }
 
-/// Who holds the regenerator's lock in the lands' `folder`, in words, and what it makes since when;
-/// none when no process holds it, one that died included. A lock taken and not yet named is
-/// another regenerator's.
-fn holder(folder: &Path) -> Result<Option<String>, String> {
-    let mut file = lock_file(folder)?;
+/// Who holds the regenerator's lock in the lands' `folder`, its `file` opened there ([`lock_file`]),
+/// in words, and what it makes since when; none when no process holds it, one that died included.
+/// A lock taken and not yet named is another regenerator's.
+pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, String> {
     match file.try_lock() {
-        // Closing the file lets the lock go at once.
-        Ok(()) => Ok(None),
+        // Let go by name, not by the close alone: a child another thread started meanwhile holds
+        // the same open lock until its exec, and a regenerator starting then would be refused.
+        Ok(()) => {
+            let _ = file.unlock();
+            Ok(None)
+        }
         Err(TryLockError::WouldBlock) => {
             let mut named = String::new();
             let _ = file.read_to_string(&mut named);
