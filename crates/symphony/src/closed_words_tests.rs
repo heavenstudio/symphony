@@ -357,6 +357,67 @@ fn a_merge_bringing_mains_words_the_owner_closed_again_passes() {
 }
 
 #[test]
+fn main_rewording_a_card_it_closed_is_mains_and_a_branch_rewrite_after_the_merge_is_refused() {
+    let closed = format!("{POSTED}{APPROVED}");
+    let page = |own: &str, other: &str| {
+        format!(
+            "{}
+## Later
+
+- [ ] **other** — {other}
+",
+            card('x', own, &closed)
+        )
+    };
+    let history = |tip: &str| {
+        walk(&[
+            ("base", &[], &[(PAGE, &page("Proposal.", "Another."))]),
+            // Main rewords it after the fork with no new verdict line.
+            ("m1", &[], &[(PAGE, &page("Reworded on main.", "Another."))]),
+            // The branch changes another card on the page, then merges main.
+            (
+                "c1",
+                &["base"],
+                &[(PAGE, &page("Proposal.", "Another, revised."))],
+            ),
+            (
+                "c2",
+                &["c1", "m1"],
+                &[(PAGE, &page("Reworded on main.", "Another, revised."))],
+            ),
+            (FILES, &["c2"], &[(PAGE, tip)]),
+        ])
+    };
+    assert_eq!(
+        refused(&history(&page("Reworded on main.", "Another, revised."))),
+        none()
+    );
+    // A rewrite of the branch's own after the merge is held to main's newest words.
+    assert_eq!(
+        refused(&history(&page(
+            "Rewritten on the branch.",
+            "Another, revised."
+        ))),
+        own_at("m1")
+    );
+    // Before the merge the fork's words are main's, and the branch keeps them.
+    let unmerged = walk(&[
+        ("base", &[], &[(PAGE, &page("Proposal.", "Another."))]),
+        (
+            "c1",
+            &["base"],
+            &[(PAGE, &page("Proposal.", "Another, revised."))],
+        ),
+        (
+            FILES,
+            &["c1"],
+            &[(PAGE, &page("Proposal.", "Another, revised."))],
+        ),
+    ]);
+    assert_eq!(refused(&unmerged), none());
+}
+
+#[test]
 fn an_empty_history_refuses_nothing() {
     assert_eq!(refused(&Walk::default()), none());
 }
@@ -460,4 +521,45 @@ fn a_branchs_commits_and_files_are_judged_and_mains_history_is_not() {
     assert_eq!(refused_mine(&tree), vec![]);
     committed(&tree, "the closed words back");
     assert_eq!(refused_mine(&tree), vec![]);
+}
+
+#[test]
+fn a_closed_card_main_rewords_after_the_fork_is_mains_once_the_branch_merges_main() {
+    let tree = Tree::new();
+    git_in(&tree, &["init", "-q", "-b", "main"]);
+    let closed = format!("{POSTED}{APPROVED}");
+    let page = |own: &str, other: &str| {
+        format!(
+            "{}\n## Later\n\nSome prose between.\n\n- [ ] **other** — {other}\n",
+            card('x', own, &closed)
+        )
+    };
+    tree.write(PAGE, &page("Proposal.", "Another."));
+    committed(&tree, "base");
+    // The branch changes another card on the page.
+    git_in(&tree, &["checkout", "-q", "-b", "tools/edit"]);
+    tree.write(PAGE, &page("Proposal.", "Another, revised."));
+    committed(&tree, "the branch's own change");
+    // Main rewords the closed card with no new verdict line, and the branch merges main.
+    git_in(&tree, &["checkout", "-q", "main"]);
+    tree.write(PAGE, &page("Reworded on main.", "Another."));
+    committed(&tree, "main's own change");
+    let main = git_in(&tree, &["rev-parse", "HEAD"]).trim().to_string();
+    git_in(&tree, &["checkout", "-q", "tools/edit"]);
+    git_in(&tree, &["merge", "-q", "--no-edit", "main"]);
+    assert_eq!(
+        tree.read(PAGE),
+        page("Reworded on main.", "Another, revised.")
+    );
+    assert_eq!(changed(&tree.root), Ok(Vec::new()));
+    // The branch rewording it after the merge is refused, naming main's words to put back.
+    tree.write(PAGE, &page("Rewritten on the branch.", "Another, revised."));
+    let found = changed(&tree.root).unwrap();
+    assert_eq!(
+        found
+            .into_iter()
+            .map(|c| (c.slug, c.words_at))
+            .collect::<Vec<_>>(),
+        vec![("own".to_string(), (main, PAGE.to_string()))]
+    );
 }

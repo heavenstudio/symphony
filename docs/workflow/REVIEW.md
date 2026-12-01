@@ -567,7 +567,9 @@ and the body above its first dated line, as the copy the owner read held them
 checkout whose closed card says others, naming the commit whose copy holds the
 words to put back. It judges what the checkout adds to the default branch, its
 commits and its uncommitted files, so a rewrite a closing verdict met is
-refused before it is committed and passes once those words are back. A line
+refused before it is committed and passes once those words are back. A card
+the default branch closed is read against main's newest copy the checkout
+merged, so a change main made itself is never the checkout's. A line
 under the card, a tidy's mark, the owner's own save and a card moved with its
 words change none of them. A card the owner reopened with a question, or set
 back to pending, is open until they close it again. The save holds none of it,

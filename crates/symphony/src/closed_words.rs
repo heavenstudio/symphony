@@ -6,8 +6,9 @@
 //! ([`closing`]); its words are its line and the body above its first dated line ([`words`]), never
 //! the lines said under it, so a reply, a tidy's `[r]` and the owner's own save change none. The
 //! words the owner closed are those of the copy they read: the copy of the commit before the
-//! first commit of the branch holding the closing line, or, for a line that came from the default
-//! branch, the copy of that side holding it. A branch's page draws a posted card as its branch
+//! first commit of the branch holding the closing line, or, for a line the default branch holds,
+//! the newest copy of it the checkout merged, so a change main made itself is main's and never
+//! refuses the checkout. A branch's page draws a posted card as its branch
 //! posted it, so a verdict saved into a worktree whose agent is rewriting the card is on the
 //! committed words, and a draft's on its own. The checkout's files are the tip, on top of its
 //! HEAD commit, so an uncommitted rewrite the owner's verdict met is refused before it is
@@ -19,7 +20,7 @@
 //! edits alone, and one with no fork from it (no default branch, no repository) none. The lint is
 //! in no save path, so the owner's verdict never waits for it.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use symphony_docs::syntax;
@@ -134,20 +135,32 @@ impl Walk {
     }
 
     /// The words the owner's `line` closed on the card `slug`, with the commit and the page whose
-    /// copy holds them: at the first commit holding the line, a parent's copy that holds it already
-    /// (the line came from that side), else its first parent's (the posted copy the owner read),
-    /// else its own (a draft the owner closed).
+    /// copy holds them. Where the default branch holds the line, they are its newest copy the
+    /// checkout holds (the default-branch parent the checkout merged last, else where it forked):
+    /// the tip is read against main as main is, so main's own later change is main's, never the
+    /// checkout's. Otherwise the checkout gave it: at its first commit holding the line, the first
+    /// parent's copy (the posted copy the owner read), else its own (a draft the owner closed).
     fn closed_words(&self, slug: &str, line: &Entry) -> Option<((String, String), Vec<String>)> {
         let holds = |copy: &&(String, Decision)| copy.1.entries().contains(line);
-        let (first, parents) = self
+        let range: HashSet<&str> = self.order.iter().map(|(c, _)| c.as_str()).collect();
+        let mains = self
             .order
             .iter()
-            .find(|(commit, _)| self.copy(commit, slug).filter(holds).is_some())?;
-        let from = parents
-            .iter()
-            .find(|parent| self.copy(parent, slug).filter(holds).is_some())
-            .or_else(|| (parents.first()).filter(|parent| self.copy(parent, slug).is_some()))
-            .unwrap_or(first);
+            .rev()
+            .flat_map(|(_, parents)| parents)
+            .find(|p| !range.contains(p.as_str()) && self.copy(p, slug).filter(holds).is_some());
+        let from = match mains {
+            Some(main) => main,
+            None => {
+                let (first, parents) = self
+                    .order
+                    .iter()
+                    .find(|(commit, _)| self.copy(commit, slug).filter(holds).is_some())?;
+                (parents.first())
+                    .filter(|parent| self.copy(parent, slug).is_some())
+                    .unwrap_or(first)
+            }
+        };
         let (page, card) = self.copy(from, slug)?;
         Some(((from.clone(), page.clone()), words(card)))
     }
