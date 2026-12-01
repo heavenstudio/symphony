@@ -92,9 +92,12 @@ const OWN: [Own; 4] = [
                 file gives settings the Symphony already reads (a model, an agent, a limit, a \
                 count, a name), written, changed or removed, with the guide's and the rules' \
                 words that repeat those values and nothing else: the settings check green at the \
-                tip stands in the reviewer's place, as `tests`; a fix of a few lines that \
-                leaves the failing test its task names unchanged; a hotfix restoring something \
-                wholly broken, read afterwards as its postmortem",
+                tip stands in the reviewer's place, as `tests`; a commit of a generator's outputs \
+                alone (the client distribution rebuilt from main), which the regenerator checks \
+                and assesses itself as `tests` alone, met by its generators made again at the \
+                commit; a fix of a few lines that leaves the failing test its task names \
+                unchanged; a hotfix restoring something wholly broken, read afterwards as its \
+                postmortem",
     },
     Own {
         name: "pictures",

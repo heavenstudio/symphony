@@ -73,9 +73,11 @@ assessed needs, is `review`, which is today's rule.
   gives settings the Symphony already reads (a model, an agent, a limit, a count, a name),
   written, changed or removed, with the guide's and the rules' words that repeat those values and
   nothing else: the settings check green at the tip stands in the reviewer's place, as `tests`; a
-  fix of a few lines that
-  leaves the failing test its task names unchanged; a hotfix restoring
-  something wholly broken, read afterwards as its postmortem.
+  commit of a generator's outputs alone (the client distribution rebuilt from main), which the
+  regenerator checks and assesses itself as `tests` alone, met by its generators made again at
+  the commit, as the card **generated-outputs-without-review** decided; a fix of a few lines that
+  leaves the failing test its task names unchanged; a hotfix restoring something wholly broken,
+  read afterwards as its postmortem.
 
 - [r] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 7).
@@ -227,6 +229,7 @@ information the land does not read.
 | A release red: a test fails, the fix is in code and the test unchanged | `tests` | The fix leaves its test alone. The stamp asks that the task's test runs at the tip are green, not that the red's own test is among them ([left out](#left-out)). |
 | The same red, its fix changing the test | `tests`, `review` | The test is a check path: a loosened test needs a reader that did not ask for it. |
 | A role's model changed in the project file, with the guide's words for it | `tests` | Values of settings the Symphony already reads: the settings check green at the tip, and no reviewer. |
+| The regenerator's rebuilt client, `generated/outputs-at-TIP-COMMIT` | `tests` | Written by the regenerator, not an assessor, once code finds the commit changes its outputs alone: `just client-check` green at the commit, recorded for the task as the generator ran again there. Anything else on its branch brings the defaults back, and the land refuses it. |
 | A board command's refusal reworded | `tests`, `review` | A board command every agent runs. |
 | A row added to the home queue | `tests`, `review`, `pictures` | A page's look and the client's tests. |
 | A new page the owner asked to see before it lands | `tests`, `review`, `pictures`, `owner` | The owner asked. |
@@ -238,7 +241,10 @@ land`.
 
 ## What stops an executor waiving its own review
 
-- The board refuses the needs to any session that executed the task or work under it.
+- The board refuses the needs to any session that executed the task or work under it. The one
+  exception is the regenerator's own task. No command reaches that write: the regenerator's code
+  makes it, only for the task its record names, only at the commit it made, and only once code
+  finds that commit changes its outputs alone. It writes `tests` and nothing less.
 - The assessor's instructions are the Symphony's skill. The executor's posts are data it checks
   against the diff.
 - A waiver stands only on the tip the assessor read: a commit after it brings the defaults back.
