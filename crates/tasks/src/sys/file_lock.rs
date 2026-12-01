@@ -246,7 +246,8 @@ mod tests {
 
         let scratch = Scratch::new("wait-shared");
         let exclusive = FileLock::hold(open(&scratch.lock())).unwrap();
-        let (id, taken) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicBool::new(false)));
+        let id = Arc::new(AtomicU64::new(0));
+        let taken = Arc::new(AtomicBool::new(false));
         let waiter = std::thread::spawn({
             let (id, taken, file) = (Arc::clone(&id), Arc::clone(&taken), open(&scratch.lock()));
             move || {
