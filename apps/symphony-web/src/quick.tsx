@@ -1,9 +1,11 @@
-// The `+` sheet (`#quick-sheet`): a chat about the page, or a task added, on two tabs. Its draft
-// is shared with the frame (`reviewQuickDraft`, `review-quick-draft`, `review:quick`), so the frame
-// draws the sheet's button and the page's room for it as the draft says, and a reload keeps what
-// was typed. A task's save keeps its draft, and a request identity the server knows it by, until
-// the server confirms it: a save whose outcome is unknown is checked again before anything else is
-// sent. The open chat reads its thread when the page's feed says it moved, never on a timer.
+// The `+` sheet (`#quick-sheet`): a chat about the page, or a task added, on two tabs, the chat's
+// drawn only for one who may chat (`ProjectView.may_chat`), so one who may only file a task has the
+// task's alone. Its draft is shared with the frame (`reviewQuickDraft`, `review-quick-draft`,
+// `review:quick`), so the frame draws the sheet's button and the page's room for it as the draft
+// says, and a reload keeps what was typed. A task's save keeps its draft, and a request identity
+// the server knows it by, until the server confirms it: a save whose outcome is unknown is checked
+// again before anything else is sent. The open chat reads its thread when the page's feed says it
+// moved, never on a timer.
 
 import {
   type CSSProperties,
@@ -58,14 +60,28 @@ export const RETRY_MS = 3_000;
 /** How long a task save still being checked waits before it is asked again, in ms. */
 export const CHECK_MS = 1_000;
 
+/** The sheet's tabs, for one who may chat and for one who may only file a task. */
 const TABS = ["chat", "task"];
+const TASK_TAB = ["task"];
 const PRIORITIES: [string, string][] = [0, 1, 2, 3, 4].map((priority) => [
   String(priority),
   `p${priority}`,
 ]);
 
-/** The draft the window holds, else the one this device kept, else a new one. */
+/** Whether who reads the page may chat from the sheet, as well as file a task. */
+function chats(): boolean {
+  return project().may_chat !== false;
+}
+
+/** The draft the window holds, else the one this device kept, else a new one: on its task's tab
+ * for one who may not chat. */
 export function loadDraft(): Draft {
+  const draft = keptDraft();
+  return draft.task || chats() ? draft : { ...draft, task: true };
+}
+
+/** The draft the window holds, else the one this device kept, else a new one. */
+function keptDraft(): Draft {
   const shared = readDraft(snapshot("reviewQuickDraft"));
   if (shared !== null) return shared;
   let kept: unknown;
@@ -590,28 +606,32 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
       </form>
     </>
   );
-  // One who may not chat or add a task has no `+`, and a draft left open draws no sheet for them.
+  // One who may not add a task has no `+`, and a draft left open draws no sheet for them; one who
+  // may not chat has no Chat tab, and their draft is on the task's.
   if (project().may_quick === false) return null;
+  const chat = chats();
   return (
     <aside
       id="quick-sheet"
       hidden={!draft.open}
-      aria-label="Chat or add a task"
+      aria-label={chat ? "Chat or add a task" : "Add a task"}
       data-busy={busy || draft.title !== "" || draft.text !== "" || !attach.empty || attach.busy}
       data-posting={sending}
     >
       <Tabs
         disabled={busy}
         value={draft.task ? "task" : "chat"}
-        values={TABS}
+        values={chat ? TABS : TASK_TAB}
         horizontal
         onChange={(value) => change(() => ({ task: value === "task" }))}
       >
         <div className="tabs">
           <TabList>
-            <TabTrigger id="quick-chat-tab" value="chat" controls="quick-chat-panel">
-              Chat
-            </TabTrigger>
+            {chat && (
+              <TabTrigger id="quick-chat-tab" value="chat" controls="quick-chat-panel">
+                Chat
+              </TabTrigger>
+            )}
             <TabTrigger id="quick-task-tab" value="task" controls="quick-task-panel">
               Add task
             </TabTrigger>
@@ -649,9 +669,11 @@ export function QuickPanel({ route, draft, change }: QuickPanelProps) {
             Collapse panel; keep the conversation
           </Tooltip>
         </div>
-        <TabContent id="quick-chat-panel" value="chat" labelledBy="quick-chat-tab">
-          {content}
-        </TabContent>
+        {chat && (
+          <TabContent id="quick-chat-panel" value="chat" labelledBy="quick-chat-tab">
+            {content}
+          </TabContent>
+        )}
         <TabContent id="quick-task-panel" value="task" labelledBy="quick-task-tab">
           {content}
         </TabContent>
