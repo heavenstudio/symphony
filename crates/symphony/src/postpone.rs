@@ -137,8 +137,13 @@ impl View {
     }
 }
 
-/// Round-robin the document folders, oldest first within each. Postponed cards keep their
-/// preference order after ordinary cards in their category; timestamp ties retain triage order.
+/// The queue's order. The cards that wait on no other (the roots) take turns by document folder,
+/// oldest first within each; postponed ones keep their preference order after the rest, and
+/// timestamp ties retain triage order. At a root's turn comes its group, every card joined to it
+/// by what one waits on ([`Card::after`]), whatever its folder or time: the group's roots in their
+/// turn, so two that one card waits on are listed together, each followed by the cards it is the
+/// last of theirs to come before, a chain depth first and cards under one card in the order above.
+/// A card no root leads to, which only a cycle makes and the server's edges carry none, comes last.
 pub(crate) fn mixed(mut waiting: Vec<Card>) -> Vec<Card> {
     symphony_board::order::sort_by(&mut waiting, &|a, b| {
         a.postponed.cmp(&b.postponed).then_with(|| {
@@ -149,23 +154,85 @@ pub(crate) fn mixed(mut waiting: Vec<Card>) -> Vec<Card> {
             }
         })
     });
-    let mut categories: BTreeMap<String, std::collections::VecDeque<Card>> = BTreeMap::new();
-    for card in waiting {
+    let group = Groups::of(&waiting);
+    let mut categories: BTreeMap<&str, std::collections::VecDeque<usize>> = BTreeMap::new();
+    for at in (0..waiting.len()).filter(|at| group.parents[*at].is_empty()) {
         categories
-            .entry(symphony_api::queue_category(&card.doc).into())
+            .entry(symphony_api::queue_category(&waiting[at].doc))
             .or_default()
-            .push_back(card);
+            .push_back(at);
     }
-    let mut mixed = Vec::new();
+    let mut turns = Vec::new();
     while !categories.is_empty() {
-        categories.retain(|_, cards| {
-            if let Some(card) = cards.pop_front() {
-                mixed.push(card);
-            }
-            !cards.is_empty()
+        categories.retain(|_, roots| {
+            turns.extend(roots.pop_front());
+            !roots.is_empty()
         });
     }
-    mixed
+    let mut order = Vec::with_capacity(waiting.len());
+    let mut placed = vec![false; waiting.len()];
+    for root in &turns {
+        if !placed[*root] {
+            let members = group.joined(*root);
+            for first in turns.iter().filter(|at| members.contains(at)) {
+                group.place(*first, &mut placed, &mut order);
+            }
+        }
+    }
+    order.extend((0..waiting.len()).filter(|at| !placed[*at]));
+    let mut cards: Vec<Option<Card>> = waiting.into_iter().map(Some).collect();
+    order.into_iter().filter_map(|at| cards[at].take()).collect()
+}
+
+/// What each card of a queue waits on and what waits on it, by their places in it, in its order.
+struct Groups {
+    parents: Vec<Vec<usize>>,
+    children: Vec<Vec<usize>>,
+}
+
+impl Groups {
+    fn of(waiting: &[Card]) -> Self {
+        let mut at: BTreeMap<String, usize> = BTreeMap::new();
+        at.extend(waiting.iter().enumerate().map(|(i, card)| (card.key(), i)));
+        let parents: Vec<Vec<usize>> = (waiting.iter().enumerate())
+            .map(|(i, card)| {
+                let mut found = BTreeSet::new();
+                found.extend(card.after.iter().filter_map(|key| at.get(key)).copied());
+                found.remove(&i);
+                found.into_iter().collect()
+            })
+            .collect();
+        let mut children = vec![Vec::new(); waiting.len()];
+        for (child, of) in parents.iter().enumerate() {
+            for parent in of {
+                children[*parent].push(child);
+            }
+        }
+        Self { parents, children }
+    }
+
+    /// Every card joined to `root` by what one waits on, either way.
+    fn joined(&self, root: usize) -> BTreeSet<usize> {
+        let mut members = BTreeSet::new();
+        let mut next = vec![root];
+        while let Some(at) = next.pop() {
+            if members.insert(at) {
+                next.extend(self.parents[at].iter().chain(&self.children[at]).copied());
+            }
+        }
+        members
+    }
+
+    /// `at`, then each card waiting on it whose other parents came before, each followed by its own.
+    fn place(&self, at: usize, placed: &mut [bool], order: &mut Vec<usize>) {
+        placed[at] = true;
+        order.push(at);
+        for child in &self.children[at] {
+            if !placed[*child] && self.parents[*child].iter().all(|parent| placed[*parent]) {
+                self.place(*child, placed, order);
+            }
+        }
+    }
 }
 
 fn eligible(docs: &[Doc], plugins: &Plugins) -> BTreeMap<String, Entry> {
@@ -513,6 +580,135 @@ mod collection_tests {
         );
         assert!(mixed(Vec::new()).is_empty());
         assert_eq!(mixed(vec![card("only", "one", false)])[0].slug, "only");
+    }
+
+    /// A card of the folder `category` posted at `posted`, waiting on the cards `after` names by slug
+    /// in the same folder's document, or by key where one holds a `#`.
+    fn waits(slug: &str, category: &str, posted: &str, after: &[&str]) -> Card {
+        let mut card = card(slug, category, false);
+        card.posted = Some(posted.into());
+        card.after = (after.iter())
+            .map(|named| {
+                if named.contains('#') {
+                    named.to_string()
+                } else {
+                    format!("docs/{category}/A.md#{named}")
+                }
+            })
+            .collect();
+        card
+    }
+
+    fn slugs(cards: Vec<Card>) -> Vec<String> {
+        mixed(cards).into_iter().map(|card| card.slug).collect()
+    }
+
+    #[test]
+    fn a_roots_waiting_cards_come_under_it_whatever_their_folder_or_time() {
+        // The dreaming cards: three posted before the card they wait on, one in another folder,
+        // and roots of two folders taking turns around them.
+        let cards = vec![
+            waits("board", "product", "2026-11-11 19:42", &[]),
+            waits("trigger", "workflow", "2026-12-01 09:20", &["first-step"]),
+            waits("kinds", "workflow", "2026-12-01 09:20", &["first-step"]),
+            waits("settings", "product", "2026-11-20 06:55", &[]),
+            waits(
+                "save",
+                "product",
+                "2026-11-20 06:55",
+                &["docs/workflow/A.md#first-step"],
+            ),
+            waits("experiments", "workflow", "2026-11-01 08:00", &["first-step"]),
+            waits("first-step", "workflow", "2026-12-01 09:21", &[]),
+            waits("later-flow", "workflow", "2026-12-02 10:00", &[]),
+        ];
+        assert_eq!(
+            slugs(cards),
+            [
+                "board",
+                "first-step",
+                "experiments",
+                "save",
+                "trigger",
+                "kinds",
+                "settings",
+                "later-flow"
+            ]
+        );
+    }
+
+    #[test]
+    fn two_roots_one_card_waits_on_are_listed_together_with_it_under_the_later() {
+        let cards = vec![
+            waits("names", "design", "2026-11-11 20:30", &[]),
+            waits("boards", "product", "2026-11-12 10:00", &[]),
+            waits("phone", "design", "2026-11-11 20:30", &["names", "appearance"]),
+            waits("other", "design", "2026-11-12 09:00", &[]),
+            waits("appearance", "design", "2026-11-13 08:00", &[]),
+            waits("solo", "design", "2026-11-14 08:00", &["appearance"]),
+        ];
+        // appearance comes up from its own turn to sit beside names, and phone under it, the later
+        // of the two, beside solo in their posted order.
+        assert_eq!(
+            slugs(cards),
+            ["names", "appearance", "phone", "solo", "boards", "other"]
+        );
+    }
+
+    #[test]
+    fn a_chain_steps_down_depth_first_and_a_card_under_two_follows_its_later_parent() {
+        let cards = vec![
+            waits("root", "product", "2026-11-23 12:45", &[]),
+            waits("middle", "product", "2026-11-23 12:45", &["root"]),
+            waits("sibling", "product", "2026-11-23 12:46", &["root"]),
+            waits("deep", "product", "2026-11-26 08:34", &["middle"]),
+            waits("both", "product", "2026-11-23 12:44", &["root", "sibling"]),
+        ];
+        assert_eq!(
+            slugs(cards),
+            ["root", "middle", "deep", "sibling", "both"]
+        );
+    }
+
+    #[test]
+    fn later_on_a_root_takes_its_group_and_on_one_of_two_moves_it_after_the_other() {
+        let mut cards = vec![
+            waits("first", "one", "2026-11-01 08:00", &[]),
+            waits("under", "one", "2026-11-01 08:00", &["first"]),
+            waits("second", "two", "2026-11-02 08:00", &[]),
+            waits("left", "one", "2026-11-03 08:00", &[]),
+            waits("right", "one", "2026-11-04 08:00", &[]),
+            waits("shared", "one", "2026-11-04 08:00", &["left", "right"]),
+        ];
+        assert_eq!(
+            slugs(cards.clone()),
+            ["first", "under", "second", "left", "right", "shared"]
+        );
+        cards[0].postponed = true;
+        cards[3].postponed = true;
+        assert_eq!(
+            slugs(cards),
+            ["right", "left", "shared", "second", "first", "under"]
+        );
+        // A waiting card's own Later, from its page, puts it after the cards beside it.
+        let mut beside = vec![
+            waits("root", "one", "2026-11-01 08:00", &[]),
+            waits("put-off", "one", "2026-11-01 08:00", &["root"]),
+            waits("kept", "one", "2026-11-02 08:00", &["root"]),
+        ];
+        beside[1].postponed = true;
+        assert_eq!(slugs(beside), ["root", "kept", "put-off"]);
+    }
+
+    #[test]
+    fn a_card_waiting_on_no_card_listed_is_a_root_and_one_no_root_leads_to_comes_last() {
+        let cards = vec![
+            waits("gone", "one", "2026-11-01 08:00", &["answered", "gone"]),
+            waits("ping", "two", "2026-11-01 08:00", &["pong"]),
+            waits("pong", "two", "2026-11-01 08:00", &["ping"]),
+            waits("plain", "two", "2026-11-02 08:00", &[]),
+        ];
+        assert_eq!(slugs(cards), ["gone", "plain", "ping", "pong"]);
     }
 
     #[test]

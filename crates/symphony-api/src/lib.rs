@@ -277,12 +277,22 @@ pub struct Card {
     /// The task proposing this version of the card, when it comes from another checkout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task: Option<String>,
+    /// The cards waiting on the owner that this one waits on, each by its [`Card::key`]: those its
+    /// `*After:*` or `*Depends:*` line names and those naming it in `*Blocks:*` or `*Gates:*`. The
+    /// queue draws it under them; none for a card under no other (a root).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
 }
 
 impl Card {
     /// Where the card is: its document, at its anchor.
     pub fn href(&self) -> String {
         format!("/{}#{}", self.doc, self.slug)
+    }
+
+    /// The card among those waiting: its document and its anchor, `DOC#SLUG`.
+    pub fn key(&self) -> String {
+        format!("{}#{}", self.doc, self.slug)
     }
 }
 

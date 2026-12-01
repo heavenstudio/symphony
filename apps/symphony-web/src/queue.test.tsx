@@ -19,6 +19,9 @@ import {
   queueCategory,
   readQueue,
   recallRows,
+  type TreeRow,
+  titleAt,
+  tree,
   visible,
   WaitingQueue,
 } from "./queue";
@@ -109,6 +112,177 @@ describe("what waits on the owner", () => {
   });
 });
 
+/** A card of `doc` (`docs/A.md` by default), its slug `slug`, waiting on the cards `after` names. */
+function waits(slug: string, after: string[] = [], doc = "docs/A.md"): Card {
+  return { ...card(doc, slug), after: after.map((one) => (one.includes("#") ? one : `docs/A.md#${one}`)) };
+}
+
+/** Each row of the tree of `cards` by its slug: its rank, how far in, its lines and what it says. */
+function shape(cards: Card[]) {
+  return tree(cards).map((row: TreeRow) => [
+    row.card.slug,
+    row.rank,
+    row.depth,
+    row.gates,
+    row.rails.map((one) => `${one.kind} ${one.x}`),
+    row.after,
+  ]);
+}
+
+describe("the tree of what waits on the owner", () => {
+  it("ranks every card of a queue no card waits in, and draws no line", () => {
+    expect(shape([waits("a"), waits("b")])).toEqual([
+      ["a", 1, 0, false, [], []],
+      ["b", 2, 0, false, [], []],
+    ]);
+    expect(tree([])).toEqual([]);
+  });
+
+  it("draws the cards waiting on a root under it, its line through each to the last", () => {
+    const rows = shape([
+      waits("first-step"),
+      waits("trigger", ["first-step"]),
+      waits("kinds", ["first-step"]),
+      waits("experiments", ["first-step", "first-step"]),
+      waits("board"),
+    ]);
+    expect(rows).toEqual([
+      ["first-step", 1, 0, true, ["rank 24"], []],
+      ["trigger", null, 1, false, ["into 24", "through 24"], []],
+      ["kinds", null, 1, false, ["into 24", "through 24"], []],
+      ["experiments", null, 1, false, ["into 24"], []],
+      ["board", 2, 0, false, [], []],
+    ]);
+  });
+
+  it("takes a line from each of two roots, the first's outside the second's rank", () => {
+    expect(
+      shape([waits("names"), waits("appearance"), waits("phone", ["names", "appearance"])]),
+    ).toEqual([
+      ["names", 1, 0, true, ["outside 6"], []],
+      ["appearance", 2, 0, true, ["through 6", "rank 24"], []],
+      ["phone", null, 1, false, ["into 6", "into 24"], []],
+    ]);
+    // Three roots: the lane of the one whose span holds another's start runs further out.
+    const three = tree([waits("a"), waits("b"), waits("c"), waits("d", ["a", "b", "c"])]);
+    expect(three.map((row) => row.rails.map((one) => `${one.kind} ${one.x}`))).toEqual([
+      ["outside 2"],
+      ["through 2", "outside 6"],
+      ["through 2", "through 6", "rank 24"],
+      ["into 2", "into 6", "into 24"],
+    ]);
+  });
+
+  it("steps a chain in once a level, its line from under the title of the card it waits on", () => {
+    expect(
+      shape([
+        waits("boards"),
+        waits("projects", ["boards"]),
+        waits("blueprint", ["projects"]),
+        waits("sibling", ["boards"]),
+      ]),
+    ).toEqual([
+      ["boards", 1, 0, true, ["rank 24"], []],
+      ["projects", null, 1, false, ["into 24", "under 55", "through 24"], []],
+      ["blueprint", null, 2, false, ["into 55", "through 24"], []],
+      ["sibling", null, 1, false, ["into 24"], []],
+    ]);
+    expect([0, 1, 2, 3].map(titleAt)).toEqual([46, 46, 76, 106]);
+  });
+
+  it("says it waits on a card whose line would cross another's title, under the later one", () => {
+    expect(
+      shape([
+        waits("form"),
+        waits("queue", ["form"]),
+        waits("not-needed", ["form"]),
+        waits("first-step", ["queue", "not-needed"]),
+      ]),
+    ).toEqual([
+      ["form", 1, 0, true, ["rank 24"], []],
+      ["queue", null, 1, false, ["into 24", "through 24"], []],
+      ["not-needed", null, 1, false, ["into 24", "under 55"], []],
+      ["first-step", null, 2, false, ["into 55"], ["docs/A.md#queue"]],
+    ]);
+  });
+
+  it("ranks a card whose cards waited on are not shown, or come after it, saying it waits on them", () => {
+    expect(
+      shape([
+        waits("save", ["docs/workflow/B.md#first-step"]),
+        waits("early", ["late"]),
+        waits("late"),
+      ]),
+    ).toEqual([
+      ["save", 1, 0, false, [], ["docs/workflow/B.md#first-step"]],
+      ["early", 2, 0, false, [], ["docs/A.md#late"]],
+      ["late", 3, 0, false, [], []],
+    ]);
+  });
+
+  it("names a card's document only where it is not that of the card it is drawn under", () => {
+    const rows = tree([
+      waits("boards", [], "docs/product/BOARDS.md"),
+      waits("projects", ["docs/product/BOARDS.md#boards"], "docs/product/BOARDS.md"),
+      waits("blueprint", ["docs/product/BOARDS.md#projects"], "docs/product/BLUEPRINTS.md"),
+    ]);
+    expect(rows.map((row) => row.elsewhere)).toEqual([false, false, true]);
+  });
+});
+
+describe("the tree's rows", () => {
+  const dreaming = [
+    waits("first-step", [], "docs/workflow/DREAMING.md"),
+    waits("trigger", ["docs/workflow/DREAMING.md#first-step"], "docs/workflow/DREAMING.md"),
+    waits("save", ["docs/workflow/DREAMING.md#first-step"], "docs/product/SETTINGS.md"),
+    waits("board", [], "docs/product/BOARD.md"),
+  ];
+  /** The rows of `items` with the topic `selected`, each drawn at once unless `later`. */
+  const rows = (selected = "", items = dreaming, later = false) =>
+    renderToStaticMarkup(
+      <AtOnce.Provider value={!later}>
+        <WaitingQueue items={items} selected={selected} onSelect={() => {}} />
+      </AtOnce.Provider>,
+    );
+
+  it("rank the roots alone, filled where lines leave them, and give a waiting card no Later", () => {
+    const markup = rows();
+    expect(markup).toContain("Waiting on you (4)");
+    expect(markup.match(/class="queue-rank"/g)).toHaveLength(2);
+    expect(markup).toContain('<span class="queue-rank" data-gates="true">1</span>');
+    expect(markup).toContain('<span class="queue-rank" data-gates="false">2</span>');
+    expect(markup.match(/Later/g)).toHaveLength(2);
+    expect(markup).toMatch(/data-card="docs\/workflow\/DREAMING.md#trigger" data-depth="1" data-joined="true"/);
+    expect(markup).toMatch(/data-card="docs\/product\/BOARD.md#board" data-depth="0" data-joined="false"/);
+    // The card of another document says its document; the one of its root's does not.
+    expect(markup.match(/class="queue-doc muted"/g)).toHaveLength(1);
+    expect(markup).toContain('style="--x:24px;--to:46px"');
+    expect(markup).toContain('style="padding-left:46px"');
+  });
+
+  it("show a card whose root another topic holds as a root, saying what it waits on", () => {
+    const markup = rows("product");
+    expect(markup).toContain("Showing 2 of 4");
+    expect(markup).toContain('<span class="queue-rank" data-gates="false">1</span>');
+    expect(markup).toContain(
+      '<span class="queue-after">after <a href="/docs/workflow/DREAMING.md#first-step">first-step</a></span>',
+    );
+    expect(markup).not.toContain("queue-rail");
+  });
+
+  it("draw a waiting card's ghost as a line of its title until it nears the screen", () => {
+    const markup = rows("", dreaming, true);
+    expect(markup.match(/ghost-waits/g)).toHaveLength(2);
+  });
+
+  it("name each card it waits on with no line, comma between", () => {
+    const markup = rows("", [waits("lone", ["docs/A.md#gone", "docs/B.md#far"])]);
+    expect(markup).toContain(
+      'after <a href="/docs/A.md#gone">gone</a>, <a href="/docs/B.md#far">far</a>',
+    );
+  });
+});
+
 describe("the topic chips", () => {
   const chips = (selected: string) =>
     renderToStaticMarkup(
@@ -187,6 +361,7 @@ describe("the queue read", () => {
         author: "ana",
       },
     ]);
+    expect(queue?.waiting.map((one) => one.after ?? [])).toEqual([["docs/lamps/LAMPS.md#lamp-count"], []]);
     expect(readQueue(CASES.samples.emptyQueue)).toEqual(CASES.samples.emptyQueue);
     expect(readQueue(CASES.samples.emptyQueue)?.held).toBeUndefined();
   });
@@ -209,6 +384,14 @@ describe("the queue read", () => {
     [
       "a card's task of another type",
       { waiting: [{ ...card("d"), task: 1 }], spot_check: [], agent: [] },
+    ],
+    [
+      "a card waiting on what is no list",
+      { waiting: [{ ...card("d"), after: "docs/A.md#a" }], spot_check: [], agent: [] },
+    ],
+    [
+      "a card waiting on a number",
+      { waiting: [{ ...card("d"), after: ["docs/A.md#a", 2] }], spot_check: [], agent: [] },
     ],
     [
       "an item's branch of another type",

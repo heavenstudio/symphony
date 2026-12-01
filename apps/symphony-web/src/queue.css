@@ -74,6 +74,101 @@
   border-radius: var(--r-pill);
   font-variant-numeric: tabular-nums;
 }
+/* The tree of what waits on the owner (tree() and TreeItem in queue.tsx): a root whose lines lead to
+   cards under it has its rank filled, and sits above the lines that leave it. */
+.queue-rank[data-gates="true"] {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+#you .queue-rank {
+  position: relative;
+  z-index: 1;
+}
+/* A card under another: one line of its title, two on a narrow screen, then its document where it
+   is not the other's, on the same line when they fit. */
+#you li:not([data-depth="0"]) > .viewport-slot > .queue-row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: var(--fs-sm);
+}
+#you li:not([data-depth="0"]) .queue-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+#you li:not([data-depth="0"]) .queue-row > div > a:not(.chip) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 400;
+}
+/* The last card of a group leaves the room a root's row leaves under it. */
+#you li:not([data-depth="0"]):not(:has(+ li[data-joined="true"])) > .viewport-slot > .queue-row {
+  padding-bottom: 10px;
+}
+.queue-doc,
+.queue-after {
+  font-size: var(--fs-xs);
+}
+.queue-after,
+.queue-after a:not(.chip) {
+  color: var(--muted-foreground);
+}
+.queue-row .queue-after a {
+  font-weight: 400;
+  text-decoration: underline;
+}
+/* No rule between the rows a line runs across. */
+.queue-list > li {
+  position: relative;
+}
+.queue-list > li[data-joined="true"] {
+  border-top: 0;
+}
+/* A stretch of line, down its lane (--x) through its row: from a rank's middle, from beside it out
+   to a lane outside the ranks, or from under a card's words; or down into a card's first line and
+   across to the arrow before its title (--to). */
+.queue-rail {
+  --q-ink: color-mix(in srgb, var(--muted-foreground) 80%, var(--card));
+  --q-line: 2px solid var(--q-ink);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  border-left: var(--q-line);
+  pointer-events: none;
+}
+.queue-rail[data-kind="rank"] {
+  top: calc(8px + 0.7rem);
+}
+.queue-rail[data-kind="outside"] {
+  top: calc(8px + 0.7rem);
+  width: calc(12px - var(--x));
+  border-top: var(--q-line);
+  border-top-left-radius: 8px;
+}
+/* Under all a card's lines, however many its title and document wrap to: its row's padding. */
+.queue-rail[data-kind="under"] {
+  top: auto;
+  height: 4px;
+}
+.queue-rail[data-kind="into"] {
+  bottom: auto;
+  height: calc(4px + 0.7 * var(--fs-sm));
+  width: calc(var(--to) - var(--x) - 10px);
+  border-bottom: var(--q-line);
+  border-bottom-left-radius: 8px;
+}
+.queue-rail[data-kind="into"]::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  border-left: 6px solid var(--q-ink);
+  border-block: 4px solid transparent;
+}
 .postpone-controls {
   display: inline-flex;
   align-items: center;

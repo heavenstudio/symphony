@@ -262,6 +262,12 @@ export type Card = {
    * The task proposing this version of the card, when it comes from another checkout.
    */
   task?: string | null;
+  /**
+   * The cards waiting on the owner that this one waits on, each by its [`Card::key`]: those its
+   * `*After:*` or `*Depends:*` line names and those naming it in `*Blocks:*` or `*Gates:*`. The
+   * queue draws it under them; none for a card under no other (a root).
+   */
+  after?: Array<string>;
 };
 
 export type Picture = {
