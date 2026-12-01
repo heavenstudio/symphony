@@ -54,7 +54,7 @@ fn a_person_shown_by_their_name_is_listed_once_and_one_with_no_profile_reaches_n
         lines(&people(), &profiles()),
         [
             "ana  read, decide  groups: staff  signs in by tailscale, github",
-            "bob  read, speak  no sign-in: reaches no board",
+            "bob  read, speak  no sign-in",
             "group staff  no power: listed, and sees nothing",
         ]
     );

@@ -14,10 +14,10 @@
 //! 2. **Approved.** Each card it posted has `approved` as its newest owner verdict at T
 //!    ([`newest`]): a reject, a question, pending, dismissed or none, on any of them, and it does
 //!    not stand. The owner's, or a decider's: a person a board named writes as the owner does
-//!    (`ana · approved`), and decides the stamp while the board gives her the decide power
-//!    ([`read_by`], docs/product/analysis/users-and-identity.md); a person's who holds none is no
-//!    approve, and a later word of anyone's that is no approve keeps the approve from standing, as
-//!    it opens the card again on every page ([`decided`]).
+//!    (`ana · approved`), and decides the stamp while she is one of the task's deciders, of its
+//!    owner and holding decide ([`read_by`], docs/product/analysis/users-and-identity.md); a
+//!    person's who holds none is no approve, and a later word of anyone's that is no approve keeps
+//!    the approve from standing, as it opens the card again on every page ([`decided`]).
 //! 3. **Nothing since.** Let B be the commit before the first commit that carries the newest of
 //!    those approves: the commit the owner's page showed when the owner gave it. Each commit after
 //!    B up to T, on T's first-parent line, adds the owner's lines under the posted cards and
@@ -60,7 +60,7 @@ pub enum Posted {
 }
 
 /// What the cards a branch posted say of its `owner` stamp, and who gave the newest approve they
-/// stand on: `owner`, or a person who holds decide ([`read_by`]).
+/// stand on: `owner`, or one of the task's deciders ([`read_by`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approval {
     pub posted: Posted,
@@ -73,9 +73,9 @@ pub fn read(main: &Path, tip: &str) -> Posted {
     read_by(main, tip, &[]).posted
 }
 
-/// [`read`] on a board where `deciders` hold the decide power: a card's newest verdict of the
-/// owner's or theirs is the one that must approve it (rule 2), and its approve the one rule 3
-/// reads, as the owner's is.
+/// [`read`] for a task whose `deciders` are those of its owner who hold decide
+/// ([`crate::Store::task_deciders`]): a card's newest verdict of the owner's or theirs is the one
+/// that must approve it (rule 2), and its approve the one rule 3 reads, as the owner's is.
 pub fn read_by(main: &Path, tip: &str, deciders: &[String]) -> Approval {
     approval(main, tip, deciders).unwrap_or_else(|| Approval {
         posted: Posted::Nothing,

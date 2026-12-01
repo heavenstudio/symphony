@@ -71,8 +71,12 @@ const PLAIN: [(&str, &str, &str); 4] = [
     ),
     (
         "size-budget",
-        "usage: symphony-build size-budget ROOT RELEASE",
-        "",
+        size_budget::USAGE,
+        "ROOT is the checkout, RELEASE the folder its release build put the binaries in\n\
+         (`just size-check`). With --client in RELEASE's place it reads the client's\n\
+         line alone, from the distribution as `just client-update` left it, with no\n\
+         binary: red (exit 1) only where its newest build grew past a build's share of\n\
+         the line, beside the newest build HEAD commits (`just client-size`).\n",
     ),
     (
         "crates-check",
@@ -364,8 +368,13 @@ mod tests {
             built(&["help", "size-budget"]),
             (
                 0,
-                "usage: symphony-build size-budget ROOT RELEASE\n\n\
-                 check the shipped binaries' sizes against their budget.\n"
+                "usage: symphony-build size-budget ROOT (RELEASE | --client)\n\n\
+                 check the shipped binaries' sizes against their budget.\n\n\
+                 ROOT is the checkout, RELEASE the folder its release build put the binaries in\n\
+                 (`just size-check`). With --client in RELEASE's place it reads the client's\n\
+                 line alone, from the distribution as `just client-update` left it, with no\n\
+                 binary: red (exit 1) only where its newest build grew past a build's share of\n\
+                 the line, beside the newest build HEAD commits (`just client-size`).\n"
                     .into(),
                 String::new()
             )
@@ -393,7 +402,7 @@ mod tests {
             ),
             (
                 "size-budget",
-                "usage: symphony-build size-budget ROOT RELEASE\n",
+                "usage: symphony-build size-budget ROOT (RELEASE | --client)\n",
             ),
         ] {
             assert_eq!(

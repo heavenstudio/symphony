@@ -814,8 +814,10 @@ pub(crate) fn landed_on(path: &str, id: &str) -> String {
 /// ended, the root's anchoring back ([`ANCHORING`]): with no input, that is once it went quiet,
 /// with nothing near the screen left to draw or busy (`land`, shell/shell.ts). Until then a section
 /// near the element can still draw and move it, and the hold takes it back a frame later, so a
-/// place read in between is one the page then leaves. On a page whose root's own `overflow-anchor`
-/// is not `none`.
+/// place read in between is one the page then leaves. The anchoring is not `none` before the
+/// landing begins either: [`landed_on`] rules that out, as only the landing scrolls the element to
+/// the scroll padding, and the shell marks the page ready in the frame it starts the hold in. On a
+/// page whose root's own `overflow-anchor` is not `none`.
 pub(crate) fn landing_ended_on(path: &str, id: &str) -> String {
     format!("({} && {ANCHORING} !== 'none')", landed_on(path, id))
 }

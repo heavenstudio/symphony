@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   HeldContext,
   HeldOne,
+  HeldReads,
   HeldUnder,
   type HeldValue,
   heldCopy,
@@ -133,6 +134,76 @@ describe("when the held comments are read again as the document's copy moves", (
 
   it("reads nothing again while the copy is not known", () => {
     expect(heldCopy(5, null, true)).toEqual([5, false]);
+  });
+});
+
+describe("the reads of a page's held comments as its copy moves", () => {
+  // What useHeld's effects tell it in one commit, in their order: the copy's move where it moved,
+  // the read where one starts, then whether the move asks for another.
+  const commit = (reads: HeldReads, move: [number | null, boolean] | null, read: boolean) => {
+    if (move !== null) reads.moved(...move);
+    if (read) reads.reading();
+    return reads.due();
+  };
+
+  it("reads once at mount, and again as the copy moves past it while any is held", () => {
+    const reads = new HeldReads(5);
+    expect(commit(reads, [5, false], true)).toBe(false);
+    // The read answered holding one: the copy has not moved.
+    expect(commit(reads, [5, true], false)).toBe(false);
+    expect(commit(reads, [6, true], false)).toBe(true);
+    expect(commit(reads, null, true)).toBe(false);
+    // Asked at 6, which the copy is at.
+    expect(commit(reads, [6, true], false)).toBe(false);
+  });
+
+  it("reads nothing again as the copy moves while none is held", () => {
+    const reads = new HeldReads(5);
+    commit(reads, [5, false], true);
+    expect(commit(reads, [6, false], false)).toBe(false);
+    expect(commit(reads, [7, false], false)).toBe(false);
+  });
+
+  it("reads again for a move made while the first read was out, once it answers holding", () => {
+    const reads = new HeldReads(5);
+    commit(reads, [5, false], true);
+    expect(commit(reads, [6, false], false)).toBe(false);
+    expect(commit(reads, [6, true], false)).toBe(true);
+    expect(commit(reads, null, true)).toBe(false);
+    expect(commit(reads, [6, true], false)).toBe(false);
+  });
+
+  it("reads once where a read starts in the commit the copy moved in", () => {
+    const reads = new HeldReads(5);
+    commit(reads, [5, false], true);
+    commit(reads, [5, true], false);
+    // The feed's count moved with the copy: the read it starts is asked at 6.
+    expect(commit(reads, [6, true], true)).toBe(false);
+    expect(commit(reads, [6, true], false)).toBe(false);
+    expect(commit(reads, [7, true], false)).toBe(true);
+  });
+
+  it("reads nothing again as holding goes and comes back on the same copy", () => {
+    const reads = new HeldReads(5);
+    commit(reads, [5, false], true);
+    expect(commit(reads, [5, true], false)).toBe(false);
+    expect(commit(reads, [5, false], false)).toBe(false);
+    expect(commit(reads, [5, true], false)).toBe(false);
+  });
+
+  it("takes a page opened before its copy was known as read at the first copy known", () => {
+    const reads = new HeldReads(null);
+    commit(reads, [null, false], true);
+    expect(commit(reads, [7, true], false)).toBe(false);
+    expect(commit(reads, [8, true], false)).toBe(true);
+  });
+
+  it("says a read is due once", () => {
+    const reads = new HeldReads(5);
+    commit(reads, [5, true], true);
+    reads.moved(6, true);
+    expect(reads.due()).toBe(true);
+    expect(reads.due()).toBe(false);
   });
 });
 
