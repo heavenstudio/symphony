@@ -347,7 +347,7 @@ pub fn write_lock(root: &Path) -> Result<Option<File>, String> {
 struct Backlog {
     sequence: u64,
     path: PathBuf,
-    _held: File,
+    _held: FileLock,
 }
 
 impl Backlog {
@@ -373,17 +373,12 @@ impl Backlog {
             .and_then(|()| std::fs::rename(&next, &counter))
             .map_err(|e| format!("{}: {e}", counter.display()))?;
         let path = folder.join(format!("{sequence:020}"));
-        let held = OpenOptions::new()
+        let marker = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a waiter-only holder (symphony_board::sys::file_lock): the marker's one taker, older_backlogs, tries it again within retry_conflicts' poll, so a copy a child keeps for a moment costs it one more round and fails nothing"
-        )]
-        held.lock()
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let held = FileLock::hold(marker).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Self {
             sequence,
             path,

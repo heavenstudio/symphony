@@ -123,7 +123,11 @@ const OWN: [Own; 4] = [
         waivable: false,
         default: false,
         met: "the owner's own approve naming the tip, given on the task's page, or said in chat \
-              to the task's orchestrator, who records it (tasks owner-ok)",
+              to the task's orchestrator, who records it (tasks owner-ok); or that approve of an \
+              earlier tip of the task, carried to the tip over merges of the default branch alone \
+              (two parents, the second on the default branch, settled by git or by hand) once a \
+              fresh reviewer's approve names the tip: a commit of the task's own after it, and \
+              the owner is asked again",
         applies: "a result the owner asked, in the brief or on the thread, to see before it lands: \
                   a new page or look, a behaviour they will use themselves",
         skips: "anything else: a fresh reviewer stands for the owner, and nothing waits on the \
