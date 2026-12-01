@@ -1,0 +1,565 @@
+//! The board's experiments (`symphony_board::experiment`, `Store::open_new_experiment`,
+//! `Store::read_experiment`, `Store::end_experiment`): one open at a time, from a task on the
+//! board; each top-level task filed while it is open put in an arm by its slug, a trial task's
+//! brief gaining the trial's lines; a read due at each set point, which names a winner by the
+//! figures, runs on, or ends at the ceiling, writes what it kept and tells the orchestrator once,
+//! with nobody asked.
+
+use crate::common::{Fixture, HOST, NOW, Seed, database, refused};
+use serde_json::json;
+use std::path::Path;
+use symphony_board::experiment::{
+    CONTROL, End, Experiment, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of,
+};
+use symphony_board::schema::{ADDED, EXPERIMENTS};
+use symphony_board::{NewTask, Opening, Schema, Store};
+
+/// The task a dream's finding came from, which every experiment here is opened from.
+const FROM: &str = "dream/night-1";
+
+/// A board with an orchestrator holding [`FROM`] and a worker that executes what lands.
+struct Board {
+    f: Fixture,
+    orch: String,
+    worker: String,
+}
+
+fn board() -> Board {
+    let f = Fixture::new(Seed::default());
+    let orch = f.session("orchestrator");
+    let worker = f.session("worker");
+    f.task(FROM);
+    f.store.take_role(FROM, &orch, "orchestrator").unwrap();
+    Board { f, orch, worker }
+}
+
+/// Read every 20 landed tasks, a winner at 95 %, the ceiling at 60.
+fn quick() -> Settings {
+    Settings {
+        on: true,
+        confidence: 0.95,
+        read_every: 20,
+        ceiling: 60,
+    }
+}
+
+impl Board {
+    /// The experiment `name` opened now from [`FROM`] by the orchestrator, judged by `measure`,
+    /// its trial `models` (ROLE=MODEL) and `lines`, keeping `at_ceiling` at the ceiling.
+    fn experiment(&self, name: &str, measure: Measure, models: &[&str], lines: &str) -> Experiment {
+        let models: Vec<String> = models.iter().map(|m| m.to_string()).collect();
+        Experiment {
+            name: name.into(),
+            opened: self.f.now(),
+            by: self.orch.clone(),
+            from: FROM.into(),
+            measure,
+            guard: measure.guard(),
+            trial: Trial::of(&models, lines).unwrap(),
+            keep_at_ceiling: CONTROL.into(),
+            settings: quick(),
+            readings: Vec::new(),
+            ended: None,
+        }
+    }
+
+    fn open(&self, experiment: &Experiment) {
+        self.f.store.open_new_experiment(experiment).unwrap();
+    }
+
+    /// `slug` filed now by the orchestrator, claimed by the worker and landed `hours` later.
+    fn land(&self, slug: &str, hours: f64) {
+        let store = &self.f.store;
+        store
+            .create(&NewTask::new(slug, "A change", &self.orch))
+            .unwrap();
+        store.claim(slug, &self.worker).unwrap();
+        self.f.advance(hours * 3600.0);
+        store
+            .landed(
+                slug,
+                &self.worker,
+                "landed on main",
+                false,
+                &["in_progress"],
+            )
+            .unwrap();
+    }
+
+    /// `count` tasks landed, alternating control and trial, a control one landing after
+    /// `control(i)` hours and a trial one after `trial(i)`, `i` counting each arm's from 0, each
+    /// one's slug the next of `work/PREFIX-N` that the arm's hash puts there; then the read that
+    /// is due, if one is.
+    fn land_arms(
+        &self,
+        prefix: &str,
+        count: usize,
+        control: impl Fn(usize) -> f64,
+        trial: impl Fn(usize) -> f64,
+    ) {
+        let mut next = 0;
+        let mut slug_in = |arm: &str| loop {
+            let slug = format!("work/{prefix}-{next}");
+            next += 1;
+            if arm_of(&slug) == arm {
+                return slug;
+            }
+        };
+        for i in 0..count {
+            let (arm, hours) = if i % 2 == 0 {
+                (CONTROL, control(i / 2))
+            } else {
+                (TRIAL, trial(i / 2))
+            };
+            self.land(&slug_in(arm), hours);
+        }
+    }
+
+    fn read(&self) -> Option<symphony_board::ExperimentRead> {
+        self.f
+            .store
+            .read_experiment(&self.orch, Path::new(""))
+            .unwrap()
+    }
+
+    /// What the board told the orchestrator of [`FROM`] on its thread.
+    fn told(&self) -> Vec<String> {
+        (self.f.store.thread(FROM).unwrap().into_iter())
+            .filter(|m| m.sender == "board" && m.recipient.as_deref() == Some("@orchestrator"))
+            .map(|m| m.text)
+            .collect()
+    }
+}
+
+/// Lead hours that differ a little from one task to the next, the same way in either arm.
+fn spread(base: f64) -> impl Fn(usize) -> f64 {
+    move |i| base * [1.0, 1.3, 0.8, 1.1, 0.9][i % 5]
+}
+
+#[test]
+fn an_experiment_opens_from_a_task_on_the_board_and_one_is_open_at_a_time() {
+    let b = board();
+    assert_eq!(b.f.store.experiments().unwrap(), []);
+    assert_eq!(b.f.store.open_experiment().unwrap(), None);
+    let mut nowhere = b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], "");
+    nowhere.from = "dream/never-filed".into();
+    assert_eq!(
+        refused(b.f.store.open_new_experiment(&nowhere)),
+        "no task 'dream/never-filed' to open it from: --from names the task whose finding it tries"
+    );
+    assert_eq!(b.f.store.experiments().unwrap(), [], "nothing was written");
+    let first = b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], "");
+    b.open(&first);
+    assert_eq!(b.f.store.open_experiment().unwrap(), Some(first.clone()));
+    assert_eq!(b.f.store.experiment("reviewer-sonnet").unwrap(), first);
+    let second = b.experiment("shorter-briefs", Measure::Lead, &[], "Say less.");
+    assert_eq!(
+        refused(b.f.store.open_new_experiment(&second)),
+        "the experiment reviewer-sonnet is open, and one is open at a time: nothing was opened"
+    );
+    assert_eq!(
+        refused(b.f.store.experiment("shorter-briefs")),
+        "no experiment is named 'shorter-briefs'"
+    );
+    // Ended, its name stays its own, and the next one opens.
+    b.f.store
+        .end_experiment("reviewer-sonnet", &b.orch, "the dream was wrong")
+        .unwrap();
+    b.f.advance(60.0);
+    let again = b.experiment("reviewer-sonnet", Measure::Lead, &["reviewer=haiku"], "");
+    assert_eq!(
+        refused(b.f.store.open_new_experiment(&again)),
+        "an experiment was named 'reviewer-sonnet' before: name this one otherwise"
+    );
+    let second = b.experiment("shorter-briefs", Measure::Lead, &[], "Say less.");
+    b.open(&second);
+    let names: Vec<String> = (b.f.store.experiments().unwrap().into_iter())
+        .map(|e| e.name)
+        .collect();
+    assert_eq!(names, ["shorter-briefs", "reviewer-sonnet"], "newest first");
+    assert_eq!(
+        b.f.store.open_experiment().unwrap().map(|e| e.name),
+        Some("shorter-briefs".into())
+    );
+}
+
+#[test]
+fn a_task_filed_while_one_is_open_takes_the_arm_its_slug_gives_and_a_trial_brief_its_lines() {
+    let b = board();
+    let store = &b.f.store;
+    // Before one opens, a task takes no arm, and one is given by hand.
+    assert_eq!(
+        store
+            .create(&NewTask::new("work/before", "Before", &b.orch))
+            .unwrap()
+            .arm(),
+        None
+    );
+    let by_hand = store
+        .create_in_arm(&NewTask::new("work/by-hand", "By hand", &b.orch), "faster")
+        .unwrap();
+    assert_eq!(
+        (by_hand.arm(), by_hand.experiment()),
+        (Some("faster"), None)
+    );
+    let open = b.experiment(
+        "plainer-briefs",
+        Measure::Lead,
+        &[],
+        "Write the brief plainly.",
+    );
+    b.open(&open);
+    let mut arms = Vec::new();
+    for i in 0..24 {
+        let slug = format!("work/filed-{i}");
+        let new = NewTask {
+            body: "Do the thing.".into(),
+            ..NewTask::new(&slug, "Filed", &b.orch)
+        };
+        let task = store.create(&new).unwrap();
+        assert_eq!(task.arm(), Some(arm_of(&slug)), "{slug}");
+        assert_eq!(task.experiment(), Some("plainer-briefs"), "{slug}");
+        if arm_of(&slug) == TRIAL {
+            assert_eq!(
+                task.body,
+                format!(
+                    "Do the thing.\n\n{LINES_HEAD} plainer-briefs.**\nWrite the brief plainly."
+                )
+            );
+        } else {
+            assert_eq!(task.body, "Do the thing.", "a control brief is as filed");
+        }
+        assert_eq!(store.get(&slug).unwrap(), task, "as written");
+        arms.push(arm_of(&slug));
+    }
+    assert!(arms.contains(&CONTROL) && arms.contains(&TRIAL), "{arms:?}");
+    // A subtask, the board's own work and a dream's take none.
+    let sub = store
+        .create(&NewTask {
+            parent: Some("work/filed-0".into()),
+            ..NewTask::new("work/filed-0/part", "Part", &b.orch)
+        })
+        .unwrap();
+    for slug in [
+        "generated/outputs-at-abc123",
+        "docs/owner-save-700",
+        "dream/night-2",
+        "refactor-review/week-50",
+    ] {
+        let task = store
+            .create(&NewTask::new(slug, "Board's", &b.orch))
+            .unwrap();
+        assert_eq!((task.arm(), task.experiment()), (None, None), "{slug}");
+    }
+    assert_eq!((sub.arm(), sub.experiment()), (None, None));
+    // No arm by hand while it is open, whatever the task.
+    for slug in ["work/hand-again", "dream/night-3"] {
+        assert_eq!(
+            refused(store.create_in_arm(&NewTask::new(slug, "Hand", &b.orch), "faster")),
+            "the experiment plainer-briefs is open, so the board gives each task its arm: --arm \
+             is refused while it is",
+            "{slug}"
+        );
+        assert!(store.get(slug).is_err(), "{slug} was not filed");
+    }
+    // Ended, a task filed takes none again, and an arm by hand is taken.
+    store
+        .end_experiment("plainer-briefs", &b.orch, "enough")
+        .unwrap();
+    let after = store
+        .create(&NewTask::new("work/after", "After", &b.orch))
+        .unwrap();
+    assert_eq!((after.arm(), after.experiment()), (None, None));
+    let by_hand = store
+        .create_in_arm(&NewTask::new("work/hand-after", "After", &b.orch), "faster")
+        .unwrap();
+    assert_eq!(by_hand.arm(), Some("faster"));
+}
+
+#[test]
+fn a_read_is_due_at_each_set_point_and_names_the_winner_its_figures_show() {
+    let b = board();
+    b.open(&b.experiment("reviewer-sonnet", Measure::Lead, &["reviewer=sonnet"], ""));
+    assert_eq!(b.read(), None, "nothing landed: no read is due");
+    // The trial lands its tasks in a fifth of the time.
+    b.land_arms("fast", 18, spread(10.0), spread(2.0));
+    assert_eq!(b.f.store.landed_in("reviewer-sonnet").unwrap(), 18);
+    assert_eq!(b.read(), None, "18 landed: the first set point is 20");
+    b.land_arms("more", 2, spread(10.0), spread(2.0));
+    let read = b.read().expect("20 landed: a read is due");
+    let reading = read.experiment.readings.last().unwrap();
+    assert_eq!(reading.landed, 20);
+    assert_eq!(
+        (reading.measure.control.n, reading.measure.trial.n),
+        (10, 10)
+    );
+    assert!(reading.measure.trial.mean < reading.measure.control.mean);
+    assert_eq!(
+        (reading.kept.as_deref(), reading.end),
+        (Some(TRIAL), Some(End::Winner))
+    );
+    let ended = read.experiment.ended.clone().expect("a winner ends it");
+    assert_eq!(
+        (ended.kept.as_str(), ended.end, ended.by.as_str()),
+        (TRIAL, End::Winner, b.orch.as_str())
+    );
+    assert_eq!(
+        b.f.store.experiment("reviewer-sonnet").unwrap(),
+        read.experiment,
+        "as written"
+    );
+    assert_eq!(b.f.store.open_experiment().unwrap(), None);
+    // What it kept is every task's now: the reviewer's model in the board's store.
+    let entries = b.f.store.stored_entries().unwrap();
+    let model = entries
+        .iter()
+        .find(|e| e.key == "agents.models.reviewer")
+        .unwrap();
+    assert_eq!(model.value, Some(json!("sonnet")));
+    assert!(
+        read.said[0].starts_with("experiment reviewer-sonnet: 20 landed; lead: control 10 at 10."),
+        "{:?}",
+        read.said
+    );
+    assert!(
+        read.said[0].contains(" h, trial 10 at 2."),
+        "{:?}",
+        read.said
+    );
+    assert!(
+        read.said[0]
+            .contains("; sent-back: control 10 at 0 % sent back, trial 10 at 0 % sent back, Λ -;"),
+        "{:?}",
+        read.said
+    );
+    assert!(read.said.iter().any(|line| line.starts_with(
+        "the reviewer runs on sonnet for every task now: [agents.models] reviewer in the board's store"
+    )), "{:?}", read.said);
+    // The orchestrator of the task it came from is told once; nobody is asked.
+    let told = b.told();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].starts_with("Experiment reviewer-sonnet ended: trial kept, "),
+        "{told:?}"
+    );
+    assert!(told[0].contains("(20 landed tasks)"), "{told:?}");
+    assert!(
+        told[0].contains("The reviewer runs on sonnet for every task now"),
+        "{told:?}"
+    );
+    assert_eq!(b.f.store.asks(None).unwrap(), [], "nobody is asked");
+    // Ended, nothing more is read, nor said.
+    b.land_arms("late", 20, spread(10.0), spread(2.0));
+    assert_eq!(b.read(), None);
+    assert_eq!(b.told(), told);
+}
+
+#[test]
+fn alike_arms_run_on_at_each_set_point_and_the_ceiling_keeps_the_arm_named_at_opening() {
+    let b = board();
+    let mut alike = b.experiment(
+        "plainer-briefs",
+        Measure::Lead,
+        &[],
+        "Write the brief plainly.",
+    );
+    alike.keep_at_ceiling = TRIAL.into();
+    b.open(&alike);
+    b.land_arms("first", 20, spread(5.0), spread(5.0));
+    let first = b.read().expect("a read at 20");
+    let reading = first.experiment.readings.last().unwrap();
+    assert_eq!(
+        (reading.landed, reading.kept.as_deref(), reading.end),
+        (20, None, None)
+    );
+    assert!(first.experiment.open(), "it runs on");
+    assert_eq!(
+        first.said.len(),
+        1,
+        "a reading that runs on says itself alone"
+    );
+    assert!(
+        first.said[0].ends_with("runs on (Λ 20 names a winner at 95 %)"),
+        "{:?}",
+        first.said
+    );
+    assert_eq!(b.read(), None, "read once at a set point");
+    b.land_arms("second", 20, spread(5.0), spread(5.0));
+    let second = b.read().expect("a read at 40");
+    assert_eq!(second.experiment.readings.len(), 2);
+    assert!(second.experiment.open());
+    assert_eq!(
+        b.told(),
+        Vec::<String>::new(),
+        "nothing is said while it runs on"
+    );
+    b.land_arms("third", 20, spread(5.0), spread(5.0));
+    let third = b.read().expect("a read at 60, the ceiling");
+    let reading = third.experiment.readings.last().unwrap();
+    assert_eq!(
+        (reading.landed, reading.kept.as_deref(), reading.end),
+        (60, Some(TRIAL), Some(End::Ceiling))
+    );
+    assert_eq!(third.experiment.readings.len(), 3);
+    // Lines kept are a committed change: the orchestrator is told to file it.
+    assert!(
+        third
+            .said
+            .iter()
+            .any(|line| line.starts_with("its trial lines are a committed change")),
+        "{:?}",
+        third.said
+    );
+    let told = b.told();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].ends_with(". Its trial lines are a committed change: file them as a task into the template that carries them."), "{told:?}");
+    assert!(told[0].starts_with("Experiment plainer-briefs ended: trial kept, the ceiling came with no difference seen (60 landed tasks)"), "{told:?}");
+    assert_eq!(b.f.store.stored_entries().unwrap(), [], "no model changed");
+}
+
+#[test]
+fn an_experiment_ended_by_hand_keeps_control_says_why_and_tells_the_orchestrator() {
+    let b = board();
+    b.open(&b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], ""));
+    assert_eq!(
+        refused(b.f.store.end_experiment("reviewer-sonnet", &b.orch, "  ")),
+        "an experiment ended by hand says why: --why TEXT"
+    );
+    assert_eq!(
+        refused(b.f.store.end_experiment("no-such", &b.orch, "why")),
+        "no experiment is named 'no-such'"
+    );
+    let ended =
+        b.f.store
+            .end_experiment("reviewer-sonnet", &b.orch, "the owner wants it back")
+            .unwrap();
+    let record = ended.experiment.ended.clone().unwrap();
+    assert_eq!(
+        (record.kept.as_str(), record.end, record.why.as_str()),
+        (CONTROL, End::ByHand, "the owner wants it back")
+    );
+    assert!(ended.experiment.readings.is_empty());
+    assert_eq!(
+        b.f.store.experiment("reviewer-sonnet").unwrap(),
+        ended.experiment
+    );
+    assert_eq!(
+        refused(
+            b.f.store
+                .end_experiment("reviewer-sonnet", &b.orch, "again")
+        ),
+        "the experiment reviewer-sonnet has ended already"
+    );
+    let told = b.told();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].starts_with("Experiment reviewer-sonnet ended: control kept, ended by hand"),
+        "{told:?}"
+    );
+    assert!(
+        told[0].contains("Why: the owner wants it back."),
+        "{told:?}"
+    );
+    assert!(
+        told[0].ends_with("Nothing changes for the tasks that follow."),
+        "{told:?}"
+    );
+    assert_eq!(
+        b.f.store.stored_entries().unwrap(),
+        [],
+        "control kept: nothing written"
+    );
+}
+
+/// A board made by a build of the contract before the step, which this build meets when it may
+/// not move the board: it has no experiment, files every task on no arm, and refuses an opening
+/// before anything is sent.
+#[test]
+fn a_board_without_the_step_has_no_experiment_and_refuses_one() {
+    let db = database();
+    let step = ADDED.iter().position(|step| *step == EXPERIMENTS).unwrap();
+    let step = i64::try_from(step).unwrap();
+    let open = |how: &Opening| {
+        Store::opening_on(
+            db.another(),
+            Box::new(|| NOW),
+            Box::new(|_| false),
+            HOST,
+            how,
+        )
+        .unwrap()
+    };
+    let writer = open(&Opening::write().at(Schema::of_this_contract(step)));
+    let orch = writer
+        .register(&symphony_board::NewSession::new("orchestrator"))
+        .unwrap()
+        .row
+        .handle;
+    writer
+        .create(&NewTask::new(FROM, "A dream", &orch))
+        .unwrap();
+    let reader = open(&Opening::read());
+    assert_eq!(reader.additions().unwrap(), step, "nothing moved the board");
+    for store in [&writer, &reader] {
+        assert_eq!(store.experiments().unwrap(), []);
+        assert_eq!(store.open_experiment().unwrap(), None);
+        assert_eq!(store.read_experiment(&orch, Path::new("")).unwrap(), None);
+    }
+    let filed = writer
+        .create(&NewTask::new("work/plain", "Plain", &orch))
+        .unwrap();
+    assert_eq!((filed.arm(), filed.experiment()), (None, None));
+    let experiment = Experiment {
+        name: "reviewer-sonnet".into(),
+        opened: NOW,
+        by: orch.clone(),
+        from: FROM.into(),
+        measure: Measure::Cost,
+        guard: Measure::SentBack,
+        trial: Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
+        keep_at_ceiling: CONTROL.into(),
+        settings: quick(),
+        readings: Vec::new(),
+        ended: None,
+    };
+    let why = refused(writer.open_new_experiment(&experiment));
+    assert!(
+        why.starts_with("experiments are not on this board yet"),
+        "{why}"
+    );
+    assert!(why.ends_with("nothing was opened"), "{why}");
+}
+
+#[test]
+fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
+    let b = board();
+    let store = &b.f.store;
+    let mut written = symphony_board::launch::Defaults::default();
+    written.models.set("executor", "opus");
+    store.create(&NewTask::new("work/before", "Before", &b.orch)).unwrap();
+    assert_eq!(store.launching_on(written.clone(), "work/before").unwrap(), written);
+    b.open(&b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], ""));
+    let (mut trial, mut control) = (None, None);
+    for i in 0..16 {
+        let slug = format!("work/launched-{i}");
+        store.create(&NewTask::new(&slug, "Launched", &b.orch)).unwrap();
+        if arm_of(&slug) == TRIAL {
+            trial.get_or_insert(slug);
+        } else {
+            control.get_or_insert(slug);
+        }
+    }
+    let (trial, control) = (trial.unwrap(), control.unwrap());
+    let launched = store.launching_on(written.clone(), &trial).unwrap();
+    assert_eq!(launched.models.of("reviewer"), Some("sonnet"));
+    assert_eq!(launched.models.of("executor"), Some("opus"));
+    assert_eq!(store.launching_on(written.clone(), &control).unwrap(), written);
+    assert_eq!(
+        store.launching_on(written.clone(), "work/before").unwrap(),
+        written,
+        "filed before it opened: on no arm of it"
+    );
+    assert!(store.launching_on(written.clone(), "work/never-filed").is_err());
+    store.end_experiment("reviewer-sonnet", &b.orch, "enough").unwrap();
+    assert_eq!(store.launching_on(written.clone(), &trial).unwrap(), written, "ended");
+}

@@ -124,6 +124,23 @@ impl Store {
                 "an instruction task is a subtask: it needs a parent".into(),
             ));
         }
+        // While an experiment is open the board gives a top-level task its arm, and a trial task
+        // the trial's lines, in this filing's one write ([`crate::experiment`]), decided on the
+        // experiment the read before it found: one opened or ended between the two gives a task
+        // filed that instant its arm or none, which no figure of an open experiment reads wrongly.
+        let open = self.arm_at_filing(&new.slug, parent, arm.is_some())?;
+        let (arm, experiment, brief) = match &open {
+            Some(open) => {
+                let given = crate::experiment::arm_of(&new.slug);
+                let brief = if given == crate::experiment::TRIAL {
+                    crate::experiment::briefed(&new.body, open)
+                } else {
+                    new.body.clone()
+                };
+                (Some(given), Some(open.name.as_str()), brief)
+            }
+            None => (arm, None, new.body.clone()),
+        };
         let needed: Vec<Value> = new
             .depends
             .iter()
@@ -148,6 +165,7 @@ impl Store {
                 receipt: receipt.is_some(),
                 red: red.is_some(),
                 arm: arm.is_some(),
+                experiment: experiment.is_some(),
                 kind: kind.is_some(),
                 group: group.is_some(),
                 placed: placing.is_some(),
@@ -157,10 +175,11 @@ impl Store {
                 &new.by,
                 (self.clock)(),
                 json!({
-                    "slug": new.slug, "title": title, "body": new.body, "status": new.status,
+                    "slug": new.slug, "title": title, "body": brief, "status": new.status,
                     "priority": new.priority, "parent": parent, "instruction": new.instruction,
                     "needed": needed, "links": links, "assignee": new.assignee, "said": said,
-                    "owner_save": receipt, "red": red, "arm": arm, "kind": kind,
+                    "owner_save": receipt, "red": red, "arm": arm, "experiment": experiment,
+                    "kind": kind,
                     "group": group,
                     "taken": format!("{REFUSED}task {} already exists", new.slug),
                     "unassignable": new.assignee.as_ref()

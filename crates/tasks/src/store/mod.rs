@@ -35,6 +35,7 @@ mod database;
 mod depends;
 mod dispatcher;
 pub(crate) mod execution;
+mod experiments;
 mod fields;
 pub(crate) mod guard;
 mod held;
@@ -83,6 +84,7 @@ pub use callbacks::{Callback, ChatSeat, Presence};
 /// Every statement the cap on an orchestrator's open tasks sends: the plan test's to plan.
 pub use copy::{CARRIED, leases_past};
 pub use database::Database;
+pub use experiments::ExperimentRead;
 pub use launches::NewLaunch;
 pub use messages::reviewer_verdict;
 pub use opening::{Opening, Standing};

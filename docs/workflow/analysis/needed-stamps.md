@@ -67,6 +67,7 @@ assessed needs, is `review`, which is today's rule.
   another way, which is code; a value of the project file that is a command or a program the
   Symphony runs or that decides what lands (`[project]`'s `cargo` and `default_branch`,
   `[plugins]`'s `crates` and `process`, `[verdicts]`, `[land]`, `[releases]`, `[stamps]`,
+  `[experiments]`,
   `[board]`'s `on_review`, `on_land`, `machine_work_reader` and `assessments`); a change that does more than one thing, or
   one the assessor cannot place.
 - **Skips:** documents alone (a design, a reference page, a record); the values the project file

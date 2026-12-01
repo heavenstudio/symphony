@@ -1714,8 +1714,9 @@ landing](#the-default-landing)).
   and the command that answer for the project), `[verdicts]`, `[land]` and `[releases]`, which
   `[land] check_paths` names, `[stamps]`, the workflow's three tables (`[workflow]`,
   `[[workflow_mappings]]` and `[[workflow_authorities]]`: its stages, its guards and the
-  authorities whose word meets them), and `[board]`'s `on_review`, `on_land`,
-  `machine_work_reader` (an executable the server runs), `postgresql` (the folder whose
+  authorities whose word meets them), `[experiments]` (the terms of the rule that keeps a change
+  for every task with nobody asked, [Experiments](#experiments)), and `[board]`'s `on_review`,
+  `on_land`, `machine_work_reader` (an executable the server runs), `postgresql` (the folder whose
   PostgreSQL programs the board runs), `external_postgresql` (where a hosted board is kept and
   the budget of its connections) and `assessments` (where a project's landing assessments
   are read). Every other key is a name, a number, a switch or a folder of no program the
@@ -3545,7 +3546,8 @@ field holds it, and no command changes it after. While an experiment is open
 the board gives the arm itself ([Experiments](#experiments)); otherwise
 whoever files the work may say which side it is on, `just tasks create SLUG
 TITLE --arm control`, which `tasks api`'s `create` takes none of. `just tasks
-show SLUG` prints `arm: NAME` above the stages.
+show SLUG` prints `arm: NAME` above the stages, followed for an experiment's arm
+by the experiment and what its trial changes.
 
 Where a task of the window was filed on an arm, `stats` ends with each arm
 by name: its tasks, how many are done, the median lead time and the median
@@ -3590,7 +3592,7 @@ just tasks experiment read --as HANDLE           # the read that is due, as a la
 just tasks experiment end NAME --why TEXT --as HANDLE
 ```
 
-- **The record.** One row of the table `experiment`, keyed by its name (a
+- **The record.** One row of the table `experiments`, keyed by its name (a
   word as an arm's is), the row whole in its `doc`: who opened it, when, and
   from which task (`--from`, a dream's finding); its measure and that
   measure's guard; what its trial arm changes; the arm kept at the ceiling

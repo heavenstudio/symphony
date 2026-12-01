@@ -149,8 +149,7 @@ fn text(s: &Summary) -> Vec<String> {
     lines.push(waiting_text("Ready with no executor", &s.unstaffed));
     if !s.arms.is_empty() {
         lines.push(
-            "Arms (the tasks filed with --arm; lead and review are the medians of the done):"
-                .into(),
+            "Arms (the tasks filed on an arm; lead and review are the medians of the done):".into(),
         );
         let median =
             |spread: &Option<Spread>| spread.as_ref().map_or("-".into(), |s| hours(s.median));

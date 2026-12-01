@@ -1291,6 +1291,6 @@ impl Landing<'_> {
 
 /// The slugs a document save is delivered under, each a task of its own (the Symphony's
 /// `commit::pending::BRANCHES`, which this crate does not link).
-const OWNER_SAVES: &str = "docs/owner-save-";
+pub(crate) const OWNER_SAVES: &str = "docs/owner-save-";
 /// The slugs the regenerator files what it made under ([`super::regenerate`]).
-const GENERATED: &str = "generated/outputs-at-";
+pub(crate) const GENERATED: &str = "generated/outputs-at-";

@@ -329,6 +329,8 @@ fn pass_inner(
     // What a launch here starts: the project's `[agents] launch`, on the model `[agents.models]`
     // names for the role, else the board's own.
     let defaults = Defaults::configured_with(&machine.root, &store.stored()).map_err(refused)?;
+    // The open experiment, whose trial tasks run a role on the trial's model, read once too.
+    let open = store.open_experiment()?;
     let mut candidates = store.board()?.tasks;
     // The custom workflow by whose edges the tasks it holds are staffed, read once for the pass.
     let operating = store.operating_for(&candidates)?;
@@ -377,7 +379,8 @@ fn pass_inner(
         }
         // The cap counts every agent of the machine, whoever started it.
         let live = super::running::counted(&view.agents, &hc.live()?) + projected;
-        let launching = defaults.resolve_as(Some(role), None, None);
+        let launching = crate::experiment::launched(defaults.clone(), open.as_ref(), task)
+            .resolve_as(Some(role), None, None);
         // Who may not review it, by the rule the verdict and the land hold (`Held::unfresh`).
         let held = if role == "reviewer" {
             store.ever_held(&task.slug)?

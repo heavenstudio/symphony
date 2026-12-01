@@ -7,7 +7,8 @@
 //!
 //! It holds preferences alone: `[agents] launch` (`default`, `model`, `effort`, and the agents'
 //! switches, `[agents.launch.on]`), `[agents.models]` (a role's model) and `[limits]`. A setting that holds a command or a program
-//! the Symphony runs, or that decides what lands ([`PROTECTED`], [`PROTECTED_KEYS`]), is refused
+//! the Symphony runs, or that decides what lands or what an experiment keeps ([`PROTECTED`],
+//! [`PROTECTED_KEYS`]), is refused
 //! there by name and never read from it: a file no commit records must not change the landing gate
 //! or run a command, which would be a way around review that leaves no trace. Any other table or
 //! key is refused by name too, as no setting a local file overrides.
@@ -49,7 +50,9 @@ pub const LAUNCH: [&str; 3] = ["default", "model", "effort"];
 /// local file whole, each key by name. The three workflow tables decide what lands (the stages, the
 /// edges and their guards, the authorities whose word meets them); the two lists of tables among
 /// them are refused in a local file as arrays all the same, which hold no table of settings.
-pub const PROTECTED: [&str; 8] = [
+/// `[experiments]` is the terms of the rule that keeps a change for every task with nobody asked
+/// ([`crate::experiment`]): a loop that loosened its own rule would decide what it keeps.
+pub const PROTECTED: [&str; 9] = [
     "plugins",
     "verdicts",
     "land",
@@ -58,6 +61,7 @@ pub const PROTECTED: [&str; 8] = [
     "workflow",
     "workflow_mappings",
     "workflow_authorities",
+    "experiments",
 ];
 /// The keys of other tables that do: `[project]`'s and `[board]`'s.
 pub const PROTECTED_KEYS: [(&str, &[&str]); 2] = [

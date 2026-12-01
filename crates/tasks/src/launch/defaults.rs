@@ -121,6 +121,18 @@ impl Models {
             _ => None,
         }
     }
+
+    /// `model` written for `role`, one of [`ROLES`]; another word writes nothing.
+    pub fn set(&mut self, role: &str, model: &str) {
+        let slot = match role {
+            "orchestrator" => &mut self.orchestrator,
+            "executor" => &mut self.executor,
+            "reviewer" => &mut self.reviewer,
+            ASSESSOR => &mut self.assessor,
+            _ => return,
+        };
+        *slot = Some(model.to_string());
+    }
 }
 
 /// The smallest model `agent` offers, as the board names it: the assessor's with none written.

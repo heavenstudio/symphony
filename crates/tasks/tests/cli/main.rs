@@ -29,6 +29,7 @@ mod close;
 mod commands;
 mod database;
 mod detached;
+mod experiment;
 mod finish;
 mod gates;
 mod handover;

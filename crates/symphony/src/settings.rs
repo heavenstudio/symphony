@@ -437,6 +437,7 @@ pub fn page_with(root: &Path, machine: &Machine, board_held: &Board) -> Settings
                 landing(&file, &project),
                 commands(&file),
                 stamps(&board),
+                experiments(&board),
                 releases(&file),
                 workflow(&file),
             ],
@@ -1229,6 +1230,24 @@ fn stamps(board: &FileRead) -> SettingsEntry {
     SettingsEntry {
         settings: vec![board.sentence("stamps", "Stamps a land can require", said)],
         ..entry("stamps", "Stamps")
+    }
+}
+
+/// The board's experiments: `[experiments]`, as the board reads it when one opens.
+fn experiments(board: &FileRead) -> SettingsEntry {
+    let said = match symphony_board::experiment::Settings::parse(&board.text) {
+        Ok(settings) if settings.on => format!(
+            "On: a winner named at {} %, read every {} landed tasks, no difference seen at {}.",
+            settings.confidence * 100.0,
+            settings.read_every,
+            settings.ceiling
+        ),
+        Ok(_) => "Off: no experiment is opened.".to_string(),
+        Err(problem) => format!("Cannot be read: {problem}."),
+    };
+    SettingsEntry {
+        settings: vec![board.sentence("experiments", "Experiments decided by their figures", said)],
+        ..entry("experiments", "Experiments")
     }
 }
 

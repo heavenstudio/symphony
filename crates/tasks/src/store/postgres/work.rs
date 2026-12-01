@@ -18,6 +18,8 @@ pub(in crate::store) struct Creating {
     pub(in crate::store) red: bool,
     /// It is filed on an arm.
     pub(in crate::store) arm: bool,
+    /// Its arm is the open experiment's (`crate::experiment::MARK`).
+    pub(in crate::store) experiment: bool,
     /// It is filed as a kind (`crate::kind`).
     pub(in crate::store) kind: bool,
     /// It is filed for a group or a person (`crate::people::ownership`).
@@ -114,6 +116,10 @@ pub(in crate::store) fn create(new: &Creating) -> String {
     }
     if new.arm {
         block.push_str(&field_set("_board,arm", "v -> 'arm'"));
+        block.push('\n');
+    }
+    if new.experiment {
+        block.push_str(&field_set("_board,experiment", "v -> 'experiment'"));
         block.push('\n');
     }
     if new.kind {
@@ -586,6 +592,7 @@ mod tests {
             receipt,
             red,
             arm,
+            experiment: arm,
             kind: false,
             group: false,
             placed: false,
@@ -600,6 +607,7 @@ mod tests {
             field_set("_board,arm", "v -> 'arm'"),
             field_set("_board,kind", "v -> 'kind'"),
             field_set("_board,group", "v -> 'group'"),
+            field_set("_board,experiment", "v -> 'experiment'"),
         ];
         // Filed as the board's own, refused in the write while a custom workflow is active.
         let bare = create(&new(false, false, false, false));
@@ -629,13 +637,22 @@ mod tests {
         in_order(
             &all,
             &[
-                &act, UNPLACED, CREATE, &marks[0], FILED, &marks[1], &marks[2], &marks[3],
-                &marks[4], &said, &blocks,
+                &act, UNPLACED, CREATE, &marks[0], FILED, &marks[1], &marks[2], &marks[5],
+                &marks[3], &marks[4], &said, &blocks,
             ],
         );
         let red = create(&new(true, false, true, false));
         assert!(red.contains(FILED) && red.contains(marks[1].as_str()));
         assert!(!red.contains(marks[2].as_str()) && !red.contains(marks[3].as_str()));
+        assert!(
+            !red.contains(marks[5].as_str()),
+            "an arm by hand names no experiment"
+        );
+        let by_hand = create(&Creating {
+            experiment: false,
+            ..new(true, false, false, true)
+        });
+        assert!(by_hand.contains(marks[2].as_str()) && !by_hand.contains(marks[5].as_str()));
         let kind = create(&Creating {
             kind: true,
             ..new(false, false, false, false)

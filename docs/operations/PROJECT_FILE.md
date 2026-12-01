@@ -78,7 +78,8 @@ the local settings file refuses its table or key by name (`PROTECTED` and `PROTE
 as a sentence with its file and line. Its parts are the integrations and tools (the launch agents,
 Herdr's panes, GitHub, the plugins and what each plugin describes), the models and limits, the
 project's name, documents and theme, the reviewed settings (the landing, the board's commands, the
-stamps, the releases and the workflow, whose sentence names its mappings and approval authorities)
+stamps, the experiments, the releases and the workflow, whose sentence names its mappings and
+approval authorities)
 and the device's appearance. GitHub is said by its own program: the page runs
 `symphony-github describe` ([GITHUB](GITHUB.md#the-commands)) as this machine finds it, the main
 checkout's build first, in the main checkout, and draws the entry it prints, its state and why,
@@ -640,8 +641,9 @@ Whether the board's experiments may be opened, and the rule that decides them
 ([TASKS](../workflow/TASKS.md#experiments)). Read by the board from the main checkout's copy when an
 experiment opens, and kept on its record: a change holds for the next one, never for one open.
 With none written, `just tasks experiment open` is refused naming `on`, so a project has no
-experiments until it sets it. Neither the board's store nor the local file holds these: they are
-the loop's own terms, which a branch changes by review. The defaults are measured on this
+experiments until it sets it. Neither the board's store nor the local file holds these, which
+refuse them by name (`PROTECTED`): they are the loop's own terms, which a branch changes by
+review. The defaults are measured on this
 repository's board ([why these](../workflow/analysis/dreaming.md#the-settings-and-why-these)).
 
 | Key | Default | What it sets |

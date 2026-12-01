@@ -74,6 +74,16 @@ fn seeded(f: &Fixture) {
             "at": 1_800_000_005.0,
         }))
         .unwrap();
+    // An experiment's record: the board's own, which its tasks' arms name.
+    raw.row("experiments", "reviewer-sonnet")
+        .create(json!({
+            "name": "reviewer-sonnet", "opened": 1_800_000_005.5, "by": "amber-heron",
+            "from": "tools/one", "measure": "cost", "guard": "sent-back",
+            "trial": {"models": {"reviewer": "sonnet"}}, "keep_at_ceiling": "trial",
+            "settings": {"confidence": 0.95, "read_every": 25, "ceiling": 300},
+            "readings": [],
+        }))
+        .unwrap();
     // A dispatcher's lease, carried as a row like any other: a move ends it first.
     raw.row("callback_lease", "amber-heron")
         .create(json!({"until": 1_900_000_000.0, "revision": 12}))

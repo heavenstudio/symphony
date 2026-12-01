@@ -22,6 +22,7 @@ const EXPORT_PATH: &str = "docs/history/tasks.md";
 const PULL_SECONDS: f64 = 600.0;
 
 mod asks;
+mod experiment;
 mod finish;
 mod gate;
 mod limits;
@@ -209,6 +210,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         }
         "limits" => limits::run(store, c)?,
         "settings" => settings::run(store, c)?,
+        "experiment" => experiment::run(store, c)?,
         "people" => people::run(store, c)?,
         "workflow" => workflow::run(store, c)?,
         "stamps" => stamps::stamps(store, c)?,
@@ -1031,7 +1033,13 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
         }
     }
     if let Some(arm) = task.arm() {
-        c.say(&format!("  arm: {arm}"));
+        // An arm the board gave says the experiment's and what its trial changes, which the
+        // launch of a trial task takes: a record gone, or unread, leaves the name alone.
+        let under = task.experiment().map(|name| match store.experiment(name) {
+            Ok(experiment) => format!(" (experiment {name}: {})", experiment.trial.said()),
+            Err(_) => format!(" (experiment {name})"),
+        });
+        c.say(&format!("  arm: {arm}{}", under.unwrap_or_default()));
     }
     if let Some(kind) = task.kind() {
         c.say(&format!("  kind: {kind}"));

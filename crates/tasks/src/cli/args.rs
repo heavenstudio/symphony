@@ -227,6 +227,25 @@ const COMMANDS: &[Command] = &[
         opts: &[AS, opt("--json", "json", Takes::Bool)],
     },
     Command {
+        name: "experiment",
+        pos: &[maybe("action"), maybe("name")],
+        opts: &[
+            AS,
+            opt("--from", "from", STR),
+            choice("--measure", "measure", &["cost", "sent-back", "lead"]),
+            opt("--model", "model", Takes::Append),
+            opt("--lines", "lines", STR),
+            opt("--lines-file", "lines_file", STR),
+            choice(
+                "--keep-at-ceiling",
+                "keep_at_ceiling",
+                &["control", "trial"],
+            ),
+            opt("--why", "why", STR),
+            opt("--json", "json", Takes::Bool),
+        ],
+    },
+    Command {
         name: "people",
         pos: &[
             pos("action"),

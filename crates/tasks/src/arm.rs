@@ -1,12 +1,11 @@
-//! A task's arm: the label of the process experiment's side it was filed on, one word its filer
-//! gives with `tasks create --arm NAME` ([`crate::Store::create_in_arm`]) and nothing changes
-//! after, since an arm moved once the work is under way spoils the comparison. The board keeps it
-//! among the task's own fields ([`crate::red::FIELDS`]`.`[`MARK`]), beside the red
+//! A task's arm: the label of the process experiment's side it was filed on, one word written with
+//! the task and changed by nothing after, since an arm moved once the work is under way spoils the
+//! comparison. While the board's experiment is open the board gives it, by the task's slug, with
+//! the experiment's name beside it ([`crate::experiment`]); otherwise its filer may give one with
+//! `tasks create --arm NAME` ([`crate::Store::create_in_arm`]), which reads its figures itself. The
+//! board keeps it among the task's own fields ([`crate::red::FIELDS`]`.`[`MARK`]), beside the red
 //! mark and out of `set_field`'s reach: no table and no field of the schema holds it. `tasks show`
 //! prints it, and `tasks stats` gives each arm's figures ([`crate::stages::stats::Arm`]).
-//!
-//! The board assigns no arm, applies no rule for one and picks no winner: whoever files the work
-//! says which side it is on, and reads the figures.
 
 use serde_json::Value;
 use std::collections::BTreeMap;
