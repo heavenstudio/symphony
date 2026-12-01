@@ -19,6 +19,7 @@ mod owner_words;
 mod recipe_variables;
 mod recipes;
 mod size_lines;
+mod skill_front_matter;
 #[path = "../common/mod.rs"]
 mod support;
 mod tasks_beat;

@@ -1,8 +1,8 @@
 ---
 name: task-orchestrator
-description: Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract.
+description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: 0b83b4fa2a494988 files=SKILL.md -->
+<!-- symphony-stamp: cbbea008cbe1c47b files=SKILL.md -->
 
 # Orchestrate development from the board
 
