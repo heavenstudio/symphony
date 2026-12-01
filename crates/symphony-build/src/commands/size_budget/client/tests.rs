@@ -191,6 +191,20 @@ fn a_build_grown_past_its_share_is_red_by_what_it_weighs_past_it() {
         line(&out, "a build's share").ends_with("the newest build is 0 within it"),
         "{out}"
     );
+    // Three builds at their share are the line itself, within it.
+    let main = [("c", 1_050), ("b", 1_050), ("a", 1_050)];
+    let tree = checkout(&main, 3_150);
+    publish(&tree, &[("d", 1_050), ("c", 1_050), ("b", 1_050)]);
+    let (code, out, err) = run(&tree);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        line(&out, "embedded client").contains(&format!(
+            "{} of its line's {} bytes in tools/size-budget.toml, 0 within it (",
+            grouped(lined),
+            grouped(lined)
+        )),
+        "{out}"
+    );
 }
 
 #[test]
