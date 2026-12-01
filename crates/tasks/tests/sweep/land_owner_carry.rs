@@ -9,6 +9,8 @@
 use super::stamps::{assess, green, in_review, landed_by, told};
 use super::*;
 use symphony_board::land::carried::below;
+use symphony_board::land::evidence::{self, Standing};
+use symphony_board::land::needs::Evidence;
 
 /// Main moves `file` to `text` its own way: its new tip.
 fn main_moves(r: &Repo, file: &str, text: &str) -> String {
@@ -101,7 +103,8 @@ fn an_approve_carries_from_the_commits_only_merges_of_main_came_after() {
 /// The card's case: the owner approved the task's tip, main then conflicted with it and its
 /// executor settled the conflict by one merge. The land waits on a fresh reviewer's approve of the
 /// merge, said to the orchestrator, the task neither held nor waiting on the owner; once one
-/// approves it, it lands on the owner's approve of the earlier tip.
+/// approves it, it lands on the owner's approve of the earlier tip, its evidence standing on the
+/// owner's line and the reviewer's, and on neither where the board cannot say whose that approve is.
 #[test]
 fn the_owners_approve_carries_over_a_conflicted_merge_once_a_fresh_reviewer_approves_it() {
     let r = Repo::new();
@@ -149,6 +152,43 @@ fn the_owners_approve_carries_over_a_conflicted_merge_once_a_fresh_reviewer_appr
             &format!("{tip}: the merge keeps the page"),
         )
         .unwrap();
+    // What a pull request's checks publish stands on the owner's line and the reviewer's.
+    let thread = store.thread(slug).unwrap();
+    let line = |sender: &str, kind: &str| {
+        (thread.iter())
+            .rfind(|post| post.sender == sender && post.kind == kind)
+            .map(|post| format!("thread:{}", post.id))
+            .unwrap()
+    };
+    let read = evidence::of(store, &r.env(&r.root), slug, Some(&tip)).unwrap();
+    let owner = (read.stamps.iter())
+        .find(|stamp| stamp.name == "owner")
+        .unwrap();
+    assert_eq!(owner.standing, Standing::Met, "{}", owner.detail);
+    assert_eq!(
+        owner.evidence,
+        [line("owner", "msg"), line(&rev, "verdict")]
+    );
+    // Where the board cannot say who held the task's roles, nobody is taken for a fresh reviewer.
+    let unread = Evidence {
+        thread: &thread,
+        runs: Vec::new(),
+        ours: vec![slug.into()],
+        folder: symphony_board::stamps::read::folder("artifacts", slug),
+        main: r.root.clone(),
+        deciders: Vec::new(),
+        machine: None,
+        held: None,
+    }
+    .owner(&thread, &tip);
+    assert!(!unread.met);
+    assert!(
+        unread.detail.ends_with(&format!(
+            "which {rev} approved; whose approve {rev}'s is, the board cannot say"
+        )),
+        "{}",
+        unread.detail
+    );
     let (said, result) = landed_by(&r, slug, &staff.orch);
     assert!(
         said.contains(&format!(
