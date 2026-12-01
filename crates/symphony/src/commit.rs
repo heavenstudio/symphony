@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use symphony_board::lock::Recovered as _;
+use symphony_board::sys::FileLock;
 
 use crate::channel;
 use crate::children::command;
@@ -297,23 +298,13 @@ fn home(root: &Path) -> Result<PathBuf, String> {
     Ok(common_dir(root)?.join(symphony_board::folders::SERVER))
 }
 
-/// A server lock taken ([`shared_lock`]), unlocked as it goes, before its descriptor closes. A
-/// close alone releases the lock only with the last copy of the descriptor, and a spawn another
-/// thread makes copies it into its child until the child's exec (on macOS, for milliseconds after
-/// a spawn that failed too): that child would hold the lock past this drop. An unlock releases it
-/// for every copy.
-pub(crate) struct Held(pub(crate) File);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        let _ = self.0.unlock();
-    }
-}
-
 /// Separate locks keep HTTP read/edit/write sections short while commit preparation may build
 /// generated content. Every serving generation opens its own descriptor in the same common dir.
-fn shared_lock(root: &Path, name: &str) -> Result<Held, String> {
-    lock_file(root, name).map(Held)
+/// Each is unlocked as it goes, before its descriptor closes ([`FileLock`]): a child another
+/// thread spawned holds a copy until its exec (on macOS, for milliseconds after a spawn that
+/// failed too), which a close alone would leave holding the lock past this drop.
+fn shared_lock(root: &Path, name: &str) -> Result<FileLock, String> {
+    lock_file(root, name).map(FileLock::held)
 }
 
 /// The server's lock `name` of `root`, taken: what [`shared_lock`] holds, and the file
@@ -416,10 +407,13 @@ fn older_backlogs(root: &Path, sequence: u64) -> Result<bool, String> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(format!("{}: {e}", path.display())),
         };
-        match held.try_lock() {
-            Ok(()) => {} // A stopped process's stale marker holds no backlog.
-            Err(std::fs::TryLockError::WouldBlock) => return Ok(true),
-            Err(std::fs::TryLockError::Error(e)) => return Err(format!("{}: {e}", path.display())),
+        // A stopped process's stale marker holds no backlog. Taken, it is let go by name as it
+        // drops ([`FileLock`]): a child another thread started meanwhile holds the same open lock
+        // until its exec, and the next save's look would take it for a backlog waiting.
+        match FileLock::try_hold(held) {
+            Ok(Some(_stale)) => {}
+            Ok(None) => return Ok(true),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
         }
     }
     Ok(false)
@@ -1618,7 +1612,7 @@ pub fn commit_verdicts(root: &Path, edits: &[Edit], message: &str) -> Outcome {
         let backlog = Backlog::new(root)?;
         retry_conflicts(root, backlog.sequence, || {
             let _commits = shared_lock(root, "verdict-commits.lock")?;
-            let _file = write_lock(root)?.map(Held);
+            let _file = write_lock(root)?.map(FileLock::held);
             commit_inner(root, edits, message, true)
         })
     })();
@@ -1743,18 +1737,18 @@ struct Job {
 /// The three locks a publication writes main's checkout under, taken in the one order that keeps
 /// it deadlock-free: the commits lock, this server's saves, then the write lock a save and the
 /// lander share (a save takes the last two in that order too). Released in reverse, the fields
-/// being declared last-taken first, each file lock unlocked as it goes ([`Held`]).
+/// being declared last-taken first, each file lock unlocked as it goes ([`FileLock`]).
 struct PublicationLocks<'a> {
-    _file: Option<Held>,
+    _file: Option<FileLock>,
     _held: std::sync::MutexGuard<'a, ()>,
-    _commits: Held,
+    _commits: FileLock,
 }
 
 impl<'a> PublicationLocks<'a> {
     fn take(root: &Path, writes: &'a Mutex<()>) -> Result<Self, String> {
         let commits = shared_lock(root, "verdict-commits.lock")?;
         let held = writes.lock().recover();
-        let file = write_lock(root)?.map(Held);
+        let file = write_lock(root)?.map(FileLock::held);
         Ok(Self {
             _file: file,
             _held: held,
@@ -2134,20 +2128,13 @@ struct QueuedPublication {
 struct OutputJob {
     job: Job,
     path: PathBuf,
-    held: JournalLease,
+    /// Its journal entry's lock, unlocked as it goes: a concurrent fork may still hold the open
+    /// file until its exec.
+    held: FileLock,
     saved: QueuedPublication,
     checkout: Option<PrivateWorktree>,
     /// Its journal entry outlives this job: a save still waiting for its pull request.
     kept: bool,
-}
-
-struct JournalLease(File);
-
-impl Drop for JournalLease {
-    fn drop(&mut self) {
-        // A concurrent fork may still hold the open file description until exec.
-        let _ = self.0.unlock();
-    }
 }
 
 impl OutputJob {
@@ -2178,7 +2165,7 @@ impl OutputJob {
         })
     }
 
-    fn write_journal(path: &Path, saved: &QueuedPublication) -> Result<JournalLease, String> {
+    fn write_journal(path: &Path, saved: &QueuedPublication) -> Result<FileLock, String> {
         let temporary = path.with_extension(format!(
             "{}-{}.pending",
             std::process::id(),
@@ -2190,10 +2177,9 @@ impl OutputJob {
             .write(true)
             .open(&temporary)
             .map_err(|e| e.to_string())?;
-        file.lock().map_err(|e| e.to_string())?;
-        let mut held = JournalLease(file);
-        serde_json::to_writer(&mut held.0, saved).map_err(|e| e.to_string())?;
-        held.0.sync_all().map_err(|e| e.to_string())?;
+        let held = FileLock::hold(file).map_err(|e| e.to_string())?;
+        serde_json::to_writer(held.file(), saved).map_err(|e| e.to_string())?;
+        held.file().sync_all().map_err(|e| e.to_string())?;
         std::fs::rename(&temporary, path).map_err(|e| e.to_string())?;
         Ok(held)
     }
@@ -2250,20 +2236,20 @@ impl OutputJob {
             Err(std::fs::TryLockError::WouldBlock) => return Ok(None),
             Err(std::fs::TryLockError::Error(e)) => return Err(e.to_string()),
         }
-        let held = JournalLease(file);
+        let held = FileLock::held(file);
         let current = match std::fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.to_string()),
         };
-        let locked = held.0.metadata().map_err(|e| e.to_string())?;
+        let locked = held.file().metadata().map_err(|e| e.to_string())?;
         // save() may have replaced the path while this reader waited on the old inode.
         // That old descriptor has no authority to adopt or remove the live publication.
         if (locked.dev(), locked.ino()) != (current.dev(), current.ino()) {
             return Ok(None);
         }
         let saved: QueuedPublication =
-            serde_json::from_reader(&held.0).map_err(|e| format!("{}: {e}", path.display()))?;
+            serde_json::from_reader(held.file()).map_err(|e| format!("{}: {e}", path.display()))?;
         if let Some(publication) = &saved.publication {
             if run(
                 root,
@@ -2395,7 +2381,7 @@ impl OutputJob {
             PublicationAttempt::Retry => Ok(false),
             PublicationAttempt::Dirty(why) => {
                 let outside = {
-                    let _file = write_lock(root)?.map(Held);
+                    let _file = write_lock(root)?.map(FileLock::held);
                     let pending = waiting.lock().recover();
                     let mut pages = std::collections::BTreeSet::new();
                     pages.extend(pending.values().map(|edit| edit.rel.as_str()));
