@@ -2,7 +2,8 @@
 //! answer, and its writes through the real router: a change by the person at the machine and by
 //! a person holding administer, each a line of the board's log, a reader without it refused with
 //! nothing written, and a profile written by whom `symphony_board::people::change` lets. And what
-//! the power to direct agents changes on a task's page: a message held, and passed on.
+//! the power to direct agents changes on a task's page: a message held, and passed on; and what
+//! speaking alone files from the `+` sheet: a task, never a chat.
 
 use super::*;
 use crate::testing::{Board, LAPTOP, Tree, laptop_with, repository_holding};
@@ -757,6 +758,69 @@ async fn a_message_of_one_who_may_not_direct_agents_is_held_and_one_who_may_pass
         ("ana", "and the footer")
     );
     assert_eq!(store.held_count("tools/x").unwrap(), 0);
+}
+
+/// A person who may speak and may not direct agents files a task from the `+` sheet, under her
+/// own name, in `concept`, where it starts no agent, its words on the board and none held; the
+/// sheet's chat, which reaches the board's agents, is still refused her. Once she may read and not
+/// speak, her next filing is refused naming the power, with nothing filed.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_who_may_speak_alone_files_a_quick_task_and_one_who_may_not_is_refused() {
+    let served = Served::signing_in(&[("ana", &[Power::Speak])]);
+    let store = Board::store(&served.root);
+    let task = |request: &str| {
+        serde_json::json!({
+            "request": request.repeat(32),
+            "title": "Phone header",
+            "body": "the header is cut off",
+            "page": "/docs/README.md",
+        })
+        .to_string()
+    };
+    let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-task", &task("a"))).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::OK, r#"{"slug":"inbox/phone-header"}"#)
+    );
+    let filed = store.get("inbox/phone-header").unwrap();
+    assert_eq!(
+        (filed.status.as_str(), filed.created_by.as_str()),
+        ("concept", "ana")
+    );
+    assert!(
+        filed.body.starts_with("the header is cut off"),
+        "{}",
+        filed.body
+    );
+    assert_eq!(store.held_count("inbox/phone-header").unwrap(), 0);
+    let chat = serde_json::json!({"text": "why is it cut?", "page": "/docs/README.md"});
+    let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-chat", &chat.to_string())).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (
+            StatusCode::FORBIDDEN,
+            r#"{"error":"Forbidden: ana may not direct agents on this board"}"#
+        )
+    );
+    // Reading alone, she still reaches the board, and the route refuses her.
+    store
+        .grant(Holder::Person("ana"), &[Power::Read], "owner")
+        .unwrap();
+    store
+        .revoke(Holder::Person("ana"), &[Power::Speak], "owner")
+        .unwrap();
+    let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-task", &task("b"))).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (
+            StatusCode::FORBIDDEN,
+            r#"{"error":"Forbidden: ana may not speak on this board"}"#
+        )
+    );
+    let slugs: Vec<String> = (store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, ["inbox/phone-header"], "nothing more filed");
 }
 
 #[tokio::test(flavor = "multi_thread")]

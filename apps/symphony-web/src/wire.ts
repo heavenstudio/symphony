@@ -157,11 +157,17 @@ export type ProjectView = {
    */
   machine?: PersonName | null;
   /**
-   * Whether who reads the page may chat and add a task from the `+` sheet every page draws: they
-   * may write what `/api/quick-chat` and `/api/quick-task` need, and the page draws `+` for them
-   * alone. Said only where they may not; a page served for nobody in particular says so.
+   * Whether who reads the page may file a task from the `+` sheet every page draws: they may
+   * write what `/api/quick-task` needs, speak, and the page draws `+` and its Add task tab for
+   * them alone. Said only where they may not; a page served for nobody in particular says so.
    */
   may_quick?: boolean;
+  /**
+   * Whether who reads the page may chat from the `+` sheet as well: they may write what
+   * `/api/quick-chat` needs, speak and direct agents, and the sheet draws its Chat tab for them
+   * alone. Said only where they may not; a page served for nobody in particular says so.
+   */
+  may_chat?: boolean;
 };
 
 export type PersonName = {
@@ -262,6 +268,12 @@ export type Card = {
    * The task proposing this version of the card, when it comes from another checkout.
    */
   task?: string | null;
+  /**
+   * The cards waiting on the owner that this one waits on, each by its [`Card::key`]: those its
+   * `*After:*` or `*Depends:*` line names and those naming it in `*Blocks:*` or `*Gates:*`. The
+   * queue draws it under them; none for a card under no other (a root).
+   */
+  after?: Array<string>;
 };
 
 export type Picture = {

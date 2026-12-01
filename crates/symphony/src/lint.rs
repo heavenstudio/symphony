@@ -1,5 +1,6 @@
 //! The prose rules `symphony-status --lint` holds: a document says what the design is, not how it was
-//! decided. The whole check is this file, which merge risk rates as a gate.
+//! decided. The whole check is this file, which merge risk rates as a gate, and
+//! [`crate::closed_words`], which holds a closed card to the words its owner closed.
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -281,8 +282,9 @@ pub fn settings(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i3
 }
 
 /// `symphony status --lint`: the project file, card slugs in prose, a card name more than one card
-/// carries, the plugins' prose rules and their document checks, each finding named on `err`; exit 1 on any, 2 when the docs cannot be
-/// read.
+/// carries, a closed card whose words changed ([`crate::closed_words`]), the plugins' prose rules
+/// and their document checks, each finding named on `err`; exit 1 on any, 2 when the docs or what
+/// git says of them cannot be read.
 pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let project = project_problems(root);
     if !project.is_empty() {
@@ -312,6 +314,26 @@ pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             err,
             "✖ {} card name(s) used by more than one card. One name is one card, wherever it sits: rename the newer.",
             repeated.len()
+        );
+    }
+    let closed = match crate::closed_words::changed(root) {
+        Ok(closed) => closed,
+        Err(problem) => {
+            let _ = writeln!(
+                err,
+                "✖ the closed cards' words could not be read: {problem}"
+            );
+            return 2;
+        }
+    };
+    for changed in &closed {
+        let _ = writeln!(err, "{}", changed.line());
+    }
+    if !closed.is_empty() {
+        let _ = writeln!(
+            err,
+            "✖ {} closed card(s) say other words than the owner closed. A card keeps the words its owner approved or dismissed: a change to them is an agent line on it or a new card.",
+            closed.len()
         );
     }
     let (verdicts, rules) = rule_findings(root);
@@ -347,12 +369,17 @@ pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             checks.join(", ")
         );
     }
-    if !slugs.is_empty() || !repeated.is_empty() || !verdicts.is_empty() || !problems.is_empty() {
+    if !slugs.is_empty()
+        || !repeated.is_empty()
+        || !closed.is_empty()
+        || !verdicts.is_empty()
+        || !problems.is_empty()
+    {
         return 1;
     }
     let _ = writeln!(
         out,
-        "✅ docs describe the current design (no card slugs in prose, each card name one card, nothing the plugins' rules and checks refuse)"
+        "✅ docs describe the current design (no card slugs in prose, each card name one card, each closed card the words its owner closed, nothing the plugins' rules and checks refuse)"
     );
     0
 }

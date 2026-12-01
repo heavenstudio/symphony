@@ -31,6 +31,7 @@ mod channel;
 pub mod children;
 pub mod cli;
 pub mod clock;
+pub mod closed_words;
 pub mod commit;
 pub mod dashboard;
 pub mod decided;

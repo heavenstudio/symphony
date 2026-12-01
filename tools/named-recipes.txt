@@ -27,7 +27,7 @@ own apps/symphony-server/src/api/client.rs symphony-ui-dist
 own crates/symphony-build/src/commands/crates_check.rs crates-check
 own crates/symphony-build/src/commands/size_budget.rs client-update size-check
 own crates/symphony-build/src/commands.rs client-size client-update size-check
-own crates/symphony-build/src/commands/size_budget/client.rs client-update
+own crates/symphony-build/src/commands/size_budget/client.rs client-size client-update
 own crates/symphony-build/src/release.rs release verify
 own crates/symphony-build/src/release/board.rs client-update release test-rs
 own crates/symphony-build/src/release/cadence.rs release

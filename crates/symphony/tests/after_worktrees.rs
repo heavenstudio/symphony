@@ -316,6 +316,16 @@ fn branch_decisions_share_ranking_counts_and_navigation_with_main() {
             );
             assert_eq!(snapshot.board.next, snapshot.queue.waiting);
             assert!(snapshot.queue.branches.is_empty());
+            // beta's *Blocks:* line names main's alpha, which waits under it, by its key.
+            assert_eq!(
+                (snapshot.queue.waiting.iter())
+                    .map(|c| c.after.clone())
+                    .collect::<Vec<_>>(),
+                [
+                    vec![],
+                    vec!["@design~policy/docs/DECISIONS.md#beta".to_string()]
+                ]
+            );
             let proposed = &snapshot.queue.waiting[0];
             assert_eq!(proposed.href(), "/@design~policy/docs/DECISIONS.md#beta");
             assert_eq!(proposed.task.as_deref(), Some("design/policy"));
@@ -357,7 +367,8 @@ fn branch_decisions_share_ranking_counts_and_navigation_with_main() {
                     .iter()
                     .map(|c| (c.slug.as_str(), c.postponed))
                     .collect::<Vec<_>>(),
-                [("alpha", false), ("beta", true)]
+                // Later on beta takes alpha, which waits on it, along.
+                [("beta", true), ("alpha", false)]
             );
             assert_eq!(postponed.board.next, postponed.queue.waiting);
             assert!(!symphony::postpone::order_file(&wt).exists());

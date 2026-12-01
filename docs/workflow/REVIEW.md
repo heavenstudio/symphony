@@ -33,7 +33,9 @@ owner's answers; view preferences never become verdicts.
 ### Queue categories
 
 The owner queue mixes document categories in round-robin order, oldest first inside each
-category. The home preview follows the same order. A category is the first folder under
+category, and draws each card that waits on another under it
+([cards that wait on one another](#cards-that-wait-on-one-another)). The home preview follows the
+same order. A category is the first folder under
 `docs/` (such as `design` or `engineering`); root-level documents use `docs`, and branch
 proposals use their document's folder. This changes order, never a card's computed group.
 The full queue's category chips show counts that add up to the section total. **All** is
@@ -43,7 +45,8 @@ If a saved category has no cards, the queue shows All.
 ### Later
 
 **Later**, beside a card's verdict buttons and in the queue, puts it last in its document category
-and opens the next card. The marker, owner lines and *Waiting on you* count stay unchanged.
+and opens the next card; the cards drawn under it go along. The marker, owner lines and *Waiting
+on you* count stay unchanged.
 A small *postponed* mark offers **Undo Later**. Its ordinary place returns when the owner has opened
 the rest of its computed owner group, or after three days (72 hours). Answering or deleting a card clears its entry;
 a new owner line clears it even when the card stays in the same group.
@@ -70,7 +73,7 @@ main's, or one main changed after the branch forked, is skipped.
   edits kept, and the agent's commit carries them. An uncommitted edit of the card that a closing
   verdict meets is a change to what the owner decided, as one made after it would be ([versions and
   waiting decisions](#versions-and-waiting-decisions)): the card keeps the words the owner closed,
-  and the change is an agent line on it or a new card. A
+  and the change is an agent line on it or a new card, which `just symphony-status --lint` holds. A
   posted card asking the owner whose pictures, in what the branch wrote on it (its
   text or its lines, not main's), are not on disk in its worktree waits until they are: the server
   checks those files on a timer and posts the card when they land. `just symphony-cli docs-audit
@@ -505,17 +508,26 @@ says which answer, in words, before the marker:
 - **Never a choice no card asks yet.** Post that card first, or hold this one
   until it is answered. Two cards that must each be read before the other are
   one decision.
-- **What the queue does with it today.** A card others name in `*After:*`
-  comes before them: the queue ranks the design cards waiting on the owner by
-  how many cards wait on each, the row reading "gates N cards"
-  (`just symphony-cli triage queue 10`). The app keeps that rank only among
-  cards posted in the same minute, since it orders by the time a card was
-  posted and takes the document folders in turn, so another folder's card can
-  come between two of a set. The page shows the line as written and links
-  nothing, and a slug that names no card is not refused. The queue also reads
-  `*Depends:*` on a waiting card, and `*Blocks:*` or `*Gates:*` on the card
-  waited on; only `*After:*` is written, since a second line at the other end
-  would drift.
+- **What the queue does with it.** The app's queue draws a waiting card
+  under the card it waits on, whatever its folder or the time it was posted.
+  The cards that wait on none (the roots) take their turns, each ranked, its
+  rank filled when cards wait under it, and a line from it ends in an arrow at
+  each of them: its title alone, its document where it is not the one it
+  waits on, with no Later, as Later on the root takes it along. A card that
+  waits on two roots is listed with both, under the later, a line from each;
+  a chain steps in once a level. Where a category chip or a person's own
+  queue leaves the card it waits on out, it is ranked in its own turn and
+  says "after SLUG". Cards that wait on one another, and a card whose slugs
+  name no card still waiting, are roots. Once its root is answered, a card is
+  a root in its turn unless the answer closed it (below). The page shows the
+  line as written and links nothing, and a slug that names no card is not
+  refused. `just symphony-cli triage queue 10` ranks the design cards by how
+  many cards wait on each, the row reading "gates N cards", so a card others
+  name comes before them unless one of them gates more.
+- **Only `*After:*` is written.** The queue also reads `*Depends:*`, the same
+  line by another name, and `*Blocks:*` or `*Gates:*` on the card waited on.
+  One name keeps every waiting card alike, and a line at the other end would
+  drift from the waiting card's own.
 
 **When the card waited on is answered**, the agent recording the answer reads
 the cards that name it in `*After:*` and writes a dated line on each one the
@@ -559,6 +571,21 @@ is one of two kinds, never both:
 A question the approved choice does not answer is neither: it is a new card of
 its own, put to the owner only if no earlier verdict decides it ([before a card
 goes to the owner](#before-a-card-goes-to-the-owner)).
+
+**A closed card keeps its words.** A card whose latest verdict of the owner's
+approves or dismisses it keeps the words that verdict was given on: its line
+and the body above its first dated line, as the copy the owner read held them
+(on a branch, its last commit's). `just symphony-status --lint` refuses a
+checkout whose closed card says others, naming the commit whose copy holds the
+words to put back. It judges what the checkout adds to the default branch, its
+commits and its uncommitted files, so a rewrite a closing verdict met is
+refused before it is committed and passes once those words are back. A card
+the default branch closed is read against main's newest copy the checkout
+merged, so a change main made itself is never the checkout's. A line
+under the card, a tidy's mark, the owner's own save and a card moved with its
+words change none of them. A card the owner reopened with a question, or set
+back to pending, is open until they close it again. The save holds none of it,
+so the owner's verdict is taken at once.
 
 ## Commenting in place
 
@@ -622,19 +649,21 @@ answer should change a document, say so as a comment or on a card.
 sheet with two modes. *Chat* is an ask: on a document page it hangs on that
 document and heading; from any other page (board, queue, tasks) it lands on
 `docs/README.md` and names the page it came from. The answer shows in the
-sheet. *Add task* files a task on the board as the owner, in `concept`,
-priority 2 unless you pick one, slug `inbox/<title>` unless you give one, with
-the page linked. The draft is kept in this browser, so a
+sheet. *Add task* files a task on the board under the name of whoever files
+it, in `concept`, priority 2 unless you pick one, slug `inbox/<title>` unless
+you give one, with the page linked. The draft is kept in this browser, so a
 reload loses nothing. While a task's outcome is uncertain, the sheet shows
 **Checking save…** and keeps the draft locked until it confirms the task or
 shows a refusal. After a reload, open the sheet and use **Check save** to
 resolve that same submission. A refusal keeps the text editable for another
 try; a confirmed save clears it and links to the task. The server retains
-pending task text until confirmation, then keeps only a small receipt.
-The page draws `+` only for one who may write both of its routes: the person
-at the machine, and a person a board named who holds speak and direct agents
-([TASKS](TASKS.md#people)); a page served for nobody in particular
-has none. Its routes: [storage and routes](#storage-and-routes).
+pending task text until confirmation, then keeps only a small receipt. The
+page draws `+` for one who may file a task: the person at the machine, and a
+person a board named who holds speak. Its *Chat* tab is drawn for one who may
+chat as well, holding direct agents too, so one who holds speak alone has the
+*Add task* tab alone, and the `+` says *Add a task* for them
+([TASKS](TASKS.md#people)). A page served for nobody in particular has no `+`.
+Its routes: [storage and routes](#storage-and-routes).
 
 ## Attaching files
 

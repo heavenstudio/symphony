@@ -31,7 +31,14 @@
   ],
   "views": [
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": [], "may_quick": false },
+      "view": {
+        "name": "",
+        "register": "",
+        "nav": [],
+        "entrypoints": [],
+        "may_quick": false,
+        "may_chat": false
+      },
       "routes": [
         ["", false, false],
         ["queue", false, false],
@@ -87,7 +94,8 @@
         "nav": [],
         "entrypoints": [],
         "base": "/alpha",
-        "may_quick": false
+        "may_quick": false,
+        "may_chat": false
       },
       "routes": [
         ["", false, false],
@@ -143,7 +151,8 @@
         "register": "",
         "nav": [],
         "entrypoints": ["docs", "design"],
-        "may_quick": false
+        "may_quick": false,
+        "may_chat": false
       },
       "routes": [
         ["", false, false],
@@ -194,7 +203,14 @@
       "readme": "docs/README.md"
     },
     {
-      "view": { "name": "", "register": "", "nav": [], "entrypoints": [""], "may_quick": false },
+      "view": {
+        "name": "",
+        "register": "",
+        "nav": [],
+        "entrypoints": [""],
+        "may_quick": false,
+        "may_chat": false
+      },
       "routes": [
         ["", true, true],
         ["queue", false, false],
@@ -252,7 +268,8 @@
           { "label": "◇ maps", "title": "◇ maps", "href": "/maps/", "document": "docs/MAPS.md" }
         ],
         "entrypoints": [],
-        "may_quick": false
+        "may_quick": false,
+        "may_chat": false
       },
       "routes": [
         ["", false, false],
@@ -2786,7 +2803,8 @@
           "why": "design · gates 2 items",
           "posted": "2026-11-14 08:32",
           "pictures": [{ "src": "/thumb/a.png", "caption": "A", "waiting": true }],
-          "task": "app/lamps"
+          "task": "app/lamps",
+          "after": ["docs/lamps/LAMPS.md#lamp-count"]
         },
         {
           "slug": "s",
@@ -2861,7 +2879,8 @@
           "why": "design · gates 2 items",
           "posted": "2026-11-14 08:32",
           "pictures": [{ "src": "/thumb/a.png", "caption": "A", "waiting": true }],
-          "task": "app/lamps"
+          "task": "app/lamps",
+          "after": ["docs/lamps/LAMPS.md#lamp-count"]
         },
         {
           "slug": "s",

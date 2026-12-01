@@ -119,7 +119,7 @@ A task's **kind** says what its work is: `feature`, `fix`, `red`, `tests` or `do
 (`crates/tasks/src/kind.rs`). `just tasks create --kind KIND` names it, as the api's `create`
 does (`kind`, api 2.7, [BOARD_API](../engineering/BOARD_API.md)) and the create-task skill asks
 a filer to; `just tasks kind SLUG KIND [--as HANDLE]` gives an open task one or changes it, as an
-orchestrator does for a task the owner filed from a page as it briefs it, and says on the
+orchestrator does for a task a person filed from a page as it briefs it, and says on the
 task's thread the kind it gave and the one it replaced. A word not of the list is refused,
 naming the list, and a done or cancelled task keeps the kind it was filed with. A task filed red
 ([Slots](#slots)) with no kind is given `red` in the same write. A task
@@ -488,9 +488,9 @@ again. The board records these writes as `owner`. In the shared app, cancellatio
 also closes the task's sessions and starts the worktree sweep, as the CLI does.
 An agent message addressed to `owner` rings the app's 🔔. Creating, claiming,
 other moves and verdicts go through agents. The app's **+** files a task from a
-line the owner writes, in `concept` under `inbox/`, for an orchestrator to brief
-([REVIEW](REVIEW.md#asking)); anything else the owner says that waits on an agent
-is an [ask](#asks).
+line anyone who may speak writes ([People](#people)), under their name, in `concept`
+under `inbox/`, for an orchestrator to brief ([REVIEW](REVIEW.md#asking)); anything
+else the owner says that waits on an agent is an [ask](#asks).
 
 ## The default landing
 
@@ -977,8 +977,8 @@ its arguments as typed:
 | At the tip | What it is | What clears it |
 | --- | --- | --- |
 | a command's newest run red (a failing test, a compile error, a timeout, a kill) | a red: the stamp does not stand | the same command, typed the same, run again green at the tip |
-| a red run of a command that cannot pass at this commit (it names a test target or a package that is not there) | a red | a new commit only, where each stamp the task needs is given again |
-| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
+| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | a new commit only, where each stamp the task needs is given again |
+| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold, a package or a target Cargo does not find) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
 | a run still going or queued | not yet either | its end |
 
@@ -2408,8 +2408,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat, a quick task and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a task's message, a
+  ask, its reply, the quick chat and passing a held message or a held comment on
+  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
+  `speak`, as it is filed in `concept` and starts no agent
+  ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
   and asks where its writer may decide the task, and held where they may not; an upload needs
@@ -3881,9 +3883,10 @@ and its arrow keys, Page Up, Page Down, Home and End move. The height the box ke
 visit is the whole task's. A phone's list is not zoomed. Assistive technology hears the hours
 shown after a press or a key, never at each step of a wheel, a drag or a pinch.
 
-- [x] **timeline-drag-band** — A mouse dragged across the hours of a task's wide timeline zooms to the hours dragged, and the mockup leaves open what the drag shows while the button is held. As built, a band in the accent colour, faint with a solid edge at each end, covers the hours dragged across every lane, the bars showing through it, and goes when the button is let go. Approve, or comment.
+- [r] **timeline-drag-band** — A mouse dragged across the hours of a task's wide timeline zooms to the hours dragged, and the mockup leaves open what the drag shows while the button is held. As built, a band in the accent colour, faint with a solid edge at each end, covers the hours dragged across every lane, the bars showing through it, and goes when the button is let go. Approve, or comment.
   [2026-11-26 16:18] agent — Posted for the board task `app/timeline-zoom`, at 1440 wide, a drag held from 08:00 to 12:30. ![A drag held across the hours, light](../design/analysis/timeline-navigation/drag-band.webp) ![A drag held across the hours, dark](../design/analysis/timeline-navigation/drag-band-dark.webp)
   [2026-11-27 07:48] owner · approved
+  [2026-12-01 16:39] agent · resolved
 
 - [-] **timeline-burst-drawing** — A burst of runs, dozens of tests minutes apart in a task that lasted days, makes the task's wide timeline 12 px taller per run, with no limit: tools/board-token-usage's is 911 px tall, and its Tests lane is 37 thin rows that read as a dashed line, with no words. How should a lane draw a burst, every run kept its own and reachable? A: as it is, a thin row per run, the box growing. B: the same rows, the lane scrolling in a box of its own past 256 px, the height of six rows with words. C: each burst one mark that says how many runs and how many went red ("37 tests · 4 red"), opened in place to its runs by a click, a tap or Enter; on a phone, one row of the list the same way. Recommended: C. Approve and say A, B or C in the note, or comment. [[TASKS#The timeline]]
   [2026-11-17 00:43] agent — Posted for the board task `app/timeline-burst-drawing-card`, from the review of `app/timeline-builds-and-tests-apart`. tools/board-token-usage at 1280 wide, on a private server of main's build (the shared server runs a release from before builds and tests had lanes of their own): A as it is, then B and C drawn on that page by hand, not built. ![The burst wide, option A](../design/analysis/timeline-burst/a-wide.webp) ![The burst wide, option B](../design/analysis/timeline-burst/b-wide.webp) ![The burst wide, option C](../design/analysis/timeline-burst/c-wide.webp)
@@ -3925,9 +3928,10 @@ stretch at once; a press on a band draws its stretch on the true clock, the focu
 the switch. A task with no quiet stretch draws neither. A phone's list says each as a row of its
 own: "10 h 54 m quiet, 14:03 → 11-20 00:57" over "Task done, nothing recorded".
 
-- [x] **timeline-quiet-words** — The approved pictures leave two words of a quiet stretch to the build. As built, while a band is in view the range readout says the time skipped after the hours shown, "11-19 01:00 → 11-20 04:34 · 1 d 3 h · 10 h 54 m skipped", where the whole task's picture reads no more than its length. A phone's quiet row says under its length and its ends the band's own words, "Task done, nothing recorded", where its picture lists what the rule counts, "Task done. No role held, no run, message or change recorded.", which a page leaves to the product docs. Approve, or comment.
+- [r] **timeline-quiet-words** — The approved pictures leave two words of a quiet stretch to the build. As built, while a band is in view the range readout says the time skipped after the hours shown, "11-19 01:00 → 11-20 04:34 · 1 d 3 h · 10 h 54 m skipped", where the whole task's picture reads no more than its length. A phone's quiet row says under its length and its ends the band's own words, "Task done, nothing recorded", where its picture lists what the rule counts, "Task done. No role held, no run, message or change recorded.", which a page leaves to the product docs. Approve, or comment.
   [2026-11-26 18:07] agent — Posted for the board task `app/timeline-quiet-bands`, the whole task with its quiet stretch skipped, at 1440 wide and on a phone. ![The readout with a band in view, light](../design/analysis/timeline-navigation/quiet-words.webp) ![The readout with a band in view, dark](../design/analysis/timeline-navigation/quiet-words-dark.webp) ![The quiet row on a phone, light](../design/analysis/timeline-navigation/quiet-row.webp) ![The quiet row on a phone, dark](../design/analysis/timeline-navigation/quiet-row-dark.webp)
   [2026-11-27 07:49] owner · approved
+  [2026-12-01 16:39] agent · resolved
 
 ## Links with the documents
 

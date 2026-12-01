@@ -69,6 +69,7 @@ fn card(doc: &str, slug: &str) -> Card {
         posted: None,
         pictures: Vec::new(),
         task: None,
+        after: Vec::new(),
     }
 }
 
