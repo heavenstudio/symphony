@@ -8,6 +8,7 @@ use serde_json::json;
 use std::fs;
 use symphony_board::launch::hc::board_of;
 use symphony_board::launch::reap::lock_path;
+use symphony_board::sys::FileLock;
 use symphony_board::{NewLaunch, NewSession, NewTask};
 
 // -- reap -------------------------------------------------------------------------------
@@ -311,8 +312,7 @@ fn a_reap_while_another_sweep_holds_the_lock_says_so() {
     let mut p = Terminals::new("reap-held");
     let state = p.dir.join("reap.json");
     p.set("TASKS_REAP_STATE", &state.display().to_string());
-    let held = fs::File::create(lock_path(&state)).unwrap();
-    held.try_lock().unwrap();
+    let _held = FileLock::attempt(fs::File::create(lock_path(&state)).unwrap()).unwrap();
     let ran = p.binary(crate::common::NOW, &["reap"]);
     assert_eq!(
         (ran.code, ran.out.as_str(), ran.err.as_str()),
@@ -340,8 +340,7 @@ fn a_clean_while_another_sweep_holds_the_lock_still_cleans_up_and_says_it_swept_
     board.claim("sim/jump", &worker).unwrap();
     board.move_to("sim/jump", "cancelled", &worker).unwrap();
     p.idle_terminal(&worker);
-    let held = fs::File::create(lock_path(&state)).unwrap();
-    held.try_lock().unwrap();
+    let _held = FileLock::attempt(fs::File::create(lock_path(&state)).unwrap()).unwrap();
     let ran = p.binary(crate::common::NOW, &["clean"]);
     let said = format!(
         "closed pane t1 of {worker} (its tasks are finished); restore: just tasks restore sim/jump \

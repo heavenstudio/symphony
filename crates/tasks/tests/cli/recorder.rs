@@ -32,7 +32,7 @@ use symphony_board::cli::machine_work::recorded::{self, Phase, Record, Step};
 use symphony_board::health::LIVE_SECONDS;
 use symphony_board::stamps::read;
 use symphony_board::sweep::trigger::now;
-use symphony_board::sys::{Child, Command, Stdio, output, wait_output};
+use symphony_board::sys::{Child, Command, FileLock, Stdio, output, wait_output};
 
 pub(crate) const MACHINE: &str = "0123456789abcdef0123456789abcdef";
 const TASK_VAR: &str = "TASKS_TASK";
@@ -114,8 +114,8 @@ pub(crate) fn holds(work: &Path) -> String {
 fn held(path: &Path) -> Option<bool> {
     let file = fs::File::open(path).ok()?;
     Some(matches!(
-        file.try_lock(),
-        Err(std::fs::TryLockError::WouldBlock)
+        FileLock::attempt(file),
+        Err((_, std::fs::TryLockError::WouldBlock))
     ))
 }
 
@@ -2264,8 +2264,7 @@ fn in_a_callers_process_a_held_lock_never_holds_up_the_status() {
     let repo = repository(&folders.dir.join("repo"));
     let runs = folders.dir.join("runs");
     fs::create_dir_all(&runs).unwrap();
-    let holder = fs::File::create(runs.join("lock")).unwrap();
-    holder.lock().unwrap();
+    let holder = FileLock::hold(fs::File::create(runs.join("lock")).unwrap()).unwrap();
     // A recorder apart from its caller waits for the lock before each line, two minutes here: one
     // that ends sooner, the lock held throughout, never waited so.
     let mut env = in_process(&case, &folders, (&repo, &runs));
@@ -2298,7 +2297,7 @@ fn in_a_callers_process_a_held_lock_never_holds_up_the_status() {
         .unwrap();
     assert_eq!((ended.end, ended.exit), (Some(End::Red), Some(7)));
     assert_eq!(day_lines(&folders.work, &runs, 1).len(), 2);
-    holder.unlock().unwrap();
+    drop(holder);
 }
 
 #[test]

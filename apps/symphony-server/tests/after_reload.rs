@@ -1100,9 +1100,7 @@ fn failed_build_and_startup_keep_serving_then_module_and_main_handover_preserve_
     );
     f.stop_generation(third_pid, &mut lines);
     assert!(!f.root.join("artifacts/docs-app.port").exists());
-    File::open(f.home.join("server.lock"))
-        .unwrap()
-        .try_lock()
+    symphony_board::sys::FileLock::attempt(File::open(f.home.join("server.lock")).unwrap())
         .unwrap();
 }
 
@@ -1330,7 +1328,7 @@ fn shutdown_cancels_build_or_startup_and_releases_the_lease() {
         f.generations.clear();
         assert!(!f.root.join("artifacts/docs-app.port").exists());
         for name in ["server.lock", "reload-build.lock"] {
-            File::open(f.home.join(name)).unwrap().try_lock().unwrap();
+            symphony_board::sys::FileLock::attempt(File::open(f.home.join(name)).unwrap()).unwrap();
         }
         assert!(!f.home.join(format!(".reload-client.{pid}")).exists());
         assert!(

@@ -735,8 +735,9 @@ fn a_build_holding_a_lock_in_a_folder_keeps_that_folder_until_it_lets_go() {
     ] {
         built(&wt);
         write(&wt, &format!(".target/{lock}"), "");
-        let building = File::open(folders[0].join(lock)).unwrap();
-        building.lock().unwrap();
+        let building =
+            symphony_board::sys::FileLock::hold(File::open(folders[0].join(lock)).unwrap())
+                .unwrap();
         let done = sweep_at(&r, LATER, false);
         assert_eq!(
             cleared(&done),
@@ -748,7 +749,7 @@ fn a_build_holding_a_lock_in_a_folder_keeps_that_folder_until_it_lets_go() {
             folders[0].join("debug/deps/libwork.rlib").is_file(),
             "{lock}"
         );
-        building.unlock().unwrap();
+        drop(building);
     }
 
     // Let go, it goes: renamed aside while the sweep holds every lock in it, so no Cargo takes one.
@@ -758,7 +759,9 @@ fn a_build_holding_a_lock_in_a_folder_keeps_that_folder_until_it_lets_go() {
     let watched = folders[0].clone();
     let done = sweep_pausing(&r, move |stage, what| {
         if stage == "locked" && what == watched {
-            seen.set(Some(File::open(&lock).unwrap().try_lock().is_err()));
+            seen.set(Some(
+                symphony_board::sys::FileLock::attempt(File::open(&lock).unwrap()).is_err(),
+            ));
         }
     });
     assert_eq!(held_then.get(), Some(true), "{}", text(&done));

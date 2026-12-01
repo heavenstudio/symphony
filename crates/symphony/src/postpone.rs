@@ -55,6 +55,10 @@ fn update<T>(root: &Path, change: impl FnOnce(&mut Order) -> T) -> Result<(T, bo
         .append(true)
         .open(&lock_path)
         .map_err(|e| problem(&lock_path, e))?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none"
+    )]
     held.lock().map_err(|e| problem(&lock_path, e))?;
     let mut order: Order = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| problem(&path, e))?,

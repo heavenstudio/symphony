@@ -55,3 +55,26 @@ reason = "RULES.md code/no-timed-waits: wait for the event itself, or pace it by
 [[disallowed-methods]]
 path = "tokio::time::interval_at"
 reason = "RULES.md code/no-timed-waits: wait for the event itself, or pace it by a named helper (test_time::wait::until in a test)"
+
+# A file's lock is taken through `symphony_board::sys::FileLock` (crates/tasks/src/sys/file_lock.rs),
+# which lets it go by name as it drops: a `flock` belongs to the open file, a child another thread
+# forks keeps a copy of that file until its exec, and a lock let go by its close alone stays held
+# that long, refusing the next taker. Clippy refuses std's four takes, so a new holder cannot write
+# its own again. The guard's own calls, and each holder it does not hold (its module doc names
+# them), say why in an `#[expect(clippy::disallowed_methods, reason = "...")]`, which fails once
+# the site is gone.
+[[disallowed-methods]]
+path = "std::fs::File::lock"
+reason = "a file's lock is taken through symphony_board::sys::FileLock (FileLock::hold), which lets it go as it drops; a holder it cannot be says why in an #[expect]"
+
+[[disallowed-methods]]
+path = "std::fs::File::try_lock"
+reason = "a file's lock is taken through symphony_board::sys::FileLock (FileLock::try_hold, or FileLock::attempt to keep the file when refused), which lets it go as it drops; a holder it cannot be says why in an #[expect]"
+
+[[disallowed-methods]]
+path = "std::fs::File::lock_shared"
+reason = "a file's lock is taken through symphony_board::sys::FileLock, which lets it go as it drops; a holder it cannot be says why in an #[expect]"
+
+[[disallowed-methods]]
+path = "std::fs::File::try_lock_shared"
+reason = "a file's lock is taken through symphony_board::sys::FileLock (FileLock::attempt_shared), which lets it go as it drops; a holder it cannot be says why in an #[expect]"
