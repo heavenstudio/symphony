@@ -609,6 +609,8 @@ fn contracts(f: &Fixture) {
     let shell = f.get("/").status(200);
     assert!(shell.text().contains("Native shell."));
     // The fixture has no docs/DECISIONS.md: its page names no register, so its home links none.
+    // A loopback page is served to the person at the machine, `owner` while they gave themselves
+    // no name, and links to their own section of the People page.
     let project = format!(
         "<html><body><script type=\"application/json\" id=\"symphony-project\">{}</script>",
         json!({
@@ -616,6 +618,8 @@ fn contracts(f: &Fixture) {
             "register": "",
             "nav": [{"label": "▤ shelf", "title": "Shelf items", "href": "/shelf", "document": "docs/SHELF.md"}],
             "entrypoints": ["docs"],
+            "you": {"name": "owner", "shown": "owner"},
+            "profile": "/people#you",
         })
     );
     assert!(shell.text().starts_with(&project), "{}", shell.text());
