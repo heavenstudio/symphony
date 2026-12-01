@@ -434,8 +434,8 @@ both kinds, to copy after `--`:
 | the runs page (`/runs`) | `runs::` `header::` `polish::` `projects::` `preload::` `budget` |
 | the settings page (`/settings`) | `settings::` `header::` `phone_labels::` `projects::` `preload::` `budget` |
 | document and folder pages | `document` `docs_index` `owner_` `cache_ahead` `cache_pages::` `restored::` `landmarks::` `skeleton::` `layout_shift::` `look_parity::` `polish::` `projects::` `budget` |
-| the header, on every page | `header::` `floating_controls::` `panel_open::` `persistent::` `polish::` `projects::` `budget` |
-| the panel (the chat, add task, the activity list, Appearance, toasts, the pending bar) | `panel_open::` `persistent::` `header::` `floating_controls::` `components::` `look_parity::` `server_notices::` `notice_layout::` `polish::` `projects::` `budget` |
+| the header, on every page | `header::` `floating_controls::` `panel_open::` `quick_sheet::` `persistent::` `polish::` `projects::` `budget` |
+| the panel (the chat, add task, the activity list, Appearance, toasts, the pending bar) | `panel_open::` `quick_sheet::` `persistent::` `header::` `floating_controls::` `components::` `look_parity::` `server_notices::` `notice_layout::` `polish::` `projects::` `budget` |
 | shared controls (select, menu, button, tooltip, theme) | `components::` `select` `theme` `polish::` `budget` |
 | the project switch and a project's look | `projects::` `budget` |
 | the feed and its stream | `feed` `stream` `budget` |
@@ -965,11 +965,11 @@ the reviewer reads it beside the thread's evidence.
 **The executor runs at the tip it asks review for.** A run made before the last commit is of
 another commit: the executor runs it again at the tip, and no reviewer does it in its place. A
 filter goes after `--` (`just test-rs -p PACKAGE --test TARGET -- FILTER FILTER`), as
-[step 3](#picking-the-focused-set) writes it: typed without it, Cargo refuses the command line,
-and the run is recorded as refused, no red and no green at the tip, so the command typed right
-is still to run. A command that ran and cannot pass at the commit is a red no green run of
-another command answers: only a new commit clears it
-([TASKS](TASKS.md#what-clears-a-red-run)).
+[step 3](#picking-the-focused-set) writes it: typed without it, or naming a package or a test
+target that is not there, Cargo refuses the command line, and the run is recorded as refused, no
+red and no green at the tip, so the command typed right is still to run. A command that ran and
+cannot pass at the commit is a red no green run of another command answers: only a new commit
+clears it ([TASKS](TASKS.md#what-clears-a-red-run)).
 
 **The reviewer takes a green recorded run at the tip as run.** It reads the diff against the
 record (`just tasks runs SLUG`) and judges whether those runs cover the change. It builds or

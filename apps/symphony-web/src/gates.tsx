@@ -17,12 +17,13 @@
 //
 // For a reader who decides the task (owner-read.ts's `decides`), the offer of a board action that
 // gives one of its stamps (`answers`: the Symphony's `owner-approve` gives `owner`) is drawn on that
-// gate's row, the one place the page offers it (`GateAction`): at the row's end wide, its third line
-// on a phone, after who and when. The section waits for the offer's answer as for its own, so the
-// button comes with the gates; until both are read, the outline holds a button's room on as many
-// rows as the server's last offer sat on (`GatesSeen.offered`), so the button moves nothing under
-// them. Once the task changes, the button keeps its place, disabled, until the offer is read again,
-// and goes once the server offers nothing.
+// gate's row, the one place the page offers it (`GateAction`): at the row's end wide, beside who and
+// when, and on a line of its own under them on a phone. The section waits for the offer's answer as
+// for its own, so the button comes with the gates, and, while the page has not said who reads, for
+// the page too where the offer has a row, so a reader who does not decide never sees it. Until they
+// are read, the outline holds a button's room on as many rows as the server's last offer sat on
+// (`GatesSeen.offered`), so the button moves nothing under them. Once the task changes, the button
+// keeps its place, disabled, until the offer is read again, and goes once the server offers nothing.
 //
 // Wide, a gate is one row of bounded columns, a part wrapping within its own when its words need
 // more room, so every word shows without a hover; on a phone, three lines (its name and state, its
@@ -137,15 +138,17 @@ export interface TaskGatesPanelProps {
   seen?: GatesSeen | null;
   /** Whether the page already says it loads (`GatesViewProps.quiet`). */
   quiet?: boolean;
-  /** Whether the reader decides the task (owner-read.ts's `decides`): the offer of a stamp is drawn
-   * on its gate's row for one who does alone, and the gates wait for it then. */
-  decides?: boolean;
+  /** Whether the reader decides the task (owner-read.ts's `decides`), `null` until the page says:
+   * the offer of a stamp is drawn on its gate's row for one who does alone, and the gates wait for
+   * it then. */
+  decides?: boolean | null;
 }
 
 /**
  * The gates of the task `slug`, a part of its page: its outline until its answer, then the gates.
- * For a reader who `decides` it, its outline until the offer has answered too, then the offer on
- * the row of the gate it gives.
+ * For a reader who may `decide` it, its outline until the offer has answered too, and, while who
+ * reads is not known, until it is where the offer has a row; then the offer on the row of the gate
+ * it gives, for one who decides.
  */
 export function TaskGatesPanel({
   slug,
@@ -159,10 +162,15 @@ export function TaskGatesPanel({
   const parts = useContext(PartsContext);
   const shown = usePart(part);
   const offer = usePart(offerPart(scope, slug));
-  const asking = decides && offer.value === undefined && !offer.missing && offer.error === null;
+  const asking =
+    decides !== false &&
+    (offer.value === undefined
+      ? !offer.missing && offer.error === null
+      : decides === null && answers(offer.value) !== null);
   const answered = gatesShown(shown);
   const gates = asking && answered.kind === "read" ? READING : answered;
-  const offered = decides && offer.value !== undefined ? { scope, slug, offer: offer.value } : null;
+  const offered =
+    decides === true && offer.value !== undefined ? { scope, slug, offer: offer.value } : null;
   // An offer is drawn for a reader who decides the task alone: no room for it for anyone else.
   const heard = seen === null || decides ? seen : { ...seen, offered: 0 };
   const said =
@@ -296,7 +304,8 @@ export function GatesView({
       // either.
       const hold = Room.held(room, width);
       // The gates with no who and when come last, their third line on a phone empty; the rows the
-      // task's last offer sat on are last too, a button's room after who and when.
+      // task's last offer sat on are last too, a button's room after who and when, which takes as
+      // much whether the row it sits on is signed or not (gates.css).
       const signed = Math.max(count - unsigned, 0);
       const plain = count - Math.min(Math.max(offers, 0), count);
       return (

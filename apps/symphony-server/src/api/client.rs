@@ -35,14 +35,14 @@ pub(crate) fn compressed_per_request(
     extensions.get::<Encoded>().is_none()
 }
 
-/// The routes the `+` sheet every page draws posts to: a chat about the page, and a task added.
-const QUICK: [&str; 2] = ["/api/quick-chat", "/api/quick-task"];
+/// The routes the `+` sheet every page draws posts to: a task filed, and a chat about the page.
+const QUICK: [&str; 2] = ["/api/quick-task", "/api/quick-chat"];
 
-/// Whether who asks `request` may chat and add a task from the `+` sheet its page draws: they may
-/// write both routes it posts to ([`crate::powers::Writer::may_every`]). The board's people are
-/// read for a person a board named alone, off the request's thread, and give them none while the
-/// server has no board to read yet.
-async fn quick(shared: &Shared, request: &Request) -> bool {
+/// What who asks `request` may do from the `+` sheet its page draws, each where they may write the
+/// route it posts to ([`crate::powers::Writer::may_each`]): file a task, and chat. The board's
+/// people are read once, for a person a board named alone, off the request's thread, and give them
+/// neither while the server has no board to read yet.
+async fn quick(shared: &Shared, request: &Request) -> [bool; 2] {
     let writer = crate::powers::Writer::of(request.extensions());
     let hub = shared.hub().ok();
     let people = move || match hub {
@@ -51,10 +51,10 @@ async fn quick(shared: &Shared, request: &Request) -> bool {
     };
     match writer {
         crate::powers::Writer::Named(_) => {
-            (crate::spawn::blocking(move || writer.may_every(&QUICK, people)).await)
-                .unwrap_or(false)
+            (crate::spawn::blocking(move || writer.may_each(QUICK, people)).await)
+                .unwrap_or([false; 2])
         }
-        _ => writer.may_every(&QUICK, people),
+        _ => writer.may_each(QUICK, people),
     }
 }
 
@@ -108,7 +108,8 @@ pub(super) async fn static_response(shared: &Shared, path: &str, request: &Reque
                 ..crate::shell::Reader::default()
             },
         };
-        let reader = reader.quick(quick(shared, request).await);
+        let [files, chats] = quick(shared, request).await;
+        let reader = reader.quick(files, chats);
         bytes = Bytes::from(crate::shell::page_for(
             &shell,
             &shared.root,
