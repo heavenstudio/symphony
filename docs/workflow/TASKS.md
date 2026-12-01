@@ -1413,7 +1413,11 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed; so does one that records no green test of
   the task there (a check its recorder did not answer runs unrecorded), each recorder of the
-  task's waited for to write its end.
+  task's waited for to write its end. A recorder that had not written its end when that wait ran
+  out (the recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded
+  machine's often does, so that round is stopped, never red: its line says a recorder of it had
+  not written its end, nothing is filed, and the next round makes the tip again for a task of
+  its own.
 - **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
   writes its needs at the head: `tests` alone, where code finds the head is the commit its record
   names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
@@ -1533,7 +1537,8 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   timeout_seconds` or writes outside its outputs lands nothing and files
   `tests/main-red-regenerate` at p0, marked red, or adds a line to the one open while
   it stays red; the next round that passes closes it, and a later red files
-  `tests/main-red-regenerate-2`, and on.
+  `tests/main-red-regenerate-2`, and on. A round that stopped (a signal, a step it could not
+  take) files and closes nothing, and the next land's round makes main's tip again.
 - **The check no land runs.** Where `[land] check = false` keeps `[verdicts] check` out
   of the land, as this repository keeps the docs audit, each round runs it on what it left
   main holding: the commit it landed, which holds whatever main gained during the build
