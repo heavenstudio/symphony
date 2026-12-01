@@ -315,7 +315,8 @@ export function dateOf(timeline: TaskTimeline, at: number): string {
 /**
  * The date `days` after 1970-01-01 in the proleptic Gregorian calendar (Howard Hinnant's
  * `civil_from_days`), the inverse of `words.ts`'s `moment`: year, month and day. gates-model.ts
- * holds the same, kept apart: shared, the build makes it one more file of the page's first visit.
+ * reads the same from a `Date`, kept apart: shared, the build makes it one more file of the page's
+ * first visit.
  */
 export function civil(days: number): [number, number, number] {
   const z = days + 719_468;

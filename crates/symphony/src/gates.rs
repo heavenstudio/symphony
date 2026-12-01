@@ -799,12 +799,17 @@ impl Kept {
     /// How many gates the last answer given for the task `slug` in the project at `root` had, how
     /// many it waited on and how many said no one and no time ([`answer`] keeps it), with how many
     /// rows the last offer given for it sat on ([`Kept::offered`]): the room its page holds before
-    /// it reads them. None until an answer was given, whatever was offered.
+    /// it reads them. None until an answer was given, whatever was offered; an offer sits on a gate
+    /// the task waits on, so never on more rows than the answer waited on, which an answer newer
+    /// than the offer may have met.
     pub fn seen(&self, root: &Path, slug: &str) -> Option<GatesSeen> {
         let key = (root.to_path_buf(), slug.to_string());
         let seen = self.seen.lock().recover().get(&key).copied()?;
         let offered = self.offers.lock().recover().get(&key).copied().unwrap_or(0);
-        Some(GatesSeen { offered, ..seen })
+        Some(GatesSeen {
+            offered: offered.min(seen.waiting),
+            ..seen
+        })
     }
 
     /// Keep where `offer`, just given for the task `slug` in the project at `root`, sits: on the

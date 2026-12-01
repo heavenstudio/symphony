@@ -119,7 +119,7 @@ A task's **kind** says what its work is: `feature`, `fix`, `red`, `tests` or `do
 (`crates/tasks/src/kind.rs`). `just tasks create --kind KIND` names it, as the api's `create`
 does (`kind`, api 2.7, [BOARD_API](../engineering/BOARD_API.md)) and the create-task skill asks
 a filer to; `just tasks kind SLUG KIND [--as HANDLE]` gives an open task one or changes it, as an
-orchestrator does for a task the owner filed from a page as it briefs it, and says on the
+orchestrator does for a task a person filed from a page as it briefs it, and says on the
 task's thread the kind it gave and the one it replaced. A word not of the list is refused,
 naming the list, and a done or cancelled task keeps the kind it was filed with. A task filed red
 ([Slots](#slots)) with no kind is given `red` in the same write. A task
@@ -527,9 +527,9 @@ again. The board records these writes as `owner`. In the shared app, cancellatio
 also closes the task's sessions and starts the worktree sweep, as the CLI does.
 An agent message addressed to `owner` rings the app's 🔔. Creating, claiming,
 other moves and verdicts go through agents. The app's **+** files a task from a
-line the owner writes, in `concept` under `inbox/`, for an orchestrator to brief
-([REVIEW](REVIEW.md#asking)); anything else the owner says that waits on an agent
-is an [ask](#asks).
+line anyone who may speak writes ([People](#people)), under their name, in `concept`
+under `inbox/`, for an orchestrator to brief ([REVIEW](REVIEW.md#asking)); anything
+else the owner says that waits on an agent is an [ask](#asks).
 
 ## The default landing
 
@@ -1016,8 +1016,8 @@ its arguments as typed:
 | At the tip | What it is | What clears it |
 | --- | --- | --- |
 | a command's newest run red (a failing test, a compile error, a timeout, a kill) | a red: the stamp does not stand | the same command, typed the same, run again green at the tip |
-| a red run of a command that cannot pass at this commit (it names a test target or a package that is not there) | a red | a new commit only, where each stamp the task needs is given again |
-| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
+| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | a new commit only, where each stamp the task needs is given again |
+| a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold, a package or a target Cargo does not find) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
 | a run still going or queued | not yet either | its end |
 
@@ -2448,8 +2448,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat, a quick task and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a task's message, a
+  ask, its reply, the quick chat and passing a held message or a held comment on
+  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
+  `speak`, as it is filed in `concept` and starts no agent
+  ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
   and asks where its writer may decide the task, and held where they may not; an upload needs
