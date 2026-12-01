@@ -61,10 +61,13 @@ last of them has ended, however it ends. The slots are half the machine's limit,
 stays for the projects' own boards, and fewer while the segments of servers that hold no slot
 leave less room (each slot's file names its holder's pid, by which the count knows the slot's own
 segment). A start with no slot free says once what it waits on and waits on the slots' locks
-themselves for one to come free. One still waiting after 120 s is refused, naming the pids the
-held slots name, and one that finds no slot held and no room is refused at once. A project's own
-board, whose server outlives its starter, takes no slot and never waits for one. A restore over
-it does take one, for the copy it serves once to end its leases, which ends with the restore.
+themselves for one to come free. Each 120 s it reads them again: while one it waited on changed
+hands since (let go and taken by another start, or handed on), it says so and waits another
+120 s, as losing the race for a slot let go is contention, not a stall. Once 120 s pass with none
+changing hands it is refused, naming each held slot's pid and how long it has held it, and one
+that finds no slot held and no room is refused at once. A project's own board, whose server
+outlives its starter, takes no slot and never waits for one. A restore over it does take one,
+for the copy it serves once to end its leases, which ends with the restore.
 A test gives its homes slots of its own (`Home::slots`).
 
 PostgreSQL removes its segment at a clean end, and a later start on the same data removes one its
