@@ -46,6 +46,7 @@ A document's first card adds its line here.
 - [Symphony's own names](engineering/analysis/own-names.md)
 - [Owner asks](product/analysis/owner-asks.md)
 - [The header on a phone, in one row](design/analysis/phone-header.md)
+- [Pi as a board agent](engineering/analysis/pi-as-a-board-agent.md)
 - [Delivering Symphony without rebuilds](engineering/analysis/plugin-delivery.md)
 - [Where the board's PostgreSQL comes from](operations/analysis/postgresql-binary-source.md)
 - [Product documentation review, November 2026](product/analysis/product-docs-review-2026-11.md)

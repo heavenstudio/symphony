@@ -323,6 +323,7 @@ no longer in the documents).
 
     **C.** ![The dreaming cards held together, C, on a phone](card-dependencies/tree2-c-dreaming-phone.webp) ![A card under two roots, and a chain of three, C, on a phone](card-dependencies/tree2-c-two-roots-and-chain-phone.webp)
   [2026-12-01 11:48] owner · approved — A
+  [2026-12-01 12:13] agent — A, branches: filed as the board task app/review-queue-tree-of-waiting-cards, built to these pictures, with the edges read from each card's After line.
 
 ### When the card waited on is answered
 

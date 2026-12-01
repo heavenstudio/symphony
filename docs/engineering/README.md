@@ -43,6 +43,9 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   packages can be released and versioned one by one.
 - [GraphQL, its library and the server's framework](analysis/graphql-and-server-framework.md) —
   what the client's data layer and the server are built on.
+- [Pi as a board agent](analysis/pi-as-a-board-agent.md) — Pi tried as a third kind of board
+  agent in Herdr, oh-my-pi read beside it, and a Claude subscription through its Agent SDK
+  extension.
 - [Delivering Symphony without rebuilds](analysis/plugin-delivery.md) — a project's plugin as a
   program of its own, and the split of crates, binaries and client.
 - [Durable project artifacts](analysis/remote-artifact-store.md) — a proposed optional storage
