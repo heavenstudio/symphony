@@ -848,6 +848,44 @@ pub struct HeldComment {
     pub line: Option<i64>,
 }
 
+/// The tasks held for people ([`HeldTasks`]): filed from the `+` sheet by someone who may speak and
+/// may not direct agents, no task until someone who may passes one on ([`HELD_TASK_PASS_ROUTE`]).
+pub const HELD_TASKS_PATH: &str = "/api/held-tasks";
+
+/// The route a held task is passed on by: `id` ([`HeldQuickTask::id`]). It files the task and answers
+/// its `slug`. It needs what [`TASK_PASS_ROUTE`] needs.
+pub const HELD_TASK_PASS_ROUTE: &str = "/api/held-task-pass";
+
+/// The tasks held for people, not passed on yet, oldest first, as the board's `concept` column
+/// draws them: none on a board that names nobody.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct HeldTasks {
+    pub held: Vec<HeldQuickTask>,
+    /// The one reading may pass them on ([`HELD_TASK_PASS_ROUTE`]): the person at the machine, or
+    /// a person holding speak and direct agents.
+    pub passes: bool,
+}
+
+/// A task held for people: the words of someone who may speak and may not direct agents, filed as a
+/// task, with a slug made then, only once someone who may passes it on.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+pub struct HeldQuickTask {
+    /// Its number, which a pass names.
+    pub id: i64,
+    /// Who filed it, by their short name.
+    pub author: String,
+    pub title: String,
+    /// Its brief, as they wrote it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body: String,
+    /// 0, the most urgent, to 4.
+    pub priority: i64,
+    /// When it was filed, in seconds since the epoch.
+    pub at: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 pub struct TaskHistory {

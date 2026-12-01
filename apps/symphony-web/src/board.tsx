@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { HeldTasks } from "./board-held";
 import { linkedSlug, linkedTask } from "./boardlink";
 import { focusedLink, focusedSlug, takeFocus, useKeptPlace } from "./boardplace";
 import {
@@ -367,6 +368,9 @@ export interface ColumnProps {
   onCancelled?: (() => void) | undefined;
   /** Load the column an explicit row link names, including while it is off screen. */
   eager?: boolean;
+  /** The checkout whose tasks held for people it draws first (`board-held.tsx`): the `concept`
+   * column's, while nothing filters the board. */
+  held?: string | undefined;
 }
 
 /** A column of the board: its heading and count, its rows near the screen, and Load more. Drawn again
@@ -387,6 +391,7 @@ export const TaskColumn = memo(function TaskColumn({
   cancelled = 0,
   onCancelled,
   eager = false,
+  held,
 }: ColumnProps) {
   const [visible, setVisible] = useState(false);
   // Complete totals make empty-column reads unnecessary. Retained rows still refresh so a
@@ -430,6 +435,14 @@ export const TaskColumn = memo(function TaskColumn({
           </>
         )}
       </div>
+      {held !== undefined && (
+        <HeldTasks
+          scope={held}
+          shown={visible}
+          refreshed={refreshed}
+          ghost={(at) => <GhostCard key={at} />}
+        />
+      )}
       {status === "build" && <BoardContext work={work} connected={connected} />}
       {count === 0 && (status === "build" || status === "test") && (
         <p className="muted work-empty">
@@ -1212,6 +1225,7 @@ export function TaskBoard({
       cancelled={count("cancelled")}
       onCancelled={toggleCancelled}
       eager={slug !== "" && destination === status}
+      held={status === "concept" && wait === "" && search === "" ? scope : undefined}
     />
   );
   const chooseWait = (kind: string) => {
