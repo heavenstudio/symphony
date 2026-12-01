@@ -136,7 +136,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--x);
+  left: calc(var(--x) - 1px);
   border-left: var(--q-line);
   pointer-events: none;
 }
@@ -144,8 +144,8 @@
   top: calc(8px + 0.7rem);
 }
 .queue-rail[data-kind="outside"] {
-  top: calc(8px + 0.7rem);
-  width: calc(12px - var(--x));
+  top: calc(7px + 0.7rem);
+  width: calc(11px - var(--x));
   border-top: var(--q-line);
   border-top-left-radius: 8px;
 }
@@ -156,8 +156,8 @@
 }
 .queue-rail[data-kind="into"] {
   bottom: auto;
-  height: calc(4px + 0.7 * var(--fs-sm));
-  width: calc(var(--to) - var(--x) - 10px);
+  height: calc(3px + 0.7 * var(--fs-sm));
+  width: calc(var(--to) - var(--x) - 11px);
   border-bottom: var(--q-line);
   border-bottom-left-radius: 8px;
 }

@@ -33,7 +33,9 @@ owner's answers; view preferences never become verdicts.
 ### Queue categories
 
 The owner queue mixes document categories in round-robin order, oldest first inside each
-category. The home preview follows the same order. A category is the first folder under
+category, and draws each card that waits on another under it
+([cards that wait on one another](#cards-that-wait-on-one-another)). The home preview follows the
+same order. A category is the first folder under
 `docs/` (such as `design` or `engineering`); root-level documents use `docs`, and branch
 proposals use their document's folder. This changes order, never a card's computed group.
 The full queue's category chips show counts that add up to the section total. **All** is
@@ -43,7 +45,8 @@ If a saved category has no cards, the queue shows All.
 ### Later
 
 **Later**, beside a card's verdict buttons and in the queue, puts it last in its document category
-and opens the next card. The marker, owner lines and *Waiting on you* count stay unchanged.
+and opens the next card; the cards drawn under it go along. The marker, owner lines and *Waiting
+on you* count stay unchanged.
 A small *postponed* mark offers **Undo Later**. Its ordinary place returns when the owner has opened
 the rest of its computed owner group, or after three days (72 hours). Answering or deleting a card clears its entry;
 a new owner line clears it even when the card stays in the same group.
@@ -502,17 +505,26 @@ says which answer, in words, before the marker:
 - **Never a choice no card asks yet.** Post that card first, or hold this one
   until it is answered. Two cards that must each be read before the other are
   one decision.
-- **What the queue does with it today.** A card others name in `*After:*`
-  comes before them: the queue ranks the design cards waiting on the owner by
-  how many cards wait on each, the row reading "gates N cards"
-  (`just symphony-cli triage queue 10`). The app keeps that rank only among
-  cards posted in the same minute, since it orders by the time a card was
-  posted and takes the document folders in turn, so another folder's card can
-  come between two of a set. The page shows the line as written and links
-  nothing, and a slug that names no card is not refused. The queue also reads
-  `*Depends:*` on a waiting card, and `*Blocks:*` or `*Gates:*` on the card
-  waited on; only `*After:*` is written, since a second line at the other end
-  would drift.
+- **What the queue does with it.** The app's queue draws a waiting card
+  under the card it waits on, whatever its folder or the time it was posted.
+  The cards that wait on none (the roots) take their turns, each ranked, its
+  rank filled when cards wait under it, and a line from it ends in an arrow at
+  each of them: its title alone, its document where it is not the one it
+  waits on, with no Later, as Later on the root takes it along. A card that
+  waits on two roots is listed with both, under the later, a line from each;
+  a chain steps in once a level. Where a category chip or a person's own
+  queue leaves the card it waits on out, it is ranked in its own turn and
+  says "after SLUG". Cards that wait on one another, and a card whose slugs
+  name no card still waiting, are roots. Once its root is answered, a card is
+  a root in its turn unless the answer closed it (below). The page shows the
+  line as written and links nothing, and a slug that names no card is not
+  refused. `just symphony-cli triage queue 10` ranks the design cards by how
+  many cards wait on each, the row reading "gates N cards", so a card others
+  name comes before them unless one of them gates more.
+- **Only `*After:*` is written.** The queue also reads `*Depends:*`, the same
+  line by another name, and `*Blocks:*` or `*Gates:*` on the card waited on.
+  One name keeps every waiting card alike, and a line at the other end would
+  drift from the waiting card's own.
 
 **When the card waited on is answered**, the agent recording the answer reads
 the cards that name it in `*After:*` and writes a dated line on each one the

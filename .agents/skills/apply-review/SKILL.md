@@ -2,7 +2,7 @@
 name: apply-review
 description: Apply the owner's review verdicts to the design docs. Use after the owner has reviewed in the Symphony (`just symphony`) — answers every open note on a card, turns rejections into new proposal cards, and rewrites documents that disagree with a verdict under the project's workflow. Trigger on "apply my review", "I made decisions", "I left comments", or /apply-review.
 ---
-<!-- symphony-stamp: 2f57d0e8d10c5be3 files=SKILL.md,rewrite-brief.md -->
+<!-- symphony-stamp: 9ef66a4ec1d000a6 files=SKILL.md,rewrite-brief.md -->
 
 # Apply the owner's review
 
@@ -44,7 +44,8 @@ way step 3 answers a note; a chat message (💬 Send) is conversation, never a v
    answer and naming the card it waited on), but only where its own line said, before the owner
    answered, that this answer does so; otherwise the line says so and the owner dismisses it. An
    answer that only sets the order needs nothing. Any word of the owner's on a card so closed
-   reopens it.
+   reopens it. A new answer on the card waited on is read the same way, and a card closed under
+   the old answer is asked again as a new card naming it, never reopened in place.
 4. **Turn rejections into proposals, and only real choices into cards.**
    - Where a rejection or a note needs a replacement the owner did not fully write, add a new
      `[ ]` card at the place it decides: in the document that says the thing, directly under the
