@@ -4,7 +4,7 @@
 # --one rejects a second recipe before execution, and -- ends just's option parsing. Prefix
 # matches can still include invalid extra words: the installed just parser refuses those.
 prefix_rule(
-    pattern=["just", "--one", "--", ["fmt", "lint-rs", "test-rs", "client-lint", "client-check", "client-update", "symphony-ui-dist", "settings-check", "crates-check", "docs-check"]],
+    pattern=["just", "--one", "--", ["fmt", "lint-rs", "test-rs", "client-lint", "client-check", "client-update", "client-size", "symphony-ui-dist", "settings-check", "crates-check", "docs-check"]],
     decision="allow",
     justification="Run this repository's named build and check recipes with their recorder",
     match=[
@@ -14,6 +14,7 @@ prefix_rule(
         "just --one -- client-lint",
         "just --one -- client-check",
         "just --one -- client-update",
+        "just --one -- client-size",
         "just --one -- symphony-ui-dist",
         "just --one -- settings-check",
         "just --one -- crates-check",

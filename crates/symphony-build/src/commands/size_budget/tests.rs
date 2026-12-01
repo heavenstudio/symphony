@@ -913,7 +913,10 @@ fn the_wrong_number_of_arguments_is_the_usage() {
         assert_eq!(main(&args, &mut out, &mut err), 2);
         assert_eq!(
             (out.as_slice(), String::from_utf8(err).unwrap().as_str()),
-            (&b""[..], "usage: symphony-build size-budget ROOT RELEASE\n")
+            (
+                &b""[..],
+                "usage: symphony-build size-budget ROOT (RELEASE | --client)\n"
+            )
         );
     }
 }

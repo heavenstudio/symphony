@@ -167,6 +167,14 @@ _size-check:
     @tools/cargo.sh build --release --locked -p symphony-server -p symphony-app -p symphony-board --bin symphony-server --bin symphony --bin tasks --bin agent-send
     @tools/rs-bin.sh symphony-build size-budget . "${CARGO_TARGET_DIR:-.target}/release"
 
+# The client's line alone, with no release build: the distribution as `just client-update` left it,
+# its kept builds against the line and its newest build against a build's share of it, beside the
+# newest build HEAD commits (docs/workflow/CHECKS.md, "Size budgets"). A task that changes what the
+# client is built from runs it after its `just client-update`; red only where its build grew past
+# its share.
+client-size:
+    @{{record}} --pipeline size build "just client-size" tools/rs-bin.sh symphony-build size-budget . --client
+
 # Each published package whose version crates.io holds, packaged here and compared with what
 # crates.io holds of that version: red, naming the package, where the sources moved and the version
 # did not (docs/workflow/RELEASES.md, "Packages on crates.io"). It reads crates.io and publishes nothing.
