@@ -309,7 +309,7 @@ What needs the owner, as a card, whatever a dream finds:
   (`workflow/tests-after`), reviewers may (**reviewer-mutations**, approved B), so a dream that
   wants executors to mutate puts a card, and applies nothing.
 
-- [ ] **dream-applied-kinds** — What a dream or a refactor review may change by itself, through the ordinary review and landing, with no card for you. A: refactors, docs that are wrong, a check that asks for more evidence, this repository's per-role pages and briefs, and the board's code where it falls short of what the rules ask; never `RULES.md`, the shipped skills, a limit, a budget, a model, a security rule or its own terms. B: A, and `RULES.md` wording that keeps each rule's meaning. C: refactors and wrong docs only; everything else a card. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Applied outright]]
+- [-] **dream-applied-kinds** — What a dream or a refactor review may change by itself, through the ordinary review and landing, with no card for you. A: refactors, docs that are wrong, a check that asks for more evidence, this repository's per-role pages and briefs, and the board's code where it falls short of what the rules ask; never `RULES.md`, the shipped skills, a limit, a budget, a model, a security rule or its own terms. B: A, and `RULES.md` wording that keeps each rule's meaning. C: refactors and wrong docs only; everything else a card. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Applied outright]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`. Your ask: "Those changes should be either automatically applied or A/B experimented with to then be decided".
 
     **What each means.**
@@ -320,6 +320,7 @@ What needs the owner, as a card, whatever a dream finds:
     **Why A.** It is what was done with the one-off reviews of 2026-11-21: the 23 tasks two of them filed all landed with no card. `RULES.md`, money and the loop's own terms stay with you because a loop that changes the words its agents work under, its own budget or its own trigger is the risk this design exists to keep small.
 
     **Earlier words checked.** Your words in chat on those three reviews, 2026-11-21, relayed on `tools/codebase-review-and-refactor`: "I should not need to act upon the result of the research - that is self improvement loop basically, their findings should generate tasks to be put into progress after it automatically". They were about three reviews you had ordered, not a standing loop that may change skills, settings and rules, so they do not decide which kinds; A follows them, and C would change them. **needed-stamps** (approved) decides the landing: each change takes the stamps its assessor names, so this card does not ask it.
+  [2026-12-01 10:00] owner · rejected — anything really. Not need to limit what it can change or not.
 
 ### Tried: an experiment
 
