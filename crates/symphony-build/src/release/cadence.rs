@@ -157,7 +157,7 @@ pub(crate) enum Since {
         result: String,
         commit: String,
     },
-    /// Neither: the line's every landing counts.
+    /// Neither: the count takes the whole line.
     Start,
 }
 

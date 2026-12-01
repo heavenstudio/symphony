@@ -1261,12 +1261,13 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
   `just release` does: the full verification, the tag and its push, each red filed, then the
   refresh. A tip that cannot be built so is said, and its run goes on from the linked build, which
   meets the same red in its checks. The record names what started it (`cause`: `20 landings since
-  release-…, the last SLUG`, the newest counted). A red run files its reds, as any release run does. The link comes
-  from `just release`: every run of the recipe in the main checkout, `--status` too, builds
-  `symphony-build` and makes the link or renews it (`tools/rs-bin.sh --link symphony-build` does
-  it alone), and from a count the linked build handed over because it could not load the project
-  file ([the release run](#the-release-run)). A main checkout that links none starts no count: the land shows its refusal. No
-  landing is lost meanwhile: the next count reads them all from git.
+  release-…, the last SLUG`, the newest counted). A red run files its reds, as any release run
+  does. The link comes from `just release`: every run of the recipe in the main checkout,
+  `--status` too, builds `symphony-build` and makes the link or renews it (`tools/rs-bin.sh --link
+  symphony-build` does it alone), and from a count the linked build handed over because it could
+  not load the project file ([the release run](#the-release-run)). A main checkout that links none
+  starts no count: the land shows its refusal. No landing is lost meanwhile: the next count reads
+  them all from git.
 - **A landing whose command never ran.** The count is read from the line and the receipts each
   time, never added to by the command, so a land cut between its merge and its `on_land` (a
   delivered land's receipt is kept before the task is closed and the command started) loses no

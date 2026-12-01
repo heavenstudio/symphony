@@ -146,8 +146,8 @@ fn the_count_takes_a_squash_by_its_receipt_and_a_due_count_starts_one_run_howeve
     let run = fixture.runs().pop().unwrap();
     assert_eq!(
         run["cause"],
-        "3 landings since the line's start: no release and no run on record, so every landing \
-         counts, the last d/three"
+        "3 landings since the line's start: no release and no run on record, so the count takes \
+         the whole line, the last d/three"
     );
     // The same landing told again, by a land run again or by hand: counted once, no second run.
     for (at, args) in [
