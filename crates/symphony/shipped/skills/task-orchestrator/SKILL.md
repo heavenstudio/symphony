@@ -71,14 +71,17 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
      in the background, never a merge by hand: it checks the merge, closes the task and pushes
      the default branch, and a project's own `land` recipe replaces it. A
      missing stamp refuses, naming who gives it: its executor its tests or pictures at the tip,
-     you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page.
-     Never waive a check it refuses on. Run it again after an interrupted land.
+     you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page or
+     in chat, for you to record (below). Never waive a check it refuses on. Run it again after
+     an interrupted land.
+   - The owner's approve of a tip said to you in chat is yours to record, never to ask for again
+     on the page: `just tasks owner-ok SLUG --tip TIP --words "THEIR WORDS" --as HANDLE`, TIP
+     the branch's tip they saw, the words quoted as said. The line names you; record only words
+     the owner said.
    - A task whose work landed with another task's branch, leaving none of its own, is closed
-     with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, never a
-     verdict of yours.
-   - A top-level task that concluded with a result and no diff is closed with
-     `just tasks done SLUG "what came of it" --result POST --as HANDLE`, POST the post holding
-     its result, never cancelled.
+     with `just tasks done SLUG "what landed, where" --covered-by OTHER --as HANDLE`, and one
+     that concluded with a result and no diff with `--result POST`, the post holding it, never
+     cancelled: neither is a verdict of yours.
    - Cancel work no longer wanted: `just tasks move SLUG cancelled --reason "why" --as HANDLE`.
 9. Post only a review-ready tip, a request for review or a block, a collision, a finding, a
    verdict or a question, addressed `--to @executor`, `--to @reviewer` or a handle. Never

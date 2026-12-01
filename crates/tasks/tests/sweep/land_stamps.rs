@@ -382,7 +382,8 @@ fn a_task_needing_the_owner_waits_on_the_owners_approve_of_its_tip() {
     let at = &tip[..7];
     let line = format!(
         "{slug} lacks at its tip {at} what it needs: owner (Waits on the owner's approve of {at}), \
-         which the owner gives on the task's page"
+         which the owner gives on the task's page, or in chat for its orchestrator to record \
+         (tasks owner-ok)"
     );
     assert_eq!(result, Err(line.clone()));
     assert_eq!(head(&r.root, "main"), before, "main stays where it was");
@@ -392,7 +393,8 @@ fn a_task_needing_the_owner_waits_on_the_owners_approve_of_its_tip() {
             format!(
                 "land refused: {line}. {slug} stays done, its approve standing, waiting on the \
                  owner's approve of {at}, which the owner gives on the task's page (its Approve \
-                 {at}); land it again once it is given"
+                 {at}) or in chat for its orchestrator to record (tasks owner-ok); land it again \
+                 once it is given"
             ),
             Some("@orchestrator".into())
         )
@@ -410,6 +412,49 @@ fn a_task_needing_the_owner_waits_on_the_owners_approve_of_its_tip() {
         .unwrap();
     let (said, result) = landed_by(&r, slug, &staff.orch);
     assert!(said.contains("owner: Approved by the owner at "), "{said}");
+    assert_landed(&r, slug, &tip, result);
+}
+
+/// The owner's approve said in chat to the task's orchestrator, recorded by it, is the owner's
+/// approve the land reads: one recorded for another commit lands nothing, one for the tip lands
+/// the task, the land's line saying the owner approved it and who recorded it.
+#[test]
+fn a_task_needing_the_owner_lands_on_the_owners_approve_its_orchestrator_recorded_from_chat() {
+    let r = Repo::new();
+    manifest(&r, "");
+    let slug = "ui/said-page";
+    let (staff, tip) = in_review(&r, slug, &[("ui/page.gd", "extends Node\n")]);
+    assess(&r, slug, &staff.assessor, &["tests", "owner"], &tip);
+    green(&r, slug, &tip);
+    let store = &r.board.store;
+    let before = head(&r.root, "main");
+    // Recorded for another commit: not the tip, still refused.
+    store
+        .record_owner_approve(slug, &staff.orch, &before, "approved")
+        .unwrap();
+    let refused = landed_by(&r, slug, &staff.orch).1.unwrap_err();
+    assert!(
+        refused.contains(&format!(
+            "owner (The owner approved {}, recorded from chat by {}, not the tip {})",
+            &before[..7],
+            staff.orch,
+            &tip[..7]
+        )),
+        "{refused}"
+    );
+    assert_eq!(head(&r.root, "main"), before);
+    store
+        .record_owner_approve(slug, &staff.orch, &tip, "approved, ship it")
+        .unwrap();
+    let (said, result) = landed_by(&r, slug, &staff.orch);
+    assert!(
+        said.contains(&format!(
+            "owner: Approved by the owner at {}, recorded from chat by {}",
+            &tip[..7],
+            staff.orch
+        )),
+        "{said}"
+    );
     assert_landed(&r, slug, &tip, result);
 }
 
@@ -598,7 +643,8 @@ fn a_task_waiting_on_the_owner_alone_is_held_blocked_and_lands_from_there() {
     assert!(
         text.ends_with(&format!(
             ". {slug} is held blocked, waiting on the owner's approve of {at}, which the owner \
-             gives on the task's page (its Approve {at}); land it again once it is given"
+             gives on the task's page (its Approve {at}) or in chat for its orchestrator to \
+             record (tasks owner-ok); land it again once it is given"
         )),
         "{text}"
     );
@@ -736,7 +782,8 @@ fn a_commit_after_the_cards_approve_asks_the_owners_approve_of_the_tip_though_re
         Err(format!(
             "{slug} lacks at its tip {at} what it needs: owner (Waits on the owner's approve of \
              {at}; the owner's approve of card look came before {at}, which changes more than \
-             the owner's lines), which the owner gives on the task's page"
+             the owner's lines), which the owner gives on the task's page, or in chat for its \
+             orchestrator to record (tasks owner-ok)"
         ))
     );
     assert_eq!(head(&r.root, "main"), before, "main stays where it was");

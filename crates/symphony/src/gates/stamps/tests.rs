@@ -292,6 +292,47 @@ fn each_needed_stamp_is_met_at_the_tip_it_names() {
     assert_eq!(gates[3].link.as_deref(), Some("/task/tools/x#message-4"));
 }
 
+/// The owner's approve said in chat and recorded by the task's orchestrator meets the owner gate
+/// as the owner's, the gate naming who recorded it and linking its line, and ends the page's
+/// Approve offer as the owner's own line does.
+#[test]
+fn the_owners_approve_recorded_from_chat_meets_the_owner_gate_as_the_owners() {
+    let record = task("review", Some(assessed(&["owner"], Some(TIP))));
+    let recorded = line(
+        5,
+        "system",
+        "coral-badger",
+        &read::recorded_line(TIP, "approved, ship it", "coral-badger"),
+    );
+    let thread = [recorded];
+    let owner = read(&record, &thread, &[], Some(TIP)).pop().unwrap();
+    assert_eq!(
+        (
+            owner.name.as_str(),
+            owner.state,
+            owner.by.as_deref(),
+            owner.detail.as_str(),
+            owner.link.as_deref()
+        ),
+        (
+            "owner",
+            GateState::Met,
+            Some("owner"),
+            "Approved by the owner at 4be91c2, recorded from chat by coral-badger",
+            Some("/task/tools/x#message-5")
+        )
+    );
+    assert!(!awaits_owner("review", &thread, TIP, nowhere(), &[]));
+    let later = read(&record, &thread, &[], Some(LATER)).pop().unwrap();
+    assert_eq!(
+        (later.state, later.detail.as_str()),
+        (
+            GateState::Held,
+            "The owner approved 4be91c2, recorded from chat by coral-badger, not the tip 7c0ffee"
+        )
+    );
+}
+
 #[test]
 fn each_needed_stamp_read_at_a_later_commit_is_stale_and_names_the_one_it_stood_on() {
     let every = assessed(&["tests", "review", "pictures", "owner"], Some(TIP));
@@ -327,7 +368,10 @@ fn each_needed_stamp_read_at_a_later_commit_is_stale_and_names_the_one_it_stood_
     assert_eq!(gates[2].commit.as_deref(), Some("4be91c2"));
     assert_eq!(
         gates[3].why.as_deref(),
-        Some("the task needs the owner's approve of its tip, which its page offers")
+        Some(
+            "the task needs the owner's approve of its tip, which its page offers, or which its \
+             orchestrator records from chat"
+        )
     );
     // An approve naming no commit stands on no tip either.
     let thread = [line(3, "verdict", "lucid-heron", "approve: holds")];

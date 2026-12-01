@@ -342,6 +342,21 @@ const COMMANDS: &[Command] = &[
             },
         ],
     },
+    Command {
+        name: "owner-ok",
+        pos: SLUG,
+        opts: &[
+            AS,
+            Opt {
+                required: true,
+                ..opt("--tip", "tip", STR)
+            },
+            Opt {
+                required: true,
+                ..opt("--words", "words", STR)
+            },
+        ],
+    },
     plain("claim", SLUG),
     plain("reserve", SLUG),
     Command {

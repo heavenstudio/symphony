@@ -14,7 +14,7 @@ use crate::Held;
 use crate::gates::{Decision, Kind, Limit, of};
 use crate::orchestration::marked_unlanded;
 use crate::stamps::Catalogue;
-use crate::store::{Change, Error, Say, Store, Task, refused};
+use crate::store::{Change, Error, Say, Store, Task, View, refused};
 
 /// The refusal of `handle`'s decision on `slug`, for what it did there (`did`).
 fn not_its(slug: &str, handle: &str, did: &str) -> String {
@@ -22,6 +22,83 @@ fn not_its(slug: &str, handle: &str, did: &str) -> String {
         "{handle} {did} {slug}: a gate decision is its orchestrator's, never its executor's or its \
          reviewer's, so no session decides its own gate"
     )
+}
+
+/// Why a session may not record a word its task's orchestrator alone records ([`Facts::ruled`]): a
+/// gate decision, or the owner's approve said in chat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NotIts {
+    /// The task is cancelled.
+    Cancelled,
+    /// The task is done, and no land of it is still to come.
+    Landed,
+    /// The session executed the task or work under it.
+    Executed,
+    /// The session reviews the task or gave it a verdict.
+    Reviews,
+    /// The session does not hold the task's orchestrator role.
+    NotOrchestrating,
+}
+
+/// What a word only a task's orchestrator records is ruled by, read before its write
+/// ([`Store::orchestrators_facts`]).
+pub(super) struct Facts {
+    held: Held,
+    held_open: bool,
+    reviewed: bool,
+}
+
+impl Facts {
+    /// The task `slug` in `view`, where `handle` may record its orchestrator's word on it: the
+    /// session holding that role on it now, never one that executed it or work under it, reviews it
+    /// or gave it a verdict, whatever role it holds besides; on a task open, or done with a land
+    /// still to come (an approve leaves it done until its land, the `unlanded` mark, or a custom
+    /// workflow's pair it does not mark terminal). Else why not, a session the board does not hold
+    /// refused as every write refuses it.
+    pub(super) fn ruled<'v>(
+        &self,
+        view: &'v View,
+        slug: &str,
+        handle: &str,
+    ) -> Result<&'v crate::rows::TaskRow, NotItsOr> {
+        view.actor(handle).map_err(NotItsOr::Error)?;
+        let task = view.task(slug).map_err(NotItsOr::Error)?;
+        let not = |why| Err(NotItsOr::Not(why));
+        if task.status == "cancelled" {
+            return not(NotIts::Cancelled);
+        }
+        if task.status == "done"
+            && !(self.held_open || marked_unlanded(&task.status, &task.fields).is_some())
+        {
+            return not(NotIts::Landed);
+        }
+        if self.held.executed.contains(handle) {
+            return not(NotIts::Executed);
+        }
+        if self.reviewed || view.holds(handle, "reviewer") {
+            return not(NotIts::Reviews);
+        }
+        if !view.holds(handle, "orchestrator") {
+            return not(NotIts::NotOrchestrating);
+        }
+        Ok(task)
+    }
+}
+
+/// A refusal of [`Facts::ruled`]: why the session may not, or the board's own error.
+pub(super) enum NotItsOr {
+    Not(NotIts),
+    Error(Error),
+}
+
+impl NotItsOr {
+    /// The error it is, `not` saying a refusal for what it names.
+    pub(super) fn said(self, not: impl FnOnce(NotIts) -> String) -> Error {
+        match self {
+            NotItsOr::Not(why) => refused(not(why)),
+            NotItsOr::Error(error) => error,
+        }
+    }
 }
 
 impl Store {
@@ -87,38 +164,25 @@ impl Store {
                 written.tip = Some(tip.to_ascii_lowercase());
             }
         }
-        let held: Held = self.ever_held(slug)?;
-        let held_open = self.held_short_of_terminal(slug)?;
-        let reviewed =
-            (self.thread(slug)?.iter()).any(|line| line.kind == "verdict" && line.sender == handle);
+        let facts = self.orchestrators_facts(slug, handle)?;
         self.rule(slug, handle, |view| {
-            view.actor(handle)?;
-            let task = view.task(slug)?;
-            if task.status == "cancelled" {
-                return Err(refused(format!(
-                    "{slug} is cancelled: a gate decision is for an open task's land"
-                )));
-            }
-            if task.status == "done"
-                && !(held_open || marked_unlanded(&task.status, &task.fields).is_some())
-            {
-                return Err(refused(format!(
-                    "{slug} is done, and no land of it is still to come: a gate decision is for \
-                     a task's land"
-                )));
-            }
-            if held.executed.contains(handle) {
-                return Err(refused(not_its(slug, handle, "executed")));
-            }
-            if reviewed || view.holds(handle, "reviewer") {
-                return Err(refused(not_its(slug, handle, "reviews")));
-            }
-            if !view.holds(handle, "orchestrator") {
-                return Err(refused(format!(
-                    "{handle} does not orchestrate {slug}: a gate decision is its \
-                     orchestrator's, who records the owner's word too"
-                )));
-            }
+            let task = facts.ruled(view, slug, handle).map_err(|not| {
+                not.said(|why| match why {
+                    NotIts::Cancelled => {
+                        format!("{slug} is cancelled: a gate decision is for an open task's land")
+                    }
+                    NotIts::Landed => format!(
+                        "{slug} is done, and no land of it is still to come: a gate decision is \
+                         for a task's land"
+                    ),
+                    NotIts::Executed => not_its(slug, handle, "executed"),
+                    NotIts::Reviews => not_its(slug, handle, "reviews"),
+                    NotIts::NotOrchestrating => format!(
+                        "{handle} does not orchestrate {slug}: a gate decision is its \
+                         orchestrator's, who records the owner's word too"
+                    ),
+                })
+            })?;
             let mut all = of(&task.fields);
             all.push(Decision {
                 at: view.now,
@@ -129,6 +193,18 @@ impl Store {
                 say: Say::system(written.line()),
                 ..Change::default()
             })
+        })
+    }
+
+    /// What the rule of a word only `slug`'s orchestrator records reads before its write
+    /// ([`Facts::ruled`]): who executed it or work under it, whether `handle` gave it a verdict and
+    /// whether a custom workflow still holds it short of a terminal pair.
+    pub(super) fn orchestrators_facts(&self, slug: &str, handle: &str) -> Result<Facts, Error> {
+        Ok(Facts {
+            held: self.ever_held(slug)?,
+            held_open: self.held_short_of_terminal(slug)?,
+            reviewed: (self.thread(slug)?.iter())
+                .any(|line| line.kind == "verdict" && line.sender == handle),
         })
     }
 

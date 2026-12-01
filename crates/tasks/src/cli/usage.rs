@@ -208,6 +208,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "as its orchestrator: raise a limit, or waive a stamp at one tip",
             ),
             (
+                "owner-ok",
+                "as its orchestrator: record the owner's approve said in chat",
+            ),
+            (
                 "done",
                 "close a subtask, or a task covered by a landing or concluded",
             ),
@@ -919,7 +923,8 @@ its branch, its message the account, and the land reads it there.
 
 A waiver names a stamp the catalogue marks waivable (`just tasks stamps`), for
 the tip --tip names, else the branch's tip: the land does not require that
-stamp at that commit alone. tests, review and owner are never waived.
+stamp at that commit alone. tests, review and owner are never waived: the
+owner's approve said in chat is met, not waived, by `just tasks owner-ok`.
 
 positional arguments:
   slug
@@ -934,6 +939,32 @@ options:
   --tip TIP    the commit a waiver is for, resolved to the whole commit;
                left out, the task's branch's tip
   --why WHY    what was measured, and why the gate gives way
+"#,
+    ),
+    (
+        "owner-ok",
+        r#"usage: just tasks owner-ok [-h] [--as ACTOR] --tip TIP --words WORDS slug
+"#,
+        r#"usage: just tasks owner-ok [-h] [--as ACTOR] --tip TIP --words WORDS slug
+
+As the task's orchestrator, record the owner's approve of its branch's tip,
+said to you in chat: a line of the board's on its thread, which the owner
+stamp reads as the owner's approve of that tip. No waiver: the stamp is met by
+the owner's word, and the line says who recorded it, the tip whole and the
+owner's words quoted. Refused to a session that executed the task or work under
+it, reviews it or gave it a verdict, or does not orchestrate it; refused with
+no words, and for a tip that is not the branch's. The task's page posts the
+owner's own approve; this records one said in chat.
+
+positional arguments:
+  slug
+
+options:
+  -h, --help     show this help message and exit
+  --as ACTOR
+  --tip TIP      the tip the owner approved, resolved to the whole commit in
+                 the main checkout; the task's branch's tip
+  --words WORDS  what the owner said, as said
 "#,
     ),
     (
