@@ -308,6 +308,61 @@ fn a_generator_that_does_not_make_again_what_it_made_is_red_and_nothing_is_filed
 }
 
 #[test]
+fn a_generator_that_fails_at_the_commit_it_made_is_red_and_nothing_is_filed() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    // It makes the bundle of the tip, and fails where it is made for a task.
+    let manifest = format!(
+        "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt && [ -z \\\"$TASKS_TASK\\\" ]\"] \
+         }}]\n"
+    );
+    project_file(&r, &manifest);
+    remote(&r);
+    let tip = head(&r.root, "main");
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.starts_with(&format!(
+            "the generator the bundle failed made again at the commit made of main at {}; its \
+             output is in ",
+            &tip[..7]
+        )),
+        "{line}\n{said}"
+    );
+    assert!(pending(&r).is_none());
+    let slugs: Vec<String> = (r.board.store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, [regenerate::RED]);
+}
+
+#[test]
+fn an_assessment_of_the_head_is_never_overwritten_by_a_later_round() {
+    let (r, _bare) = generating(true);
+    round(&r, None).1.unwrap();
+    let made_as = pending(&r).unwrap();
+    // An assessor of the head adds `review`: the stamps only rise, and a later round keeps them.
+    let assessor = r.board.session("reviewer");
+    assess(
+        &r,
+        &made_as.slug,
+        &assessor,
+        &["tests", "review"],
+        &made_as.head,
+    );
+    let (said, result) = round(&r, None);
+    assert!(result.unwrap().contains("awaiting delivery"), "{said}");
+    let needs = r.board.store.get(&made_as.slug).unwrap().needs().unwrap();
+    assert_eq!(
+        (needs.stamps, needs.by),
+        (vec!["tests".to_string(), "review".to_string()], assessor)
+    );
+    assert_eq!((made(&r), again(&r).len()), (1, 1));
+}
+
+#[test]
 fn the_land_delivers_it_as_generated_and_the_next_round_finds_the_default_branch_current() {
     let (r, bare) = generating(true);
     let (made_as, orch) = assessed(&r);
