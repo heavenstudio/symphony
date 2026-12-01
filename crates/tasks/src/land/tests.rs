@@ -1217,6 +1217,34 @@ fn the_pairs_passed_keep_the_newest_first_once_each_and_no_more_than_kept() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A land's look at the regenerator's lock, found free, lets it go by name: a copy of the look's
+/// descriptor, which a child another thread forked keeps until its exec, does not refuse the
+/// regenerator that starts next, and a second is refused while that one holds it.
+#[test]
+fn a_lands_look_at_the_regenerators_lock_leaves_it_free_whatever_copy_lives_on() {
+    let dir = std::env::temp_dir().join(format!("symphony-land-look-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let look = regenerate::lock_file(&dir).unwrap();
+    let copy = look.try_clone().unwrap();
+    assert_eq!(regenerate::holder(look, &dir).unwrap(), None);
+    let first = regenerate::try_hold(&dir).unwrap();
+    assert!(
+        first.is_some(),
+        "the look's copy kept the lock it found free"
+    );
+    assert!(regenerate::try_hold(&dir).unwrap().is_none());
+    let named = regenerate::holder(regenerate::lock_file(&dir).unwrap(), &dir).unwrap();
+    let pid = format!("the regenerator (pid {}", std::process::id());
+    assert!(named.is_some_and(|named| named.starts_with(&pid)));
+    assert!(
+        copy.try_lock().is_err(),
+        "the copy took the regenerator's lock"
+    );
+    drop((first, copy));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn the_watcher_says_a_task_again_only_where_its_round_differs_or_it_was_armed_again() {
     let mut told = dispatch::Told::default();
