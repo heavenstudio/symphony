@@ -11,7 +11,8 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use symphony_board::experiment::{
-    CONTROL, End, Experiment, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of, briefed,
+    CONTROL, End, Experiment, LINE, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of, briefed,
+    top_level,
 };
 use symphony_board::held::AskedTask;
 use symphony_board::live::Live;
@@ -907,5 +908,105 @@ fn a_tasks_top_level_task_is_one_read_of_its_line_by_slug_and_fields() {
     assert_eq!(
         refused(store.top_level_task("work/never-filed")),
         "no task 'work/never-filed'"
+    );
+}
+
+/// A line whose parent is gone runs on the last task found, as the launch pass's walk does
+/// (`experiment::top_level`): a show and a launch on it take that task's arm, never a refusal. Only
+/// a row set past the board's writes leaves one, as a filing and a move refuse a parent the board
+/// does not hold.
+#[test]
+fn a_line_whose_parent_is_gone_runs_on_the_last_task_found() {
+    let b = board();
+    let store = &b.f.store;
+    b.open(&b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], ""));
+    let top = (0..)
+        .map(|i| format!("work/orphaned-{i}"))
+        .find(|slug| arm_of(slug) == TRIAL)
+        .unwrap();
+    let part = format!("{top}/part");
+    store.create(&NewTask::new(&top, "Top", &b.orch)).unwrap();
+    store
+        .create(&NewTask {
+            parent: Some(top.clone()),
+            ..NewTask::new(&part, "A part", &b.orch)
+        })
+        .unwrap();
+    (store.raw().row("task", top.as_str()))
+        .set(json!({"parent": "work/gone"}))
+        .unwrap();
+    let tasks = [store.get(&top).unwrap(), store.get(&part).unwrap()];
+    assert_eq!(tasks[0].parent.as_deref(), Some("work/gone"));
+    let find = |slug: &str| tasks.iter().find(|t| t.slug == slug);
+    for slug in [&top, &part] {
+        let (requests, found) = counted(store, || store.top_level_task(slug).unwrap());
+        assert_eq!(requests, 1, "{slug}");
+        assert_eq!(
+            (found.slug.as_str(), found.arm(), found.experiment()),
+            (top.as_str(), Some(TRIAL), Some("reviewer-sonnet")),
+            "{slug}"
+        );
+        assert_eq!(top_level(find(slug).unwrap(), find).slug, top, "{slug}");
+        let launched = (store.launching_on(Default::default(), slug)).unwrap();
+        assert_eq!(launched.models.of("reviewer"), Some("sonnet"), "{slug}");
+    }
+}
+
+/// A line deeper than [`LINE`] parents stops that many up, at the task reached, and one that
+/// loops ends there too: where the launch pass's walk stops (`experiment::top_level`), in the one
+/// read whatever the depth.
+#[test]
+fn a_line_deeper_than_its_bound_stops_where_the_walk_stops() {
+    let b = board();
+    let store = &b.f.store;
+    let line: Vec<String> = (0..=LINE + 1).map(|at| format!("work/deep-{at}")).collect();
+    for (at, slug) in line.iter().enumerate() {
+        store
+            .create(&NewTask {
+                parent: at.checked_sub(1).map(|up| line[up].clone()),
+                ..NewTask::new(slug, "Deep", &b.orch)
+            })
+            .unwrap();
+    }
+    // Two tasks that are each other's parent, which only a row set past a move can make.
+    for (slug, parent) in [("work/loop-a", None), ("work/loop-b", Some("work/loop-a"))] {
+        store
+            .create(&NewTask {
+                parent: parent.map(String::from),
+                ..NewTask::new(slug, "Looped", &b.orch)
+            })
+            .unwrap();
+    }
+    (store.raw().row("task", "work/loop-a"))
+        .set(json!({"parent": "work/loop-b"}))
+        .unwrap();
+    let (requests, bottom) = counted(store, || store.top_level_task(&line[LINE + 1]).unwrap());
+    assert_eq!(
+        (requests, bottom.slug.as_str()),
+        (1, line[1].as_str()),
+        "the bottom, LINE parents up"
+    );
+    assert_eq!(
+        store.top_level_task(&line[LINE]).unwrap().slug,
+        line[0],
+        "LINE parents up reach the top"
+    );
+    let looped = ["work/loop-a", "work/loop-b"];
+    let tasks: Vec<_> = (line.iter().map(String::as_str))
+        .chain(looped)
+        .map(|slug| store.get(slug).unwrap())
+        .collect();
+    let find = |slug: &str| tasks.iter().find(|t| t.slug == slug);
+    for slug in line.iter().map(String::as_str).chain(looped) {
+        assert_eq!(
+            store.top_level_task(slug).unwrap().slug,
+            top_level(find(slug).unwrap(), find).slug,
+            "{slug}"
+        );
+    }
+    assert_eq!(
+        store.top_level_task("work/loop-a").unwrap().slug,
+        "work/loop-a",
+        "a loop ends after an even number of steps"
     );
 }

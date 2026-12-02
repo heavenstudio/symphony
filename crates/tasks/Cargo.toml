@@ -81,3 +81,5 @@ sha2.workspace = true
 [dev-dependencies]
 # The CPU a test bills and its waits on a condition (RULES.md `tests/no-test-fails-on-load`).
 test-time = { path = "../test-time" }
+# The census of a role row's writers, which reads the sources by pattern (tests/store/role_lines.rs).
+regex.workspace = true
