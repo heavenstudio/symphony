@@ -44,7 +44,7 @@ use super::{Facts, Index, Options, canonical, git, inside, size};
 use crate::Store;
 use crate::cli::machine_work::recorded;
 use crate::sys;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -263,16 +263,41 @@ fn ignored_in(path: &Path, folder: &Path) -> Option<Vec<PathBuf>> {
     )
 }
 
-/// What `folder` of worktree `path` holds that its clear removes: all of a Cargo folder, what git
-/// ignores of another; none when git cannot say what it ignores.
-fn clearable(path: &Path, folder: &Folder) -> Option<u64> {
+/// What of `folder` of worktree `path` its clear removes: all of a Cargo folder, what git ignores
+/// of another; none when git cannot say what it ignores.
+fn parts(path: &Path, folder: &Folder) -> Option<Vec<PathBuf>> {
     match folder {
-        Folder::Cargo(at) => Some(size::bytes(at)),
-        Folder::Ignored(at) => {
-            let ignored = ignored_in(path, at)?;
-            Some(ignored.iter().map(|each| size::bytes(each)).sum())
-        }
+        Folder::Cargo(at) => Some(vec![at.clone()]),
+        Folder::Ignored(at) => ignored_in(path, at),
     }
+}
+
+/// What a clear of worktree `path` would remove, as it stands now ([`parts`] of each of its build
+/// folders): the marks of its measure ([`size::measure`]), so a dry run's one walk of the worktree
+/// says what each holds, and no build folder is walked again for its clear.
+pub(super) fn marks(path: &Path, alive: &dyn Fn(i64) -> bool) -> Vec<PathBuf> {
+    folders(path, alive)
+        .iter()
+        .filter_map(|folder| parts(path, folder))
+        .flatten()
+        .collect()
+}
+
+/// What `folder` of worktree `path` holds that its clear removes ([`parts`]); none when git cannot
+/// say what it ignores. Each part is taken from `measured`, the worktree's measure, where it says
+/// it, and measured by `o.measure` where it does not.
+fn clearable(
+    path: &Path,
+    folder: &Folder,
+    measured: Option<&size::Measure>,
+    o: &Options,
+) -> Option<u64> {
+    let held = |part: &PathBuf| {
+        measured
+            .and_then(|measured| measured.within.get(part).copied())
+            .unwrap_or_else(|| (o.measure)(part, &[]).bytes)
+    };
+    Some(parts(path, folder)?.iter().map(held).sum())
 }
 
 /// Remove what git ignores in build folder `folder` of worktree `path`: what it tracks, or holds
@@ -357,7 +382,7 @@ fn remove_unlocked(path: &Path, folder: &Path, o: &Options) -> bool {
 }
 
 /// A build folder the sweep removed, or in a dry run would: where, why, and what it held on disk
-/// ([`size::bytes`]).
+/// ([`size::bytes`], as its worktree's measure says it in a dry run).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cleared {
     pub folder: PathBuf,
@@ -367,7 +392,13 @@ pub struct Cleared {
 
 /// Remove the build output of every worktree of `root`'s repository the rules let go (none when
 /// `o.dry_run`), but those in `gone`, removed whole already: each build folder, and why. `working`
-/// is the sweep's scan of the processes' working directories, made here if not yet.
+/// is the sweep's scan of the processes' working directories, made here if not yet. `measured` is
+/// what a dry run measured of each worktree, by its canonical path, its build folders marked
+/// ([`marks`]): what each holds is said from it, never walked again.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the worktree pass before it read and decided, each named"
+)]
 pub(super) fn clear(
     root: &Path,
     here: &Path,
@@ -376,6 +407,7 @@ pub(super) fn clear(
     gone: &BTreeSet<PathBuf>,
     working: &mut super::Working,
     trees: &[git::Listed],
+    measured: &BTreeMap<PathBuf, size::Measure>,
 ) -> Result<Vec<Cleared>, String> {
     let paths: Vec<PathBuf> = trees.iter().map(|t| canonical(&t.path)).collect();
     let candidates: Vec<(&git::Listed, &PathBuf, Vec<Folder>)> = trees
@@ -424,7 +456,7 @@ pub(super) fn clear(
             }
         }
         for folder in found {
-            let Some(bytes) = clearable(path, &folder) else {
+            let Some(bytes) = clearable(path, &folder, measured.get(path), o) else {
                 continue;
             };
             let at = folder.path();
@@ -484,4 +516,68 @@ fn still_idle(
         &recorded_work(root, o.board_work.as_deref()),
     )
     .is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    /// A scratch worktree, resolved, with a Cargo folder holding a compiled file and what an
+    /// interrupted clear of process `pid` left beside it.
+    fn built(name: &str, pid: i64) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "symphony-build-output-{name}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".target/debug")).unwrap();
+        fs::create_dir_all(dir.join(format!(".target.clear.{pid}"))).unwrap();
+        fs::write(dir.join(".target/debug/libwork.rlib"), vec![1u8; 8192]).unwrap();
+        fs::canonicalize(&dir).unwrap()
+    }
+
+    /// The machine's options, each measure noted in `asked`.
+    fn counting(asked: &Arc<Mutex<Vec<PathBuf>>>) -> Options {
+        let asked = Arc::clone(asked);
+        Options {
+            measure: Box::new(move |path, marks| {
+                asked.lock().unwrap().push(path.to_path_buf());
+                size::measure(path, marks)
+            }),
+            ..Options::machine(&BTreeMap::new())
+        }
+    }
+
+    #[test]
+    fn the_marks_are_the_cargo_folders_and_what_a_clear_left_once_its_process_is_gone() {
+        let wt = built("marks", 999_999);
+        let (target, left) = (wt.join(".target"), wt.join(".target.clear.999999"));
+        assert_eq!(marks(&wt, &|_| false), [target.clone(), left]);
+        assert_eq!(marks(&wt, &|pid| pid == 999_999), [target]);
+        fs::remove_dir_all(&wt).unwrap();
+    }
+
+    /// What a clear says a folder holds comes from its worktree's measure where that names it, so
+    /// the folder is not walked again; where it does not (a part made since, or no measure taken,
+    /// as in a pass that removes), the folder is walked alone, once, and says the same.
+    #[test]
+    fn a_clear_says_a_folder_from_its_worktrees_measure_and_walks_it_only_where_that_says_nothing()
+    {
+        let wt = built("clearable", 999_999);
+        let target = wt.join(".target");
+        let alone = size::bytes(&target);
+        assert!(alone >= 8192, "{alone}");
+        let asked = Arc::default();
+        let o = counting(&asked);
+        let folder = Folder::Cargo(target.clone());
+        let marked = size::measure(&wt, std::slice::from_ref(&target));
+        assert_eq!(clearable(&wt, &folder, Some(&marked), &o), Some(alone));
+        assert!(asked.lock().unwrap().is_empty(), "no walk of its own");
+        let unmarked = size::measure(&wt, &[]);
+        assert_eq!(clearable(&wt, &folder, Some(&unmarked), &o), Some(alone));
+        assert_eq!(clearable(&wt, &folder, None, &o), Some(alone));
+        assert_eq!(*asked.lock().unwrap(), [target.clone(), target]);
+        fs::remove_dir_all(&wt).unwrap();
+    }
 }
