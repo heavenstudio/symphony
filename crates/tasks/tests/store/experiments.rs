@@ -6,7 +6,7 @@
 //! on, or ends at the ceiling, writes what it kept and tells the orchestrator once, with nobody
 //! asked.
 
-use crate::common::{Fixture, HOST, NOW, Seed, database, refused};
+use crate::common::{Fixture, HOST, NOW, Seed, database, held_flow, refused};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -17,6 +17,7 @@ use symphony_board::held::AskedTask;
 use symphony_board::live::Live;
 use symphony_board::people::Power;
 use symphony_board::schema::{ADDED, EXPERIMENTS};
+use symphony_board::workflow::Host;
 use symphony_board::{NewTask, Opening, Schema, Store};
 
 /// The task a dream's finding came from, which every experiment here is opened from.
@@ -441,6 +442,47 @@ fn a_filing_is_one_round_trip_with_an_experiment_open_or_none_and_its_arm_is_its
     assert_eq!(
         (requests, task.arm(), task.body.as_str()),
         (1, Some(TRIAL), "Do it.\n")
+    );
+}
+
+#[test]
+fn under_a_custom_workflow_a_filing_takes_its_arm_where_it_is_filed_again_at_the_initial_pair() {
+    // Active before the first task, which it would hold at a pair it does not declare.
+    let f = Fixture::new(Seed::default());
+    let (orch, worker) = (f.session("orchestrator"), f.session("worker"));
+    f.store
+        .activate_workflow(&held_flow(), &Host::local())
+        .unwrap();
+    f.task(FROM);
+    let b = Board { f, orch, worker };
+    let store = &b.f.store;
+    let open = b.experiment("plainer-briefs", Measure::Lead, &[], "Write it plainly.");
+    b.open(&open);
+    for first in [0x7f, 0x80] {
+        let slug = slug_at("flow", first);
+        let new = NewTask {
+            body: "Do it.".into(),
+            ..NewTask::new(&slug, "Flow", &b.orch)
+        };
+        let task = store.create(&new).unwrap();
+        let brief = match arm_of(&slug) {
+            TRIAL => briefed("Do it.", &open),
+            _ => "Do it.".into(),
+        };
+        assert_eq!(
+            (task.arm(), task.experiment(), task.body.as_str()),
+            (Some(arm_of(&slug)), Some("plainer-briefs"), brief.as_str()),
+            "{slug}"
+        );
+        assert!(
+            store.workflow_position(&slug).unwrap().is_some(),
+            "{slug} placed at the workflow's initial pair"
+        );
+    }
+    assert_eq!(
+        refused(store.create_in_arm(&NewTask::new("work/flow-hand", "Hand", &b.orch), "faster")),
+        "the experiment plainer-briefs is open, so the board gives each task its arm: --arm is \
+         refused while it is"
     );
 }
 
