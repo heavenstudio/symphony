@@ -396,6 +396,34 @@ pub fn gap(tasks: &[Landed], measure: Measure) -> Gap {
 }
 
 impl Experiment {
+    /// The experiment `name` as `tasks experiment open` records it: opened at `opened` by `by`
+    /// from the task `from`, judged by `measure` and guarded by its guard ([`Measure::guard`]),
+    /// its trial `trial` under `settings`, keeping [`CONTROL`] at the ceiling, with no reading
+    /// and no end. A record that keeps the trial at the ceiling sets it over this one.
+    pub fn new(
+        name: &str,
+        opened: f64,
+        by: &str,
+        from: &str,
+        measure: Measure,
+        trial: Trial,
+        settings: Settings,
+    ) -> Experiment {
+        Experiment {
+            name: name.into(),
+            opened,
+            by: by.into(),
+            from: from.into(),
+            measure,
+            guard: measure.guard(),
+            trial,
+            keep_at_ceiling: CONTROL.into(),
+            settings,
+            readings: Vec::new(),
+            ended: None,
+        }
+    }
+
     /// Whether it is open.
     pub fn open(&self) -> bool {
         self.ended.is_none()

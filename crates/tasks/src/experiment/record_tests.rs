@@ -23,20 +23,7 @@ fn full() -> Experiment {
         end,
     };
     Experiment {
-        name: "reviewer-sonnet".into(),
-        opened: 1000.0,
-        by: "solar-dunlin".into(),
-        from: "dream/2026-12-01".into(),
-        measure: Measure::Cost,
-        guard: Measure::SentBack,
-        trial: Trial::of(&["reviewer=sonnet".into()], "Write it plainly.").unwrap(),
         keep_at_ceiling: TRIAL.into(),
-        settings: Settings {
-            on: true,
-            confidence: 0.95,
-            read_every: 20,
-            ceiling: 60,
-        },
         readings: vec![
             reading(2000.0, None, None, None),
             reading(3000.0, Some(41.5), Some(TRIAL), Some(End::Winner)),
@@ -48,6 +35,20 @@ fn full() -> Experiment {
             by: "amber".into(),
             why: "enough".into(),
         }),
+        ..Experiment::new(
+            "reviewer-sonnet",
+            1000.0,
+            "solar-dunlin",
+            "dream/2026-12-01",
+            Measure::Cost,
+            Trial::of(&["reviewer=sonnet".into()], "Write it plainly.").unwrap(),
+            Settings {
+                on: true,
+                confidence: 0.95,
+                read_every: 20,
+                ceiling: 60,
+            },
+        )
     }
 }
 
