@@ -248,8 +248,6 @@ struct ReviewTarget {
     tip: String,
 }
 
-/// Land-request tasks record their target in the opening line, rather than in their own slug.
-/// Other tasks use the executor's recorded branch, then their slug when never launched.
 /// `defaults` as the pass launches `task` under `open`, the open experiment: the trial's model for
 /// each role it changes where `task`, or the top-level task it is a slice of, found on `board`, is
 /// a trial task of it ([`crate::experiment::launched`]).
@@ -267,6 +265,8 @@ fn launching(
     )
 }
 
+/// Land-request tasks record their target in the opening line, rather than in their own slug.
+/// Other tasks use the executor's recorded branch, then their slug when never launched.
 fn review_target(store: &Store, task: &Task, machine: &Machine) -> Result<ReviewTarget, Error> {
     let recorded = task
         .body

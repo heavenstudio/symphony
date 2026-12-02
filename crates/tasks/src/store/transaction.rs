@@ -174,7 +174,8 @@ impl Store {
     /// What a write run as `run` takes of the board's additive steps ([`schema::Steps`]): a
     /// whole-board copy, its staging and a rebind exactly the store's own; an ordinary write at
     /// least the highest step whose table its statement says it names ([`Statement::names`]), the
-    /// first of this store's steps of that number. Whatever it does not say the database refuses
+    /// first of this store's steps of that number; a table it reads only where present takes none
+    /// ([`Statement::present`]). Whatever it does not say the database refuses
     /// itself, before anything of the transaction is written: an undefined table on a STRICT
     /// board, an undefined field. A write for a person (`personal`, [`Store::for_person`]) marks
     /// its lines theirs, which takes the step of that field ([`schema::PERSON_LINES`]).

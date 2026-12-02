@@ -913,6 +913,7 @@ impl Store {
             postgres: Pg::script_then(block, pg::reading::written(&which)),
             posts: body.posts,
             names: body.names,
+            present: body.present,
         };
         // Include recipient presence in the write's existing result instead of a separate read.
         let snap: Snapshot = self.transact_dispatch(written, vars, false)?;

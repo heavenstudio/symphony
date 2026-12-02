@@ -16,10 +16,11 @@ pub(in crate::store) struct Creating {
     pub(in crate::store) receipt: bool,
     /// Its filer marks it red.
     pub(in crate::store) red: bool,
-    /// It is filed on an arm.
+    /// It is filed on an arm given by hand.
     pub(in crate::store) arm: bool,
-    /// Its arm is the open experiment's (`crate::experiment::MARK`).
-    pub(in crate::store) experiment: bool,
+    /// It reads the open experiment first (`super::experiments::ARMED`): a top-level task may take
+    /// its arm (`crate::experiment::MARK`), and an arm given by hand is refused while one is open.
+    pub(in crate::store) trying: bool,
     /// It is filed as a kind (`crate::kind`).
     pub(in crate::store) kind: bool,
     /// It is filed for a group or a person (`crate::people::ownership`).
@@ -105,6 +106,10 @@ pub(in crate::store) fn create(new: &Creating) -> String {
         block.push_str(&super::held::passing_task());
         block.push('\n');
     }
+    if new.trying {
+        block.push_str(super::experiments::ARMED);
+        block.push('\n');
+    }
     block.push_str(CREATE);
     block.push('\n');
     if new.placed {
@@ -121,12 +126,16 @@ pub(in crate::store) fn create(new: &Creating) -> String {
         block.push_str(&field_set("_board,red", "v -> 'red'"));
         block.push('\n');
     }
-    if new.arm {
-        block.push_str(&field_set("_board,arm", "v -> 'arm'"));
-        block.push('\n');
-    }
-    if new.experiment {
-        block.push_str(&field_set("_board,experiment", "v -> 'experiment'"));
+    // Read first, the open experiment gives the arm or none, and an arm given by hand stands only
+    // where none is open: each is written where `v` holds it.
+    let arm = field_set("_board,arm", "v -> 'arm'");
+    if new.trying {
+        let experiment = field_set("_board,experiment", "v -> 'experiment'");
+        block.push_str(&format!(
+            "IF v ? 'arm' THEN {arm} END IF;\nIF v ? 'experiment' THEN {experiment} END IF;\n"
+        ));
+    } else if new.arm {
+        block.push_str(&arm);
         block.push('\n');
     }
     if new.kind {
@@ -603,7 +612,7 @@ mod tests {
             receipt,
             red,
             arm,
-            experiment: arm,
+            trying: false,
             kind: false,
             group: false,
             placed: false,
@@ -641,30 +650,43 @@ mod tests {
         let all = create(&Creating {
             kind: true,
             group: true,
+            trying: true,
             ..new(true, true, true, true)
         });
         let act = act();
         let said = said("v ->> 'said'");
         let blocks = block_cancelled_dependencies(false);
+        // Trying, the open experiment is read before the task is written, and its arm and name are
+        // written where it gave them, or an arm by hand where none is open.
+        let (armed, named) = (
+            format!("IF v ? 'arm' THEN {} END IF;", marks[2]),
+            format!("IF v ? 'experiment' THEN {} END IF;", marks[5]),
+        );
+        let armed_by = super::super::experiments::ARMED;
         in_order(
             &all,
             &[
-                &act, UNPLACED, CREATE, &marks[0], FILED, &marks[1], &marks[2], &marks[5],
+                &act, UNPLACED, armed_by, CREATE, &marks[0], FILED, &marks[1], &armed, &named,
                 &marks[3], &marks[4], &said, &blocks,
             ],
         );
+        let tried = create(&Creating {
+            trying: true,
+            ..new(true, false, false, false)
+        });
+        in_order(&tried, &[UNPLACED, armed_by, CREATE, &armed, &named, &said]);
         let red = create(&new(true, false, true, false));
         assert!(red.contains(FILED) && red.contains(marks[1].as_str()));
         assert!(!red.contains(marks[2].as_str()) && !red.contains(marks[3].as_str()));
         assert!(
             !red.contains(marks[5].as_str()),
-            "an arm by hand names no experiment"
+            "a red names no experiment"
         );
-        let by_hand = create(&Creating {
-            experiment: false,
-            ..new(true, false, false, true)
-        });
+        // An arm by hand on a filing that reads no experiment (no step to read it on) is written
+        // as given.
+        let by_hand = create(&new(true, false, false, true));
         assert!(by_hand.contains(marks[2].as_str()) && !by_hand.contains(marks[5].as_str()));
+        assert!(!by_hand.contains(&armed), "{by_hand}");
         let kind = create(&Creating {
             kind: true,
             ..new(false, false, false, false)
@@ -695,6 +717,10 @@ mod tests {
         );
         for other in [&bare, &all, &red, &kind, &group, &at_initial] {
             assert!(!other.contains("held_message"), "{other}");
+        }
+        // Only a filing that tries reads the experiments.
+        for other in [&bare, &red, &kind, &group, &at_initial, &passed, &by_hand] {
+            assert!(!other.contains("experiments"), "{other}");
         }
     }
 

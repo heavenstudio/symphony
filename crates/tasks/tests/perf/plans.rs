@@ -17,7 +17,10 @@
 //! having been made ([`gave`]), never by who the board picked, which turns on the orchestrators
 //! earlier tests made stay. Last, a session holding no orchestrator role takes it on a third such
 //! task, so the read of the taker's roles that the limit on the open tasks an orchestrator holds
-//! makes ([`GAINING`]) is planned, and held to its holder's index alone.
+//! makes ([`GAINING`]) is planned, and held to its holder's index alone. Then, with an experiment
+//! open from that task, a top-level task filed on its trial arm, so the filing's own read of the
+//! open experiment ([`OPEN_EXPERIMENT`]) is planned, held to the table's key; the experiment is
+//! ended before the check reads its plans, so no later test files under it.
 
 use crate::board::{Board, DATABASE, board};
 use crate::findings::{Finding, Logged, findings, indexes, outline, whole_reads};
@@ -25,6 +28,7 @@ use crate::generated::{self, NOW};
 use crate::proxy::{Proxy, Request};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use symphony_board::experiment::{CONTROL, Experiment, Measure, Settings, TRIAL, Trial, arm_of};
 use symphony_board::{Database, NewTask, On, Opening, Raw, Store, sys};
 
 /// One statement as the server planned it: how often it was planned, a plan of it (one with a finding,
@@ -143,6 +147,13 @@ const GIVE_FENCE: &str = "jsonb_array_elements(v -> 'fenced')";
 /// What a take of the orchestrator role reads of its taker for the limit on the open tasks it holds
 /// the role on: its slot counter beside its roles, in that read alone.
 const GAINING: &str = "jsonb_build_array('slots', v ->> 'handle')";
+
+/// A filing's read of the open experiment, in its own write (`store/postgres/experiments.rs`'s
+/// `ARMED`): the row naming it joined to its record.
+const OPEN_EXPERIMENT: &str = "FROM experiments o JOIN experiments e";
+
+/// The index a read of the open experiment takes for each of its two rows: the table's key.
+const EXPERIMENTS_KEY: &str = "experiments_pkey";
 
 /// The read of [`symphony_board::Store::questions_waiting`]: the questions to a person, by the
 /// recipient's index, and whether a post of theirs follows each on its thread.
@@ -373,6 +384,61 @@ fn every_statement_a_write_a_recipient_or_a_tick_sends_is_planned_on_an_index() 
         );
     });
     logged.extend(more);
+    // A filing under an open experiment, on its trial arm with lines for its brief, as an agent
+    // files it: its own write reads the experiment, gives the arm and the brief. Opened and ended
+    // past the relay, so neither is among what the check holds to a plan.
+    let filer = board.store(&sys::hostname());
+    let experiment = Experiment {
+        name: format!("perf-plans-{}", std::process::id()),
+        opened: NOW,
+        by: writer.clone(),
+        from: taken.clone(),
+        measure: Measure::Lead,
+        guard: Measure::Lead.guard(),
+        trial: Trial::of(&[], "Read the closest tests first.").unwrap(),
+        keep_at_ceiling: CONTROL.into(),
+        settings: Settings {
+            on: true,
+            ..Settings::default()
+        },
+        readings: Vec::new(),
+        ended: None,
+    };
+    filer.open_new_experiment(&experiment).unwrap();
+    let trial = (0..)
+        .map(|n| format!("perf/filed-trial-{}-{n}", std::process::id()))
+        .find(|slug| arm_of(slug) == TRIAL)
+        .unwrap();
+    let ((), more) = board.explained(&relay, || {
+        ran(
+            &board,
+            &relay,
+            &[
+                "create",
+                &trial,
+                "Filed on the trial",
+                "--body",
+                "Do it.",
+                "--as",
+                &writer,
+            ],
+            "",
+        );
+    });
+    logged.extend(more);
+    filer
+        .end_experiment(&experiment.name, &writer, "the plan check is done")
+        .unwrap();
+    let filed = filer.get(&trial).unwrap();
+    assert_eq!(
+        (filed.arm(), filed.experiment()),
+        (Some(TRIAL), Some(experiment.name.as_str()))
+    );
+    assert!(
+        filed.body.ends_with("Read the closest tests first."),
+        "{}",
+        filed.body
+    );
     let mut requests = board.first_looks.requests.clone();
     requests.extend(relay.take());
     let mut every = board.first_looks.logged.clone();
@@ -409,6 +475,26 @@ fn every_statement_a_write_a_recipient_or_a_tick_sends_is_planned_on_an_index() 
         assert!(
             planned.keys().any(|statement| statement.contains(read)),
             "the questions' read {read:?} is planned"
+        );
+    }
+    // The filing reads the open experiment's two rows by the table's key.
+    let open: Vec<(&String, &Planned)> = (planned.iter())
+        .filter(|(statement, _)| statement.contains(OPEN_EXPERIMENT))
+        .collect();
+    assert!(
+        !open.is_empty(),
+        "the filing's read of the open experiment is planned"
+    );
+    for (statement, one) in open {
+        assert!(
+            indexes(&one.plan).contains(EXPERIMENTS_KEY),
+            "the open experiment read by {EXPERIMENTS_KEY}: {statement}\n{}",
+            outline(&one.plan)
+        );
+        assert!(
+            !outline(&one.plan).contains("Seq Scan on experiments"),
+            "{statement}\n{}",
+            outline(&one.plan)
         );
     }
     let wrong = wrong(&planned, &requests, &every);
