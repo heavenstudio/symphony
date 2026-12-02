@@ -502,7 +502,9 @@ fn codex_helper(command: &str) -> bool {
 /// `^(?:\S*/)?(?:claude|codex)(?:\s|$)|(?:^|[\s/@_-])mcp(?:[-_.\s]|$)`, ignoring case, but never a
 /// `codex exec` job; or one of Codex's helpers by its exact path ([`CODEX_REPL`], and
 /// [`CODEX_CUA_NODE`] running [`CODEX_CUA_REPL`]) or release layout ([`CODEX_CODE_MODE_HOST`]);
-/// or Pi itself ([`pi`]): the agent and its helper servers.
+/// or Pi itself ([`pi`]), judged on the line as written, as every reader of Pi's line judges it:
+/// node's options differ by case (`-C` takes a value, `-c` runs no script). The agent and its
+/// helper servers.
 pub fn harmless(command: &str) -> bool {
     let lower = command.to_ascii_lowercase();
     // Codex exec jobs are work even when their parent agent is idle.
@@ -510,7 +512,7 @@ pub fn harmless(command: &str) -> bool {
         return false;
     }
     codex_helper(command)
-        || pi(&lower)
+        || pi(command)
         || first_word_is(&lower, &[Agent::Claude.name(), Agent::Codex.name()])
         || starts(&lower, "mcp").any(|at| {
             before(&lower, at).is_none_or(|c| space(c) || "/@_-".contains(c))
@@ -702,7 +704,7 @@ fn ends(text: &str, at: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{NODE_VALUE_OPTIONS, pi, pi_script};
+    use super::{NODE_VALUE_OPTIONS, harmless, pi, pi_script};
 
     fn place(line: &str) -> Option<usize> {
         pi_script(line.split(super::space))
@@ -763,6 +765,7 @@ mod tests {
         ] {
             assert_eq!(place(line), expected, "{line:?}");
             assert_eq!(pi(line), expected.is_some(), "{line:?}");
+            assert_eq!(harmless(line), expected.is_some(), "{line:?}");
         }
     }
 
@@ -771,12 +774,16 @@ mod tests {
     #[test]
     fn each_option_node_takes_a_value_after_takes_the_next_word() {
         for option in NODE_VALUE_OPTIONS {
+            // `harmless`, which decides what a pane may close on, reads each as `pi` does.
             let before = format!("node {option} ./hook.js /x/pi --session s1");
             assert_eq!(place(&before), Some(3), "{before:?}");
+            assert!(harmless(&before), "{before:?}");
             let inside = format!("node {option} /x/pi server.js --session s1");
             assert_eq!(place(&inside), None, "{inside:?}");
+            assert!(!harmless(&inside), "{inside:?}");
             let joined = format!("node {option}=/x/pi /x/pi");
             assert_eq!(place(&joined), Some(2), "{joined:?}");
+            assert!(harmless(&joined), "{joined:?}");
         }
     }
 

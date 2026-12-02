@@ -227,6 +227,8 @@ fn pi_and_the_node_running_its_script_are_the_agent_and_nothing_else_node_runs_i
         "node\t/x/pi",
         "node --require ./hook.js /x/pi --session-id s1",
         "node --import=./i.mjs -- /x/pi",
+        "node -C dev /x/pi --session s1",
+        "node --conditions dev /x/pi",
     ] {
         assert!(pi(yes), "{yes:?}");
         assert!(harmless(yes), "{yes:?}");
