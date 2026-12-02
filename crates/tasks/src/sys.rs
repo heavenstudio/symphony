@@ -141,17 +141,14 @@ const SIGTERM: c_int = 15;
 
 /// This machine's host name, or empty if it has none it will say.
 pub fn hostname() -> String {
-    let mut name = [0 as c_char; 256];
+    // Bytes, whatever sign the target gives c_char (i8 on macOS, u8 on Linux on ARM).
+    let mut name = [0_u8; 256];
     // SAFETY: the buffer is as long as the length given, and gethostname writes no further.
-    if unsafe { gethostname(name.as_mut_ptr(), name.len()) } != 0 {
+    if unsafe { gethostname(name.as_mut_ptr().cast(), name.len()) } != 0 {
         return String::new();
     }
-    let bytes: Vec<u8> = name
-        .iter()
-        .take_while(|&&c| c != 0)
-        .map(|&c| c as u8)
-        .collect();
-    String::from_utf8_lossy(&bytes).into_owned()
+    let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+    String::from_utf8_lossy(&name[..end]).into_owned()
 }
 
 /// Whether process `pid` exists: one this user may not signal still exists.

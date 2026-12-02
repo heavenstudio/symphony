@@ -47,7 +47,9 @@ use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, PipeReader, PipeWriter, Read};
 use std::net::{SocketAddr, TcpStream};
-use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
+#[cfg(target_vendor = "apple")]
+use std::os::fd::{AsFd, AsRawFd};
+use std::os::fd::{OwnedFd, RawFd};
 
 mod control;
 pub use control::{Interrupts, set_nonblocking};
@@ -1395,6 +1397,7 @@ mod native {
 mod tests {
     use super::*;
     use std::io::Write;
+    use std::os::fd::AsRawFd;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::ExitStatusExt;
     use std::sync::atomic::{AtomicBool, Ordering};

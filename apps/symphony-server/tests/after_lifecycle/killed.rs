@@ -325,13 +325,16 @@ fn log_windows(spawned: SystemTime, at: SystemTime) -> Vec<(SystemTime, SystemTi
     }
 }
 
+/// Elsewhere nothing is read: the note says the span a macOS capture's log would have covered,
+/// from the child's spawn.
 #[cfg(not(target_os = "macos"))]
 fn system(text: &mut String, dead: &Dead, _at: SystemTime, _ours_named: &Path) {
     let _ = writeln!(
         text,
-        "· the system's record of pid {} (its log, memory and swap, this test's processes): \
-         nothing captured, it is read on macOS only",
-        dead.pid
+        "· the system's record of pid {} since its spawn at {} ms since Unix epoch (its log, \
+         memory and swap, this test's processes): nothing captured, it is read on macOS only",
+        dead.pid,
+        millis(dead.spawned)
     );
 }
 

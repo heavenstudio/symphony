@@ -254,6 +254,12 @@ fn a_child_another_process_kills_names_what_was_known_of_its_pid() {
         );
     } else {
         assert!(
+            capture.contains(&format!(
+                "\n· the system's record of pid {pid} since its spawn at "
+            )),
+            "{capture}"
+        );
+        assert!(
             capture.ends_with("nothing captured, it is read on macOS only\n"),
             "{capture}"
         );
