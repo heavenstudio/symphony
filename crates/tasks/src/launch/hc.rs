@@ -634,15 +634,19 @@ pub fn label(terminal: &Object, key: &str) -> String {
 }
 
 /// The conversation an argv resumes or starts: claude's `--session-id`/`--resume` id, codex's
-/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID` (Pi's script run by
-/// `node` read as Pi, by the one reading of Pi's command line, [`super::procs::pi_script`], and
-/// here only with the script right after `node`, as its `#!/usr/bin/env node` starts it: a line
-/// with node's own options before the script, which [`super::procs::pi`] calls Pi's, names no
-/// conversation).
+/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. Pi's script run by
+/// `node` is read as Pi when it is the word right after `node`, as Pi's `#!/usr/bin/env node`
+/// starts it: `node`, then any word whose last path part is `pi` ([`super::procs::runs`]). Two
+/// lines it reads apart from [`super::procs::pi`], which judges a process by
+/// [`super::procs::pi_script`]: node's own options before the script, Pi's to that one, name no
+/// conversation here; and an option right after `node` whose value's last path part is `pi`
+/// (`node --title=x/pi s.js`), which that one skips as an option, is read here as Pi's script, a
+/// misreading filed as a defect of its own (`fix/pi-conversation-reads-a-node-option`).
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
-    let run = match super::procs::pi_script(run.iter().map(String::as_str)) {
-        Some(1) => &run[1..],
+    let runs = super::procs::runs;
+    let run = match run {
+        [node, script, ..] if runs(node, "node") && runs(script, Agent::Pi.name()) => &run[1..],
         _ => run,
     };
     let base = run.first().map(|p| p.rsplit('/').next().unwrap_or(p));

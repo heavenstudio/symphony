@@ -419,8 +419,8 @@ pub fn pi(command: &str) -> bool {
 /// start, `0` for Pi run itself (its first word `pi`, wherever it is installed), else the place of
 /// its script (`pi`) past the Node that runs it (the first word that is not empty, `node`) and
 /// node's own options, none of them one after which code follows ([`CODE_OPTIONS`]); none for a
-/// line that is not Pi's. [`pi`] takes any such place, `hc::conversation` only the script right
-/// after `node`.
+/// line that is not Pi's: what [`pi`] reads. `hc::conversation` reads a Pi line by its own rule,
+/// the word right after `node`, and says where the two differ.
 pub(crate) fn pi_script<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<usize> {
     let mut words = words.into_iter().enumerate();
     let (_, first) = words.next()?;
@@ -447,7 +447,7 @@ pub(crate) fn pi_script<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<
 
 /// Whether `word`, one word of a command line, runs the program `name` wherever it is installed:
 /// `name` itself, or a path ending `/name`.
-fn runs(word: &str, name: &str) -> bool {
+pub(crate) fn runs(word: &str, name: &str) -> bool {
     word == name
         || word
             .strip_suffix(name)
@@ -639,9 +639,9 @@ mod tests {
         }
     }
 
-    /// The one difference the two readers of Pi's line keep: node's own options before the script
-    /// are Pi's to [`pi`], and name no conversation to `hc::conversation`, which takes the script
-    /// only right after `node`, as Pi's `#!/usr/bin/env node` starts it.
+    /// One difference the two readers of Pi's line keep: node's own options before the script are
+    /// Pi's to [`pi`], and name no conversation to `hc::conversation`, which takes the script only
+    /// right after `node`, as Pi's `#!/usr/bin/env node` starts it.
     #[test]
     fn a_conversation_is_read_only_with_pis_script_right_after_node() {
         let argv = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
@@ -653,5 +653,22 @@ mod tests {
         let optioned = "node --no-warnings /x/pi --session-id s1";
         assert!(pi(optioned));
         assert_eq!(conversation(optioned), None);
+    }
+
+    /// The other: the word right after `node` is Pi's script to `hc::conversation` whenever its
+    /// last path part is `pi`, an option's value included, which node runs as an option and [`pi`]
+    /// skips as one. A misreading, kept as it is and filed apart
+    /// (`fix/pi-conversation-reads-a-node-option`).
+    #[test]
+    fn a_conversation_reads_the_word_right_after_node_as_pis_script_an_option_included() {
+        let argv = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let conversation = |line: &str| crate::launch::hc::conversation(&argv(line));
+        for line in [
+            "node --title=x/pi s.js --session X",
+            "node -/pi --session X",
+        ] {
+            assert_eq!(conversation(line).as_deref(), Some("pi:X"), "{line}");
+            assert!(!pi(line), "{line}");
+        }
     }
 }
