@@ -9,7 +9,9 @@ use symphony_api::{
     ActivityItem, Message, Role, Session, Task, TaskAsks, TaskCounts, TaskVerdict, Tasks,
 };
 
-use crate::{clock, dashboard, render::Render};
+// A board timestamp is a local minute, like the register's timestamps.
+use crate::clock::stamp_at_seconds as stamp;
+use crate::{dashboard, render::Render};
 
 mod connect;
 pub(crate) use connect::served_journal;
@@ -646,16 +648,6 @@ pub fn message_row(m: &symphony_board::rows::MessageRow) -> Message {
         ts: m.ts,
         person: m.person,
     }
-}
-
-// A board timestamp is a local minute, like the register's timestamps. The cast is to i64, time_t
-// on macOS and 64-bit Linux: clippy reads no cast to libc's time_t on Linux, where a cfg defines it.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the board stores Unix seconds as f64, formatted to whole minutes"
-)]
-fn stamp(seconds: f64) -> String {
-    clock::stamp_at(seconds as i64)
 }
 
 pub fn activity(store: &symphony_board::Store) -> Result<Vec<ActivityItem>, symphony_board::Error> {

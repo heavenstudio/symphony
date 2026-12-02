@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+use symphony_api::calendar::civil_from_days as civil;
+
 #[cfg(test)]
 thread_local! {
     /// Why a clone made on this thread fails, while a test says one does: a volume that cannot
@@ -116,21 +118,6 @@ pub fn stamp(seconds: f64) -> String {
         day % 3600 / 60,
         day % 60
     )
-}
-
-/// The proleptic Gregorian date `days` after 1970-01-01: year, month, day.
-fn civil(days: i64) -> (i64, i64, i64) {
-    // Howard Hinnant's `civil_from_days`, over eras of 400 years from 0000-03-01.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let date = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    (year, month, date)
 }
 
 #[cfg(test)]

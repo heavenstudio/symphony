@@ -165,10 +165,19 @@ pub fn pid_alive(pid: i64) -> bool {
 }
 
 /// `seconds` as `time.strftime("%Y-%m-%d %H:%M", time.localtime(seconds))` writes it: this machine's
-/// time zone, the seconds floored.
+/// time zone, the seconds floored. Empty for a time [`local_minute_at`] cannot place.
 pub fn local_minute(seconds: f64) -> String {
     #[allow(clippy::cast_possible_truncation)] // a time in seconds is far inside i64
     let time = seconds.floor() as i64;
+    local_minute_at(time).unwrap_or_default()
+}
+
+/// The minute `time`, whole seconds since the epoch, fell in, in this machine's time zone, as
+/// `time.strftime("%Y-%m-%d %H:%M", time.localtime(time))` writes it: the one place the workspace
+/// asks the C library for a local minute ([`local_minute`], and `symphony::clock`'s stamps). When
+/// the library cannot place the time (a year past a C `int`'s), the error is what the fields it
+/// left read as, from all zero: [`local_minute`] says nothing of such a time, and a stamp says that.
+pub fn local_minute_at(time: i64) -> Result<String, String> {
     let mut tm = Tm {
         tm_sec: 0,
         tm_min: 0,
@@ -187,17 +196,19 @@ pub fn local_minute(seconds: f64) -> String {
         tzset();
         localtime_r(&raw const time, &raw mut tm)
     };
-    if done.is_null() {
-        return String::new();
-    }
-    format!(
+    let minute = format!(
         "{:04}-{:02}-{:02} {:02}:{:02}",
-        tm.tm_year + 1900,
+        i64::from(tm.tm_year) + 1900,
         tm.tm_mon + 1,
         tm.tm_mday,
         tm.tm_hour,
         tm.tm_min
-    )
+    );
+    if done.is_null() {
+        Err(minute)
+    } else {
+        Ok(minute)
+    }
 }
 
 /// The bytes a process of this user may still write on the filesystem holding `path`, as `statvfs`
@@ -660,6 +671,58 @@ mod tests {
                 "{seconds}"
             );
         }
+    }
+
+    /// What `date` says of the whole second `time`, `%Y-%m-%d %H:%M` in this machine's zone.
+    fn date_minute(time: i64) -> String {
+        let bsd = output(Command::of("date").args(["-r", &time.to_string(), "+%Y-%m-%d %H:%M"]));
+        let date = match bsd.unwrap() {
+            bsd if bsd.status.success() => bsd,
+            _ => output(Command::of("date").args(["-d", &format!("@{time}"), "+%Y-%m-%d %H:%M"]))
+                .unwrap(),
+        };
+        String::from_utf8(date.stdout).unwrap().trim().to_string()
+    }
+
+    #[test]
+    fn a_local_minute_at_a_whole_second_is_the_one_date_gives_on_either_side_of_1970() {
+        // 2026-03-29 01:00 UTC, when Europe's clocks go forward: the zone's offset changes there.
+        let forward = 1_774_746_000;
+        for time in [
+            -31_536_001,
+            -86_401,
+            -1,
+            0,
+            59,
+            951_782_400,
+            forward - 1,
+            forward,
+            forward + 3_600,
+            4_107_542_399,
+        ] {
+            assert_eq!(local_minute_at(time), Ok(date_minute(time)), "{time}");
+        }
+    }
+
+    #[test]
+    fn a_time_the_c_library_cannot_place_is_no_local_minute() {
+        for time in [i64::MAX, i64::MIN] {
+            assert!(local_minute_at(time).is_err(), "{time}");
+        }
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "the edge of what an f64 time casts to"
+        )]
+        let far = i64::MAX as f64;
+        assert_eq!(local_minute(far), "");
+        assert_eq!(local_minute(-far), "");
+    }
+
+    #[test]
+    fn a_local_minute_floors_its_fraction_before_1970_as_after() {
+        assert_eq!(local_minute(-0.5), date_minute(-1));
+        assert_eq!(local_minute(59.9), date_minute(59));
+        assert_eq!(local_minute(-60.0), date_minute(-60));
     }
 
     #[test]

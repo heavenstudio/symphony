@@ -27,6 +27,7 @@ use super::transcript::{Call, On, Read, Was};
 use super::{Spent, Tokens};
 use crate::stages::Line;
 use std::collections::BTreeMap;
+use symphony_api::calendar::{days_from_civil, days_in_month};
 
 /// A role's rank as a beat ranks it: an executor's before a reviewer's, before a reservation.
 fn rank(role: &str) -> u8 {
@@ -469,34 +470,19 @@ pub fn seconds(text: &str) -> Option<f64> {
         }
         _ => return None,
     };
-    let days_in = |month: i64| match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if !(1..=12).contains(&month) || day < 1 || day > days_in(month) {
+    if !(1..=12).contains(&month) || day < 1 || day > days_in_month(year, month) {
         return None;
     }
     if hour > 23 || minute > 59 || second > 60 {
         return None;
     }
-    let whole = days(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second - offset;
+    let whole =
+        days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second - offset;
     #[expect(
         clippy::cast_precision_loss,
         reason = "seconds since the epoch of any time a transcript holds"
     )]
     Some(whole as f64 + fraction)
-}
-
-/// The days from 1970-01-01 to the proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
-fn days(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let yoe = year - era * 400;
-    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 /// `at`, seconds since the epoch, as a thread line says a time: its UTC second,
