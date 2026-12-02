@@ -11,9 +11,11 @@
 use crate::common::{GONE, NOW, Seed, session};
 use crate::{Repo, dead_pid, git, started, text, write};
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use symphony_board::cli::Env;
 use symphony_board::cli::machine_work::recorded;
 use symphony_board::sweep::Sweep;
@@ -596,6 +598,108 @@ fn what_git_ignores_in_build_goes_and_what_it_tracks_stays() {
         sweep_at(&r, LATER, false).cleared.is_empty(),
         "nothing git ignores is left there"
     );
+}
+
+/// Each measure the sweep took, in the order it asked: the folder walked, and its marks.
+type Asked = Arc<Mutex<Vec<(PathBuf, Vec<PathBuf>)>>>;
+
+/// The sweep's own measure, each call noted in `asked`.
+fn counted(asked: &Asked) -> impl Fn(&Path, &[PathBuf]) -> size::Measure + Send + Sync + 'static {
+    let asked = Arc::clone(asked);
+    move |path: &Path, marks: &[PathBuf]| {
+        asked
+            .lock()
+            .unwrap()
+            .push((path.to_path_buf(), marks.to_vec()));
+        size::measure(path, marks)
+    }
+}
+
+/// `path` with its folder resolved, as the sweep names it: a worktree removed has no path of its
+/// own left to resolve.
+fn resolved(path: &Path) -> PathBuf {
+    let folder = path.parent().unwrap().canonicalize().unwrap();
+    folder.join(path.file_name().unwrap())
+}
+
+/// A dry run walks each worktree it visits once, its build folders and what git ignores in its
+/// `build/` marked in that walk, and walks none of them again for its clear: what it says each
+/// holds is what a walk of each alone says. A sweep measures what it removes and each folder it
+/// clears, each once, and frees what the dry run said.
+#[test]
+fn a_dry_run_walks_each_folder_once_and_says_what_a_walk_of_each_alone_says() {
+    let r = Repo::with(
+        Seed::default()
+            .task("sim/landed", "done")
+            .task("sim/gone", "done"),
+    );
+    write(&r.root, "build/.gdignore", "");
+    git(&r.root, &["add", "-f", "build/.gdignore"]);
+    git(&r.root, &["commit", "-qm", "the export folder"]);
+    let gone = r.merged("gone", "sim/gone");
+    let (wt, folders) = finished(&r);
+    write(&wt, "build/web/index.html", "exported\n");
+    let at = wt.canonicalize().unwrap();
+    let parts = [
+        at.join(".target"),
+        at.join("symphony/.target"),
+        at.join("build/web"),
+    ];
+    let alone: Vec<u64> = parts.iter().map(|part| size::bytes(part)).collect();
+
+    let asked = Asked::default();
+    let dry = r.sweep_with(|o| {
+        o.now = Box::new(|| LATER);
+        o.dry_run = true;
+        o.measure = Box::new(counted(&asked));
+    });
+    let said = text(&dry);
+    let walked = asked.lock().unwrap().clone();
+    let each: BTreeMap<PathBuf, Vec<PathBuf>> = walked.iter().cloned().collect();
+    assert_eq!(
+        walked.len(),
+        each.len(),
+        "no folder is walked twice: {walked:?}"
+    );
+    assert_eq!(
+        each,
+        BTreeMap::from([
+            (gone.canonicalize().unwrap(), Vec::new()),
+            (at.clone(), parts.to_vec()),
+        ]),
+        "a walk of each linked worktree, never of the main checkout or a build folder alone"
+    );
+    assert_eq!(
+        dry.cleared.iter().map(|c| c.bytes).collect::<Vec<_>>(),
+        alone,
+        "{said}"
+    );
+    assert_eq!(
+        (dry.removed.iter())
+            .map(|(path, _)| resolved(path))
+            .collect::<Vec<_>>(),
+        [resolved(&gone)],
+        "{said}"
+    );
+
+    asked.lock().unwrap().clear();
+    let done = r.sweep_with(|o| {
+        o.now = Box::new(|| LATER);
+        o.measure = Box::new(counted(&asked));
+    });
+    let said = text(&done);
+    r.assert_removed(&gone, &said);
+    assert_eq!(
+        cleared(&done),
+        [folders[0].clone(), folders[1].clone(), wt.join("build")]
+    );
+    assert_eq!(done.freed, dry.freed, "{said}");
+    let walked: Vec<(PathBuf, Vec<PathBuf>)> = (asked.lock().unwrap().iter())
+        .map(|(path, marks)| (resolved(path), marks.clone()))
+        .collect();
+    let mut expected = vec![(resolved(&gone), Vec::new())];
+    expected.extend(parts.iter().map(|part| (part.clone(), Vec::new())));
+    assert_eq!(walked, expected, "{said}");
 }
 
 #[test]
