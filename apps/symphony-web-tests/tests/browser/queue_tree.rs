@@ -358,6 +358,7 @@ fn the_queue_draws_each_root_with_the_cards_waiting_on_it_under_it() {
                 "#you [data-card$='#dream-first-step'] .queue-row a"
             ),
             json!(title("dream-first-step")),
+            "{width} {scheme}"
         );
         assert_eq!(drawn["misses"], 0, "{width} {scheme}: {drawn}");
         assert_eq!(drawn["within"], true, "{width} {scheme}");

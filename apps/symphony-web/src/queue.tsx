@@ -247,10 +247,15 @@ export interface TreeRow {
   rails: Rail[];
 }
 
-/** A line of the tree: from the card at `from` to the card at `to`, outside the ranks or not. */
+/**
+ * A line of the tree: from the card at `from`, `depth` steps in, to the card at `to`, outside the
+ * ranks or not. Its lane is further left than another's when it is outside them and the other is
+ * not, or when the card it leaves is fewer steps in.
+ */
 interface Line {
   from: number;
   to: number;
+  depth: number;
   outside: boolean;
 }
 
@@ -281,17 +286,21 @@ function lanes(lines: Line[]): Map<number, number> {
  * and takes a line from each: a root's from its rank, by a lane outside the ranks when another root
  * stands between them; another's from under its title, unless a card no further in stands between
  * them, when the card says it waits on it instead, as it does for one that is not shown or comes
- * after it. No line outside the ranks crosses another line: two run one inside the other or apart,
- * the nearest roots taking the LANES first, and one is not drawn into a card that a line from
- * inside the ranks runs on past, unless it places the card. A card no line reaches is a root,
- * numbered in its turn.
+ * after it, or whose line would cross another. No line crosses another: two outside the ranks run
+ * one inside the other or apart, the nearest roots taking the LANES first, and a line runs on past
+ * no card that an arrow from a lane further left enters. A card no line reaches is a root, numbered
+ * in its turn. Each line is decided by the rows above it alone, so no card is placed again.
  */
 export function tree(cards: Card[]): TreeRow[] {
   const at = new Map(cards.map((card, index) => [cardKey(card), index]));
   const rows: TreeRow[] = [];
   const lines: Line[] = [];
-  /** The card each is drawn under, by its place; none for a root. */
-  const parents: (number | null)[] = [];
+  /**
+   * Whether a line from `from`, `depth` steps in, to `to` inside the ranks would run on past a card
+   * that an arrow from a lane further left enters: across that arrow, even where it has its own.
+   */
+  const runsPast = (from: number, depth: number, to: number) =>
+    lines.some((into) => from < into.to && into.to < to && (into.outside || into.depth < depth));
   for (const [index, card] of cards.entries()) {
     /** Each card it waits on, by key, and the line that would reach it: none past another. */
     const ways = [...new Set(card.after ?? [])].map((key): [string, Line | null] => {
@@ -301,7 +310,8 @@ export function tree(cards: Card[]): TreeRow[] {
       const between = rows.slice(from + 1, index);
       const outside = depth === 0 && between.some((row) => row.depth === 0);
       const reaches = depth === 0 || between.every((row) => row.depth > depth);
-      return [key, reaches ? { from, to: index, outside } : null];
+      const crossed = !outside && runsPast(from, depth, index);
+      return [key, reaches && !crossed ? { from, to: index, depth, outside } : null];
     });
     // The nearest roots take the lanes outside the ranks first.
     const taken = new Set<Line>();
@@ -322,7 +332,6 @@ export function tree(cards: Card[]): TreeRow[] {
       }
     }
     const parent = reached.length === 0 ? null : Math.max(...reached);
-    parents.push(parent);
     const under = parent === null ? null : (rows[parent] ?? null);
     rows.push({
       card,
@@ -335,31 +344,14 @@ export function tree(cards: Card[]): TreeRow[] {
       rails: [],
     });
   }
-  // A line from inside the ranks runs on past the card `to` with no line of its lane into it.
-  const passed = (to: number) =>
-    lines.some(
-      (other) =>
-        !other.outside &&
-        other.from < to &&
-        to < other.to &&
-        !lines.some((into) => into.from === other.from && into.to === to),
-    );
-  const drawn = lines.filter((line) => {
-    const [row, root] = [rows[line.to], rows[line.from]];
-    if (!line.outside || line.from === parents[line.to] || !passed(line.to) || !row || !root) {
-      return true;
-    }
-    row.after.push(cardKey(root.card));
-    return false;
-  });
-  const lane = lanes(drawn);
+  const lane = lanes(lines);
   const rail = (index: number, kind: Rail["kind"], x: number) => {
     const row = rows[index];
     if (row && !row.rails.some((one) => one.kind === kind && one.x === x)) {
       row.rails.push({ kind, x });
     }
   };
-  for (const { from, to, outside: out } of drawn) {
+  for (const { from, to, outside: out } of lines) {
     const parent = rows[from];
     if (!parent) continue;
     parent.gates = parent.depth === 0;
@@ -368,7 +360,7 @@ export function tree(cards: Card[]): TreeRow[] {
     for (let through = from + 1; through < to; through++) rail(through, "through", x);
     rail(to, "into", x);
   }
-  for (const { from, to } of [...drawn].sort((a, b) => a.from - b.from)) {
+  for (const { from, to } of [...lines].sort((a, b) => a.from - b.from)) {
     const source = rows[from];
     if (source) rows[to]?.from.push(source.card.title);
   }
