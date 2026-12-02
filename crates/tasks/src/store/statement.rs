@@ -11,8 +11,9 @@
 //! ([`Statement::reading_where_present`]).
 //!
 //! A debug build, every test's, holds each statement it sends to the additive steps' tables its
-//! text names ([`Statement::disagreement`]), so every store test walks every statement it sends:
-//! one whose declaration disagrees is refused before anything is sent, naming its line.
+//! text names, and each it reads only where present to the test and the writes its text has
+//! ([`Statement::disagreement`]), so every store test walks every statement it sends: one whose
+//! declaration disagrees is refused before anything is sent, naming its line.
 
 use super::postgres::Pg;
 
@@ -25,15 +26,24 @@ pub(super) struct Statement<'a> {
     /// The tables of the build's additive steps it names ([`crate::schema::ADDED`]): a write naming
     /// one is refused on a board without its step.
     pub names: &'static [&'static str],
-    /// The tables of the build's additive steps it reads only where the board has them, each behind
-    /// [`PRESENT`]: they take no step, so a board without one is written all the same.
+    /// The tables of the build's additive steps it reads only where the board has them, and writes
+    /// none of: they take no step, so a board without one is written all the same.
     pub present: &'static [&'static str],
 }
 
-/// What a statement's text tests a table it reads only where present by, before it reads it:
-/// `to_regclass('TABLE')`, null where the board has no such table
-/// ([`Statement::reading_where_present`]).
+/// What a statement's text reads a table only where present behind: `to_regclass('TABLE')`, null
+/// where the board has no such table ([`Statement::reading_where_present`]).
 pub(super) const PRESENT: &str = "to_regclass";
+
+/// The verbs that write a table, each as the words before the table's name: a table read only
+/// where present is written by none of them ([`Statement::disagreement`]).
+const WRITING: [&str; 5] = [
+    "INSERT INTO",
+    "UPDATE",
+    "DELETE FROM",
+    "MERGE INTO",
+    "TRUNCATE",
+];
 
 /// The statement `postgres`, which posts no line and names no additive step's table until it says
 /// so.
@@ -66,10 +76,11 @@ impl<'a> Statement<'a> {
         self
     }
 
-    /// It reads `tables`, each defined by an additive step, only where the board has them: its
-    /// text tests each by `to_regclass('TABLE')` before it reads it ([`PRESENT`]), and a board
-    /// without the step is written as one where the table is empty, its write taking no step for
-    /// them ([`crate::schema::Steps`]).
+    /// It reads `tables`, each defined by an additive step, only where the board has them, and
+    /// writes none of them: a board without the step is written as one where the table is empty,
+    /// its write taking no step for them ([`crate::schema::Steps`]). Its text reads each behind
+    /// `to_regclass('TABLE')` ([`PRESENT`]); of that a debug build holds only that the text has the
+    /// test and writes the table by none of [`WRITING`] ([`Statement::disagreement`]).
     pub fn reading_where_present(mut self, tables: &'static [&'static str]) -> Self {
         self.present = tables;
         self
@@ -87,14 +98,17 @@ impl<'a> Statement<'a> {
     }
 
     /// How the additive steps' tables it says it names, or reads where present, disagree with
-    /// those its text names, by a store whose additive steps define `added` (each table with its
-    /// step): none where they agree. It names a table of `added` where its text has the table's
-    /// name as a word ([`crate::schema::needs`]); one it reads where present its text tests by
-    /// `to_regclass('TABLE')` too ([`PRESENT`]). A table it says it names that is none of `added`
-    /// is no step this store would refuse it for, and is not compared.
+    /// its text, by a store whose additive steps define `added` (each table with its step): none
+    /// where they agree. It names a table of `added` where its text has the table's name as a word
+    /// ([`crate::schema::needs`]). Of one it reads where present it holds only that its text has
+    /// `to_regclass('TABLE')` somewhere ([`PRESENT`]), not that the reads are behind it, and writes
+    /// it by none of [`WRITING`] ([`written`]). A table it says it names or reads where present
+    /// that is none of `added` is no step this store would refuse it for, and is not compared.
     pub fn disagreement(&self, added: &[(String, i64)]) -> Option<String> {
         let texts = self.postgres_text();
+        let writes: Vec<(&str, &str)> = texts.iter().flat_map(|text| written(text)).collect();
         let (mut declared, mut named, mut untested) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut writing, mut phrases) = (Vec::new(), Vec::new());
         for (table, _) in added {
             let present = self.present.contains(&table.as_str());
             if present || self.names.contains(&table.as_str()) {
@@ -111,19 +125,95 @@ impl<'a> Statement<'a> {
             if present && !texts.iter().any(|text| text.contains(&test)) {
                 untested.push(table.as_str());
             }
+            let by = writes
+                .iter()
+                .find(|(_, name)| table.eq_ignore_ascii_case(name));
+            if let (true, Some((verb, _))) = (present, by) {
+                writing.push(table.as_str());
+                phrases.push(format!("{verb} {table}"));
+            }
         }
         if declared != named {
             return Some(format!(
                 "names the added tables {declared:?}, and its text names {named:?}"
             ));
         }
-        (!untested.is_empty()).then(|| {
-            format!(
+        if !untested.is_empty() {
+            return Some(format!(
                 "reads the added tables {untested:?} where present, and its text tests none of \
-                 them by {PRESENT}('TABLE') first"
+                 them by {PRESENT}('TABLE')"
+            ));
+        }
+        (!writing.is_empty()).then(|| {
+            format!(
+                "reads the added tables {writing:?} where present, and its text writes them: {}",
+                phrases.join(", ")
             )
         })
     }
+}
+
+/// The tables `text` writes, each with the verb of [`WRITING`] it writes it by: a word right after
+/// the verb's words, in any case, past `ONLY` and a schema's name and its dot, and after `TRUNCATE`
+/// past `TABLE` and each of its list. A double quote is no part of a word; any other character not
+/// an ASCII letter, a digit or `_` is a word of its own, and a space none.
+fn written(text: &str) -> Vec<(&'static str, &str)> {
+    let words = words(text);
+    let is = |at: usize, word: &str| words.get(at).is_some_and(|w| w.eq_ignore_ascii_case(word));
+    let mut written = Vec::new();
+    for at in 0..words.len() {
+        for verb in WRITING {
+            let said = verb
+                .split(' ')
+                .enumerate()
+                .all(|(i, word)| is(at + i, word));
+            if !said {
+                continue;
+            }
+            let mut next = at + verb.split(' ').count();
+            let truncating = verb == "TRUNCATE";
+            if truncating && is(next, "TABLE") {
+                next += 1;
+            }
+            loop {
+                if is(next, "ONLY") {
+                    next += 1;
+                }
+                if is(next + 1, ".") {
+                    next += 2;
+                }
+                let Some(name) = words.get(next) else { break };
+                written.push((verb, *name));
+                next += 1;
+                if is(next, "*") {
+                    next += 1;
+                }
+                if !(truncating && is(next, ",")) {
+                    break;
+                }
+                next += 1;
+            }
+        }
+    }
+    written
+}
+
+/// `text`'s words as [`written`] reads them.
+fn words(text: &str) -> Vec<&str> {
+    let mut words = Vec::new();
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let length = if first.is_ascii_alphanumeric() || first == '_' {
+            (rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))).unwrap_or(rest.len())
+        } else {
+            first.len_utf8()
+        };
+        if !(first.is_whitespace() || first == '"') {
+            words.push(&rest[..length]);
+        }
+        rest = &rest[length..];
+    }
+    words
 }
 
 #[cfg(test)]
@@ -229,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn a_table_read_where_present_is_declared_and_tested_by_to_regclass_before_it_is_read() {
+    fn a_table_read_where_present_is_declared_and_its_text_has_its_to_regclass_test() {
         let added = added();
         let tested = |read: &str| {
             Statement::from(Pg::script(format!(
@@ -286,11 +376,11 @@ mod tests {
     }
 
     #[test]
-    fn a_table_read_where_present_its_text_does_not_test_first_is_said() {
+    fn a_table_read_where_present_whose_to_regclass_test_its_text_lacks_is_said() {
         let added = added();
         let says = |statement: Statement| statement.disagreement(&added).unwrap();
         let untested = "reads the added tables [\"fixture_tag\"] where present, and its text tests \
-                        none of them by to_regclass('TABLE') first";
+                        none of them by to_regclass('TABLE')";
         assert_eq!(
             says(
                 Statement::from(Pg::script("PERFORM 1 FROM fixture_tag;"))
@@ -326,6 +416,189 @@ mod tests {
                 "IF to_regclass('fixture_tag') IS NOT NULL THEN PERFORM 1 FROM fixture_tag; END IF;"
             ))),
             "names the added tables [], and its text names [\"fixture_tag\"]"
+        );
+    }
+
+    #[test]
+    fn a_table_read_where_present_its_text_writes_by_any_writing_verb_is_said() {
+        let added = added();
+        let tested = |write: &str| {
+            Statement::from(Pg::script(format!(
+                "IF to_regclass('fixture_tag') IS NOT NULL THEN {write} END IF;"
+            )))
+            .reading_where_present(&["fixture_tag"])
+            .disagreement(&added)
+        };
+        let writes = |verb: &str| {
+            Some(format!(
+                "reads the added tables [\"fixture_tag\"] where present, and its text writes \
+                 them: {verb} fixture_tag"
+            ))
+        };
+        for (write, verb) in [
+            ("INSERT INTO fixture_tag VALUES (1);", "INSERT INTO"),
+            ("UPDATE fixture_tag SET v = 1;", "UPDATE"),
+            ("DELETE FROM fixture_tag;", "DELETE FROM"),
+            (
+                "MERGE INTO fixture_tag t USING counter c ON true WHEN MATCHED THEN DELETE;",
+                "MERGE INTO",
+            ),
+            ("TRUNCATE fixture_tag;", "TRUNCATE"),
+            // In any case, quoted, after ONLY or its schema's name.
+            (
+                "insert into \"fixture_tag\" (id) VALUES (1);",
+                "INSERT INTO",
+            ),
+            ("Update ONLY public.FIXTURE_TAG SET v = 1;", "UPDATE"),
+            (
+                "DELETE FROM ONLY \"public\".\"fixture_tag\";",
+                "DELETE FROM",
+            ),
+            (
+                "MERGE INTO only fixture_tag USING counter ON true WHEN MATCHED THEN DELETE;",
+                "MERGE INTO",
+            ),
+            (
+                "TRUNCATE TABLE ONLY fixture_tag RESTART IDENTITY;",
+                "TRUNCATE",
+            ),
+            // Any of a truncate's list.
+            ("TRUNCATE counter *, ONLY public.fixture_tag;", "TRUNCATE"),
+            // Inside a statement that reads it too.
+            (
+                "WITH gone AS (DELETE FROM fixture_tag RETURNING id) SELECT 1 FROM fixture_tag;",
+                "DELETE FROM",
+            ),
+        ] {
+            assert_eq!(tested(write), writes(verb), "{write}");
+        }
+        // In its answer as in its block, and each table it writes, in the store's order.
+        let answered = Statement::from(Pg::script_then(
+            "IF to_regclass('fixture_tag') IS NOT NULL AND to_regclass('fixture_mark') IS NOT NULL \
+             THEN UPDATE fixture_mark SET v = 1; END IF;",
+            "(SELECT 1 FROM fixture_tag); TRUNCATE fixture_tag",
+        ));
+        assert_eq!(
+            answered
+                .reading_where_present(&["fixture_tag", "fixture_mark"])
+                .disagreement(&added),
+            Some(
+                "reads the added tables [\"fixture_tag\", \"fixture_mark\"] where present, and its \
+                 text writes them: TRUNCATE fixture_tag, UPDATE fixture_mark"
+                    .into()
+            )
+        );
+        // Untested is said before written.
+        assert_eq!(
+            Statement::from(Pg::script("UPDATE fixture_tag SET v = 1;"))
+                .reading_where_present(&["fixture_tag"])
+                .disagreement(&added),
+            Some(
+                "reads the added tables [\"fixture_tag\"] where present, and its text tests none \
+                 of them by to_regclass('TABLE')"
+                    .into()
+            )
+        );
+    }
+
+    #[test]
+    fn a_table_read_where_present_its_text_only_reads_or_writes_by_another_name_agrees() {
+        let added = added();
+        let tested = |read: &str| {
+            Statement::from(Pg::script(format!(
+                "IF to_regclass('fixture_tag') IS NOT NULL THEN {read} END IF;"
+            )))
+            .reading_where_present(&["fixture_tag"])
+            .disagreement(&added)
+        };
+        for read in [
+            "SELECT doc INTO found FROM fixture_tag;",
+            "SELECT 1 FROM fixture_tag FOR UPDATE;",
+            "SELECT 1 FROM fixture_tag FOR UPDATE OF fixture_tag;",
+            "UPDATE counter SET last = (SELECT count(*) FROM fixture_tag);",
+            "INSERT INTO counter SELECT 1 FROM fixture_tag;",
+            "DELETE FROM counter USING fixture_tag WHERE counter.id = fixture_tag.id;",
+            "MERGE INTO counter USING fixture_tag ON true WHEN MATCHED THEN DELETE;",
+            "TRUNCATE counter; PERFORM 1 FROM fixture_tag;",
+            "INSERT INTO counter (v) VALUES ((SELECT 1 FROM fixture_tag)) ON CONFLICT (id) DO \
+             UPDATE SET v = 1;",
+            // A table whose name only starts like it, said in neither declaration.
+            "UPDATE fixture_tagged SET v = (SELECT 1 FROM fixture_tag);",
+        ] {
+            assert_eq!(tested(read), None, "{read}");
+        }
+        // A table it names it may write beside one it reads where present.
+        assert_eq!(
+            Statement::from(Pg::script(
+                "IF to_regclass('fixture_tag') IS NOT NULL THEN PERFORM 1 FROM fixture_tag; \
+                 END IF; TRUNCATE fixture_mark; DELETE FROM fixture_mark;"
+            ))
+            .naming(&["fixture_mark"])
+            .reading_where_present(&["fixture_tag"])
+            .disagreement(&added),
+            None
+        );
+        // A table no step of this store defines is not compared, written or not.
+        assert_eq!(
+            Statement::from(Pg::script("UPDATE setting SET v = 1;"))
+                .reading_where_present(&["setting"])
+                .disagreement(&added),
+            None
+        );
+    }
+
+    #[test]
+    fn the_open_experiments_read_only_reads_its_table_where_present() {
+        let armed = || Statement::from(Pg::script(super::super::postgres::experiments::ARMED));
+        let added = [(crate::experiment::TABLE.to_owned(), 1)];
+        assert_eq!(
+            armed()
+                .reading_where_present(&[crate::experiment::TABLE])
+                .disagreement(&added),
+            None
+        );
+    }
+
+    #[test]
+    fn the_writes_read_from_a_text_are_each_verbs_next_word() {
+        assert_eq!(
+            written(
+                "TRUNCATE TABLE ONLY a *, s.b, ONLY \"c\" RESTART IDENTITY; update d set v = 1; \
+                 insert INTO e (v) VALUES (1); DELETE FROM f; MERGE INTO g USING h ON true"
+            ),
+            [
+                ("TRUNCATE", "a"),
+                ("TRUNCATE", "b"),
+                ("TRUNCATE", "c"),
+                ("UPDATE", "d"),
+                ("INSERT INTO", "e"),
+                ("DELETE FROM", "f"),
+                ("MERGE INTO", "g"),
+            ]
+        );
+        // A verb its text ends on, or one of its words alone, writes nothing.
+        let none: [(&str, &str); 0] = [];
+        for text in ["", "UPDATE", "DELETE FROM", "INSERT v INTO a", "DELETE a"] {
+            assert_eq!(written(text)[..], none[..], "{text}");
+        }
+        assert_eq!(written("TRUNCATE a,"), [("TRUNCATE", "a")]);
+        // A word is its ASCII letters, digits and underscores; a double quote none; any other
+        // character, a single quote among them, one of its own; a space none.
+        assert_eq!(
+            words("to_regclass('a_1') \"B\".c\té;"),
+            [
+                "to_regclass",
+                "(",
+                "'",
+                "a_1",
+                "'",
+                ")",
+                "B",
+                ".",
+                "c",
+                "é",
+                ";"
+            ]
         );
     }
 

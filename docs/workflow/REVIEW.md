@@ -511,15 +511,19 @@ says which answer, in words, before the marker:
 - **What the queue does with it.** The app's queue draws a waiting card
   under the card it waits on, whatever its folder or the time it was posted.
   The cards that wait on none (the roots) take their turns, each ranked, its
-  rank filled when cards wait under it, and a line from it ends in an arrow at
-  each of them: its title alone, its document where it is not the one it
-  waits on, with no Later, as Later on the root takes it along. A card that
-  waits on two roots is listed with both, under the later, a line from each;
-  a chain steps in once a level. Where a category chip or a person's own
-  queue leaves the card it waits on out, it is ranked in its own turn and
-  says "after SLUG". Cards that wait on one another, and a card whose slugs
-  name no card still waiting, are roots. Once its root is answered, a card is
-  a root in its turn unless the answer closed it (below). The page shows the
+  rank filled when cards wait under it in place of the "gates N cards" home
+  says, and a line from it ends in an arrow at each of them: its title alone,
+  which a screen reader hears after the cards its lines come from, its
+  document where it is not the one it waits on, with no Later, as Later on
+  the root takes it along. A card that waits on two roots is listed with
+  both, under the later, a line from each; a chain steps in once a level.
+  Where a category chip or a person's own queue leaves the card it waits on
+  out, or its line would cross another, it says "after SLUG" instead, and is
+  ranked in its own turn where no line reaches it. Cards that wait on one
+  another, at once or through others, keep no line among them: each is drawn
+  under any other card it waits on, else is a root, as is a card whose slugs
+  name no card still waiting. Once its root is answered, a card is a root in
+  its turn unless the answer closed it (below). The page shows the
   line as written and links nothing, and a slug that names no card is not
   refused. `just symphony-cli triage queue 10` ranks the design cards by how
   many cards wait on each, the row reading "gates N cards", so a card others

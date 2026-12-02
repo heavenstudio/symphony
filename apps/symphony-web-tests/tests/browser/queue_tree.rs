@@ -6,8 +6,10 @@
 //! title with no Later, its document said where it is not its parent's; each line ends in an arrow
 //! at the title it leads to, from the middle of a rank or from under a card's words; a card under
 //! two roots takes a line from each; a chain steps in a level; and no rule parts the rows a line
-//! runs across. A topic that holds a waiting card and not its root shows it ranked, saying what it
-//! waits on. Each on a desk and a phone, in light and dark, within the screen's width.
+//! runs across. A root's row leaves out the count of cards waiting on it that the server says, and
+//! a screen reader hears a card under others after the cards its lines come from. A topic that
+//! holds a waiting card and not its root shows it ranked, saying what it waits on. Each on a desk
+//! and a phone, in light and dark, within the screen's width.
 //!
 //! With `SYMPHONY_QUEUE_TREE_SHOTS` naming a folder, each queue drawn is saved there, whole.
 use super::{SHOWN, chrome, chrome::Chrome, site::Site};
@@ -127,11 +129,36 @@ fn waiting() -> Value {
     ])
 }
 
+/// [`waiting`] with each card's reason as the server says it: how many cards wait on it.
+fn said() -> Value {
+    let mut cards = waiting();
+    let keys: Vec<String> = (cards.as_array().unwrap().iter())
+        .map(|card| {
+            format!(
+                "{}#{}",
+                card["doc"].as_str().unwrap(),
+                card["slug"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let list = cards.as_array_mut().unwrap();
+    for (card, key) in (0..list.len()).zip(&keys) {
+        let gated = (list.iter())
+            .filter(|other| other["after"].as_array().unwrap().contains(&json!(key)))
+            .count();
+        if gated > 0 {
+            let s = if gated == 1 { "" } else { "s" };
+            list[card]["why"] = json!(format!("design · gates {gated} card{s}"));
+        }
+    }
+    cards
+}
+
 fn site() -> Site {
     let site = super::site();
     site.set_json(
         "/api/queue",
-        &json!({"waiting": waiting(), "spot_check": [], "agent": [], "branches": []}),
+        &json!({"waiting": said(), "spot_check": [], "agent": [], "branches": []}),
     );
     site.set_json("/api/postponed", &json!([]));
     site
@@ -232,12 +259,34 @@ fn drawn(chrome: &mut Chrome) -> Value {
                     li.querySelectorAll('button').length,
                     li.querySelector('.queue-doc')?.textContent ?? null,
                 ]),
+                reasons: [...document.querySelectorAll('#you .queue-rank + div > p')].map(p => p.textContent),
                 misses: Math.max(0, ...misses),
                 lines: document.querySelectorAll('#you .queue-rail').length,
                 within: document.documentElement.scrollWidth <= innerWidth,
             };
         })()"#,
     )
+}
+
+/// What a screen reader hears for the first element `selector` names: Chrome's accessible name.
+fn heard(chrome: &mut Chrome, selector: &str) -> Value {
+    let document = chrome.call("DOM.getDocument", json!({"depth": 0}));
+    let node = chrome.call(
+        "DOM.querySelector",
+        json!({"nodeId": document["root"]["nodeId"], "selector": selector}),
+    );
+    let tree = chrome.call(
+        "Accessibility.getPartialAXTree",
+        json!({"nodeId": node["nodeId"], "fetchRelatives": false}),
+    );
+    tree["nodes"][0]["name"]["value"].clone()
+}
+
+/// The title [`waiting`] gives the card `slug`.
+fn title(slug: &str) -> String {
+    let cards = waiting();
+    let card = (cards.as_array().unwrap().iter()).find(|card| card["slug"] == slug);
+    card.unwrap()["title"].as_str().unwrap().to_string()
 }
 
 #[test]
@@ -278,6 +327,39 @@ fn the_queue_draws_each_root_with_the_cards_waiting_on_it_under_it() {
             "{width} {scheme}"
         );
         assert_eq!(drawn["heading"], "Waiting on you (13)");
+        assert_eq!(
+            drawn["reasons"],
+            json!([
+                "The board at a glance · design call",
+                "Dreaming and the refactor review · design",
+                "A Settings page · design",
+                "The header · design",
+                "The header · design",
+                "Boards and projects · design",
+            ]),
+            "{width} {scheme}"
+        );
+        assert_eq!(
+            heard(
+                &mut chrome,
+                "#you [data-card$='#header-on-a-phone'] .queue-row a"
+            ),
+            json!(format!(
+                "{}, after {}, {}",
+                title("header-on-a-phone"),
+                title("header-page-names"),
+                title("header-appearance")
+            )),
+            "{width} {scheme}"
+        );
+        assert_eq!(
+            heard(
+                &mut chrome,
+                "#you [data-card$='#dream-first-step'] .queue-row a"
+            ),
+            json!(title("dream-first-step")),
+            "{width} {scheme}"
+        );
         assert_eq!(drawn["misses"], 0, "{width} {scheme}: {drawn}");
         assert_eq!(drawn["within"], true, "{width} {scheme}");
         shot(&mut chrome, "queue", at);

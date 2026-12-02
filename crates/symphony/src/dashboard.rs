@@ -436,29 +436,20 @@ fn waiting_cards(
     waiting
 }
 
-/// A triage reason as the queue's row says it: a design card that gates nothing known is a
-/// "design call", and no count of the cards waiting on it is said, which the queue draws under
-/// it, nor any count of none ("design · gates 3 cards" is "design", "design · gates 2 items and 1
-/// card" is "design · gates 2 items").
+/// A triage reason as a waiting card says it: a design card that gates nothing known is a "design
+/// call", and no count of none is said ("design · gates 2 items and 0 cards" is "design · gates 2
+/// items"). The count of the cards waiting on it stays, which home says; the queue's row leaves it
+/// out, as it draws them under the card (`rootWhy`, apps/symphony-web/src/queue.tsx).
 fn shown_why(reason: &str) -> String {
     const GATES: &str = "design · gates ";
     let Some(counts) = reason.strip_prefix(GATES) else {
         return reason.to_string();
     };
-    if counts == "nothing known" {
-        return "design call".into();
-    }
     let said: Vec<&str> = (counts.split(" and "))
         .filter(|count| !count.starts_with("0 "))
-        .filter(|count| {
-            !(count
-                .strip_suffix(" cards")
-                .or_else(|| count.strip_suffix(" card")))
-            .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
-        })
         .collect();
-    if said.is_empty() {
-        "design".into()
+    if counts == "nothing known" || said.is_empty() {
+        "design call".into()
     } else {
         format!("{GATES}{}", said.join(" and "))
     }
@@ -932,25 +923,30 @@ mod tests {
     }
 
     #[test]
-    fn a_rows_reason_says_no_count_of_the_cards_drawn_under_it_and_none_of_none() {
+    fn a_waiting_cards_reason_keeps_the_count_of_cards_and_says_none_of_none() {
         for (reason, shown) in [
             ("design · gates nothing known", "design call"),
-            ("design · gates 3 cards", "design"),
-            ("design · gates 1 card", "design"),
+            ("design · gates 3 cards", "design · gates 3 cards"),
+            ("design · gates 1 card", "design · gates 1 card"),
             (
                 "design · gates 2 items and 1 card",
-                "design · gates 2 items",
+                "design · gates 2 items and 1 card",
             ),
             (
                 "design · gates 2 items and 0 cards",
                 "design · gates 2 items",
             ),
-            ("design · gates 0 items and 3 cards", "design"),
+            (
+                "design · gates 0 items and 3 cards",
+                "design · gates 3 cards",
+            ),
             (
                 "design · gates 1 task and 2 items and 0 cards",
                 "design · gates 1 task and 2 items",
             ),
+            ("design · gates 0 items and 0 cards", "design call"),
             ("design · gates 4 discards", "design · gates 4 discards"),
+            ("design · gates 10 cards", "design · gates 10 cards"),
             ("design · an agent asks you", "design · an agent asks you"),
             (
                 "your question, answered by an agent",

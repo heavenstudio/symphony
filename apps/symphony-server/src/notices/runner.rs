@@ -191,9 +191,9 @@ impl Runner {
     /// `programs` names a program for; `origin` (`http://HOST:PORT`) begins each link, asked once
     /// by a look that makes one and never by one that makes none. The first look makes none: what
     /// waits then, and the lines before it, are told already. A first look with no cards read, or
-    /// a kind of held thing unread, waits for one that has them all. The first look with cards after the person
-    /// at the machine gave themselves a name ([`Record::machine`]) takes them as told of every card
-    /// that stood at the last look.
+    /// a kind of held thing unread, waits for one that has them all. The first look with cards
+    /// after the person at the machine gave themselves a name ([`Record::machine`]) takes them as
+    /// told of every card that stood at the last look.
     ///
     /// # Errors
     ///

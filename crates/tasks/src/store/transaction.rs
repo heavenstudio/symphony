@@ -11,8 +11,8 @@
 //! [`Store::transact`] sends a write behind the guard, [`Store::read_together`] a read, and the
 //! statement says whether it posts a line, which dispatches its callbacks, and which tables of an
 //! additive step it names ([`Statement`]). A debug build refuses, before anything is sent, a
-//! statement whose text names other additive steps' tables than it says
-//! ([`Statement::disagreement`]).
+//! statement whose text names other additive steps' tables than it says, or tests none it reads
+//! only where present by `to_regclass` or writes one ([`Statement::disagreement`]).
 
 use super::database::{Board, Postgres};
 use super::postgres::{self, Pg};
@@ -205,7 +205,7 @@ impl Store {
 }
 
 /// `body`, sent by a store whose additive steps define `added`, refused before anything is sent
-/// where the tables it says it names disagree with those its text names
+/// where the additive tables it says it names or reads where present disagree with its text
 /// ([`Statement::disagreement`]), naming the line it was sent from: in a debug build alone, every
 /// test's, as a release build sends what a statement says and reads no text for it.
 #[track_caller]

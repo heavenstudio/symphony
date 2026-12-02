@@ -1,5 +1,6 @@
 //! The Reports page's read ([`symphony_api::report_page`]): the project's day files for a window,
-//! summed a period at a time, its days and weeks the reader's ([`Zone`]). It reads three folders of `symphony/` in the project's git common dir
+//! summed a period at a time, its days and weeks the reader's ([`Zone`]), each UTC hour in the one
+//! that holds its middle ([`middle`]). It reads three folders of `symphony/` in the project's git common dir
 //! ([`Folders`]) and, for the marks of a change of the project's settings or the instructions its
 //! agents work under, one `git log` of the default branch; never the board, so a board slow or down
 //! leaves it as it is. Each source's part of a period is none when no file holds an hour of it:
@@ -142,6 +143,15 @@ fn hour_of(at: f64) -> f64 {
 /// The start of the UTC day `at` falls in: the day files are UTC days.
 fn day_of(at: f64) -> f64 {
     (at / DAY).floor() * DAY
+}
+
+/// The middle of the UTC hour `at` falls in, where that hour stands among the reader's periods,
+/// with all that happened in it: in the period that holds most of it, the later of two that hold
+/// half each. A reader's midnight half an hour off the UTC hours (Asia/Kolkata) then begins its
+/// day with the hour across it, so no day starts with a stretch no hour stands in, and each hour
+/// stands in one period alone, so a day's figures are those of the hours under it by the hour.
+fn middle(at: f64) -> f64 {
+    hour_of(at) + HOUR / 2.0
 }
 
 /// The zone a window's days and weeks are cut in: the reader's, by the IANA name its browser gives
@@ -300,7 +310,10 @@ pub(crate) fn page(
     let mut reds: Vec<(String, f64, f64)> = Vec::new();
     // The tasks landed in the window, as [`report_day`] gathers them.
     let mut landings: Vec<Landed> = Vec::new();
+    // The period an hour from its start, or a moment within an hour, stands in: the one that holds
+    // the hour's middle ([`middle`]).
     let place = |at: f64| {
+        let at = middle(at);
         let after = spans.partition_point(|span| span.0 <= at);
         (after > 0 && at < spans[after - 1].1).then(|| after - 1)
     };
@@ -538,8 +551,9 @@ pub(crate) fn landed_page(
 }
 
 /// The roll-up's day file at `path`, read within `budget` ([`read`]), with the tasks it landed in
-/// the window from `from` to `to` added to `landings`, its latest landing first; none for a day with
-/// no file, or one that does not read, which `unread` then names. The one reader of the landed
+/// the window from `from` to `to` added to `landings`, its latest landing first, a landing in the
+/// window when the middle of its hour is ([`middle`]), as its hour's figures are; none for a day
+/// with no file, or one that does not read, which `unread` then names. The one reader of the landed
 /// tasks of [`page`] and [`landed_page`]: each reads its days newest first, so a task landed again
 /// is met first at its last landing in the window, and the two count the same landings.
 fn report_day(
@@ -565,7 +579,7 @@ fn report_day(
     };
     landings.extend(
         (report.landed.iter().rev())
-            .filter(|task| from <= task.at && task.at < to)
+            .filter(|task| (from..to).contains(&middle(task.at)))
             .cloned(),
     );
     Some(report)
