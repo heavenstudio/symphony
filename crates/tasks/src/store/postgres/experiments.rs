@@ -78,6 +78,19 @@ pub(in crate::store) const LANDED: Pg<'static> = Pg::Read(Cow::Borrowed(
         AND fields #>> '{_board,experiment}' = v ->> 'name')",
 ));
 
+/// The top-level task of the line of `v ->> 'slug'` (`crate::experiment::top_level`), by its
+/// slug and its own fields: the task itself where it has no parent, else the last of its parents
+/// up to `v ->> 'line'` of them, each by its key; null where the board holds no such task. One
+/// read of the line's rows alone, never their roles or the sessions on them, whatever its depth.
+pub(in crate::store) const TOP_LEVEL: Pg<'static> = Pg::Read(Cow::Borrowed(
+    "coalesce((WITH RECURSIVE line AS (\
+        SELECT t.slug, t.parent, t.fields, 0 AS up FROM task t WHERE t.slug = v ->> 'slug' \
+        UNION ALL SELECT p.slug, p.parent, p.fields, line.up + 1 FROM line \
+            JOIN task p ON p.slug = line.parent WHERE line.up < (v ->> 'line')::int) \
+    SELECT jsonb_build_object('slug', line.slug, 'fields', coalesce(line.fields, '{}'::jsonb)) \
+        FROM line ORDER BY line.up DESC LIMIT 1), 'null'::jsonb)",
+));
+
 /// The open experiment's arm for a filing, in the filing's own write before its task is written
 /// (`super::work::create`): the open row joined to its record, read only where the board has the
 /// table (`Statement::reading_where_present`), so a board without the step files as one with none

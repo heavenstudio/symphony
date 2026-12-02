@@ -123,9 +123,9 @@ pub use store::{
     NewAsk, NewLaunch, NewSession, NewTask, On, Opening, PIPELINE, PULLABLE, Pick, Presence,
     Program, ROLES, Raw, RawRows, ReportPlace, ReportRead, ReportTask, Role, STATUSES, SearchHit,
     SearchSource, Session, StageRecord, Standing, Store, THREAD_WINDOW_LIMIT, Task, TaskStamp,
-    ThreadWindow, UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY, WRITERS_RECENT,
-    WRITERS_SINCE, Writer, approved, can_transition, concluded_by, concluded_line, covered_by,
-    covered_line, landing, leases_past, reviewer_verdict,
+    ThreadWindow, TopLevel, UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY,
+    WRITERS_RECENT, WRITERS_SINCE, Writer, approved, can_transition, concluded_by, concluded_line,
+    covered_by, covered_line, landing, leases_past, reviewer_verdict,
 };
 
 /// The board schema this build reads and writes: the one server serves no project whose

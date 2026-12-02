@@ -17,7 +17,9 @@ use crate::experiment::{CONTROL, End, Ended, Experiment, Landed, TABLE, TRIAL};
 use crate::launch::Defaults;
 use crate::stages::{Facts, stages};
 use crate::{Task, schema};
+use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The additive step that defines [`TABLE`], counted from 1: 0 once a breaking step made the
@@ -327,8 +329,8 @@ impl Store {
 
     /// `defaults` as a launch on the task `slug` takes them ([`crate::experiment::launched`]):
     /// the trial's model for a role it changes, on a trial task of the open experiment or a
-    /// subtask of one. One read where none is open or its trial changes no model, and the task's
-    /// and each parent's up its line besides.
+    /// subtask of one. One read where none is open or its trial changes no model, and its line's
+    /// top besides ([`Store::top_level_task`]).
     pub fn launching_on(&self, defaults: Defaults, slug: &str) -> Result<Defaults, Error> {
         let Some(open) = self.open_experiment()? else {
             return Ok(defaults);
@@ -336,29 +338,60 @@ impl Store {
         if open.trial.models.is_empty() {
             return Ok(defaults);
         }
-        let top = self.top_level_task(self.get(slug)?)?;
-        Ok(crate::experiment::launched(defaults, Some(&open), &top))
+        let top = self.top_level_task(slug)?;
+        Ok(crate::experiment::launched_on(
+            defaults,
+            Some(&open),
+            top.experiment(),
+            top.arm(),
+        ))
     }
 
-    /// The top-level task `task` runs its arm under ([`crate::experiment::top_level`]): itself, or
-    /// one read for each parent up its line.
-    pub fn top_level_task(&self, task: Task) -> Result<Task, Error> {
-        let mut top = task;
-        for _ in 0..crate::experiment::LINE {
-            let Some(parent) = top.parent.clone() else {
-                break;
-            };
-            top = self.get(&parent)?;
-        }
-        Ok(top)
+    /// The top-level task `slug` runs its arm under ([`crate::experiment::top_level`]): itself
+    /// where it has no parent, else the top of its line of parents. One read of the line's slugs
+    /// and fields, whatever its depth, and never their roles or the sessions on them, which a
+    /// task's arm is no part of. Refused where the board holds no task `slug`.
+    pub fn top_level_task(&self, slug: &str) -> Result<TopLevel, Error> {
+        let vars = json!({"slug": slug, "line": crate::experiment::LINE});
+        let top: Option<TopLevel> =
+            self.retrying(|| self.read(Statement::from(pg::TOP_LEVEL), vars.clone()))?;
+        top.ok_or_else(|| super::work::no_task(slug))
     }
+}
+
+/// The task a task runs its arm on ([`Store::top_level_task`]), as far as its arm needs it: its
+/// slug and its own fields, which hold its arm and the experiment it is of.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct TopLevel {
+    pub slug: String,
+    pub fields: Fields,
+}
+
+impl TopLevel {
+    /// The arm it was filed on, when it was filed on one ([`crate::arm::marked`]).
+    pub fn arm(&self) -> Option<&str> {
+        crate::arm::marked(&self.fields)
+    }
+
+    /// The experiment its arm is of, when the board gave it one.
+    pub fn experiment(&self) -> Option<&str> {
+        experiment_of(&self.fields)
+    }
+}
+
+/// A task's own fields: plugin, then field, then its value.
+type Fields = BTreeMap<String, BTreeMap<String, Value>>;
+
+/// The experiment a task's `fields` say its arm is of ([`crate::experiment::MARK`]).
+fn experiment_of(fields: &Fields) -> Option<&str> {
+    (fields.get(crate::red::FIELDS))
+        .and_then(|board| board.get(crate::experiment::MARK))
+        .and_then(Value::as_str)
 }
 
 impl Task {
     /// The experiment its arm is of, when the board gave it one ([`crate::experiment::MARK`]).
     pub fn experiment(&self) -> Option<&str> {
-        (self.fields.get(crate::red::FIELDS))
-            .and_then(|board| board.get(crate::experiment::MARK))
-            .and_then(Value::as_str)
+        experiment_of(&self.fields)
     }
 }

@@ -583,7 +583,7 @@ pub fn launched(defaults: Defaults, open: Option<&Experiment>, task: &Task) -> D
 }
 
 /// [`launched`] for a task the board put in `arm` under the experiment named `of`.
-fn launched_on(
+pub(crate) fn launched_on(
     mut defaults: Defaults,
     open: Option<&Experiment>,
     of: Option<&str>,
