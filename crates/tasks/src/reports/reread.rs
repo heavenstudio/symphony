@@ -140,9 +140,8 @@ pub fn place(files: &mut [ReportDay], base: Option<usize>, hours: &Hours) -> Pla
         let order = (known.iter().filter(|(at, _, _)| *at >= start))
             .chain(known.iter().rev().filter(|(at, _, _)| *at < start));
         for (_, f, h) in order {
-            let Some(sums) = files[*f].hours[*h].tokens.as_mut() else {
-                continue;
-            };
+            // Known: it holds its sums already.
+            let sums = files[*f].hours[*h].tokens.get_or_insert_default();
             if let Some(kept) = sums.iter_mut().find(|kept| same(kept, &want)) {
                 let taking = counts(kept).into_iter().zip(counts(&mut want));
                 for ((kept, want), got) in taking.zip(counts(&mut got)) {

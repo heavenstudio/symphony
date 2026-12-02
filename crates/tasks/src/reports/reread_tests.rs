@@ -249,12 +249,12 @@ fn a_take_of_a_role_the_base_holds_no_sum_of_leaves_the_base_as_it_is() {
 
 #[test]
 fn a_moved_call_no_hour_holds_is_taken_by_no_file_and_the_base_keeps_it() {
-    // The hours hold two of the role; three made before the last roll-up's read were moved: one
-    // a beat counted after that read.
+    // The hours hold two of the role, the next none; three made before the last roll-up's read
+    // were moved: one a beat counted after that read.
     let mut files = vec![file(
         0.0,
-        &[Some(vec![sum("worker", 2)])],
-        D + HOUR,
+        &[Some(vec![sum("worker", 2)]), Some(vec![])],
+        D + 2.0 * HOUR,
         Some(vec![sum("worker", 2)]),
     )];
     let made = hours(&[(D, "executor", 3)], &[(D, "worker", 3)]);
