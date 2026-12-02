@@ -19,7 +19,7 @@ use symphony_board::workflow::Host;
 const WRITERS: &[(&str, &str, usize, &str)] = &[
     (
         "store/mod.rs",
-        BUILT,
+        ADDED,
         2,
         "claim, a hand-over among them: `H claimed it`, `H claimed it, handed over from G (lost)`; \
          reserve, and a launch's, which reserves through it (`launch/mod.rs`, `launch/staff.rs`): \
@@ -27,7 +27,7 @@ const WRITERS: &[(&str, &str, usize, &str)] = &[
     ),
     (
         "store/work/roles.rs",
-        BUILT,
+        ADDED,
         2,
         "take_role as reviewer: `H joined as reviewer`; as orchestrator, and hand_over, the \
          orchestrator's, which no beat counts on",
@@ -48,50 +48,55 @@ const WRITERS: &[(&str, &str, usize, &str)] = &[
         "store/postgres/write.rs",
         INSERTED,
         1,
-        "the one write of the role changes built above",
+        "the one write of the `Change::add` set above",
     ),
 ];
 
 const INSERTED: &str = "INSERT INTO role";
 const UPDATED: &str = "UPDATE role";
-const BUILT: &str = "RoleRow { … }";
+const ADDED: &str = "Change::add set";
 
-/// Each spelling of a write of a role row, by its name in [`WRITERS`] and its pattern: SQL that
-/// inserts into the table or updates it, in any case and across line breaks, and a `RoleRow`
-/// built in Rust, its literal or its default, wherever it goes. A match with a `not` part is no
-/// build: the struct's definition, an `impl` for it, a function that returns one.
-static SPELLINGS: LazyLock<[(&str, Regex); 3]> = LazyLock::new(|| {
+/// Each spelling of a write of a role row: its name in [`WRITERS`], the folder under `src` it can
+/// be written in, and its pattern.
+///
+/// - SQL that inserts into the table or updates it, anywhere, in any case and across line breaks.
+/// - A row built in Rust, however it was built (a literal, a default, a clone, a constructor, a
+///   macro, a read, a type renamed), where it enters the store's one write of role changes
+///   (`store/postgres/write.rs`, `v -> 'add'`): `Change::add` set, by an assignment, by `Option`'s
+///   own writes or in a `Change` literal. `Change` is the store's and its fields private, so only
+///   `store` and the modules under it can set one.
+static SPELLINGS: LazyLock<[(&str, &str, Regex); 3]> = LazyLock::new(|| {
     [
-        (INSERTED, r"(?i)\binsert\s+into\s+role\b"),
-        (UPDATED, r"(?i)\bupdate\s+role\b"),
+        (INSERTED, "", r"(?i)\binsert\s+into\s+role\b"),
+        (UPDATED, "", r"(?i)\bupdate\s+role\b"),
         (
-            BUILT,
-            r"(?P<not>\b(?:struct|impl|for)\s+|->\s*)?\bRoleRow\s*(?:\{|::\s*default\b)",
+            ADDED,
+            "store/",
+            r"\.add\s*(?:=[^=]|\.\s*(?:insert|replace|get_or_insert(?:_with)?)\s*\()|\badd\s*:\s*Some\s*\(",
         ),
     ]
-    .map(|(name, pattern)| (name, Regex::new(pattern).unwrap()))
+    .map(|(name, within, pattern)| (name, within, Regex::new(pattern).unwrap()))
 });
 
-/// How many times each spelling ([`SPELLINGS`]) writes a role row in one source file's `text`,
-/// those it has, in their order: its inline test modules left out, and a line break in a string
-/// literal, a `\` that continues it or an escaped `\n`, `\r` or `\t`, read as the break it is.
-fn spelled(text: &str) -> Vec<(&'static str, usize)> {
+/// How many times each spelling ([`SPELLINGS`]) writes a role row in the source `text` of `file`
+/// (its path under `src`), those it has, in their order: its inline test modules left out, and a
+/// line break in a string literal, a `\` that continues it or an escaped `\n`, `\r` or `\t`, read
+/// as the break it is.
+fn spelled(file: &str, text: &str) -> Vec<(&'static str, usize)> {
     let text = outside_tests(text)
         .replace("\\\n", "\n")
         .replace("\\n", "\n")
         .replace("\\r", "\n")
         .replace("\\t", "\t");
     (SPELLINGS.iter())
-        .map(|(name, pattern)| {
-            let found = pattern.captures_iter(&text);
-            (*name, found.filter(|m| m.name("not").is_none()).count())
-        })
+        .filter(|(_, within, _)| file.starts_with(within))
+        .map(|(name, _, pattern)| (*name, pattern.find_iter(&text).count()))
         .filter(|(_, n)| *n > 0)
         .collect()
 }
 
 /// `text` without its inline test modules: each from its `#[cfg(test)]` to the line that closes
-/// it at the module's own indentation, as rustfmt writes it.
+/// it, its `}` at the module's own indentation as rustfmt writes it, whatever follows the brace.
 fn outside_tests(text: &str) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let mut kept = String::with_capacity(text.len());
@@ -126,7 +131,7 @@ fn test_module_end(lines: &[&str], at: usize) -> Option<usize> {
         return None;
     }
     let close = format!("{indent}}}");
-    (head + 1..lines.len()).find(|&end| lines[end].trim_end() == close)
+    (head + 1..lines.len()).find(|&end| lines[end].starts_with(&close))
 }
 
 /// Each writer of a role row in `src`, as `(file, spelling, count)`: test files and inline test
@@ -151,7 +156,7 @@ fn writers_in(src: &Path) -> Vec<(String, &'static str, usize)> {
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            for (spelling, n) in spelled(&text) {
+            for (spelling, n) in spelled(&file, &text) {
                 found.push((file.clone(), spelling, n));
             }
         }
@@ -177,8 +182,9 @@ fn the_writers_of_a_role_row_are_those_listed_each_with_its_line() {
 }
 
 /// The census itself, on a made-up source: each spelling of a write of a role row is found, the
-/// reviewer's probe (`INSERT INTO role(` with no space) among them, and nothing that only looks
-/// like one, nor anything in an inline test module.
+/// first reviewer's probe (`INSERT INTO role(` with no space) and the second's (a row built any
+/// other way than a literal, set on `Change::add`) among them; nothing that only looks like one,
+/// nor anything in an inline test module, nor a `Change::add` set outside the store.
 #[test]
 fn the_census_finds_a_role_row_written_however_it_is_spelled() {
     let source = r#"
@@ -189,42 +195,64 @@ const CONTINUED: &str = "INSERT INTO \
     role (id, slug)";
 const ESCAPED: &str = "Insert Into\nRole (id)";
 const SET: &str = "UPDATE role SET expires = NULL";
-fn give(slug: String) -> RoleRow {
-    let row = RoleRow::default();
-    rows.push(RoleRow{ slug, ..row });
-    keep(RoleRow {
-        role: "executor".into(),
-        ..row
-    })
+use crate::rows::RoleRow as Grant;
+impl RoleRow {
+    fn new(slug: &str) -> Self {
+        Self { slug: slug.into(), ..Self::default() }
+    }
+}
+fn ways(change: &mut Change, held: &RoleRow, to: &str) {
+    let row: RoleRow = Default::default();
+    change.add = Some(row);
+    let mut row = held.clone();
+    row.handle = to.into();
+    change.add = Some(row);
+    change.add = Some(RoleRow::new("a"));
+    change.add = serde_json::from_value(json!({"slug": "a"})).ok();
+    change.add = Some(grant!(RoleRow, "a"));
+    change.add
+        = Some(Grant { slug: "a".into(), ..Grant::default() });
+    change.add.replace(held.clone());
+    change.add.get_or_insert_with(|| RoleRow::new("b"));
+}
+fn literal(row: RoleRow) -> Change {
+    Change { add: Some(row), ..Change::default() }
 }
 #[cfg(test)]
 #[allow(dead_code)]
 mod tests {
     const SQL: &str = "insert into role (id); update role set since = 1";
-    fn made() -> RoleRow {
-        RoleRow { slug: "a".into(), ..RoleRow::default() }
+    fn made(change: &mut Change) {
+        change.add = Some(RoleRow { slug: "a".into(), ..RoleRow::default() });
     }
-}
+} // mod tests
 const SET_CONTINUED: &str = "update\
     role set since = 1";
 const LOOKS_LIKE: &str = "INSERT INTO roles (id); INSERT INTO role_seen (id); \
     UPDATE roles SET a = 1; SELECT role FROM role; reinsert into role";
-pub struct RoleRow {
-    pub slug: String,
+struct Change {
+    add: Option<RoleRow>,
 }
-impl Default for RoleRow {
-}
-fn first(rows: Vec<RoleRow>) -> Option<RoleRow> {
-    rows.into_iter().next()
+fn read(change: &Change, row: RoleRow) -> bool {
+    let RoleRow { slug, .. } = row;
+    change.add == None || change.add.is_some()
 }
 "#;
     assert_eq!(
-        spelled(source),
-        [(INSERTED, 4), (UPDATED, 2), (BUILT, 3)],
+        spelled("store/probe.rs", source),
+        [(INSERTED, 4), (UPDATED, 2), (ADDED, 9)],
         "{}",
         outside_tests(source)
     );
-    assert_eq!(spelled("fn none() {}\n#[cfg(test)]\nmod tests;\n"), []);
+    assert_eq!(
+        spelled("usage/probe.rs", source),
+        [(INSERTED, 4), (UPDATED, 2)],
+        "a field named add outside the store is none of Change's"
+    );
+    assert_eq!(
+        spelled("store/none.rs", "fn none() {}\n#[cfg(test)]\nmod tests;\n"),
+        []
+    );
 }
 
 /// A test module is left out only where it is written in place and closed: from its
@@ -233,6 +261,12 @@ fn first(rows: Vec<RoleRow>) -> Option<RoleRow> {
 fn an_inline_test_module_is_left_out_to_its_closing_brace() {
     let nested = "mod outer {\n    #[cfg(test)]\n    mod tests {\n        x\n    }\n    y\n}\nz\n";
     assert_eq!(outside_tests(nested), "mod outer {\n    y\n}\nz\n");
+    let commented = "#[cfg(test)]\nmod tests {\n    x\n} // mod tests\nfn after() {\n    y\n}\n";
+    assert_eq!(
+        outside_tests(commented),
+        "fn after() {\n    y\n}\n",
+        "a comment after the brace ends it there"
+    );
     for kept in [
         "#[cfg(test)]\nmod tests;\nx\n",
         "#[cfg(test)]\nfn helper() {\n}\n",
