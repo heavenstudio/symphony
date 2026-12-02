@@ -576,7 +576,8 @@ The smallest thing that answers whether dreams pay: the dream alone, by count, w
 The orchestrator counts and files dreams from
 [its page](../../../.agents/skills/task-orchestrator/project.md#dreams), with
 [the dream's brief](../../../.agents/skills/task-orchestrator/dream-brief.md) beside it; the
-count in the land and the refactor review are not built.
+count in the land and the refactor review are not built, each a card at [then
+judged](#then-judged).
 
 - [x] **dream-first-step** — What comes first. A: dreams alone, counted and filed by the orchestrator from its page with no code, each filing its findings as tasks from its first run. B: the same, but the first two only report: their findings come to you as one card each to read before anything is filed. C: everything at once: the count in the board, the refactor review beside the dream, and experiments. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#6. A smallest first step]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`.
@@ -587,3 +588,65 @@ count in the land and the refactor review are not built.
 
     **Earlier verdicts checked.** No card decides a dream or its rollout.
   [2026-12-01 09:52] owner · approved — A
+
+### Then judged
+
+What the first two dreams came to, read 2026-12-02 from their reports
+([the first](../../history/dreams/2026-12-01.md), [the second](../../history/dreams/2026-12-02.md))
+and the board, with main at `441a94ded`. Costs are the board's, at the prices above; times are
+this machine's.
+
+| dream | its window | it cost | its findings | what landed of them | what moved |
+|---|---|---|---|---|---|
+| `dream/2026-12-01` | 50 counted, 11-25 05:59 to 12-01 09:31, $613 of work | $10.53 | 7: five tasks and two cards, both approved and built | 6 tasks, $79.15 ($85.84 with one review's follow-ups); the seventh was in hand already | 4 of 7: no client size red (1 before) and 6 of 10 client tasks posting their size (0 of 9); the orchestrator's empty wakes on this board stopped; no document assessed for pictures once the fix landed (4 of 25 before); the regenerator $1.39 per 50 counted (was $9.19). The other 3 met no case: no task needed or waited on the owner's stamp, none concluded |
+| `dream/2026-12-02` | 60 counted, 12-01 10:15 to 12-02 04:56, $715 of work | $9.85 | 3: two tasks and the experiment `readers-left-behind` | none yet: both tasks in progress, $3.39 so far; the experiment has no landed task | not known yet: the third dream reads them |
+
+- **The count by hand.** The second dream was filed at 60, not 50. The orchestrator's page counts
+  at each pass, but it counted once, at 04:57, when the board was clear: the 50th counted task had
+  closed at 00:33, and in between it made 242 calls and ran 12 lands (its transcript). Nothing
+  went unread, as each window starts where the last dream was filed, and the dream of 60 cost less
+  than the one of 50. Filing it took about five of its calls, under a dollar at the window's $0.09
+  a call.
+- **What a refactor review would have caught.** None of the ten findings: each changed a
+  behaviour, a rule, a check or a board edge, which a refactor may not. The nearest is the second
+  dream's first: of the nine places a change left behind, three were code keeping one fact in two
+  places (how a close's line is read, in `alarm.rs` and the release candidate's settle; how a
+  reservation is written and read back; a report's hours, on the server and in a client trim),
+  which a refactor could gather into one. The other six were documents, tests' expected texts, a
+  perf bound and a staffing rule. A review reads code once it has landed, after those rounds were
+  spent.
+- **The code a review would read.** Between the two dreams' landings main gained 372 changed Rust
+  and TypeScript files, 31,183 lines added and 2,549 removed: about 14,000 lines each 25 landings,
+  as [the design](#the-refactor-review) estimated, and two reviews at 25.
+
+- [ ] **dream-filed-by-the-land** — Each dream is counted and filed by the orchestrator by hand, and the second came at 60 landings instead of 50, over four hours late, as the orchestrator only counted once the board went quiet. Should the board file each dream itself, at the land that reaches the count? A: build it: each land counts, and at 50 files `dream/DATE` from its brief (`[dreams] every`, off for a project that sets nothing); the orchestrator's count goes; one board task. B: keep it by hand, the orchestrator counting after every landing it sees rather than when the board is quiet: a line on its page, no code. C: keep it as it is. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#Then judged]]
+  [2026-12-02 05:28] agent — Posted for the board task `docs/dreams-judged-after-two`: the first of the two steps **dream-first-step** left until two dreams had run.
+
+    **What the two dreams showed** ([the table](#then-judged)). They cost $10.53 and $9.85, under 2 % of the work each read. All seven of the first's findings landed, and four of their measures moved in the next window; the other three met no case. The dreams go on under every option: this card asks only who counts.
+
+    **What counting by hand cost and missed.** The count is one read of the board, and filing the second dream took the orchestrator about five calls, under a dollar. What it missed: its page says to count at each pass, but it counted once, at 04:57, when the board was clear. The 50th landing had closed at 00:33, and in between it made 242 calls and ran 12 lands. Nothing went unread, as each window starts where the last dream was filed, and the dream of 60 cost less than the one of 50. But the busier the board, the later the dream.
+
+    **What A takes.** The setting, read with the project file; the count at each land's close, the read the orchestrator makes today (top-level tasks done since the newest dream was filed, leaving out the regenerator's, your saves and the dreams); the brief moved from the orchestrator's page into a template the board fills and `symphony init` installs; one dream open at a time; tests of each edge. About $20 to $40, from the tasks of its size here: the release cadence's count of agents' landings cost $10.42, the experiments' record and rule $53.86. A refactor review, if **refactor-review-added** adds one, takes its count from the same read.
+
+    - **B** builds nothing, and is on time only as far as the orchestrator follows its page, which is what failed.
+    - **C** builds nothing, and a dream comes later whenever the board is busy.
+
+    **Why A.** The lateness comes from leaving the count to the orchestrator's attention, which B leaves in place. Built, every land files the dream at the count, as the trigger was designed, and a consuming project turns dreams on with a setting, where today only this repository has them, from its orchestrator's page.
+
+    **Earlier verdicts checked.** **dream-trigger**, approved: "A. same type of count should apply to the release candidates too." Every option of that card had the board filing, so it chose which landings count and how many, not whether to build the filing now; each option here keeps its 50 of agents' landings. **dream-first-step**, approved A, put this after two dreams. **dream-applied-kinds**, rejected: "anything really. Not need to limit what it can change or not." A dream could have filed this build itself; neither did, as nothing went unread. **dream-experiments**, rejected: "a human deciding goes against the principles of self improvement." That is how an experiment ends, and the loop's trigger, one thing for every task, is never tried. None decides this, so it is asked.
+
+- [ ] **refactor-review-added** — A refactor review would be filed every 25 counted landings: it reads the code they added and refactors it, changing nothing anything does, filing the larger refactors as tasks. Should it be added now? A: add it as designed, at 25 by the same count as the dreams, counted as **dream-filed-by-the-land** decides: about three a day at the last window's pace, $15 to $40 each and about $10 a refactor it files. B: not on a count: a dream files a refactor review, or the refactor itself, as a finding when its window shows the same code sending tasks back. Recommended: B. Approve and say A or B in the note, or comment. [[analysis/dreaming#Then judged]]
+  [2026-12-02 05:28] agent — Posted for the board task `docs/dreams-judged-after-two`: the second of the two steps **dream-first-step** left until two dreams had run. Your ask, 2026-12-01: the refactor one "could be less then 50".
+
+    **What it is** ([the refactor review](#the-refactor-review)). It reads every Rust and TypeScript file main changed since the last one and ranks what it finds by what each costs a reader or a change: the small refactors carried out on its own branch with their tests, the larger filed as tasks, its report under `docs/history/refactor-reviews/`. A refactor changes no output, and every test stays as it is. The one run by hand on 2026-11-21 cost $38.88 and filed 17 refactors, $173.97, 5 of them sent back once.
+
+    **What the two dreams found that it would catch.** None of their ten findings: each changed a behaviour, a rule, a check or a board edge, which a refactor may not. The nearest is the second dream's first: of nine places a change left behind, three were code keeping one fact in two places, which a refactor could gather into one. A review reads code once it has landed, so it would have come after those rounds; the experiment `readers-left-behind` now tries the executor's own search for such places, before review.
+
+    **What it would cost.** Between the two dreams main gained about 14,000 changed lines each 25 landings, as the design estimated: 5 to 13 % of the work a review reads, before the refactors it files. At the last window's pace, 60 landings in 19 hours, that is three reviews a day; at the first's, 50 in six days, one every three days.
+
+    - **A** adds it as you asked for it, at the count you set. Its effect is read only before and after, as for any change that cannot be tried: no measure on the board shows what a refactor saves.
+    - **B** files none on a count. A dream that reads the same code sending tasks back files the review or the refactor with the measure it should move, as it files any finding.
+
+    **Why B.** At this pace a review on a count spends $45 to $120 a day on an effect nothing the board keeps would show, and the dreams, which read what each task cost and why review sent it back, found nothing yet that calls for one. Under B the record says when one is due, as it does for every other change.
+
+    **Earlier verdicts checked.** **dream-trigger**, approved: "A. same type of count should apply to the release candidates too." It set 25 as the refactor review's count; A keeps it, and B, filing none on a count, leaves it unused rather than changed, as **dream-first-step**, approved A, put whether to add the review after two dreams. **dream-applied-kinds**, rejected: "anything really. Not need to limit what it can change or not." That already lets a dream file a refactor review or a refactor, which B rests on. **dream-experiments**, rejected: "a human deciding goes against the principles of self improvement." A refactor of main reaches both arms, so a review cannot be tried on half the tasks and those words do not decide it; B leaves the call to the record. None decides this, so it is asked.

@@ -25,11 +25,10 @@ filed from here, by hand, until the count is built into the land.
 - At 50, file `dream/DATE` from [the brief](#the-brief), its blanks filled, and staff it as any
   task. While a `dream/` task is open no second is filed: the count goes on from its filing, and
   the next is filed once it has closed and the count is reached.
-- Once the second dream has landed, put the owner a card at
-  [then judged](../../../docs/workflow/analysis/dreaming.md#6-a-smallest-first-step) for each
-  step it names: whether to build the count into the land, and whether to add the refactor
-  review, each with what the two dreams found, what of it landed, what they cost and what moved.
-- The refactor review (25 by the same count) is not built and nothing files one.
+- Whether to build the count into the land, and whether to add the refactor review, are the
+  owner's cards at [then judged](../../../docs/workflow/analysis/dreaming.md#then-judged). Until
+  the first is answered and built, the count is kept here; the refactor review (25 by the same
+  count) is not built and nothing files one.
 
 ## Experiments
 
