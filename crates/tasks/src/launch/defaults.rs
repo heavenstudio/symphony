@@ -676,10 +676,7 @@ impl Defaults {
         };
         for agent in AGENTS {
             // Pi off where nothing turns it on is how a project starts, and goes unsaid.
-            if let Some(switch) = defaults
-                .off(agent)
-                .filter(|s| !s.unwritten())
-            {
+            if let Some(switch) = defaults.off(agent).filter(|s| !s.unwritten()) {
                 said.push_str(&format!(
                     "{agent} is turned off ({}): a launch of it is refused\n",
                     switch.said()
