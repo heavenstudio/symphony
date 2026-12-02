@@ -958,7 +958,7 @@ async fn the_route_refuses_a_bad_ask_first_and_answers_the_hubs_folders_at_its_c
 
 /// `n` million input tokens of `role` on Opus 5.5, $4 a million at the table every build embeds,
 /// in `round`.
-fn opus(role: &str, round: u32, n: u64) -> TokenSum {
+pub(super) fn opus(role: &str, round: u32, n: u64) -> TokenSum {
     TokenSum {
         role: role.into(),
         round,

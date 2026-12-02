@@ -300,3 +300,154 @@ async fn the_route_cuts_both_reads_in_the_zone_the_ask_names() {
         ("Asia/Tokyo", MONDAY - 9.0 * HOUR)
     );
 }
+
+
+/// The UTC day files from `first` on, `count` of them, every hour of each with tasks done, 1, 2 or
+/// 3 in turn, so an hour summed in the wrong period changes a sum.
+fn every_hour(tree: &Tree, first: f64, count: u32) {
+    for n in 0..count {
+        let day = first + f64::from(n) * DAY;
+        let hours = (0..24u32)
+            .map(|h| hour(day + f64::from(h) * HOUR, 1 + (n * 24 + h) % 3, 0))
+            .collect();
+        report(tree, day, hours, |_| {});
+    }
+}
+
+/// Zones whose midnight falls within a UTC hour: half an hour ahead (Kolkata), ten and a half hours
+/// ahead in its summer (Adelaide in November), three quarters (Kathmandu, +5:45) and half an hour
+/// behind (St John's, -3:30).
+const OFF_THE_HOUR: [&str; 4] = [
+    "Asia/Kolkata",
+    "Australia/Adelaide",
+    "Asia/Kathmandu",
+    "America/St_Johns",
+];
+
+#[test]
+fn a_day_that_begins_within_a_utc_hour_begins_with_that_hour_and_is_never_empty() {
+    for name in OFF_THE_HOUR {
+        let tree = Tree::new();
+        let zone = zone(name);
+        every_hour(&tree, MONDAY - DAY, 4);
+        // Ten minutes into the reader's Wednesday: the roll-up has written the hour across their
+        // midnight, which began before it, and no later one.
+        let midnight = zone.start(zone.date(MONDAY + 2.0 * DAY + 12.0 * HOUR));
+        let across = hour_of(midnight);
+        assert!(across < midnight, "{name}: its midnight is within a UTC hour");
+        let read = |grain| {
+            page(&folders(&tree), grain, 2, midnight + 600.0, &zone, |_| {
+                Ok(Vec::new())
+            })
+        };
+        let days = read(Grain::Day);
+        let [yesterday, today] = &days.buckets[..] else {
+            panic!("{name}: two days");
+        };
+        assert_eq!((today.start, today.end), (midnight, across + HOUR), "{name}");
+        // The hour across midnight is today's, whole, and yesterday keeps 24 hours of its 24.
+        let hours = read(Grain::Hour);
+        let last = hours.buckets.last().unwrap();
+        assert_eq!(last.start, across, "{name}");
+        assert_eq!(today.rolled, 1, "{name}: today is not empty");
+        assert_eq!(today.flow.unwrap().done, last.flow.unwrap().done, "{name}");
+        assert_eq!(yesterday.rolled, 24, "{name}");
+        assert_eq!(
+            (yesterday.start, yesterday.end),
+            (zone.start(zone.date(midnight - 1.0)), midnight),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_days_figures_are_those_of_the_hours_under_it_by_the_hour_and_cover_it() {
+    for name in OFF_THE_HOUR {
+        let tree = Tree::new();
+        let zone = zone(name);
+        every_hour(&tree, MONDAY - DAY, 5);
+        let now = MONDAY + 3.0 * DAY + 0.25 * HOUR;
+        let read = |grain, days| {
+            page(&folders(&tree), grain, days, now, &zone, |_| {
+                Ok(Vec::new())
+            })
+        };
+        let (days, hours) = (read(Grain::Day, 3), read(Grain::Hour, 4));
+        // The hours of the Hours view under each day, those whose middle the day holds as the
+        // page's axis puts them: their sum is the Days view's day, whole or under way, every hour
+        // of the day is among them, and they cover it.
+        for day in &days.buckets {
+            let under: Vec<&ReportBucket> = (hours.buckets.iter())
+                .filter(|hour| (day.start..day.end).contains(&middle(hour.start)))
+                .collect();
+            let done: u32 = (under.iter())
+                .map(|hour| hour.flow.unwrap().done.unwrap())
+                .sum();
+            assert_eq!(day.flow.unwrap().done, Some(done), "{name} {}", day.start);
+            assert_eq!(day.rolled as usize, under.len(), "{name} {}", day.start);
+            assert!(
+                f64::from(day.rolled) * HOUR >= day.end - day.start,
+                "{name}: {} h recorded of the {} h from {}",
+                day.rolled,
+                (day.end - day.start) / HOUR,
+                day.start
+            );
+        }
+    }
+}
+
+#[test]
+fn what_happened_within_the_hour_across_midnight_stands_with_that_hour() {
+    let tree = Tree::new();
+    let kolkata = zone("Asia/Kolkata");
+    // Kolkata's Wednesday begins at Tuesday 18:30 UTC, within the hour from 18:00.
+    let tuesday = MONDAY + DAY;
+    let midnight = tuesday + 18.5 * HOUR;
+    let landing = |slug: &str, at: f64| Landed {
+        slug: slug.into(),
+        at,
+        spent: vec![super::tests::opus("executor", 1, 1)],
+        ..Landed::default()
+    };
+    report(
+        &tree,
+        tuesday,
+        (0..24u32)
+            .map(|h| hour(tuesday + f64::from(h) * HOUR, 0, 0))
+            .collect(),
+        |day| {
+            day.landed = vec![
+                // 23:20 there, in the hour from 22:30: Tuesday's.
+                landing("a/tuesday", midnight - 40.0 * 60.0),
+                // 23:40 there, in the hour from 23:30, whose middle is Wednesday's first second:
+                // Wednesday's, as that hour is.
+                landing("a/across", midnight - 20.0 * 60.0),
+            ];
+        },
+    );
+    let now = midnight + 2.0 * HOUR;
+    let days = page(&folders(&tree), Grain::Day, 2, now, &kolkata, |_| {
+        Ok(Vec::new())
+    });
+    let landed: Vec<Option<u32>> = (days.buckets.iter())
+        .map(|bucket| bucket.landed.map(|landed| landed.tasks))
+        .collect();
+    assert_eq!(landed, [Some(1), Some(1)]);
+    // The Landed tab of Wednesday alone holds the one its hour put there, as Over time does.
+    let today = landed_page(&folders(&tree).reports, Grain::Day, 1, now, &kolkata);
+    let slugs: Vec<&str> = today.tasks.iter().map(|task| task.slug.as_str()).collect();
+    assert_eq!((today.from, slugs), (midnight, vec!["a/across"]));
+    // By the hour, each is in the hour it happened in.
+    let hours = page(&folders(&tree), Grain::Hour, 1, now, &kolkata, |_| {
+        Ok(Vec::new())
+    });
+    let at = |start: f64| {
+        (hours.buckets.iter())
+            .find(|bucket| bucket.start == start)
+            .and_then(|bucket| bucket.landed.map(|landed| landed.tasks))
+    };
+    assert_eq!(
+        (at(tuesday + 17.0 * HOUR), at(tuesday + 18.0 * HOUR)),
+        (Some(1), Some(1))
+    );
+}
