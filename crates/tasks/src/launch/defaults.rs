@@ -372,6 +372,18 @@ fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 3], String> {
     Ok(on)
 }
 
+/// The agent a launch's `--kind` names, one of [`AGENTS`]: `claude`, `worker` and `reviewer` are
+/// Claude, `codex` and `pi` themselves; none for a word that names no agent. What a launch makes
+/// of none is its own ([`Defaults::resolve_as`], `super::agent_kind`).
+pub(crate) fn agent_of_kind(kind: &str) -> Option<&'static str> {
+    match kind {
+        "claude" | "worker" | "reviewer" => Some("claude"),
+        "codex" => Some("codex"),
+        PI => Some(PI),
+        _ => None,
+    }
+}
+
 /// The board's own model for `agent`.
 fn board_model(agent: &str) -> &'static str {
     match agent {
@@ -585,12 +597,7 @@ impl Defaults {
         model: Option<&str>,
     ) -> Resolved {
         let own = self.agent.unwrap_or(AGENTS[0]);
-        let agent = match kind {
-            Some("claude" | "worker" | "reviewer") => "claude",
-            Some("codex") => "codex",
-            Some(PI) => PI,
-            _ => own,
-        };
+        let agent = kind.and_then(agent_of_kind).unwrap_or(own);
         let ours = agent == own;
         let role_model = role
             .and_then(|role| self.models.of(role))
@@ -1275,6 +1282,27 @@ default = \"claude\"\n",
                  the launch default, which wins"
             )
         );
+    }
+
+    #[test]
+    fn a_kind_names_its_agent_and_a_word_that_is_none_names_none() {
+        for (kind, agent) in [
+            ("claude", Some("claude")),
+            ("worker", Some("claude")),
+            ("reviewer", Some("claude")),
+            ("codex", Some("codex")),
+            ("pi", Some(PI)),
+            ("gemini", None),
+            ("orchestrator", None),
+            ("", None),
+            ("Claude", None),
+        ] {
+            assert_eq!(agent_of_kind(kind), agent, "{kind:?}");
+        }
+        // Every agent a launch starts is named by its own word.
+        for agent in AGENTS {
+            assert_eq!(agent_of_kind(agent), Some(agent));
+        }
     }
 
     #[test]

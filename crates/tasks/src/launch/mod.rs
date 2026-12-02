@@ -645,21 +645,21 @@ pub(crate) fn stored(agent: &str, id: &str) -> String {
     }
 }
 
-/// The agent `ask` starts: the one its kind names (`claude`, `worker` and `reviewer` are Claude),
-/// Codex, the board's own, where it names none. A kind that names no agent is refused, never read
-/// as another's.
+/// The agent `ask` starts: the one its kind names ([`defaults::agent_of_kind`]), Codex, the
+/// board's own, where it names none. A kind that names no agent is refused, never read as
+/// another's.
 fn agent_kind(ask: &Ask) -> Result<&'static str, Error> {
-    match ask.kind.as_deref() {
-        None | Some("codex") => Ok("codex"),
-        Some("claude" | "worker" | "reviewer") => Ok("claude"),
-        Some("pi") => Ok("pi"),
-        Some(other) => Err(Error::Refused(format!(
+    let Some(kind) = ask.kind.as_deref() else {
+        return Ok("codex");
+    };
+    defaults::agent_of_kind(kind).ok_or_else(|| {
+        Error::Refused(format!(
             "no launch: the kind {} is no agent a launch starts: it is one of {}, or worker or \
              reviewer (Claude)",
-            crate::quote::repr(other),
+            crate::quote::repr(kind),
             defaults::AGENTS.join(", ")
-        ))),
-    }
+        ))
+    })
 }
 
 /// The new session takes its part on the task: an executor reserves it, a reviewer takes the
