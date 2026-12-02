@@ -78,7 +78,9 @@ fn date(seconds: u64) -> String {
 }
 
 /// The year, month (1 to 12) and day (1 to 31) of the day `days` after 1970-01-01, in the
-/// proleptic Gregorian calendar (Howard Hinnant's `civil_from_days`, for days from 1970 on).
+/// proleptic Gregorian calendar (Howard Hinnant's `civil_from_days`, for days from 1970 on). A copy
+/// of `symphony_api::calendar::civil_from_days`, which the plugin does not link
+/// (`tests/boundary.rs`): a fix to one is made to both.
 fn civil(days: u64) -> (u64, u8, u8) {
     // Counted from 0000-03-01, so a leap day ends its year: an era is 400 years of 146 097 days.
     let days = days + 719_468;

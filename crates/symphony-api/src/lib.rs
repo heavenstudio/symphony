@@ -48,6 +48,7 @@ pub mod agent_activity;
 mod agent_probes;
 mod agents;
 pub mod attempts;
+pub mod calendar;
 pub mod gates;
 pub mod health;
 mod links;

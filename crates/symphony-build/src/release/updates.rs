@@ -35,6 +35,7 @@ use symphony::machine::updates::{self, Failure, Ledger, Stamp, Task, Update};
 use symphony::machine::{Entry, Registry};
 use symphony::taskcli::CliBoard;
 use symphony_api::Front;
+use symphony_api::calendar::days_from_civil;
 use symphony_board::server::Home;
 
 use super::board::{self, Reds};
@@ -358,15 +359,8 @@ fn utc(text: &str) -> Option<f64> {
     if !valid {
         return None;
     }
-    // Days since 1970-01-01 of the proleptic Gregorian date (Howard Hinnant's days_from_civil).
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let of_era = year - era * 400;
-    let of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + mday - 1;
-    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    let days = era * 146_097 + of_cycle - 719_468;
     // Read whole, so the fraction is the nearest the decimal has, never a sum's rounding.
-    let whole = days * 86_400 + hour * 3600 + minute * 60 + second;
+    let whole = days_from_civil(year, month, mday) * 86_400 + hour * 3600 + minute * 60 + second;
     let fraction = if fraction.is_empty() { "0" } else { fraction };
     format!("{whole}.{fraction}").parse().ok()
 }

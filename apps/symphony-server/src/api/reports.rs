@@ -28,6 +28,7 @@ use std::io::Read as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use symphony_api::agent_activity::{AgentHour, Gauge, KindLevel, Level, RoleLevel};
+use symphony_api::calendar::days_from_civil;
 use symphony_api::report_page::{
     BucketAgents, BucketFlow, BucketHealth, BucketLanded, BucketVerdicts, BucketWaits, Grain,
     KindRow, LandedFigures, LandedPage, LandedRow, REPORTS_FILE_BYTES, REPORTS_READ_BYTES,
@@ -685,14 +686,8 @@ fn day_start(name: &str) -> Option<f64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
-    // Days since 1970-01-01 of a civil date (Howard Hinnant's algorithm), as `run_day` reads back.
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let yoe = year.rem_euclid(400);
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
+    // Days since 1970-01-01 of a civil date, as `run_day` reads back.
+    let days = days_from_civil(year, month, day);
     #[expect(
         clippy::cast_precision_loss,
         reason = "a day count fits an f64 exactly"

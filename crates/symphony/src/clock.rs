@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
+use symphony_api::calendar::{days_from_civil, days_in_month};
 
 use crate::text::S;
 
@@ -21,27 +22,22 @@ pub fn now_stamp() -> String {
 }
 
 /// The minute `seconds` since the epoch fell in, in this machine's time zone, as Python's
-/// `datetime.fromtimestamp(seconds).strftime("%Y-%m-%d %H:%M")`.
+/// `datetime.fromtimestamp(seconds).strftime("%Y-%m-%d %H:%M")`, by the board's
+/// [`local_minute_at`](symphony_board::sys::local_minute_at); for a time the C library cannot
+/// place, what it left of the minute.
 pub fn stamp_at(seconds: libc::time_t) -> String {
-    // SAFETY: an all-zero `tm` is a valid value of a plain C struct of integers (and, on some
-    // platforms, a null zone name), which localtime_r overwrites.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    // SAFETY: tzset reads TZ into libc's own state.
-    unsafe {
-        tzset();
-    }
-    // SAFETY: localtime_r reads the time given and writes only into `tm`, both outliving the call.
-    unsafe {
-        libc::localtime_r(&seconds, &mut tm);
-    }
-    format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}",
-        i64::from(tm.tm_year) + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday,
-        tm.tm_hour,
-        tm.tm_min
-    )
+    symphony_board::sys::local_minute_at(seconds).unwrap_or_else(|left| left)
+}
+
+/// [`stamp_at`] of a time the board keeps, seconds since the epoch as an `f64`: the fraction cut
+/// toward zero. The cast is to i64, time_t on macOS and 64-bit Linux: clippy reads no cast to
+/// libc's time_t on Linux, where a cfg defines it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the board stores Unix seconds as f64, formatted to whole minutes"
+)]
+pub fn stamp_at_seconds(seconds: f64) -> String {
+    stamp_at(seconds as i64)
 }
 
 /// Python's `strptime` pattern for `%Y-%m-%d %H:%M`, the space any run of spaces.
@@ -51,30 +47,6 @@ static STAMP: LazyLock<Regex> = LazyLock::new(|| {
     ))
     .unwrap()
 });
-
-fn leap(year: i64) -> bool {
-    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-}
-
-fn days_in_month(year: i64, month: i64) -> i64 {
-    match month {
-        2 if leap(year) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
-/// Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
 
 /// Minutes since 1970-01-01 00:00 of a `%Y-%m-%d %H:%M` stamp, as Python's `strptime` reads it;
 /// `None` when it does not read.
@@ -192,5 +164,39 @@ mod tests {
         let now = now_stamp();
         assert_eq!(now.len(), 16, "{now}");
         assert!(stamp_minutes(&now).is_some(), "{now}");
+    }
+
+    #[test]
+    fn a_stamp_is_the_boards_local_minute_and_what_the_library_left_when_it_has_none() {
+        let noon = 1_800_000_000 - 1_800_000_000 % 86_400 + 12 * 3600;
+        for at in [noon, noon + 59, -1, 0, -86_401] {
+            assert_eq!(
+                Ok(stamp_at(at)),
+                symphony_board::sys::local_minute_at(at),
+                "{at}"
+            );
+        }
+        for at in [libc::time_t::MAX, libc::time_t::MIN] {
+            let left = symphony_board::sys::local_minute_at(at).unwrap_err();
+            assert_eq!(stamp_at(at), left, "{at}");
+        }
+    }
+
+    #[test]
+    fn a_time_in_seconds_is_cut_toward_zero_for_its_stamp() {
+        let noon = 1_800_000_000 - 1_800_000_000 % 86_400 + 12 * 3600;
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a time far inside an f64's integers"
+        )]
+        let at = noon as f64;
+        assert_eq!(stamp_at_seconds(at), stamp_at(noon));
+        assert_eq!(stamp_at_seconds(at + 59.9), stamp_at(noon + 59));
+        assert_eq!(
+            stamp_at_seconds(-0.5),
+            stamp_at(0),
+            "cut toward zero, not floored"
+        );
+        assert_eq!(stamp_at_seconds(-60.5), stamp_at(-60));
     }
 }
