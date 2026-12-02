@@ -886,12 +886,6 @@ mod tests {
             slug: "docs/owner-save-7".into(),
         };
         assert_eq!(landing.kind(), Kind::Saved);
-        // The board, which does not link the Symphony, names a save's slugs as the Symphony
-        // delivers them.
-        assert_eq!(
-            symphony_board::counted::SAVES,
-            symphony::commit::pending::BRANCHES
-        );
     }
 
     /// `slug` delivered from `main` as a pull request's squash, its receipt kept with the

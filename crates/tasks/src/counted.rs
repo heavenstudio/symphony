@@ -3,9 +3,8 @@
 //! count of dreams and refactor reviews ([`crate::dreams`]) share. What the regenerator made and a
 //! document save delivered as a task of its own are no agent's work; every other slug is.
 
-/// The slugs a document save is delivered under, each a task of its own (the Symphony's
-/// `commit::pending::BRANCHES`, which this crate does not link: the release cadence, which links
-/// both, holds them equal).
+/// The slugs a document save is delivered under, each a task of its own: the one value, which
+/// the Symphony names its saves' branches by (`commit::pending::BRANCHES` is this).
 pub const SAVES: &str = "docs/owner-save-";
 
 /// What brought a close or a landing, told by its slug.

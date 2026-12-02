@@ -240,6 +240,24 @@ fn only_a_top_level_agents_task_takes_an_arm() {
 }
 
 #[test]
+fn a_slug_takes_an_arm_by_the_one_classifiers_reading_which_the_kept_list_agrees_with() {
+    // Each prefix the list kept for consumers names, bare or with more after it, takes none.
+    for left in LEFT_OUT {
+        assert!(!takes(left, None), "{left}");
+        assert!(!takes(&format!("{left}x/y"), None), "{left}x/y");
+    }
+    // A slug that only looks like the machinery's is an agent's, as the classifier reads it.
+    for slug in [
+        "docs/owner-saves-explained",
+        "generated/a-file",
+        "dreams/notes",
+        "refactor/2026-12-02",
+    ] {
+        assert!(takes(slug, None), "{slug}");
+    }
+}
+
+#[test]
 fn a_trial_brief_gains_its_lines_under_the_experiments_name() {
     let mut e = experiment(Measure::Cost);
     assert_eq!(briefed("Do it.", &e), "Do it.");

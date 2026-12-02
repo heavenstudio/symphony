@@ -45,7 +45,9 @@ pub const TRIAL: &str = "trial";
 /// The roles whose model a trial may change: never the orchestrator, who serves both arms.
 pub const ROLES: [&str; 3] = ["executor", "reviewer", "assessor"];
 /// The slugs no arm is given to: the regenerator's builds and the owner's saves, which are no
-/// agent's work, and the loop's own tasks, which would try it on itself.
+/// agent's work, and the loop's own tasks, which would try it on itself. Kept for a consumer
+/// that reads it (RULES.md `code/consumer-api-two-releases`): the board asks [`takes`], which
+/// reads the one classifier ([`crate::dreams::counts`]).
 pub const LEFT_OUT: [&str; 4] = [
     crate::land::regenerate::SLUGS,
     crate::counted::SAVES,
@@ -548,9 +550,10 @@ pub fn arm_of(slug: &str) -> &'static str {
 }
 
 /// Whether a task filed as `slug` under `parent` is put in an arm while an experiment is open: a
-/// top-level task whose slug is none of [`LEFT_OUT`]'s.
+/// top-level task of an agent's work, as the land's count of dreams reads it
+/// ([`crate::dreams::counts`]): never the regenerator's, a save or the loop's own.
 pub fn takes(slug: &str, parent: Option<&str>) -> bool {
-    parent.is_none() && !LEFT_OUT.iter().any(|left| slug.starts_with(left))
+    parent.is_none() && crate::dreams::counts(slug)
 }
 
 /// `body` as a trial task of `experiment` is filed with it: the trial's lines after it, as its
