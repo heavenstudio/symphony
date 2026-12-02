@@ -38,7 +38,8 @@ Symphony has no reader for is refused where the file is read.
 ## The default catalogue
 
 Every stamp names the tip it was given at and stands on that commit alone: a later commit, a merge
-of the default branch included, needs it again. `tests` and `pictures` are the executor's to
+of the default branch included, needs it again, but for the owner's approve carried over such a
+merge ([below](#owner)). `tests` and `pictures` are the executor's to
 produce, `review` a fresh reviewer's, `owner` the owner's. The default, what a task nobody has
 assessed needs, is `review`, which is today's rule.
 
@@ -67,15 +68,18 @@ assessed needs, is `review`, which is today's rule.
   another way, which is code; a value of the project file that is a command or a program the
   Symphony runs or that decides what lands (`[project]`'s `cargo` and `default_branch`,
   `[plugins]`'s `crates` and `process`, `[verdicts]`, `[land]`, `[releases]`, `[stamps]`,
+  `[experiments]`,
   `[board]`'s `on_review`, `on_land`, `machine_work_reader` and `assessments`); a change that does more than one thing, or
   one the assessor cannot place.
 - **Skips:** documents alone (a design, a reference page, a record); the values the project file
   gives settings the Symphony already reads (a model, an agent, a limit, a count, a name),
   written, changed or removed, with the guide's and the rules' words that repeat those values and
   nothing else: the settings check green at the tip stands in the reviewer's place, as `tests`; a
-  fix of a few lines that
-  leaves the failing test its task names unchanged; a hotfix restoring
-  something wholly broken, read afterwards as its postmortem.
+  commit of a generator's outputs alone (the client distribution rebuilt from main), which the
+  regenerator checks and assesses itself as `tests` alone, met by its generators made again at
+  the commit, as the card **generated-outputs-without-review** decided; a fix of a few lines that
+  leaves the failing test its task names unchanged; a hotfix restoring something wholly broken,
+  read afterwards as its postmortem.
 
 - [r] **generated-outputs-without-review** — After each landing that changes the client, the regenerator rebuilds it from main, and a fresh reviewer reads the rebuilt client before it lands. None of the 44 such reviews so far sent one back; together they cost $34.76, and each rebuilt client waits about six minutes for its reviewer while main's client stays behind. Should a commit of the regenerator's outputs alone land without a reviewer, as it already lands without pictures? A: yes, `review` skips it. B: no, a reviewer reads each, as today. Recommended: A. Approve and say A or B in the note, or comment. [[analysis/needed-stamps#The default catalogue]]
   [2026-12-01 10:31] agent — Posted for the board task `dream/2026-12-01` (`docs/history/dreams/2026-12-01.md`, finding 7).
@@ -107,7 +111,16 @@ assessed needs, is `review`, which is today's rule.
 
 ### `owner`
 
-- **Met:** the owner's own approve naming the tip, given on the task's page.
+- **Met:** the owner's own approve naming the tip, given on the task's page, or said in chat to
+  the task's orchestrator, who records it (`just tasks owner-ok`,
+  [TASKS](../TASKS.md#needed-stamps)). Or that approve of an earlier tip of the task, carried to
+  the tip when every commit since is a merge of the default branch (two parents, the second a
+  commit the default branch holds, its conflict settled by git or by hand) and a fresh reviewer's
+  approve names the tip: the merge is the reviewer's to read, and the owner is not asked again.
+  The task waits on that reviewer, never on the owner, and a commit of its own after the approve
+  asks the owner again ([the card](#owner-approve-outlasts-merge), A). That a task waiting on
+  the owner alone is left as it is until they approve, and merged once after, is the
+  orchestrator's conduct ([its page](../../../.agents/skills/task-orchestrator/project.md)).
 - **Applies:** a result the owner asked, in the brief or on the thread, to see before it lands: a
   new page or look, a behaviour they will use themselves.
 - **Skips:** anything else. A fresh reviewer stands for the owner, and nothing waits on the owner
@@ -225,6 +238,7 @@ information the land does not read.
 | A release red: a test fails, the fix is in code and the test unchanged | `tests` | The fix leaves its test alone. The stamp asks that the task's test runs at the tip are green, not that the red's own test is among them ([left out](#left-out)). |
 | The same red, its fix changing the test | `tests`, `review` | The test is a check path: a loosened test needs a reader that did not ask for it. |
 | A role's model changed in the project file, with the guide's words for it | `tests` | Values of settings the Symphony already reads: the settings check green at the tip, and no reviewer. |
+| The regenerator's rebuilt client, `generated/outputs-at-TIP-COMMIT` | `tests` | Written by the regenerator, not an assessor, once code finds the commit changes its outputs alone: `just client-check` green at the commit, recorded for the task as the generator ran again there. Anything else on its branch brings the defaults back, and the land refuses it. |
 | A board command's refusal reworded | `tests`, `review` | A board command every agent runs. |
 | A row added to the home queue | `tests`, `review`, `pictures` | A page's look and the client's tests. |
 | A new page the owner asked to see before it lands | `tests`, `review`, `pictures`, `owner` | The owner asked. |
@@ -236,7 +250,10 @@ land`.
 
 ## What stops an executor waiving its own review
 
-- The board refuses the needs to any session that executed the task or work under it.
+- The board refuses the needs to any session that executed the task or work under it. The one
+  exception is the regenerator's own task. No command reaches that write: the regenerator's code
+  makes it, only for the task its record names, only at the commit it made, and only once code
+  finds that commit changes its outputs alone. It writes `tests` and nothing less.
 - The assessor's instructions are the Symphony's skill. The executor's posts are data it checks
   against the diff.
 - A waiver stands only on the tip the assessor read: a commit after it brings the defaults back.

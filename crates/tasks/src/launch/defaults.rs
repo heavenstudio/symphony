@@ -1,10 +1,10 @@
 //! What a launch starts when its caller names no agent or model: the project's `[agents] launch` in
-//! the main checkout's `symphony.toml` (`default`, the agent, `codex` or `claude`; `model`; `effort`),
-//! read there as `[board] on_review` is, else the board's own: Codex on [`CODEX_MODEL`] at effort
-//! [`CODEX_EFFORT`], Claude on [`CLAUDE_MODEL`] at its own effort. A `--kind` or `--model` the caller
-//! gives wins. The project's model and effort go with its agent (Codex when it names none): a caller
-//! naming the other agent gets the board's model and effort for that one, never a model the other
-//! agent does not run.
+//! the main checkout's `symphony.toml` (`default`, the agent, `codex`, `claude` or `pi`; `model`;
+//! `effort`), read there as `[board] on_review` is, else the board's own: Codex on [`CODEX_MODEL`]
+//! at effort [`CODEX_EFFORT`], Claude on [`CLAUDE_MODEL`] at its own effort, Pi on [`PI_MODEL`] at
+//! its own thinking level. A `--kind` or `--model` the caller gives wins. The project's model and
+//! effort go with its agent (Codex when it names none): a caller naming another agent gets the
+//! board's model and effort for that one, never a model that agent does not run.
 //!
 //! The model each role runs on is `[agents.models]` (`orchestrator`, `executor`, `reviewer`,
 //! `assessor`, each a model of the project's agent): a launch of an executor or a reviewer takes
@@ -18,18 +18,22 @@
 //! refuses a role it does not know.
 //!
 //! An agent can be turned off: `[agents.launch.on]` holds a switch for each agent ([`ON`]), `false`
-//! off, and none written is none off. A launch, the staffing pass and a restore start no agent
-//! that is off ([`Defaults::off`], `super::off`); its files stay installed, so on again is the
-//! switch alone. The launch default cannot be off: a file that turns off the default it names (or,
-//! naming none, the board's own) does not load ([`Defaults::parse`], [`crate::local`]), the board's
-//! store refuses the same write, and where the layers disagree (a default written over an older
-//! switch) the default wins and its switch does not hold ([`Defaults::overruled`]). Each switch
-//! keeps where it was written ([`Switch`]), which a refusal names.
+//! off, and none written is none off but Pi ([`PI`]), which is off unless a switch turns it on. A
+//! launch, the staffing pass and a restore start no agent that is off ([`Defaults::off`],
+//! `super::off`); its files stay installed, so on again is the switch alone. The launch default
+//! cannot be off: a file that turns off the default it names (or, naming none, the board's own)
+//! does not load ([`Defaults::parse`], [`crate::local`]), the board's store refuses the same write,
+//! and where the layers disagree (a default written over an older switch) the default wins and its
+//! switch does not hold ([`Defaults::overruled`]). Each switch keeps where it was written
+//! ([`Switch`]), which a refusal names; Pi's, written nowhere, is [`PI_UNWRITTEN`]. The project
+//! file's Pi switch also turns on what `symphony init` installs for Pi: the extension a Pi agent
+//! starts with only where it is there (`super::off`).
 
 use crate::limits::{self, Written};
 use crate::on_review::MANIFEST;
 use serde::Deserialize;
 use std::path::Path;
+use std::sync::LazyLock;
 use toml::Value;
 
 /// The roles a model is written for, in the order `tasks limits` prints them.
@@ -40,11 +44,19 @@ pub const ASSESSOR: &str = "assessor";
 pub const CLAUDE_SMALLEST: &str = "haiku";
 
 /// The agents a launch can start, the first the board's own.
-pub const AGENTS: [&str; 2] = ["codex", "claude"];
+pub const AGENTS: [&str; 3] = ["codex", "claude", PI];
+/// Pi, the agent whose switch, `[agents.launch.on] pi`, is off when left out
+/// ([`PI_UNWRITTEN`]). In the project file it also turns on what `symphony init` installs for Pi
+/// (`crates/symphony/src/init.rs`).
+pub const PI: &str = "pi";
 /// The board's model for Codex.
 pub const CODEX_MODEL: &str = "gpt-6.1-sol";
 /// The board's model for Claude.
 pub const CLAUDE_MODEL: &str = "sonnet";
+/// The board's model for Pi: Claude's, through pi-claude-bridge on the sign-in `claude` has, the
+/// way to Claude a project installs for Pi ([Pi](../../../../docs/operations/PI.md)). A project
+/// whose Pi reaches another provider names its model, as `provider/id`.
+pub const PI_MODEL: &str = "claude-bridge/claude-sonnet-5-5";
 /// The board's effort for Codex; Claude keeps its own unless the project names one.
 pub const CODEX_EFFORT: &str = "xhigh";
 
@@ -96,8 +108,29 @@ pub struct Defaults {
     /// `[agents.models]`: the model each role runs on.
     pub models: Models,
     /// `[agents.launch.on]`: each agent's switch, in [`AGENTS`]' order; none where nothing writes
-    /// one, which is on.
-    pub on: [Option<Switch>; 2],
+    /// one, which is on, but Pi's, which is off ([`PI_UNWRITTEN`]).
+    pub on: [Option<Switch>; 3],
+}
+
+/// Pi's switch where nothing writes one: off, said as where it would be written.
+pub static PI_UNWRITTEN: LazyLock<Switch> = LazyLock::new(|| Switch {
+    on: false,
+    at: Written {
+        at: format!(
+            "its switch {} written nowhere, which leaves it off",
+            switch_named(PI)
+        ),
+        line: None,
+    },
+});
+
+/// The switch of `agent` in force in `on`: the one written, else Pi's [`PI_UNWRITTEN`]; none for
+/// another agent with none written, which is on, and for a word that is no agent's.
+fn in_force<'a>(on: &'a [Option<Switch>; 3], agent: &str) -> Option<&'a Switch> {
+    let at = AGENTS.iter().position(|known| *known == agent)?;
+    on[at]
+        .as_ref()
+        .or_else(|| (agent == PI).then(|| &*PI_UNWRITTEN))
 }
 
 /// `[agents.models]`: the model of the project's agent each role runs on; `None` is no model
@@ -120,6 +153,18 @@ impl Models {
             ASSESSOR => self.assessor.as_deref(),
             _ => None,
         }
+    }
+
+    /// `model` written for `role`, one of [`ROLES`]; another word writes nothing.
+    pub fn set(&mut self, role: &str, model: &str) {
+        let slot = match role {
+            "orchestrator" => &mut self.orchestrator,
+            "executor" => &mut self.executor,
+            "reviewer" => &mut self.reviewer,
+            ASSESSOR => &mut self.assessor,
+            _ => return,
+        };
+        *slot = Some(model.to_string());
     }
 }
 
@@ -248,8 +293,17 @@ pub fn switch(name: &str, key: &str, value: &Value) -> Result<(usize, bool), Str
             AGENTS.join(", ")
         ));
     };
+    Ok((at, on_off(name, value)?))
+}
+
+/// `value`, named `name` in a problem, as a switch: whether it is on.
+///
+/// # Errors
+///
+/// A value that is no switch, naming `name`.
+fn on_off(name: &str, value: &Value) -> Result<bool, String> {
     match value {
-        Value::Boolean(on) => Ok((at, *on)),
+        Value::Boolean(on) => Ok(*on),
         other => Err(format!(
             "{name} is {}; a switch is true (on) or false (off)",
             limits::shown(other)
@@ -278,22 +332,14 @@ pub fn written_agent(text: &str) -> Option<&'static str> {
     agent(AGENT_KEY, Some(named)).ok().flatten()
 }
 
-/// The place of `agent`, one of [`AGENTS`], among them.
-fn index(agent: &str) -> usize {
-    AGENTS
-        .iter()
-        .position(|known| *known == agent)
-        .expect("one of the agents")
-}
-
 /// `[agents.launch.on]` of `text`, the project file at `path`: each switch it writes, with its
 /// line. Text that is no TOML writes none (its own reader says why).
 ///
 /// # Errors
 ///
 /// A switch [`switch`] refuses, or an `on` that is no table, naming the file and the line.
-fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 2], String> {
-    let mut on: [Option<Switch>; 2] = Default::default();
+fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 3], String> {
+    let mut on: [Option<Switch>; 3] = Default::default();
     let Ok(file) = toml::from_str::<toml::Table>(text) else {
         return Ok(on);
     };
@@ -328,10 +374,10 @@ fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 2], String> {
 
 /// The board's own model for `agent`.
 fn board_model(agent: &str) -> &'static str {
-    if agent == "codex" {
-        CODEX_MODEL
-    } else {
-        CLAUDE_MODEL
+    match agent {
+        "codex" => CODEX_MODEL,
+        PI => PI_MODEL,
+        _ => CLAUDE_MODEL,
     }
 }
 
@@ -438,7 +484,7 @@ impl Defaults {
         let models = written.agents.models;
         let on = switches(path, text)?;
         let own = agent.unwrap_or(AGENTS[0]);
-        if let Some(switch) = on[index(own)].as_ref().filter(|switch| !switch.on) {
+        if let Some(switch) = in_force(&on, own).filter(|switch| !switch.on) {
             let chosen = match agent {
                 Some(_) => limits::Written {
                     at: AGENT_KEY.into(),
@@ -447,6 +493,14 @@ impl Defaults {
                 .said(),
                 None => "the board's own".into(),
             };
+            if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+                return Err(format!(
+                    "{path}: {own} is the launch default ({chosen}), which cannot be off, and no \
+                     {} is written, which leaves it off: turn it on ({own} = true) or pick \
+                     another default",
+                    switch_named(own)
+                ));
+            }
             return Err(format!(
                 "{path}: {}",
                 default_off(&switch.at.named(), own, &chosen)
@@ -477,8 +531,7 @@ impl Defaults {
         if agent == self.default_agent() {
             return None;
         }
-        let at = AGENTS.iter().position(|known| *known == agent)?;
-        self.on[at].as_ref().filter(|switch| !switch.on)
+        in_force(&self.on, agent).filter(|switch| !switch.on)
     }
 
     /// The switch in force that would turn off the launch default, where the layers disagree (a
@@ -486,7 +539,14 @@ impl Defaults {
     /// winning, and `tasks limits` and the Settings page say so in these words.
     pub fn overruled(&self) -> Option<String> {
         let own = self.default_agent();
-        let switch = self.on[index(own)].as_ref().filter(|switch| !switch.on)?;
+        let switch = in_force(&self.on, own).filter(|switch| !switch.on)?;
+        if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+            return Some(format!(
+                "{own} is off where no {} is written, which does not hold: {own} is the launch \
+                 default, which wins",
+                switch_named(own)
+            ));
+        }
         Some(format!(
             "{} turns off {own} ({}), which does not hold: {own} is the launch default, which \
              wins; pick another default to turn it off",
@@ -506,8 +566,10 @@ impl Defaults {
         self.agent.is_some() || self.model.is_some() || self.effort.is_some()
     }
 
-    /// What a launch asking for `kind` (`--kind`: `claude`, `worker` and `reviewer` are Claude,
-    /// any other Codex) and `model` (`--model`; empty is none) starts here.
+    /// What a launch asking for `kind` (`--kind`: `codex`, `pi`, or Claude for `claude`, `worker`
+    /// and `reviewer`) and `model` (`--model`; empty is none) starts here. A kind that is no
+    /// agent's is refused before (`--kind`'s choices, [`super::launch`]), and leaves the project's
+    /// own here.
     pub fn resolve(&self, kind: Option<&str>, model: Option<&str>) -> Resolved {
         self.resolve_as(None, kind, model)
     }
@@ -524,9 +586,10 @@ impl Defaults {
     ) -> Resolved {
         let own = self.agent.unwrap_or(AGENTS[0]);
         let agent = match kind {
-            None => own,
             Some("claude" | "worker" | "reviewer") => "claude",
-            Some(_) => "codex",
+            Some("codex") => "codex",
+            Some(PI) => PI,
+            _ => own,
         };
         let ours = agent == own;
         let role_model = role
@@ -599,7 +662,11 @@ impl Defaults {
             )
         };
         for agent in AGENTS {
-            if let Some(switch) = defaults.off(agent) {
+            // Pi off where nothing turns it on is how a project starts, and goes unsaid.
+            if let Some(switch) = defaults
+                .off(agent)
+                .filter(|s| !std::ptr::eq(*s, &*PI_UNWRITTEN))
+            {
                 said.push_str(&format!(
                     "{agent} is turned off ({}): a launch of it is refused\n",
                     switch.said()
@@ -674,7 +741,7 @@ mod tests {
             assert_eq!(
                 agent(AGENT_KEY, Some(unknown)),
                 Err(format!(
-                    "[agents] launch default {unknown:?} is not one of codex, claude"
+                    "[agents] launch default {unknown:?} is not one of codex, claude, pi"
                 )),
                 "{unknown:?}"
             );
@@ -682,7 +749,10 @@ mod tests {
         // The setting is named as its reader names it.
         assert_eq!(
             agent("[agents.launch] default (line 2)", Some("gemini")),
-            Err("[agents.launch] default (line 2) \"gemini\" is not one of codex, claude".into())
+            Err(
+                "[agents.launch] default (line 2) \"gemini\" is not one of codex, claude, pi"
+                    .into()
+            )
         );
     }
 
@@ -694,7 +764,7 @@ mod tests {
                 "[agents.launch]\ndefault = \"gemini\"\n"
             ),
             Err(
-                "/r/symphony.toml: [agents] launch default \"gemini\" is not one of codex, claude"
+                "/r/symphony.toml: [agents] launch default \"gemini\" is not one of codex, claude, pi"
                     .into()
             )
         );
@@ -845,7 +915,7 @@ mod tests {
             Defaults::said_at(&dir),
             format!(
                 "here a launch is refused: {path}: [agents] launch default \"x\" is not one of \
-                 codex, claude\n"
+                 codex, claude, pi\n"
             )
         );
         std::fs::remove_dir_all(&dir).unwrap();
@@ -1032,7 +1102,7 @@ mod tests {
     }
 
     #[test]
-    fn no_switch_written_is_every_agent_on() {
+    fn no_switch_written_is_every_agent_on_but_pi() {
         for text in [
             "",
             "[agents.launch]
@@ -1040,10 +1110,11 @@ default = \"claude\"\n",
             "[agents.launch.on]\n",
         ] {
             let defaults = parsed(text);
-            assert_eq!(defaults.on, [None, None], "{text}");
-            for agent in AGENTS {
+            assert_eq!(defaults.on, [None, None, None], "{text}");
+            for agent in ["codex", "claude"] {
                 assert_eq!(defaults.off(agent), None, "{text} {agent}");
             }
+            assert_eq!(defaults.off(PI), Some(&*PI_UNWRITTEN), "{text}");
             assert_eq!(defaults.overruled(), None, "{text}");
         }
     }
@@ -1058,6 +1129,7 @@ default = \"claude\"\n",
             [
                 switched(false, "[agents.launch.on] codex", Some(5)),
                 switched(true, "[agents.launch.on] claude", Some(6)),
+                None,
             ]
         );
         let off = defaults.off("codex").unwrap();
@@ -1110,7 +1182,7 @@ default = \"claude\"\n",
             (
                 "[agents.launch.on]\ngemini = false\n",
                 "/r/symphony.toml: [agents.launch.on] gemini (line 2) is not an agent a launch \
-                 starts: it is one of codex, claude",
+                 starts: it is one of codex, claude, pi",
             ),
             (
                 "[agents.launch.on]\ncodex = \"off\"\n",
@@ -1129,6 +1201,151 @@ default = \"claude\"\n",
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn pi_is_off_until_its_switch_turns_it_on_and_its_switch_is_read_as_the_others_are() {
+        let unwritten = parsed("[agents.launch.on]\nclaude = true\n");
+        let off = unwritten.off(PI).unwrap();
+        assert_eq!(
+            off.said(),
+            "its switch [agents.launch.on] pi written nowhere, which leaves it off"
+        );
+        let on = parsed("[agents.launch.on]\npi = true\n");
+        assert_eq!(on.on[2], switched(true, "[agents.launch.on] pi", Some(2)));
+        assert_eq!(on.off(PI), None);
+        let written_off = parsed("[agents.launch.on]\npi = false\nclaude = false\n");
+        assert_eq!(
+            written_off.off(PI).map(Switch::said).as_deref(),
+            Some("symphony.toml [agents.launch.on] pi, line 2")
+        );
+        assert_eq!(
+            written_off.off("claude").map(Switch::said).as_deref(),
+            Some("symphony.toml [agents.launch.on] claude, line 3")
+        );
+        assert_eq!(
+            Defaults::parse("/r/symphony.toml", "[agents.launch.on]\npi = \"on\"\n"),
+            Err(
+                "/r/symphony.toml: [agents.launch.on] pi (line 2) is \"on\"; a switch is true \
+                 (on) or false (off)"
+                    .to_string()
+            )
+        );
+        // The places that keep the other agents' switches keep Pi's, third.
+        assert_eq!(
+            switch("[agents.launch.on] pi", PI, &Value::Boolean(true)),
+            Ok((2, true))
+        );
+    }
+
+    #[test]
+    fn pi_is_the_launch_default_only_where_its_switch_turns_it_on() {
+        let on = parsed("[agents.launch]\ndefault = \"pi\"\n[agents.launch.on]\npi = true\n");
+        assert_eq!(on.default_agent(), PI);
+        assert_eq!(on.off(PI), None);
+        assert_eq!(on.overruled(), None);
+        for (text, problem) in [
+            (
+                "[agents.launch]\ndefault = \"pi\"\n",
+                "/r/symphony.toml: pi is the launch default ([agents] launch default, line 2), \
+                 which cannot be off, and no [agents.launch.on] pi is written, which leaves it \
+                 off: turn it on (pi = true) or pick another default",
+            ),
+            (
+                "[agents.launch]\ndefault = \"pi\"\n[agents.launch.on]\npi = false\n",
+                "/r/symphony.toml: [agents.launch.on] pi (line 4) turns off pi, the launch default \
+                 ([agents] launch default, line 2), which cannot be off: pick another default \
+                 first",
+            ),
+        ] {
+            assert_eq!(
+                Defaults::parse("/r/symphony.toml", text),
+                Err(problem.to_string()),
+                "{text}"
+            );
+        }
+        // A default another place writes over a project that turns no Pi on: the default wins.
+        let mut layered = parsed("");
+        layered.agent = Some(PI);
+        assert_eq!(layered.off(PI), None);
+        assert_eq!(
+            layered.overruled().as_deref(),
+            Some(
+                "pi is off where no [agents.launch.on] pi is written, which does not hold: pi is \
+                 the launch default, which wins"
+            )
+        );
+    }
+
+    #[test]
+    fn a_pi_launch_takes_its_model_and_effort_as_the_others_do_and_the_board_names_its_own() {
+        let claude = parsed(
+            "[agents]\nlaunch = { default = \"claude\", model = \"opus\" }\n[agents.models]\nexecutor = \"fable\"\n",
+        );
+        assert_eq!(
+            claude.resolve_as(Some("executor"), Some(PI), None),
+            resolved(PI, PI_MODEL, None),
+            "another agent's models are not Pi's"
+        );
+        assert_eq!(
+            claude.resolve_as(Some("executor"), Some(PI), Some("openai/gpt-x")),
+            resolved(PI, "openai/gpt-x", None)
+        );
+        assert_eq!(
+            claude.resolve_as(Some("assessor"), Some(PI), None),
+            resolved(PI, PI_MODEL, None),
+            "the board names no smallest of Pi's"
+        );
+        let pi = parsed(
+            "[agents.launch]\ndefault = \"pi\"\nmodel = \"claude-bridge/claude-opus-5-5\"\neffort = \"high\"\n\
+             [agents.launch.on]\npi = true\n[agents.models]\nreviewer = \"claude-bridge/claude-fable-5-2\"\n",
+        );
+        assert_eq!(
+            pi.resolve_as(Some("executor"), None, None),
+            resolved(PI, "claude-bridge/claude-opus-5-5", Some("high"))
+        );
+        assert_eq!(
+            pi.resolve_as(Some("reviewer"), None, None),
+            resolved(PI, "claude-bridge/claude-fable-5-2", Some("high"))
+        );
+        assert_eq!(
+            pi.model_of("assessor"),
+            (
+                PI,
+                Some("claude-bridge/claude-opus-5-5".into()),
+                Chosen::Launch
+            )
+        );
+        assert_eq!(
+            pi.resolve_as(Some("executor"), Some("claude"), None),
+            resolved("claude", CLAUDE_MODEL, None)
+        );
+        assert_eq!(smallest(PI), None);
+        // A kind that names no agent leaves the project's own here: the launch refuses it first.
+        assert_eq!(pi.resolve(Some("gemini"), None).agent, PI);
+    }
+
+    #[test]
+    fn the_help_says_pi_off_only_where_a_switch_turns_it_off() {
+        let dir = std::env::temp_dir().join(format!("launch-defaults-pi-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(MANIFEST),
+            "[agents.launch]\ndefault = \"claude\"\n",
+        )
+        .unwrap();
+        assert!(!Defaults::said_at(&dir).contains("pi is turned off"));
+        std::fs::write(
+            dir.join(MANIFEST),
+            "[agents.launch]\ndefault = \"claude\"\n[agents.launch.on]\npi = false\n",
+        )
+        .unwrap();
+        assert!(Defaults::said_at(&dir).ends_with(
+            "pi is turned off (symphony.toml [agents.launch.on] pi, line 4): a launch of it is \
+             refused\n"
+        ));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1159,7 +1376,7 @@ default = \"claude\"\n",
         let committed =
             parsed("[agents.launch]\ndefault = \"claude\"\n[agents.launch.on]\ncodex = false\n");
         let mut held = crate::local::Local::default();
-        held.on = [Some(true), None];
+        held.on = [Some(true), None, None];
         let stored = crate::settings::Stored {
             held,
             keys: vec!["agents.launch.on.codex".into()],

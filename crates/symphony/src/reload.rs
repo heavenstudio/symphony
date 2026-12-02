@@ -9,27 +9,32 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
-use symphony_board::sys::{Child, Command, Stdio};
+use symphony_board::sys::{Child, Command, FileLock, Stdio};
 
 const POLL: Duration = Duration::from_millis(50);
 const BUILD_GRACE: Duration = Duration::from_secs(2);
 
+/// `file`'s lock, tried again until it is free, held until what this answers drops.
+///
 /// Lock waits must observe shutdown too: a stopper may hold the startup lock while waiting for
 /// this server to end. A kernel-blocking lock in the reload worker would deadlock that stop.
-pub fn lock_until(file: &File, stopping: impl Fn() -> bool) -> Result<(), String> {
+pub fn lock_until(mut file: File, stopping: impl Fn() -> bool) -> Result<FileLock, String> {
     loop {
         if stopping() {
             return Err("reload cancelled by shutdown".into());
         }
-        match file.try_lock() {
-            Ok(()) => return Ok(()),
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "no-timed-waits baseline: tries a file lock again until it is free, where a blocking lock is the event"
-            )]
-            Err(TryLockError::WouldBlock) => std::thread::sleep(POLL),
-            Err(TryLockError::Error(problem)) => return Err(problem.to_string()),
-        }
+        file = match FileLock::attempt(file) {
+            Ok(held) => return Ok(held),
+            Err((file, TryLockError::WouldBlock)) => {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "no-timed-waits baseline: tries a file lock again until it is free, where a blocking lock is the event"
+                )]
+                std::thread::sleep(POLL);
+                file
+            }
+            Err((_, TryLockError::Error(problem))) => return Err(problem.to_string()),
+        };
     }
 }
 
@@ -422,12 +427,12 @@ pub fn build(
 ) -> Result<Option<ClientUpdate>, String> {
     main_only(root)?;
     let lock = home.join("reload-build.lock");
-    let held: File = OpenOptions::new()
+    let file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(&lock)
         .map_err(|e| format!("{}: {e}", lock.display()))?;
-    lock_until(&held, &stopping).map_err(|e| format!("{}: {e}", lock.display()))?;
+    let _held = lock_until(file, &stopping).map_err(|e| format!("{}: {e}", lock.display()))?;
     main_only(root)?;
     if stopping() {
         return Err("reload cancelled by shutdown".into());

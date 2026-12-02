@@ -209,6 +209,7 @@ fn evidence<'a>(thread: &'a [Message], runs: Vec<Record>) -> Evidence<'a> {
         main: std::path::PathBuf::from("/nowhere"),
         deciders: Vec::new(),
         machine: None,
+        held: None,
     }
 }
 
@@ -248,15 +249,18 @@ fn each_stamp_but_review_is_read_at_the_tip_by_its_reader() {
         [
             Missing {
                 name: "tests".into(),
-                detail: "No build or test recorded for it at 4be91c2".into()
+                detail: "No build or test recorded for it at 4be91c2".into(),
+                reviewer: false
             },
             Missing {
                 name: "pictures".into(),
-                detail: "No picture posted at 4be91c2".into()
+                detail: "No picture posted at 4be91c2".into(),
+                reviewer: false
             },
             Missing {
                 name: "owner".into(),
-                detail: "Waits on the owner's approve of 4be91c2".into()
+                detail: "Waits on the owner's approve of 4be91c2".into(),
+                reviewer: false
             },
         ]
     );
@@ -280,7 +284,8 @@ fn a_stray_red_run_is_named_with_what_clears_it_and_a_green_rerun_of_it_does() {
                      running that command again, green, at 4be91c2 clears it; one that cannot \
                      pass (a command that names what is not there) is cleared only by a new \
                      commit, where the stamps the task needs are given again"
-                .into()
+                .into(),
+            reviewer: false
         }]
     );
     // The same commands run again, green, at the tip: the newest of each counts.
@@ -298,6 +303,7 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
             .map(|name| Missing {
                 name: name.to_string(),
                 detail: format!("no {name}"),
+                reviewer: false,
             })
             .collect()
     };
@@ -306,7 +312,7 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
         (
             "tools/lamp lacks at its tip 4be91c2 what it needs: tests (no tests) and pictures (no \
              pictures), which its executor gives at that tip; owner (no owner), which the owner \
-             gives on the task's page"
+             gives on the task's page, or in chat for its orchestrator to record (tasks owner-ok)"
                 .into(),
             "@executor"
         )
@@ -315,7 +321,7 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
         refusal(SLUG, TIP, &missing(&["owner"])),
         (
             "tools/lamp lacks at its tip 4be91c2 what it needs: owner (no owner), which the owner \
-             gives on the task's page"
+             gives on the task's page, or in chat for its orchestrator to record (tasks owner-ok)"
                 .into(),
             "@orchestrator"
         )
@@ -324,4 +330,59 @@ fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
     for names in [&["tests", "owner"][..], &["pictures"], &[]] {
         assert!(!owner_alone(&missing(names)), "{names:?}");
     }
+}
+
+/// An owner's approve of an earlier commit that carries to the tip once a fresh reviewer approves
+/// it is the reviewer's to give: the refusal names a fresh reviewer, to the orchestrator, and the
+/// task waits on no owner.
+#[test]
+fn a_carried_owners_approve_waits_on_a_fresh_reviewer_and_never_on_the_owner() {
+    let carried = Missing {
+        name: "owner".into(),
+        detail: "carried once a fresh reviewer approves it".into(),
+        reviewer: true,
+    };
+    let tests = Missing {
+        name: "tests".into(),
+        detail: "no tests".into(),
+        reviewer: false,
+    };
+    let alone = std::slice::from_ref(&carried);
+    assert_eq!(
+        refusal(SLUG, TIP, alone),
+        (
+            "tools/lamp lacks at its tip 4be91c2 what it needs: owner (carried once a fresh \
+             reviewer approves it), which a fresh reviewer gives at that tip"
+                .into(),
+            "@orchestrator"
+        )
+    );
+    assert!(reviewer_alone(alone) && !owner_alone(alone));
+    let both = [tests.clone(), carried.clone()];
+    assert_eq!(
+        refusal(SLUG, TIP, &both),
+        (
+            "tools/lamp lacks at its tip 4be91c2 what it needs: tests (no tests), which its \
+             executor gives at that tip; owner (carried once a fresh reviewer approves it), which \
+             a fresh reviewer gives at that tip"
+                .into(),
+            "@executor"
+        )
+    );
+    assert!(!reviewer_alone(&both) && !owner_alone(&both));
+    assert!(!reviewer_alone(&[]) && !reviewer_alone(&[tests]));
+}
+
+/// The land reads the `owner` stamp by its reader, and with no carry it is that reading whatever
+/// the board says of the task's people.
+#[test]
+fn the_lands_owner_reading_is_the_readers_where_nothing_carries() {
+    let thread = [post(2, "owner", &format!("approve {TIP}"))];
+    let read = evidence(&thread, Vec::new());
+    let main = std::path::Path::new("/nowhere");
+    assert_eq!(
+        read.owner(&thread, TIP),
+        crate::stamps::read::owner_at_by(&thread, TIP, main, &[], None)
+    );
+    assert!(!read.owner(&thread, OTHER).met);
 }

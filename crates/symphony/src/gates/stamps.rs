@@ -14,7 +14,9 @@
 //! Until the task page is ported, the owner gives the `owner` stamp through the page's approval
 //! offer: [`owner_offer`] makes the Symphony's own where no plugin offers one, and its action posts
 //! the owner's line `approve TIP` ([`approve_line`]), which `read::owner_at` reads, as it reads the
-//! owner's approve of every card the task's branch posted (`symphony_board::stamps::posted`).
+//! board's line by which the task's orchestrator recorded the owner's approve said in chat
+//! (`read::recorded`), drawn as the owner's with who recorded it, and the owner's approve of every
+//! card the task's branch posted (`symphony_board::stamps::posted`).
 
 use std::path::Path;
 
@@ -27,7 +29,7 @@ use symphony_board::stamps::read::{self, Reading};
 use symphony_board::stamps::{Catalogue, Needs, READERS, said, short};
 use symphony_board::{Message, Store, Task};
 
-use super::{Round, covered_close, first_line, owner, review, review_of, review_rounds};
+use super::{Round, closed_unreviewed, first_line, owner, review, review_of, review_rounds};
 
 /// The stamp a task's recorded runs at the tip meet.
 pub const TESTS: &str = "tests";
@@ -106,8 +108,9 @@ pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> 
                 return decided(name, slug, waiver, evidence.thread);
             }
             match name {
-                // A task done by a covered close was reviewed by none: it says so, needed or not.
-                REVIEW if status == "done" && covered_close(evidence.thread).is_some() => {
+                // A task done by a covered or a concluded close was reviewed by none: it says
+                // so, needed or not.
+                REVIEW if status == "done" && closed_unreviewed(evidence.thread) => {
                     review_of(slug, status, &reviewers, evidence.thread)
                 }
                 REVIEW if wanted => {
@@ -197,9 +200,15 @@ pub fn review_at(
     }
 }
 
-/// What the stamp `name` of the task `slug` reads (`reading`) as its gate: met, else `unmet`.
+/// What the stamp `name` of the task `slug` reads (`reading`) as its gate: met, else `unmet`; but
+/// missing where the owner's approve of an earlier commit carries to the tip once a fresh reviewer
+/// approves it (`read::Carry`), which waits on that reviewer and not on the owner.
 fn of_reading(name: &str, slug: &str, reading: Reading, unmet: GateState) -> Gate {
-    let state = if reading.met { GateState::Met } else { unmet };
+    let state = match (reading.met, &reading.carry) {
+        (true, _) => GateState::Met,
+        (false, Some(_)) => GateState::Missing,
+        (false, None) => unmet,
+    };
     Gate {
         name: name.into(),
         state,
@@ -215,7 +224,9 @@ fn of_reading(name: &str, slug: &str, reading: Reading, unmet: GateState) -> Gat
 
 /// Why a needed `owner` stamp holds the task.
 fn owner_waits() -> String {
-    "the task needs the owner's approve of its tip, which its page offers".into()
+    "the task needs the owner's approve of its tip, which its page offers, or which its \
+     orchestrator records from chat"
+        .into()
 }
 
 /// The stamp `name` with no tip to read it at: the repository has no branch `branch`, a task in
@@ -409,10 +420,11 @@ pub fn owner_offer(
 
 /// Whether a task of `status`, its `thread` this, waits on the owner's approve of `tip`: its
 /// `owner` stamp does not stand there (`read::owner_at_by`, the cards its branch posted read in the
-/// checkout `root`, `deciders` the people of the task's owner who hold decide), and the task is
-/// open, or done by an approve no landing has closed (`symphony_board::approved`), where the land
-/// leaves a task that lacks only the owner's stamp. A task cancelled, or done by a landing or a
-/// covered close, waits on nothing.
+/// checkout `root`, `deciders` the people of the task's owner who hold decide), nor does an approve
+/// of theirs carry to it once a reviewer approves it (`read::Carry`), and the task is open, or done
+/// by an approve no landing has closed (`symphony_board::approved`), where the land leaves a task
+/// that lacks only the owner's stamp. A task cancelled, or done by a landing or a covered close,
+/// waits on nothing.
 pub fn awaits_owner(
     status: &str,
     thread: &[Message],
@@ -425,7 +437,8 @@ pub fn awaits_owner(
         "cancelled" => false,
         _ => true,
     };
-    standing && !read::owner_at_by(thread, tip, root, deciders, None).met
+    let reading = read::owner_at_by(thread, tip, root, deciders, None);
+    standing && !reading.met && reading.carry.is_none()
 }
 
 /// The owner's line [`OWNER_APPROVE`]'s action posts for `payload`, the commit the offer showed:

@@ -359,15 +359,19 @@ mod tests {
         let tree = Tree::new();
         let home = tree.path("home");
         let image = tree.write("home/bin/symphony-server", "installed image");
-        let lease = File::create(home.join("server.lock")).unwrap();
-        lease.try_lock().unwrap();
+        let lease =
+            symphony_board::sys::FileLock::attempt(File::create(home.join("server.lock")).unwrap())
+                .unwrap();
         let stamp = home.join(INSTALLED);
         let read = || serde_json::from_slice::<Installed>(&fs::read(&stamp).unwrap()).unwrap();
         stamp_install(&home, "source").unwrap();
 
         // The stamped file: its source, and the stamp as it was.
         let written = fs::read(&stamp).unwrap();
-        assert_eq!(stamped_source(&home, &lease).as_deref(), Some("source"));
+        assert_eq!(
+            stamped_source(&home, lease.file()).as_deref(),
+            Some("source")
+        );
         assert_eq!(fs::read(&stamp).unwrap(), written);
 
         // The same bytes installed again, as another file: its source, and that file recorded.
@@ -377,7 +381,10 @@ mod tests {
         };
         let again = reinstall("installed image");
         assert_ne!(read().image.as_ref(), Some(&again));
-        assert_eq!(stamped_source(&home, &lease).as_deref(), Some("source"));
+        assert_eq!(
+            stamped_source(&home, lease.file()).as_deref(),
+            Some("source")
+        );
         let restamped = read();
         assert_eq!(
             (restamped.binary, restamped.image),
@@ -393,13 +400,16 @@ mod tests {
             serde_json::json!({"source": "older", "binary": binary}).to_string(),
         )
         .unwrap();
-        assert_eq!(stamped_source(&home, &lease).as_deref(), Some("older"));
+        assert_eq!(
+            stamped_source(&home, lease.file()).as_deref(),
+            Some("older")
+        );
         assert_eq!(read().image, Some(again));
 
         // Other bytes: no source, and the stamp kept for the reload that builds.
         reinstall("upgraded image");
         let kept = fs::read(&stamp).unwrap();
-        assert_eq!(stamped_source(&home, &lease), None);
+        assert_eq!(stamped_source(&home, lease.file()), None);
         assert_eq!(fs::read(&stamp).unwrap(), kept);
     }
 
@@ -520,8 +530,9 @@ mod tests {
         );
         let home = tree.path("home");
         tree.write("home/bin/symphony-server", "installed image");
-        let lease = File::create(home.join("server.lock")).unwrap();
-        lease.try_lock().unwrap();
+        let lease =
+            symphony_board::sys::FileLock::attempt(File::create(home.join("server.lock")).unwrap())
+                .unwrap();
         stamp_install(&home, "server source").unwrap();
         // The installed client, stamped as built from `source`: its distribution is the bytes'.
         tree.write("home/client/public/index.html", "client");
@@ -556,7 +567,7 @@ mod tests {
         // A consuming host: its reload builds no client, and its start takes the server's stamp.
         assert!(!symphony::reload::builds_client(&root));
         assert_eq!(
-            stamped_start(&serve, &lease).as_deref(),
+            stamped_start(&serve, lease.file()).as_deref(),
             Some("server source")
         );
 
@@ -564,10 +575,10 @@ mod tests {
         // start to build, and a current one does not.
         tree.write("main/symphony/apps/symphony-web/package.json", "{}\n");
         assert!(symphony::reload::builds_client(&root));
-        assert_eq!(stamped_start(&serve, &lease), None);
+        assert_eq!(stamped_start(&serve, lease.file()), None);
         client_stamp(&symphony::reload::client_fingerprint(&root).unwrap());
         assert_eq!(
-            stamped_start(&serve, &lease).as_deref(),
+            stamped_start(&serve, lease.file()).as_deref(),
             Some("server source")
         );
 
@@ -577,9 +588,9 @@ mod tests {
             home.join("bin/symphony-server"),
         )
         .unwrap();
-        assert_eq!(stamped_start(&serve, &lease), None);
+        assert_eq!(stamped_start(&serve, lease.file()), None);
         fs::remove_dir_all(root.join("symphony")).unwrap();
-        assert_eq!(stamped_start(&serve, &lease), None);
+        assert_eq!(stamped_start(&serve, lease.file()), None);
     }
 
     #[test]

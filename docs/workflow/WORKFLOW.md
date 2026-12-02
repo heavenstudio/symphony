@@ -890,3 +890,7 @@ authority, dependency, stamp, parent, hold, completion and landing predicates. I
 replacement stamp engine. Existing writers continue to enforce those predicates directly.
 Covered-close routes exist for every open legacy position, including backlog, preparation,
 blocks and held preparation/review, under that existing holder-and-covering-landing predicate.
+The board's close of a top-level task as concluded by the post holding its result
+([TASKS](TASKS.md#a-task-that-concludes)) takes those same routes, with the same success outcome,
+under its own holder, top-level and result-post predicate: version 1 names no operation of its
+own for it, and a task a custom workflow holds closes by that workflow's edges alone.

@@ -26,11 +26,17 @@
 //! that tip, the newest, whatever lands came in between, else it ends.
 //!
 //! Where the project delivers by pull request (`[land] delivery`, [`super::delivery`]) a round
-//! commits nothing to the default branch and pushes nothing. What it made is kept as [`Pending`],
-//! then pointed at by a branch and filed as a task in review ([`Regenerator::propose`]), dispatched
-//! as a task moved to review is once the run lets go of its lock ([`dispatched`]), which an
-//! assessor reads and the host merges once its stamps stand, as any task, checked first as the
-//! regenerator's own ([`Landing::generated`]). While that record's inputs are the tip's, a round
+//! commits nothing to the default branch and pushes nothing. Its generators are made again at the
+//! commit made, recorded for the task that delivers it, each to pass and change nothing, else the
+//! round is red ([`Regenerator::again`]), or stopped while a recorder of the task had not written
+//! its end and no command's newest run there had ended red ([`untested`]). Then what it made is
+//! kept as [`Pending`], pointed at by a branch and filed as a task in review
+//! ([`Regenerator::propose`]), whose needs at the commit the regenerator writes in code: `tests`
+//! alone, met by those runs, for a commit of the outputs alone, with no reviewer ([`assessed`]).
+//! It is dispatched as a task moved to review is once the run
+//! lets go of its lock ([`dispatched`]), and the host merges it once its stamps stand, as any
+//! task, checked first as the regenerator's own ([`Landing::generated`]). While that record's
+//! inputs are the tip's, a round
 //! makes nothing ([`Regenerator::waiting`]); once they are not, its task is cancelled, a pull
 //! request it was bound to is told ([`Regenerator::retract`]), and the newest tip is made. Nothing
 //! else is kept of what is to make: a start that never happened is made up for by any later one.
@@ -59,6 +65,9 @@ use super::{
     changed, clear, hold, on_paths, owns, run_git, same, short, signal_name, started, worktree,
 };
 use crate::cli::Env;
+use crate::cli::machine_work::recorded;
+use crate::stamps::Catalogue;
+use crate::stamps::read::{self, Reading};
 use crate::sweep::git::{ancestor, rev, worktrees};
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -467,37 +476,33 @@ pub(super) fn lock_file(folder: &Path) -> Result<File, String> {
 /// leaves the file naming it, and the lock free. The name is written in place, as the lock is the
 /// file's, in one write: a land reading it meanwhile finds it empty ([`holder`]) or whole.
 pub(super) fn try_hold(folder: &Path) -> Result<Option<sys::FileLock>, String> {
-    let file = lock_file(folder)?;
-    match file.try_lock() {
-        Ok(()) => {
-            let pid = std::process::id();
-            let name = match started(i64::from(pid)) {
-                Some(start) => format!("the regenerator (pid {pid}, started {start})"),
-                None => format!("the regenerator (pid {pid})"),
-            };
-            let mut named = &file;
-            let _ = named.set_len(0);
-            let _ = named.seek(SeekFrom::Start(0));
-            let _ = named.write_all(name.as_bytes());
-            Ok(Some(sys::FileLock(file)))
-        }
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
-    }
+    let Some(held) =
+        sys::FileLock::try_hold(lock_file(folder)?).map_err(|e| at(&folder.join(LOCK), &e))?
+    else {
+        return Ok(None);
+    };
+    let pid = std::process::id();
+    let name = match started(i64::from(pid)) {
+        Some(start) => format!("the regenerator (pid {pid}, started {start})"),
+        None => format!("the regenerator (pid {pid})"),
+    };
+    let mut named = held.file();
+    let _ = named.set_len(0);
+    let _ = named.seek(SeekFrom::Start(0));
+    let _ = named.write_all(name.as_bytes());
+    Ok(Some(held))
 }
 
 /// Who holds the regenerator's lock in the lands' `folder`, its `file` opened there ([`lock_file`]),
 /// in words, and what it makes since when; none when no process holds it, one that died included.
 /// A lock taken and not yet named is another regenerator's.
-pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, String> {
-    match file.try_lock() {
-        // Let go by name, not by the close alone: a child another thread started meanwhile holds
-        // the same open lock until its exec, and a regenerator starting then would be refused.
-        Ok(()) => {
-            let _ = file.unlock();
-            Ok(None)
-        }
-        Err(TryLockError::WouldBlock) => {
+pub(super) fn holder(file: File, folder: &Path) -> Result<Option<String>, String> {
+    match sys::FileLock::attempt(file) {
+        // Let go by name as it drops, not by the close alone: a child another thread started
+        // meanwhile holds the same open lock until its exec, and a regenerator starting then would
+        // be refused.
+        Ok(_free) => Ok(None),
+        Err((mut file, TryLockError::WouldBlock)) => {
             let mut named = String::new();
             let _ = file.read_to_string(&mut named);
             let named = match named.trim() {
@@ -516,7 +521,7 @@ pub(super) fn holder(mut file: File, folder: &Path) -> Result<Option<String>, St
                 .unwrap_or_default();
             Ok(Some(format!("{named}{making}")))
         }
-        Err(TryLockError::Error(e)) => Err(at(&folder.join(LOCK), &e)),
+        Err((_, TryLockError::Error(e))) => Err(at(&folder.join(LOCK), &e)),
     }
 }
 
@@ -871,10 +876,7 @@ impl Regenerator<'_, '_> {
             Ok(made) => made,
             Err(why) => return stopped(why),
         };
-        if let Some(stray) = made
-            .iter()
-            .find(|name| !generators.iter().any(|g| owns(&g.outputs, name)))
-        {
+        if let Some(stray) = stray(&made, &generators) {
             return Round::Red {
                 tip: tip.into(),
                 line: format!(
@@ -1118,10 +1120,63 @@ impl Regenerator<'_, '_> {
     }
 
     /// The branch and the task `pending` names, each made only where it is not there: the branch
-    /// at the commit made, the task filed as the regenerator's reds are and moved to review, where
-    /// its assessor reads the head, and dispatched once the run lets go of its lock ([`dispatched`]).
-    /// It names no stamp and waives none.
+    /// at the commit made, the task filed as the regenerator's reds are and moved to review, its
+    /// needs at the head written ([`Self::assess`]), and dispatched once the run lets go of its
+    /// lock ([`dispatched`]).
     fn file(&mut self, pending: &Pending) -> Result<(), String> {
+        self.in_review(pending)?;
+        self.assess(pending);
+        Ok(())
+    }
+
+    /// The needs of the task `pending` names, in review with no assessment of the head, written
+    /// at the head as [`assessed`] decides, by a session the regenerator registers for it; else
+    /// left as they are, the catalogue's defaults or an assessor's, which the regenerator never
+    /// overwrites: the store reads that in the write itself ([`Store::set_needs_made`]), and the
+    /// read here only spares a round the session. One it cannot write is said, and left to an
+    /// assessor.
+    fn assess(&mut self, pending: &Pending) {
+        let slug = &pending.slug;
+        let store = self.landing.store;
+        let main = self.landing.main.clone();
+        let written = (|| -> Result<Option<String>, String> {
+            let task = store.get(slug).map_err(|error| error.to_string())?;
+            let read = task.needs().and_then(|needs| needs.tip);
+            if task.status != "review" || read.as_deref() == Some(pending.head.as_str()) {
+                return Ok(None);
+            }
+            let head = rev(&main, &format!("refs/heads/{slug}")).unwrap_or_default();
+            let changed = run_git(
+                &main,
+                &["diff", "--name-only", "--no-renames", &pending.tip, &head],
+            )?;
+            let changed: Vec<String> = changed.lines().map(str::to_string).collect();
+            let generators = &self.landing.settings.generators;
+            let Some(why) = assessed(pending, slug, &head, &changed, generators) else {
+                return Err(format!(
+                    "its head {} is not the regenerator's commit of its outputs alone, so an \
+                     assessor reads it",
+                    short(&head)
+                ));
+            };
+            let catalogue = Catalogue::of(&main)?;
+            let filer = filer(store)?;
+            let set = store.set_needs_made(slug, &catalogue, pending, &filer, &why);
+            let _ = store.leave(&filer);
+            set.map(|_| Some(head)).map_err(|error| error.to_string())
+        })();
+        match written {
+            Ok(Some(head)) => {
+                self.say(&format!("{slug} needs tests alone at {}", short(&head)));
+            }
+            Ok(None) => {}
+            Err(why) => self.say(&format!("{slug}'s needs were not written: {why}")),
+        }
+    }
+
+    /// The branch and the task `pending` names, each made only where it is not there, the task in
+    /// review: [`Self::file`] but its needs.
+    fn in_review(&mut self, pending: &Pending) -> Result<(), String> {
         let slug = &pending.slug;
         let default = self.landing.settings.default_branch.clone();
         let branch = format!("refs/heads/{slug}");
@@ -1211,6 +1266,13 @@ impl Regenerator<'_, '_> {
     ) -> Result<Round, String> {
         // Named by the tip and by the commit made of it, so no two generations share a name.
         let slug = format!("{SLUGS}{}-{}", &tip[..tip.len().min(12)], short(built));
+        let path = (self.worktree.clone()).ok_or("the regenerator has no worktree")?;
+        if let Some(line) = self.again(&path, (tip, built), &slug, made_by)? {
+            return Ok(Round::Red {
+                tip: tip.into(),
+                line,
+            });
+        }
         let pending = Pending {
             slug,
             tip: tip.into(),
@@ -1234,6 +1296,74 @@ impl Regenerator<'_, '_> {
                 self.landing.settings.default_branch
             ),
         })
+    }
+
+    /// Each generator of `made_by` made again in the worktree at `path`, at `head`, the commit made
+    /// of `tip`, recorded for the task `slug` that delivers it ([`Landing::logged_for`]): what the
+    /// generator records there (here `just client-check`, a fresh build compared with the commit)
+    /// is that task's `tests` ([`assessed`]). None once each passed and changed nothing, and a
+    /// green test of the task stands at `head` ([`Self::tested`]); else the red round's line, as a
+    /// generator that does not make again what it made is red on the default branch, and nothing
+    /// is filed. Stopped where it could not run, or where a recorder of the task had not written
+    /// its end when the wait for it ran out and no command's newest run of the task's at `head`
+    /// had ended red.
+    fn again(
+        &mut self,
+        path: &Path,
+        (tip, head): (&str, &str),
+        slug: &str,
+        made_by: &[(Generator, Option<String>)],
+    ) -> Result<Option<String>, String> {
+        let default = self.landing.settings.default_branch.clone();
+        let at = format!("the commit made of {default} at {}", short(tip));
+        for (generator, _) in made_by {
+            let name = &generator.name;
+            self.say(&format!("making {name} again at {at}, for {slug}"));
+            match self.landing.logged_for(&generator.command, path, slug)? {
+                Ran::Passed => {}
+                Ran::Interrupted(signal) => {
+                    return Err(format!(
+                        "interrupted by {} while it made {name} again: nothing filed",
+                        signal_name(signal)
+                    ));
+                }
+                done => {
+                    return Ok(Some(format!(
+                        "the generator {name} {} made again at {at}; its output is in {}",
+                        self.landing.failed(done),
+                        self.landing.log.display()
+                    )));
+                }
+            }
+            if let Some(first) = changed(path)?.first() {
+                return Ok(Some(format!(
+                    "the generator {name} made again at {at} changed {first}: it does not make \
+                     what it made, and nothing was filed"
+                )));
+            }
+        }
+        self.tested(slug, head, &at)
+    }
+
+    /// None once a green test of `slug` stands at `head`, as the generators made again there
+    /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
+    /// else what [`untested`] makes of the reading and of the task's finished reds there
+    /// ([`read::reds`]): the red round's line, or the stopped round's where a recorder had not
+    /// written its end by then and no command's newest run there had ended red. A command whose
+    /// recorder did not answer in time runs unrecorded (`tools/record.sh`'s probe), and a task
+    /// filed with no test of its head would wait in review on `tests` with nobody staffed to run
+    /// one.
+    fn tested(&self, slug: &str, head: &str, at: &str) -> Result<Option<String>, String> {
+        let env = self.landing.env;
+        let folder = recorded::folder(env);
+        let ended = folder.as_ref().is_none_or(|folder| {
+            let within = crate::cli::recorder::ended_within(env);
+            recorded::ended(folder, |run| run.task.as_deref() == Some(slug), within)
+        });
+        let runs = (folder.as_deref()).map(recorded::runs).unwrap_or_default();
+        let ours = |task: &str| task == slug;
+        let reading = read::tests(&runs, head, ours);
+        untested(&reading, &read::reds(&runs, head, ours), ended, slug, at)
     }
 
     /// The regenerator's worktree at `path`, made when missing, checked out at `tip` with nothing
@@ -1709,13 +1839,8 @@ impl Landing<'_> {
                 &["diff", "--name-only", "--no-renames", &pending.tip, tip],
             )
             .map_err(here)?;
-            let stray = (changed.lines()).find(|name| {
-                !self
-                    .settings
-                    .generators
-                    .iter()
-                    .any(|g| owns(&g.outputs, name))
-            });
+            let changed: Vec<String> = changed.lines().map(str::to_string).collect();
+            let stray = stray(&changed, &self.settings.generators);
             let wrong = if pending.head != tip {
                 Some(format!(
                     "is not the commit the regenerator made ({})",
@@ -1788,6 +1913,86 @@ impl Landing<'_> {
             ))
         })())
     }
+}
+
+/// The first of `paths` that is none of `generators`' outputs; none where every one is.
+fn stray<'p>(paths: &'p [String], generators: &[Generator]) -> Option<&'p str> {
+    (paths.iter())
+        .find(|path| !generators.iter().any(|g| owns(&g.outputs, path)))
+        .map(String::as_str)
+}
+
+/// What `reading`, the `tests` stamp of the task `slug` at the commit `at` names, read once each
+/// recorder of the task's was waited for, `ended` when each had written its end by then, makes of
+/// the generators made again there ([`Regenerator::tested`]): none where it is met. Else the red
+/// round's line where every recorder had ended, or where `reds`, the commands whose newest run of
+/// the task's there ended red ([`read::reds`]), name one: what ran there is no green test of the
+/// task, and its tests would never stand. A recorder still writing its end cannot put a green run
+/// in such a red's place: its record is written before its command starts, and the generators are
+/// made one at a time for a task of the regenerator's own, so a run of that command begun after
+/// the red (a retry that supersedes it, as `client-check`'s does) would already be read as its
+/// newest, still going, and name no red. Else the stopped round's line, never a red: the reading
+/// may have missed a green run whose recorder was still writing its end, which a loaded machine
+/// makes ordinary, so nothing is filed or judged and the next round makes the tip again, reading
+/// its own.
+fn untested(
+    reading: &Reading,
+    reds: &[(String, String)],
+    ended: bool,
+    slug: &str,
+    at: &str,
+) -> Result<Option<String>, String> {
+    if reading.met {
+        return Ok(None);
+    }
+    let read = format!(
+        "the generators made again at {at} recorded no green test of {slug} there ({}",
+        reading.detail
+    );
+    if ended || !reds.is_empty() {
+        Ok(Some(format!(
+            "{read}): its tests would never stand, and nothing was filed"
+        )))
+    } else {
+        Err(format!(
+            "{read}; a recorder of it had not written its end): nothing was filed, and the next \
+             round makes it again"
+        ))
+    }
+}
+
+/// What the regenerator writes the task `slug` needs at `head`, its branch's tip, decided in code
+/// and never by a reading of it: `tests` alone, with its reason, where `pending`, its record, names
+/// that task at that commit and `changed`, the paths the commit changes on the tip it was made of,
+/// are `generators`' outputs alone. Its generators made again at the commit, recorded for the task
+/// ([`Regenerator::again`]), are that stamp's runs; `review` and `pictures` skip a commit of a
+/// generator's outputs alone (docs/workflow/analysis/needed-stamps.md). None for anything else: a
+/// task the record does not name, another commit, a path outside the outputs, or no change, whose
+/// needs stay the catalogue's defaults until an assessor reads it.
+pub fn assessed(
+    pending: &Pending,
+    slug: &str,
+    head: &str,
+    changed: &[String],
+    generators: &[Generator],
+) -> Option<String> {
+    if pending.slug != slug || pending.head != head || changed.is_empty() {
+        return None;
+    }
+    if stray(changed, generators).is_some() {
+        return None;
+    }
+    let outputs: Vec<&str> = (generators.iter())
+        .filter(|g| changed.iter().any(|path| owns(&g.outputs, path)))
+        .map(|g| g.outputs.as_str())
+        .collect();
+    Some(format!(
+        "tests: the regenerator's commit of {} alone, made of {}, its generators made again there \
+         for this task and changing nothing; review and pictures left out: a commit of a \
+         generator's outputs alone, checked by the regenerator, not read",
+        and(&outputs),
+        short(&pending.tip)
+    ))
 }
 
 /// What the commit or tree `commit` of the repository at `dir` holds at `output` (a generator's
@@ -2264,3 +2469,6 @@ pub fn admit(env: &Env) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

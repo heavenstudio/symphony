@@ -200,6 +200,9 @@ pub struct Agents {
     pub worktrees: Option<String>,
     pub launch: Launch,
     pub models: Models,
+    /// Pi's switch, `[agents.launch.on] pi`, off when left out: whether `symphony init` installs
+    /// Pi's extension (`crate::init`), which a Pi launch is refused without.
+    pub pi: bool,
 }
 
 /// The defaults a launch takes when it names none; `None` leaves the board's own.
@@ -475,7 +478,7 @@ impl Project {
     /// `text` as the `symphony.toml` of the project at `root`, a table or key the Symphony does not
     /// know refused by name and line, a limit the board cannot read (`[limits]`'s, or `[board]
     /// orchestrator_slots`) refused as the board says it, with its line, and a `[stamps]` catalogue the board would refuse (an empty
-    /// one, a key no stamp has) refused as it says it. The files its entrypoints hold are
+    /// one, a key no stamp has) or an `[experiments]` term it would refuse refused as it says it. The files its entrypoints hold are
     /// [`Project::load`]'s to look at.
     pub fn parse(root: &Path, text: &str) -> Result<Project, String> {
         let mut file = Self::written(text)?;
@@ -496,6 +499,9 @@ impl Project {
         // The board reads the agents' switches itself (`[agents.launch.on]`), and refuses a launch
         // while the file turns off the default it names; the lint and a load refuse it here.
         symphony_board::launch::Defaults::parse(FILE, text)?;
+        // The board reads `[experiments]` itself when one is opened, and refuses the opening on a
+        // value it cannot read; the lint and a load refuse it here.
+        symphony_board::experiment::Settings::parse(text)?;
         Ok(project)
     }
 
@@ -794,6 +800,8 @@ impl Project {
                 reviewer: a.models.reviewer,
                 assessor: a.models.assessor,
             },
+            // A value that is no switch is refused with its line as the board reads it.
+            pi: a.launch.on.pi.is_some_and(|on| on.as_bool() == Some(true)),
         };
         let mut v = file.verdicts;
         checked_generators("[verdicts]", &mut v.generators)?;

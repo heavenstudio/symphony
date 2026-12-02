@@ -16,7 +16,8 @@ fn lines(slug: &str, kinds: &str) -> String {
 /// them, and each one's thread without its posts.
 pub(in crate::store) fn read() -> Pg<'static> {
     Pg::read(format!(
-        "(WITH picked AS (SELECT sid, slug, status, created, updated, fields #> '{{_board,arm}}' AS arm \
+        "(WITH picked AS (SELECT sid, slug, status, created, updated, fields #> '{{_board,arm}}' AS arm, \
+        fields #> '{{_board,experiment}}' AS experiment \
         FROM task WHERE parent IS NULL AND (created >= (v ->> 'since')::double precision \
             OR (status = 'done' AND updated >= (v ->> 'since')::double precision))) \
 SELECT jsonb_build_object( \

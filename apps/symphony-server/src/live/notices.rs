@@ -22,14 +22,14 @@
 
 use super::Hub;
 use crate::notices::hand::{self, Bounds, Running};
-use crate::notices::runner::{HELD, Line, Look, Runner, Waiting};
+use crate::notices::runner::{HELD, HELD_TASK, Line, Look, Runner, Waiting};
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use symphony::notices::{Key, Kind, Programs};
-use symphony_board::held::Held;
+use symphony_board::held::{Held, HeldTask};
 use symphony_board::lock::Recovered as _;
 use symphony_board::people::ownership::{self, Map, Owning, Thing};
 use symphony_board::people::{People, Profiles};
@@ -61,6 +61,8 @@ struct Read {
     map: i64,
     /// The comments held on documents and not passed on, by number; none where they did not read.
     held: Option<Vec<i64>>,
+    /// The tasks held for people and not passed on, by number; none where they did not read.
+    held_tasks: Option<Vec<i64>>,
 }
 
 /// What a pass said that went wrong, by where: said again only once it changes, and never while
@@ -300,9 +302,9 @@ impl Hub {
     /// The look of a pass, where what it reads moved since the last: none before the tick's first
     /// look at the board's people, nor where the board or its people did not read since, said
     /// once ([`Hub::people_looked`]); a board whose lines cannot be read, or a record that cannot
-    /// be written, leaves the record as it was, said once; comments held on documents that cannot
-    /// be read are left out of it, said once, and what stands of them stands, while the rest is
-    /// told.
+    /// be written, leaves the record as it was, said once; comments held on documents, or tasks
+    /// held for people, that cannot be read are left out of it, said once, and what stands of them
+    /// stands, while the rest is told.
     fn notice_look(&self, turns: &mut Turns, profiles: &Profiles, programs: &Programs) {
         let Turns {
             project,
@@ -345,6 +347,17 @@ impl Hub {
                 None
             }
         };
+        let held_tasks = match store.held_tasks() {
+            Ok(held) => {
+                said.clear("held tasks");
+                Some(held)
+            }
+            Err(error) => {
+                let why = format!("the tasks held for people: {error}");
+                said.once(project, "held tasks", why);
+                None
+            }
+        };
         let page = {
             let pages = self.pages.read().recover();
             (pages.get("")).map(|page| {
@@ -360,6 +373,7 @@ impl Hub {
             people: people.revision,
             map: map.revision,
             held: (held.as_ref()).map(|held| held.iter().map(|held| held.id).collect()),
+            held_tasks: (held_tasks.as_ref()).map(|held| held.iter().map(|held| held.id).collect()),
         };
         let now = (self.clock)();
         if last.as_ref() != Some(&read) {
@@ -390,14 +404,19 @@ impl Hub {
                     Waiting::card(format!("{doc}#{slug}"), href, owning)
                 });
                 let held = held.as_deref().unwrap_or_default();
+                let held_tasks = held_tasks.as_deref().unwrap_or_default();
                 cards
                     .chain(held_waiting(people, map, &self.root, held, machine))
+                    .chain(held_tasks_waiting(people, held_tasks, machine))
                     .collect()
             });
+            let unread = [(HELD, held.is_none()), (HELD_TASK, held_tasks.is_none())];
             let look = Look {
                 people,
                 cards,
-                held_read: held.is_some(),
+                unread: (unread.into_iter())
+                    .filter_map(|(kind, unread)| unread.then_some(kind))
+                    .collect(),
                 lines,
                 latest,
             };
@@ -496,10 +515,7 @@ fn passers(people: &People, owning: &Owning, author: &str, machine: Option<&str>
         .filter(may)
         .collect();
     let mut told = if own.is_empty() {
-        (people.members.iter())
-            .map(|member| member.name.clone())
-            .filter(may)
-            .collect()
+        every_passer(people, author)
     } else {
         own
     };
@@ -513,11 +529,18 @@ fn passers(people: &People, owning: &Owning, author: &str, machine: Option<&str>
     told
 }
 
+/// Every person of the board `people` who may pass a held message on
+/// ([`crate::powers::may_pass`]), but `author`.
+fn every_passer(people: &People, author: &str) -> Vec<String> {
+    (people.members.iter())
+        .map(|member| member.name.clone())
+        .filter(|name| name != author && crate::powers::may_pass(people, name))
+        .collect()
+}
+
 /// The comments `held` on documents, not passed on, each waiting for someone who may pass it on
-/// ([`passers`]) of whose its card or its document is on `people` and `map` (`root` the project's
-/// checkout, its documents read once each; `machine` the name the person at the machine gave
-/// themselves): a notice links its place on its document's page, `/DOC#held-N`, a branch's under
-/// its scope. The review queue lists each to those it tells ([`super::held`]).
+/// ([`held_passers`]): a notice links its place on its document's page, `/DOC#held-N`, a
+/// branch's under its scope. The review queue lists each to those it tells ([`super::held`]).
 pub(super) fn held_waiting(
     people: &People,
     map: &Map,
@@ -525,6 +548,24 @@ pub(super) fn held_waiting(
     held: &[symphony_board::held::OnDocument],
     machine: Option<&str>,
 ) -> Vec<Waiting> {
+    let passers = held_passers(people, map, root, held, machine);
+    (held.iter().zip(passers))
+        .map(|(held, told)| {
+            Waiting::held(format!("{HELD}{}", held.id), super::held::page(held), told)
+        })
+        .collect()
+}
+
+/// Who may pass on each of the comments `held` on documents ([`passers`]), of whose its card or
+/// its document is on `people` and `map` (`root` the project's checkout, its documents read once
+/// each; `machine` the name the person at the machine gave themselves), in their order.
+pub(super) fn held_passers(
+    people: &People,
+    map: &Map,
+    root: &std::path::Path,
+    held: &[symphony_board::held::OnDocument],
+    machine: Option<&str>,
+) -> Vec<Vec<String>> {
     let docs: Vec<(String, String)> = (held.iter())
         .map(|held| {
             let card = held.document.card.clone().unwrap_or_default();
@@ -533,12 +574,25 @@ pub(super) fn held_waiting(
         .collect();
     let owners = symphony::owners::waiting(people, map, root, &docs);
     (held.iter().zip(owners))
-        .map(|(held, owning)| Waiting {
-            key: format!("{HELD}{}", held.id),
-            page: super::held::page(held),
-            told: Some(passers(people, &owning, &held.author, machine)),
-            owning,
-            kind: Kind::Held,
+        .map(|(held, owning)| passers(people, &owning, &held.author, machine))
+        .collect()
+}
+
+/// The tasks `held` for people, not passed on, each waiting for someone who may pass it on: it is
+/// no task yet, and no one's, so every person of the board `people` who may, never its author;
+/// where none may, the person at the machine, by the name they gave themselves (`machine`), and
+/// while they gave none, the board alone tells them. A notice links its card in the board's
+/// `concept` column, `/tasks#held-task-N`, and carries none of its words.
+fn held_tasks_waiting(people: &People, held: &[HeldTask], machine: Option<&str>) -> Vec<Waiting> {
+    (held.iter())
+        .map(|held| {
+            let mut told = every_passer(people, &held.author);
+            if told.is_empty() {
+                let at_machine = machine.filter(|name| *name != held.author);
+                told.extend(at_machine.map(str::to_string));
+            }
+            let page = format!("/tasks#held-task-{}", held.id);
+            Waiting::held(format!("{HELD_TASK}{}", held.id), page, told)
         })
         .collect()
 }

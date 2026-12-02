@@ -34,7 +34,8 @@ check = ["just", "symphony-cli", "docs-audit", "--check"]
 # generator. What the regenerator a land starts makes of main's newest tip (`just tasks
 # regenerate`): the client distribution the server embeds, rebuilt only when `just client-check`
 # finds it differs from a fresh build, then checked again, and committed on a branch of its own as
-# the task generated/outputs-at-TIP-COMMIT, delivered as any task. Its key (`keys`, beside the
+# the task generated/outputs-at-TIP-COMMIT. There the check runs once more for that task, and the
+# task lands on that test with no reviewer. Its key (`keys`, beside the
 # generators, where a Symphony older than keys leaves it out and still reads this file) is the
 # hash of the client's package (tools/client-key.sh): a tip whose key and committed distribution
 # passed before builds nothing. Its outputs are the paths it owns: a land refuses a branch that
@@ -69,3 +70,8 @@ sweep_disposable = ["apps/symphony-web/node_modules/", "apps/symphony-web/.insta
 [releases]
 every_landings = 20
 refresh = true
+
+# The board's experiments, decided by their figures with nobody asked
+# (docs/workflow/analysis/dreaming.md#tried-an-experiment); the rule's terms are the defaults.
+[experiments]
+on = true

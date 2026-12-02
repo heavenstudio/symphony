@@ -278,8 +278,10 @@ fn the_pictures_task_gives_the_timeline_they_draw_and_a_task_with_no_runs_has_no
     std::fs::create_dir_all(&operations).unwrap();
     let path = operations.join(format!("{}.json", running.operation_id));
     recorded::write(&path, &running).unwrap();
-    let lease = std::fs::File::create(path.with_extension("lease")).unwrap();
-    lease.lock().unwrap();
+    let lease = symphony_board::sys::FileLock::hold(
+        std::fs::File::create(path.with_extension("lease")).unwrap(),
+    )
+    .unwrap();
 
     let mut seed = Seed::default()
         .task(SLUG, "review")

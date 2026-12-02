@@ -79,6 +79,7 @@ describe("the landed tasks' read", () => {
     expect(read({ grain: "week", days: 84, from: 1, to: 2 })).toEqual({
       grain: "week",
       days: 84,
+      zone: "",
       from: 1,
       to: 2,
       tasks: [],

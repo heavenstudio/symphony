@@ -756,7 +756,10 @@ fn pictured_site() -> Site {
     first["grain"] = json!("hour");
     first["days"] = json!(1);
     site.set_json(REPORTS_PATH, &week);
-    site.set_json(&format!("{REPORTS_PATH}?grain=hour&days=1"), &first);
+    site.set_json(
+        &format!("{REPORTS_PATH}?grain=hour&days=1&zone=UTC"),
+        &first,
+    );
     site
 }
 
@@ -790,6 +793,8 @@ fn shoot(
                 .args(["--pause", "400", "--report", "--out"])
                 .arg(&picture)
                 .env("SYMPHONY_CHROME", browser)
+                // In UTC, never the machine's zone: Reports asks for its days in the browser's.
+                .env("TZ", "UTC")
                 .output()
                 .expect("run symphony shot");
             assert!(

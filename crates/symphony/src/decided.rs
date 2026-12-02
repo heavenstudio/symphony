@@ -9,8 +9,12 @@
 //! question) leaves the block and is told to the task's orchestrator once ([`told`]). A block on
 //! `check:owner`, the default landing's hold, ends once the land's `owner` stamp stands on the tip
 //! of its branch, by its one reader ([`symphony_board::stamps::read::owner_at`]): the owner's
-//! approve on the task's thread naming the tip, or the owner's approve of every card the branch
-//! posted with only the owner's lines and merges of the default branch after it. Either goes back
+//! approve on the task's thread naming the tip (the owner's own line, or the board's line by which
+//! the task's orchestrator recorded the owner's approve said in chat, which the line it writes
+//! names), or the owner's approve of every card the branch posted with only the owner's lines and
+//! merges of the default branch after it, or the owner's approve of an earlier commit carried to
+//! the tip over merges of the default branch alone by a fresh reviewer's approve of the tip,
+//! which the line names (`symphony_board::stamps::read::Carry`). Either goes back
 //! to the status its block recorded, as a `task:` block's end does.
 //!
 //! The shared server alone judges, on its board clock ([`Kept::look`]), from the cards its pages
@@ -24,6 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use symphony_board::people::MachinePerson;
+use symphony_board::stamps::read::Reading;
 use symphony_board::waits_on::{Blocked, Thing};
 use symphony_board::{Board, Message, Store};
 
@@ -222,7 +227,7 @@ fn fnv(text: &str) -> u64 {
 /// branch posted in the main checkout `root` as the land reads it, `deciders` the people of the
 /// task's owner who hold decide, the person at the machine (`machine`) among them once named
 /// ([`symphony_board::stamps::read::owner_at_by`]): [`approved_why`], the approve's giver named;
-/// none while it does not.
+/// none while it does not ([`stands`]).
 pub fn approves(
     thread: &[Message],
     tip: &str,
@@ -231,10 +236,30 @@ pub fn approves(
     machine: Option<&MachinePerson>,
 ) -> Option<String> {
     let reading = symphony_board::stamps::read::owner_at_by(thread, tip, root, deciders, machine);
+    stands(&reading, tip, machine)
+}
+
+/// Why the `owner` stamp `reading` read at `tip` stands, as [`approves`] says it; none while it
+/// does not.
+fn stands(reading: &Reading, tip: &str, machine: Option<&MachinePerson>) -> Option<String> {
     // A decider's approve is said as theirs, `ana approved 1a2b3c4`, and the person at the
     // machine's by how they are shown once they gave themselves a name.
     let by = reading.by.as_deref().unwrap_or(crate::postpone::OWNER);
-    (reading.met).then(|| approved_why(by, &reading.cards, tip, machine))
+    // Recorded from chat by the task's orchestrator, the line names who recorded it.
+    let recorded = (reading.recorded.as_deref()).map_or(String::new(), |recorder| {
+        format!(", recorded from chat by {recorder}")
+    });
+    // Carried from an earlier commit, the line names the commit approved and the tip it carries to.
+    let (approved, carried) = match &reading.carry {
+        Some(carry) => (carry.from.as_str(), format!(", carried to {}", short(tip))),
+        None => (tip, String::new()),
+    };
+    (reading.met).then(|| {
+        format!(
+            "{}{recorded}{carried}",
+            approved_why(by, &reading.cards, approved, machine)
+        )
+    })
 }
 
 /// The tip of the branch of the task `slug` in the checkout at `root`, as the land reads it.

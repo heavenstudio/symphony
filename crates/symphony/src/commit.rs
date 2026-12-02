@@ -320,6 +320,10 @@ fn lock_file(root: &Path, name: &str) -> Result<File, String> {
         .open(&path)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let _wait = PublicationStage::start(format_args!("acquire lock {name}"));
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none; write_lock hands this File to a consumer's guard (tests/consumer_api.rs), and shared_lock holds it by FileLock::held"
+    )]
     file.lock()
         .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(file)
@@ -343,7 +347,7 @@ pub fn write_lock(root: &Path) -> Result<Option<File>, String> {
 struct Backlog {
     sequence: u64,
     path: PathBuf,
-    _held: File,
+    _held: FileLock,
 }
 
 impl Backlog {
@@ -369,13 +373,12 @@ impl Backlog {
             .and_then(|()| std::fs::rename(&next, &counter))
             .map_err(|e| format!("{}: {e}", counter.display()))?;
         let path = folder.join(format!("{sequence:020}"));
-        let held = OpenOptions::new()
+        let marker = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
-        held.lock()
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let held = FileLock::hold(marker).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Self {
             sequence,
             path,
@@ -2231,12 +2234,9 @@ impl OutputJob {
 
     fn recover_opened(root: &Path, path: &Path, file: File) -> Result<Option<Self>, String> {
         use std::os::unix::fs::MetadataExt as _;
-        match file.try_lock() {
-            Ok(()) => {}
-            Err(std::fs::TryLockError::WouldBlock) => return Ok(None),
-            Err(std::fs::TryLockError::Error(e)) => return Err(e.to_string()),
-        }
-        let held = FileLock::held(file);
+        let Some(held) = FileLock::try_hold(file).map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
         let current = match std::fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

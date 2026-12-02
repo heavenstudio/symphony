@@ -18,8 +18,9 @@ use super::short;
 use crate::cli::Env;
 use crate::cli::machine_work::recorded::{self, Record};
 use crate::gates::{self, Decision, Kind, Limit, grouped};
+use crate::stamps::read::Reading;
 use crate::stamps::{Catalogue, Needs, family, read, said};
-use crate::{Message, Store, Task};
+use crate::{Held, Message, Store, Task};
 use std::path::{Path, PathBuf};
 
 /// The stamp the land's own approval check reads: a fresh reviewer's approve covering the tip.
@@ -228,6 +229,11 @@ pub struct Evidence<'a> {
     /// the land's environment names ([`crate::people::machine_person_in`]): among the deciders,
     /// and named by how they are shown in what the `owner` stamp's reading says.
     pub machine: Option<crate::people::MachinePerson>,
+    /// The task and who held its roles ([`Store::ever_held`]), by which the reviewer's approve an
+    /// owner's approve carries to the tip by is held to the land's rule for an approve
+    /// ([`super::independent`]): read only when `owner` is needed, and none where the board cannot
+    /// be read, when no carry stands.
+    pub held: Option<(Task, Held)>,
 }
 
 impl<'a> Evidence<'a> {
@@ -254,16 +260,18 @@ impl<'a> Evidence<'a> {
         let artifacts = crate::project::artifacts(main).unwrap_or_else(|| "artifacts".into());
         // The person at the machine decides on every board, under the name they gave themselves
         // as under `owner`, which no row says.
-        let (deciders, machine) = if needed.has(OWNER) {
+        let (deciders, machine, held) = if needed.has(OWNER) {
             let machine = crate::people::machine_person_in(|name| {
                 env.var(name).map(std::ffi::OsString::from)
             });
+            let held = (store.get(slug).ok()).zip(store.ever_held(slug).ok());
             (
                 crate::people::with_machine(store.task_deciders_of(slug), machine.as_ref()),
                 machine,
+                held,
             )
         } else {
-            (Vec::new(), None)
+            (Vec::new(), None, None)
         };
         Evidence {
             thread,
@@ -273,6 +281,41 @@ impl<'a> Evidence<'a> {
             main: main.to_path_buf(),
             deciders,
             machine,
+            held,
+        }
+    }
+
+    /// The `owner` stamp at `tip` as the land reads it ([`read::owner_at_by`]), where an owner's
+    /// approve carries to the tip ([`read::Carry`]) by a reviewer's approve that the land's rule
+    /// for an approve takes alone ([`super::independent`]): not met, saying why, where it is none a
+    /// fresh reviewer gave, or the board cannot say whose it is.
+    pub fn owner(&self, thread: &[Message], tip: &str) -> Reading {
+        let machine = self.machine.as_ref();
+        let reading = read::owner_at_by(thread, tip, &self.main, &self.deciders, machine);
+        let Some((reviewer, _)) = (reading.carry.as_ref()).and_then(|carry| carry.reviewer.clone())
+        else {
+            return reading;
+        };
+        let approve = super::Approval {
+            by: reviewer,
+            at: 0.0,
+            text: String::new(),
+            review_from: None,
+        };
+        let unfresh = match &self.held {
+            Some((task, held)) => super::independent(task, &approve, held).err(),
+            None => Some(format!(
+                "whose approve {}'s is, the board cannot say",
+                approve.by
+            )),
+        };
+        match unfresh {
+            None => reading,
+            Some(why) => Reading {
+                met: false,
+                detail: format!("{}; {why}", reading.detail),
+                ..reading
+            },
         }
     }
 }
@@ -282,6 +325,10 @@ impl<'a> Evidence<'a> {
 pub struct Missing {
     pub name: String,
     pub detail: String,
+    /// Whether a fresh reviewer's approve of the tip gives it: the `owner` stamp, where the owner's
+    /// approve of an earlier commit carries to the tip once one does ([`read::Carry`]), so the
+    /// task waits on a reviewer and never on the owner.
+    pub reviewer: bool,
 }
 
 /// What clears a red run of the `tests` stamp, after the red commands at `tip` are named.
@@ -327,13 +374,7 @@ pub fn standing(
                 evidence.ours.iter().any(|ours| ours == task)
             }),
             PICTURES => read::pictures(evidence.thread, tip, &evidence.folder),
-            OWNER => read::owner_at_by(
-                evidence.thread,
-                tip,
-                &evidence.main,
-                &evidence.deciders,
-                evidence.machine.as_ref(),
-            ),
+            OWNER => evidence.owner(evidence.thread, tip),
             _ => continue,
         };
         if reading.met {
@@ -349,6 +390,7 @@ pub fn standing(
             missing.push(Missing {
                 name: name.clone(),
                 detail,
+                reviewer: reading.carry.is_some(),
             });
         }
     }
@@ -409,15 +451,23 @@ pub fn raises(
     Ok(said)
 }
 
-/// Whether the owner's approve is all `missing` holds: the task then waits on the owner alone.
+/// Whether the owner's approve is all `missing` holds: the task then waits on the owner alone. An
+/// owner's approve that carries to the tip once a reviewer approves it ([`Missing::reviewer`])
+/// waits on that reviewer.
 pub fn owner_alone(missing: &[Missing]) -> bool {
-    !missing.is_empty() && missing.iter().all(|stamp| stamp.name == OWNER)
+    !missing.is_empty() && (missing.iter()).all(|stamp| stamp.name == OWNER && !stamp.reviewer)
+}
+
+/// Whether a fresh reviewer's approve of the tip is all `missing` holds ([`Missing::reviewer`]).
+pub fn reviewer_alone(missing: &[Missing]) -> bool {
+    !missing.is_empty() && missing.iter().all(|stamp| stamp.reviewer)
 }
 
 /// The refusal of a land of `slug` at `tip` for the stamps `missing`: the one line naming each and
 /// who gives it (`tests` and `pictures` its executor, at the tip; `owner` the owner, on the task's
-/// page), and whom the thread's post is to: its executor when a stamp of its is missing, else its
-/// orchestrator, which follows the task while it waits on the owner.
+/// page, or a fresh reviewer at the tip where the owner's approve of an earlier commit carries to
+/// it), and whom the thread's post is to: its executor when a stamp of its is missing, else its
+/// orchestrator, which follows the task while it waits on the owner or staffs its reviewer.
 pub fn refusal(slug: &str, tip: &str, missing: &[Missing]) -> (String, &'static str) {
     let said = |of: &dyn Fn(&Missing) -> bool| {
         (missing.iter())
@@ -426,7 +476,8 @@ pub fn refusal(slug: &str, tip: &str, missing: &[Missing]) -> (String, &'static 
             .collect::<Vec<_>>()
     };
     let executors = said(&|stamp| stamp.name != OWNER);
-    let owners = said(&|stamp| stamp.name == OWNER);
+    let reviewers = said(&|stamp| stamp.name == OWNER && stamp.reviewer);
+    let owners = said(&|stamp| stamp.name == OWNER && !stamp.reviewer);
     let mut parts = Vec::new();
     if !executors.is_empty() {
         parts.push(format!(
@@ -434,9 +485,16 @@ pub fn refusal(slug: &str, tip: &str, missing: &[Missing]) -> (String, &'static 
             executors.join(" and ")
         ));
     }
+    if !reviewers.is_empty() {
+        parts.push(format!(
+            "{}, which a fresh reviewer gives at that tip",
+            reviewers.join(" and ")
+        ));
+    }
     if !owners.is_empty() {
         parts.push(format!(
-            "{}, which the owner gives on the task's page",
+            "{}, which the owner gives on the task's page, or in chat for its orchestrator to \
+             record (tasks owner-ok)",
             owners.join(" and ")
         ));
     }

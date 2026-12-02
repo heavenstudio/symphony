@@ -1357,6 +1357,13 @@ fn settled(folder: &Path, ours: &str, same: crate::runs::Same, before: f64, with
     }
 }
 
+/// How long a reader that saw a recorded command end, from where `env` runs, waits for its
+/// recorder to write that end ([`recorded::ended`]): the bound a recorder apart from its command
+/// waits for an earlier run's ([`RERUN_WAIT`]), or a test's scale of it ([`Waits`]).
+pub(crate) fn ended_within(env: &Env) -> Duration {
+    Waits::of(env).rerun()
+}
+
 /// The `tasks` process become its command, watched by a recorder it forks first.
 #[cfg(target_os = "macos")]
 mod supervised {

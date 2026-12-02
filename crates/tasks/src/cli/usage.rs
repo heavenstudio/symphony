@@ -133,6 +133,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "the preferences the board keeps: list, set KEY VALUE, remove KEY",
             ),
             (
+                "experiment",
+                "experiments: list, show NAME, open NAME, read, end NAME",
+            ),
+            (
                 "people",
                 "people, groups and powers: list, log, add, grant, revoke, map",
             ),
@@ -208,8 +212,12 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "as its orchestrator: raise a limit, or waive a stamp at one tip",
             ),
             (
+                "owner-ok",
+                "as its orchestrator: record the owner's approve said in chat",
+            ),
+            (
                 "done",
-                "close a subtask, or a task covered by another's landing",
+                "close a subtask, or a task covered by a landing or concluded",
             ),
             (
                 "land",
@@ -496,9 +504,9 @@ counts each top-level task done now once, on the day of its last close in
 this machine's time zone, whenever it was made: one approved again after its
 landing sent it back counts once, one cancelled or reopened since counts
 none. The Reports page's Tasks done counts the same tasks, by UTC day.
-Where tasks of the window were filed on an arm (`create --arm`), each arm's
-tasks, how many are done, their median lead and review time, and how often
-review sent the arm's work back.
+Where tasks of the window were filed on an arm (an experiment's, or
+`create --arm`), each arm's tasks, how many are done, their median lead and
+review time, and how often review sent the arm's work back.
 
 options:
   -h, --help  show this help message and exit
@@ -620,6 +628,60 @@ options:
   -h, --help  show this help message and exit
   --as ACTOR  who the change is recorded as made by (set, remove)
   --json      the entries as JSON (list)
+"#,
+    ),
+    (
+        "experiment",
+        r#"usage: just tasks experiment [-h] [--as ACTOR] [--from FROM]
+                             [--measure {cost,sent-back,lead}] [--model MODEL]
+                             [--lines LINES] [--lines-file LINES_FILE]
+                             [--keep-at-ceiling {control,trial}] [--why WHY]
+                             [--json]
+                             [ACTION] [NAME]
+"#,
+        r#"usage: just tasks experiment [-h] [--as ACTOR] [--from FROM]
+                             [--measure {cost,sent-back,lead}] [--model MODEL]
+                             [--lines LINES] [--lines-file LINES_FILE]
+                             [--keep-at-ceiling {control,trial}] [--why WHY]
+                             [--json]
+                             [ACTION] [NAME]
+
+An experiment tries one change on half the top-level tasks filed while it is
+open and keeps the better arm by its figures, with nobody asked. With no
+ACTION it lists every experiment, newest first. `show NAME` prints its record
+and each arm's figures now. `open NAME` opens one, from the task whose
+finding it tries, judged by a measure that must improve while its guard does
+not worsen (cost and lead guarded by sent-back, sent-back by cost); its trial
+arm runs a role on another model, adds lines to its tasks' briefs, or both.
+While it is open the board puts each top-level task it files in an arm by
+the first bit of its slug's SHA-256. `read` makes the read that is due, as a
+land makes it once the experiment's landed tasks reach the next multiple of
+[experiments] read_every: the rule names a winner at [experiments]
+confidence, else it runs on, and at [experiments] ceiling it keeps the arm
+named at opening. A trial model kept is written to the board's store, and
+the orchestrator of the task it was opened from is told. `end NAME` ends one
+by hand, keeping control. Off until symphony.toml sets [experiments] on.
+
+positional arguments:
+  ACTION                show, open, read or end (none: the list)
+  NAME                  the experiment (show, open, end)
+
+options:
+  -h, --help            show this help message and exit
+  --as ACTOR            who opens, reads or ends it
+  --from FROM           the task whose finding it tries (open)
+  --measure {cost,sent-back,lead}
+                        what it is judged by (open)
+  --model MODEL         ROLE=MODEL: the trial runs the executor, reviewer or
+                        assessor on MODEL (open; repeatable)
+  --lines LINES         what a trial task's brief gains (open)
+  --lines-file LINES_FILE
+                        the lines from this file, or stdin for - (open)
+  --keep-at-ceiling {control,trial}
+                        the arm kept when the ceiling comes with no answer
+                        (open; default: control)
+  --why WHY             why it is ended by hand (end)
+  --json                the records as JSON (the list, show)
 "#,
     ),
     (
@@ -919,7 +981,8 @@ its branch, its message the account, and the land reads it there.
 
 A waiver names a stamp the catalogue marks waivable (`just tasks stamps`), for
 the tip --tip names, else the branch's tip: the land does not require that
-stamp at that commit alone. tests, review and owner are never waived.
+stamp at that commit alone. tests, review and owner are never waived: the
+owner's approve said in chat is met, not waived, by `just tasks owner-ok`.
 
 positional arguments:
   slug
@@ -934,6 +997,32 @@ options:
   --tip TIP    the commit a waiver is for, resolved to the whole commit;
                left out, the task's branch's tip
   --why WHY    what was measured, and why the gate gives way
+"#,
+    ),
+    (
+        "owner-ok",
+        r#"usage: just tasks owner-ok [-h] [--as ACTOR] --tip TIP --words WORDS slug
+"#,
+        r#"usage: just tasks owner-ok [-h] [--as ACTOR] --tip TIP --words WORDS slug
+
+As the task's orchestrator, record the owner's approve of its branch's tip,
+said to you in chat: a line of the board's on its thread, which the owner
+stamp reads as the owner's approve of that tip. No waiver: the stamp is met by
+the owner's word, and the line says who recorded it, the tip whole and the
+owner's words quoted. Refused to a session that executed the task or work under
+it, reviews it or gave it a verdict, or does not orchestrate it; refused with
+no words, and for a tip that is not the branch's. The task's page posts the
+owner's own approve; this records one said in chat.
+
+positional arguments:
+  slug
+
+options:
+  -h, --help     show this help message and exit
+  --as ACTOR
+  --tip TIP      the tip the owner approved, resolved to the whole commit in
+                 the main checkout; the task's branch's tip
+  --words WORDS  what the owner said, as said
 "#,
     ),
     (
@@ -1041,21 +1130,27 @@ options:
     ),
     (
         "done",
-        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] slug note
+        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] [--result POST]
+                       slug note
 "#,
-        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] slug note
+        r#"usage: just tasks done [-h] [--as ACTOR] [--covered-by OTHER] [--result POST]
+                       slug note
 
 Close a subtask, by its executor, with what came of it. With --covered-by, close
 a task whose work landed with another task's branch, by its executor or
 orchestrator, with no reviewer's verdict: OTHER is done and landed, its merge
-on the default branch. It refuses while the task has work the default branch
-lacks where the board records its executors working: commits on the branch
-named as its slug, on a launch's branch or on an in-process executor's (as
-tasks agents shows it), at the HEAD of such a worktree, detached too, or
-changes there no commit has. It does not read the main checkout's changes, an
-executor's earlier checkouts, where one whose session left worked, stashes or
-other branches: check those. The thread names OTHER, the commit and who closed
-it; the close is no approve, so no landing goes by it.
+on the default branch. With --result, close a top-level task that concluded
+with a result and no diff (a measurement, a run made once), by its executor or
+orchestrator, with no reviewer's verdict: POST is the number of the post on its
+own thread that holds the result (#26071 or 26071). Either refuses while the
+task has work the default branch lacks where the board records its executors
+working: commits on the branch named as its slug, on a launch's branch or on an
+in-process executor's (as tasks agents shows it), at the HEAD of such a
+worktree, detached too, or changes there no commit has. It does not read the
+main checkout's changes, an executor's earlier checkouts, where one whose
+session left worked, stashes or other branches: check those. The thread names
+OTHER and the commit, or POST, and who closed it; the close is no approve, so
+no landing goes by it, and it counts as done.
 
 positional arguments:
   slug
@@ -1065,6 +1160,7 @@ options:
   -h, --help          show this help message and exit
   --as ACTOR
   --covered-by OTHER  close it as covered by OTHER's landing
+  --result POST       close it as concluded, its result in post POST
 "#,
     ),
     (

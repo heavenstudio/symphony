@@ -129,7 +129,9 @@ pub(crate) enum Answer {
         merge: String,
         commit: String,
     },
-    /// Its task was closed, `status`, with no landing: its fix made outside this repository.
+    /// Its task was closed, `status`, with no landing: its fix made outside this repository. The
+    /// status is `cancelled`, or `concluded` for a task done by a concluded close (its result a
+    /// post, with no diff).
     Closed { status: String },
 }
 
@@ -890,11 +892,21 @@ pub(crate) trait Board {
     fn status(&self, slug: &str) -> Result<Option<String>, String>;
     /// The texts naming the commits that vouch for a land of `slug`, oldest first ([`approving`]).
     fn approves(&self, slug: &str) -> Result<Vec<String>, String>;
-    /// The landing `slug` was closed as covered by, when its thread's last verdict is a covered
-    /// close's line (`just tasks done SLUG NOTE --covered-by OTHER`).
-    fn covered(&self, slug: &str) -> Result<Option<Covered>, String>;
+    /// How `slug` was closed with no landing, when its thread's last verdict says: a covered
+    /// close's line (`just tasks done SLUG NOTE --covered-by OTHER`) or a concluded close's
+    /// (`just tasks done SLUG NOTE --result POST`).
+    fn closed(&self, slug: &str) -> Result<Option<Closed>, String>;
     /// The open red task of the key `key`, when the board has one.
     fn open_red(&self, key: &str) -> Result<Option<String>, String>;
+}
+
+/// How a done task was closed with no landing of its own, by its thread's last verdict.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Closed {
+    /// As covered by another task's landing.
+    Covered(Covered),
+    /// As concluded with a result and no diff, the post `post` on its thread holding it.
+    Concluded { post: i64 },
 }
 
 /// The landing a task was closed as covered by: the covering task and the commit its landing
@@ -914,8 +926,8 @@ impl Board for CliBoard {
         Ok(approving(&thread(self, slug)?))
     }
 
-    fn covered(&self, slug: &str) -> Result<Option<Covered>, String> {
-        Ok(covering(&thread(self, slug)?))
+    fn closed(&self, slug: &str) -> Result<Option<Closed>, String> {
+        Ok(closing(&thread(self, slug)?))
     }
 
     fn open_red(&self, key: &str) -> Result<Option<String>, String> {
@@ -934,17 +946,21 @@ fn thread(board: &CliBoard, slug: &str) -> Result<Vec<serde_json::Value>, String
     })
 }
 
-/// The landing a thread's `messages` say their task was closed as covered by: its last verdict,
-/// when that is a covered close's line ([`symphony_board::covered_by`]).
-fn covering(messages: &[serde_json::Value]) -> Option<Covered> {
+/// How a thread's `messages` say their task was closed with no landing: its last verdict, when
+/// that is a covered close's line ([`symphony_board::covered_by`]) or a concluded close's
+/// ([`symphony_board::concluded_by`]).
+fn closing(messages: &[serde_json::Value]) -> Option<Closed> {
     let last = (messages.iter().rev())
         .filter(|message| message["kind"] == "verdict")
         .find_map(|message| message["text"].as_str())?;
+    if let Some(line) = symphony_board::concluded_by(last) {
+        return Some(Closed::Concluded { post: line.post });
+    }
     let line = symphony_board::covered_by(last)?;
-    Some(Covered {
+    Some(Closed::Covered(Covered {
         task: line.other.to_string(),
         commit: line.commit.to_string(),
-    })
+    }))
 }
 
 /// The texts naming the commits that vouch for a land among a thread's `messages`, as the board
@@ -1140,22 +1156,35 @@ pub(crate) fn settle(
                 red.answer = Some(Answer::Closed { status });
                 red.seen = None;
             }
-            // One done is approved and waits for its land, unless it was closed as covered by
+            // One done is approved and waits for its land, unless it was closed as concluded,
+            // with a result and no diff, which answers it as a cancel does, or as covered by
             // another's landing, which answers it, waits or drops the candidate.
-            Ok(Some(status)) if status == "done" => match board.covered(&slug) {
+            Ok(Some(status)) if status == "done" => match board.closed(&slug) {
                 Ok(None) => red.seen = Some("approved, waiting for its land".into()),
-                Ok(Some(covered)) => match covering_says(&slug, &covered, &advances, &unanswered) {
-                    Covering::Answered(answer, said) => {
-                        noted.push(said);
-                        red.answer = Some(answer);
-                        red.seen = None;
+                Ok(Some(Closed::Concluded { post })) => {
+                    noted.push(format!(
+                        "{slug} is concluded by #{post} with no landing: its red is answered, its \
+                         fix made outside this repository"
+                    ));
+                    red.answer = Some(Answer::Closed {
+                        status: "concluded".into(),
+                    });
+                    red.seen = None;
+                }
+                Ok(Some(Closed::Covered(covered))) => {
+                    match covering_says(&slug, &covered, &advances, &unanswered) {
+                        Covering::Answered(answer, said) => {
+                            noted.push(said);
+                            red.answer = Some(answer);
+                            red.seen = None;
+                        }
+                        Covering::Waits(seen) => red.seen = Some(seen),
+                        Covering::Drops(why) => {
+                            dropped = Some(why);
+                            break;
+                        }
                     }
-                    Covering::Waits(seen) => red.seen = Some(seen),
-                    Covering::Drops(why) => {
-                        dropped = Some(why);
-                        break;
-                    }
-                },
+                }
                 Err(error) => noted.push(format!("the board: {error}")),
             },
             Ok(Some(status)) => red.seen = Some(status),

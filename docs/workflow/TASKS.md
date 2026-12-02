@@ -174,8 +174,9 @@ landing finishes work still held blocked as it does work in review. It
 refuses work in progress, but finishes a task taken back to `in_progress`
 after its last read of it, as main moved: that branch is on main, so the
 landing tells its executor that further changes go in a new task. No other
-command closes work in progress but a subtask's `done` and a close as covered by another
-task's landing ([above](#a-task-another-landing-covers)). `landed` takes the statuses this landing
+command closes work in progress but a subtask's `done`, a close as covered by another
+task's landing ([below](#a-task-another-landing-covers)) and a close as concluded by the post
+holding its result ([below](#a-task-that-concludes)). `landed` takes the statuses this landing
 closes (`from`; review and blocked when it names none) and checks them against
 the status its write reads; its answer names the one it found, and a close from
 `in_progress` addresses the verdict to `@executor` in that write.
@@ -222,9 +223,12 @@ message, a question) leaves it blocked and is posted once on the task's thread t
 `@orchestrator`, with its card, stamp and words. A `check:owner` hold, the default landing's, ends
 once the land's `owner` stamp stands on the tip of its branch (`refs/heads/SLUG`), read by its one
 reader ([Needed stamps](#needed-stamps)): an owner's approve on the task's thread naming the tip,
-`unblocked: the owner approved 1a2b3c4; back to review`, or the owner's approve of every card
-the branch posted, committed, with nothing after it but the owner's lines and merges of the
-default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`; a
+`unblocked: the owner approved 1a2b3c4; back to review` (one its orchestrator recorded from
+chat, `unblocked: the owner approved 1a2b3c4, recorded from chat by HANDLE; back to review`), or
+the owner's approve of every card the branch posted, committed, with nothing after it but the
+owner's lines and merges of the default branch, `unblocked: the owner approved card NAME, at 1a2b3c4; back to review`, or
+the owner's approve of an earlier tip carried to it, `unblocked: the owner approved 9f8e7d6,
+carried to 1a2b3c4; back to review`; a
 decider's ([People](#people)) is said as theirs, `unblocked: ana approved 1a2b3c4`; an approve
 of another commit, or an owner's line no commit carries, ends nothing. The machine's one server
 judges both on its board clock,
@@ -343,8 +347,9 @@ answered `unknown`, the rule above holds, so the lane errs toward showing the
 owner what may wait on them. The lane is read again when the board, a message,
 a waiting card or a kept answer changes.
 
-**`done` is reached only by a reviewer's `approve`, a landing, for a subtask its executor's `done`, or a close as covered by another
-task's landing ([above](#a-task-another-landing-covers)).** A session
+**`done` is reached only by a reviewer's `approve`, a landing, for a subtask its executor's `done`, a close as covered by another
+task's landing ([below](#a-task-another-landing-covers)), or a close as concluded by the post holding
+a task's result ([below](#a-task-that-concludes)).** A session
 that ever executed a task, or a work subtask of it at any depth, gives it no verdict, whatever
 role it holds since. Nor does a session that requested the work: one that
 orchestrates the task or ever did, or that filed it. The board refuses it the reviewer's role
@@ -368,8 +373,8 @@ can hold one task at once, one role each:
 
 | role | how | may |
 |---|---|---|
-| orchestrator | `just tasks role SLUG orchestrator`, or `just tasks create` by an orchestrator session | coordinate: spawn the others, follow the thread; close it as covered or cancel it; one a task |
-| executor | `just tasks claim SLUG` | do the work, move it to `review`; close it as covered or cancel it |
+| orchestrator | `just tasks role SLUG orchestrator`, or `just tasks create` by an orchestrator session | coordinate: spawn the others, follow the thread; close it as covered or concluded, or cancel it; one a task |
+| executor | `just tasks claim SLUG` | do the work, move it to `review`; close it as covered or concluded, or cancel it |
 | reviewer | `just tasks role SLUG reviewer` | give the verdict: `approve` (done) or `changes` (back to the executor); one a task: another is refused, naming it, until it is lost or left, or joins beside it saying why (`--beside WHY`, a post of its own after its join line; `just tasks launch --role reviewer` takes it too) |
 | reserved | `just tasks reserve SLUG` | hold it for later, for an hour, so nobody else claims it |
 
@@ -425,6 +430,43 @@ just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
   repository first (`crates/tasks/src/covering.rs`), refusing from outside a checkout of it; the
   board itself checks the roles, the statuses and the landing's line (`Store::close_covered`). A
   refused `done` of a top-level task, and a refused move to done, name the command.
+
+### A task that concludes
+
+A top-level task that concludes with a result and no diff of its own (a measurement, a run made
+once, a question answered, as RULES.md `workflow/simplest-thing-that-solves-it` asks) has nothing
+to land, and is not abandoned. It closes done, naming the post on its thread that holds its
+result, as a covered close names the landing. Its executor or its orchestrator, the session
+holding that role on it, closes it in any open status with no reviewer's verdict:
+
+```sh
+just tasks say SLUG "the result" --as HANDLE   # sent #26071 on SLUG
+just tasks done SLUG "what came of it" --result 26071 --as HANDLE
+```
+
+- **The post holds the result.** POST (`26071`, or `#26071` as the thread shows it) is a post on
+  the task's own thread, whoever wrote it. A number no line of that thread has is refused, and
+  so is a line that is no post (the board's own line, a verdict); the refusal says which.
+- **Top-level, with no work of its own.** A subtask is refused, naming its executor's `done`,
+  which closes it into its parent. The task's own work is read as for a covered close
+  ([above](#a-task-another-landing-covers)): commits the default branch lacks, or changes no commit
+  has, where the board records its executors working refuse, naming them, as a diff is reviewed
+  and landed. It reads nothing else, and from outside a checkout of the repository it refuses.
+- **Said on the thread.** Its line, the task's verdict, names the post and who closed it:
+  `concluded by #POST, which holds its result; closed by HANDLE: NOTE`. The task is done, and the
+  orchestrator hears it as it hears a verdict. The task page's review gate shows it waived,
+  `Concluded, its result #POST`, linking the post: never as approved, nor as a bug fix landed with
+  no review.
+- **No approve, and done.** As a covered close, it leaves no approve standing: `just land SLUG`
+  refuses it and it never goes back to review. It is done wherever the board counts work done,
+  as any verdict but `changes` closes a task ([Where the time goes](#where-the-time-goes)): `just
+  tasks stats` gives it a lead time and its day in done per day, and the Reports page its hour's
+  Tasks done, never a cancel.
+- **Read in the repository.** The command line reads the repository first
+  (`crates/tasks/src/covering.rs`, `conclude`); the board itself checks the roles, the status, the
+  subtask and the post (`Store::close_concluded`). A task a custom workflow holds refuses it as any move,
+  `explicit_action_required`, and closes by the edges its workflow declares
+  ([WORKFLOW](WORKFLOW.md#built-in-behavior)).
 
 Work that is no longer wanted is cancelled instead, by its executor or its orchestrator, in any
 open status: `just tasks move SLUG cancelled --reason "why" --as HANDLE`. Once work has started
@@ -539,9 +581,12 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   closes it with no verdict) or done by an approve standing; in progress or ready it is
   refused to `@executor`, to move it to review. Each other stamp is read at the tip: `tests`
   the task's recorded runs there, by [what clears what](#what-clears-a-red-run), `pictures` a post naming the tip with a picture, `owner` the owner's approve of the
-  tip, or of every card the task's branch posted ([Needed stamps](#needed-stamps)). A missing one refuses, naming each and who gives it: `tests` or `pictures` to
+  tip, or of every card the task's branch posted, or of an earlier tip that only merges of the
+  default branch came after once a fresh reviewer approves the tip ([Needed stamps](#needed-stamps)). A missing one refuses, naming each and who gives it: `tests` or `pictures` to
   `@executor`, at that tip; `review`, or an assessment of another tip, to `@orchestrator`, to
-  start an assessor or staff a fresh reviewer; one waiting on `owner` alone, to
+  start an assessor or staff a fresh reviewer; an owner's approve that carries once a fresh
+  reviewer approves the tip, to `@orchestrator`, to staff one, holding nothing; one waiting on
+  `owner` alone, to
   `@orchestrator`, holds the task blocked from review (`Store::hold_blocked_on`, keeping its
   slot, on `check:owner`, the owner's approve of the tip, which reads as his decision: [what a
   task waits on](#what-a-task-waits-on)), or leaves it done by its approve, until the owner approves the tip
@@ -697,8 +742,9 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),
   which answers it once that land advanced the candidate; one covered by any other landing has
   its fix on main and not in the candidate, which is dropped. A red fixed outside this
-  repository is answered by its task cancelled, saying where; one done otherwise waits for its
-  land. Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
+  repository is answered by its task cancelled, saying where, or closed as concluded by the post
+  holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land.
+  Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
   never merges `release-candidate`, which an advance moves to a head main's history does not
   hold: one started before that advance is rebased onto it while not yet published or approved,
   a new head, and left as it is after, its land dropping the candidate. And a fix that changes
@@ -917,7 +963,7 @@ holds](#the-limit-on-the-tasks-an-orchestrator-holds)):
   task. It takes no place under the limit and no slot. Ten minutes after its approve, its
   orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
   assessor still writes what it needs ([Needed stamps](#needed-stamps)). A task done by a landing, by a close
-  as covered by another's landing or by a subtask's `done` never carries the mark.
+  as covered by another's landing or as concluded, or by a subtask's `done` never carries the mark.
 
 A task's own story (`--for`, the filer's work, its parent session, the task above it, the one it
 had) names its orchestrator while that one is live and under its limit. Otherwise the rule: the
@@ -1367,9 +1413,28 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   review](#a-land-dispatched-at-review)). Each step is made only where it is not there, so a run
   cut short at any of them is gone on from by the next, which makes nothing again and dispatches
   what nothing dispatched.
-- **Assessed as any task.** The regenerator names no stamp and waives none. An assessor reads the
-  head, the catalogue decides what it needs, and each write after it dispatches the task again,
-  so the host merges it once the last stamp stands, with nobody running a land; `just land
+- **Made again, recorded for the task.** Before anything is recorded or filed, each generator
+  that made the commit runs again in the regenerator's worktree at that commit, with
+  `TASKS_TASK` naming the task, so what it records there is the task's: here the client's check,
+  a test of the committed client against a fresh build. A generator that fails there, or changes
+  anything, makes the round red, and nothing is filed; so does one that records no green test of
+  the task there (a check its recorder did not answer runs unrecorded), each recorder of the
+  task's waited for to write its end. A command whose newest run there ended red makes the round
+  red whatever recorder is still writing: the generators run one at a time for a task of the
+  regenerator's own, so a run of it begun after the red, as a retry is, would be its newest, read
+  as still going. With none, a recorder that had not written its end when that wait ran out (the
+  recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded machine's
+  often does, so that round is stopped, never red: its line says a recorder of it had not
+  written its end, nothing is filed, and the next round makes the tip again for a task of its
+  own.
+- **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
+  writes its needs at the head: `tests` alone, where code finds the head is the commit its record
+  names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
+  That write skips the assessor's rule, and nothing but the regenerator reaches it: it is refused
+  for a task the record does not name ([needed stamps](analysis/needed-stamps.md#review)). An
+  assessment of the head that is already there is never overwritten, read in the write itself, so
+  an assessor that adds `review` keeps it. Each write after it dispatches the task again, so the
+  host merges it once the last stamp stands, with nobody running a land; `just land
   generated/outputs-at-TIP-COMMIT` delivers one whose merge did not come. Either way it is the
   same journal, the same squash, the same proof and receipt, whose `operation` says `generated`.
   The host is asked nothing a task's land does not ask.
@@ -1481,7 +1546,8 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   timeout_seconds` or writes outside its outputs lands nothing and files
   `tests/main-red-regenerate` at p0, marked red, or adds a line to the one open while
   it stays red; the next round that passes closes it, and a later red files
-  `tests/main-red-regenerate-2`, and on.
+  `tests/main-red-regenerate-2`, and on. A round that stopped (a signal, a step it could not
+  take) files and closes nothing, and the next land's round makes main's tip again.
 - **The check no land runs.** Where `[land] check = false` keeps `[verdicts] check` out
   of the land, as this repository keeps the docs audit, each round runs it on what it left
   main holding: the commit it landed, which holds whatever main gained during the build
@@ -1611,7 +1677,8 @@ why.
   land, which reads the repository, tells that an approve stands over that merge
   ([the default landing](#the-default-landing)). A task done with no round, its assessment not having waived `review`,
   landed without review: missing. A task done by a covered close
-  ([below](#a-task-another-landing-covers)) says so.
+  ([above](#a-task-another-landing-covers)) or a concluded one ([above](#a-task-that-concludes))
+  says so, waived.
 - **tests**: the board's recorder's runs ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests))
   of the task and the work under it, at the tip: met when the newest run there of each
   build and test command the task ran is green and one test run is among them; missing
@@ -1622,12 +1689,17 @@ why.
   default) or uploaded (`/artifacts/uploads/`, the owner's or an agent's `symphony attach`):
   met; missing while the newest such post names another commit or none, or there is none.
 - **owner**: the owner's approve naming the tip, a line of the owner's whose first word is
-  `approve`, or of a person holding `decide` on the board ([People](#people)): met; held until
-  then. Needed or not, it is held while a card the task posted
+  `approve`, or of a person holding `decide` on the board ([People](#people)), or the owner's
+  approve said in chat that the task's orchestrator recorded ([Needed stamps](#needed-stamps)),
+  drawn as the owner's with who recorded it, `Approved by the owner at 1a2b3c4, recorded from
+  chat by HANDLE`: met; held until then. The owner's approve of an earlier tip carried over
+  merges of the default branch ([Needed stamps](#needed-stamps)) is met once a fresh reviewer's
+  approve names the tip, and missing, not held, until then, the gate naming both commits. Needed or not, it is held while a card the task posted
   waits on the owner, by the sign-off lane's rule above. Until the task page is ported
   ([the design](analysis/needed-stamps.md#the-task-page)), its approval offers the stamp:
   where no plugin's board action offers anything, the Symphony's own, `owner-approve`,
-  offers `Approve SHORT` while the task needs the stamp at its tip and has none there, open
+  offers `Approve SHORT` while the task needs the stamp at its tip and has none there, nor an
+  approve carried to it, open
   or done by an approve no landing has closed (where a land waiting on the owner leaves it),
   and posts the owner's line `approve TIP`, the whole tip, through `POST /api/task-action`,
   refused unless its payload is one commit's id.
@@ -1714,8 +1786,9 @@ landing](#the-default-landing)).
   and the command that answer for the project), `[verdicts]`, `[land]` and `[releases]`, which
   `[land] check_paths` names, `[stamps]`, the workflow's three tables (`[workflow]`,
   `[[workflow_mappings]]` and `[[workflow_authorities]]`: its stages, its guards and the
-  authorities whose word meets them), and `[board]`'s `on_review`, `on_land`,
-  `machine_work_reader` (an executable the server runs), `postgresql` (the folder whose
+  authorities whose word meets them), `[experiments]` (the terms of the rule that keeps a change
+  for every task with nobody asked, [Experiments](#experiments)), and `[board]`'s `on_review`,
+  `on_land`, `machine_work_reader` (an executable the server runs), `postgresql` (the folder whose
   PostgreSQL programs the board runs), `external_postgresql` (where a hosted board is kept and
   the budget of its connections) and `assessments` (where a project's landing assessments
   are read). Every other key is a name, a number, a switch or a folder of no program the
@@ -1753,8 +1826,9 @@ landing](#the-default-landing)).
 - **The `owner` stamp** stands on a tip T by one reader, which the land, the task page's gate
   and its Approve offer, and the end of a `check:owner` hold all go by (`read::owner_at`, the
   cards' part `crates/tasks/src/stamps/posted.rs`): the owner's `approve SHA` naming T on the
-  task's thread, or the owner's approve of the cards the task posted for the owner's look, read
-  from git in the main checkout, never from a worktree's files. The cards' approve stands when
+  task's thread, or the owner's approve of T said in chat and recorded there by the task's
+  orchestrator (below), or the owner's approve of the cards the task posted for the owner's look,
+  read from git in the main checkout, never from a worktree's files. The cards' approve stands when
   the branch posted a card (one in a project document at T, inline where it decides or in a
   register, that the merge base of T with the default branch holds no copy of in any document, the
   owner's lines and its mark aside, as the pages read a branch's posted cards), each card it posted
@@ -1769,8 +1843,41 @@ landing](#the-default-landing)).
   branch that is git's own merge of its two parents. Any other commit after it, code, a document or
   a card's text, keeps it from standing, whoever reviewed it: the owner asked for a look of their
   own, and its reading names that commit. Met by the cards, the reading names them, `Approved by the
-  owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. It is
-  never waived.
+  owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. The
+  owner's approve of an earlier tip of the task, on the thread or recorded from chat, carries to T
+  where every commit on T's first-parent line since it is a merge of the default branch
+  (`land::carried::of_default`, the rule by which a reviewer's approve stands over a merge: two
+  parents, the second a commit the default branch holds, git's own merge or one whose conflict was
+  settled by hand) and the thread's newest review verdict is a fresh reviewer's approve naming T
+  (`read::reviewed`, the land holding that reviewer to its rule for an approve,
+  `land::independent`): `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
+  branch to 5e6f7a8, which HANDLE approved`. Before that approve it reads `… once a fresh reviewer
+  approves it`: the land gives it to a fresh reviewer, to `@orchestrator`, holding nothing on the
+  owner, and the task page's gate reads it missing, with no Approve offered. A commit of the
+  task's own after the approve ends it, and the owner is asked again. That a task waiting on the
+  owner alone is left as it is until they approve, and merged once after, is the orchestrator's
+  conduct ([its page](../../.agents/skills/task-orchestrator/project.md)). It is never waived.
+- **The owner's approve said in chat** reaches the board through the task's orchestrator, as the
+  page's Approve does through the page: `just tasks owner-ok SLUG --tip TIP --words WORDS --as
+  HANDLE` (`Store::record_owner_approve`, `crates/tasks/src/store/work/owner_approve.rs`), run in
+  a checkout of the task's repository, writes one line of the board's on the thread and nothing
+  else, `owner approved TIP in chat: "WORDS"; recorded by HANDLE`, the tip whole and the owner's
+  words quoted as said. The `owner` reader takes that line, a `system` line under a session's
+  handle that starts so and names a whole commit, as the owner's approve of that tip
+  (`read::recorded`), the tip the word it names and never a commit the quoted words name; its
+  reading is the owner's, naming who recorded it (`Approved by the owner at 1a2b3c4, recorded
+  from chat by HANDLE`), which the task page's gate, the timeline's `owner` lane and the land's
+  line show, and the thread draws the line as the board's from HANDLE, never as one the owner
+  typed. It is no waiver: the stamp is met by the owner's word. It is refused, as a [gate
+  decision](#gate-decisions) is, to a session that executed the task or work under it, reviews it
+  or gave it a verdict, or does not orchestrate it; to a task cancelled, or done with no land of
+  it still to come; with no words; and for a `--tip` that, resolved to its whole commit in the
+  main checkout, is not the tip of the task's branch there, since a branch that moved since the
+  owner looked holds a commit they did not see. A land dispatched at review is dispatched again,
+  as after a gate decision. Nothing on the board can tell that the owner said the words: the
+  record is the check, the words quoted on the thread and the recorder named on every reading of
+  it, where the owner sees them; only the task's orchestrator can write it, and neither its
+  executor nor its reviewer can. The owner is asked for no second confirmation.
 - **The needs** are the board's own field `fields._board.needs`, out of `just tasks field`'s
   reach as the red mark is: the stamps, the tip the assessment read (none, from
   the brief), who made it and why. `just tasks needs SLUG STAMP… [--tip TIP] --why WHY --as
@@ -1811,7 +1918,10 @@ its assessor, its reviewer and its land read it, never by a word in a terminal o
   board refuses it to a session that executed the task or work under it, and to one that reviews
   it or gave it a verdict, whatever role it holds besides, so neither decides its own gate. The
   owner's word in chat is the orchestrator's to record, its reason naming it. (The owner's own
-  form on the task's page is to come: the board's write of a decision takes a session.)
+  form on the task's page is to come: the board's write of a decision takes a session.) The
+  owner's approve of a tip said in chat is no decision: the stamp is met by it, and the
+  orchestrator records it by `just tasks owner-ok` ([Needed stamps](#needed-stamps)), under this
+  same rule of who.
 - **A raise** names a limit as `PATH:NAME`: the one line of the file `PATH` that sets `NAME` to a
   number, a TOML key or a Rust constant (`tools/size-budget.toml:symphony`,
   `apps/symphony-web-tests/tests/browser/main.rs:TASKS_FIRST_VISIT_BYTES`). Its file is one
@@ -1948,8 +2058,8 @@ assessor = "haiku"
   `low_volume` 4, `machine_agents` none (no limit on the agents a
   machine runs), `orchestrator`, `executor` and `reviewer` none (a launch takes `[agents]
   launch`'s `model`, else the board's own, as **Models** below says), and `assessor` the
-  smallest model its agent offers (Claude's `haiku`; for Codex, whose smallest the board does
-  not name, as for the others). `orchestrator_slots` is
+  smallest model its agent offers (Claude's `haiku`; for Codex and Pi, whose smallest the board
+  does not name, as for the others). `orchestrator_slots` is
   also read from `[board]` where `[limits]` names none, where a build that does not know
   `[limits]` reads it; written in both with two values, `[limits]`'s holds and the other is
   said on stderr.
@@ -1981,6 +2091,9 @@ assessor = "haiku"
   an agent whose program this machine lacks on its search path is refused with that reason,
   whatever its switch says
   ([PROJECT_FILE](../operations/PROJECT_FILE.md#agentslaunchon), `crates/tasks/src/launch/off.rs`).
+  Pi is off until a switch turns it on, and a Pi launch or restore is refused too in a checkout
+  without the Symphony's Pi extension, which `symphony init` installs while the project file
+  turns Pi on ([Pi](../operations/PI.md#launching-it)).
 - **`just tasks limits`** prints each limit, the pipeline alarm's thresholds
   ([The pipeline alarm](#the-pipeline-alarm)) and each role's model, each with where it came
   from (`[limits] low_volume, line 8`, `[agents] launch model, line 12`, `the board's store
@@ -2408,9 +2521,10 @@ it on every board, named or not, and they keep every power
 - **What each write needs**, read from the board as the write arrives, so a revoke holds from the
   next one: a card's verdict and its note, Later, a task's priority, field, cancel and action (the
   approve that is the `owner` stamp among them), a workflow's edge and a setting need `decide`; an
-  ask, its reply, the quick chat and passing a held message or a held comment on
-  (`/api/task-pass`, `/api/document-pass`) need `speak` and `direct_agents`; a quick task needs
-  `speak`, as it is filed in `concept` and starts no agent
+  ask, its reply, the quick chat and passing a held message, a held comment or a held task on
+  (`/api/task-pass`, `/api/document-pass`, `/api/held-task-pass`) need `speak` and
+  `direct_agents`; a quick task needs `speak`, as it is filed in `concept` and starts no agent,
+  held for people where its filer lacks `direct_agents`
   ([its card](../product/analysis/users-and-identity.md#who-acts-on-a-task)); a task's message, a
   document's comment and a card's message need `speak`, held for people where their writer lacks
   `direct_agents`, but for a task's line that reads as an approve, which is written with its note
@@ -2612,6 +2726,29 @@ and asks, as a card's note is; on a task she may not decide it is held.
   else's queue, count or feed says it is there, a hosted visitor's none, and an agent's queue
   (`just symphony-status --open`, the triage queue) reads the documents alone. The
   note beside a verdict is no message: one who may decide a card writes it with the verdict.
+- **A task filed from the `+` sheet** by such a person is held for people, and is no task until
+  someone who may pass a held message on passes it on
+  ([its card](../product/analysis/users-and-identity.md#held-task-agent-sees)): a row of the same
+  table, numbered apart from a message and a comment, with her title, brief, priority, the
+  document it was sent from and the slug she asked for, if any. No agent's read has it, its slug
+  included, as none is made yet: no list, `show`, `next`, search, PULL, GIVEN or NEW line, no
+  callback and no `tasks api` or agents API answer. The save answers its number (`{"held": N}`),
+  the same when asked again, and the sheet says the task is held on the board. The board's
+  `concept` column draws it first for people (`/api/held-tasks`), the state `held`, its title,
+  her name and its priority, its brief once opened, and Pass on for those who may pass a held
+  message on, the card gone once the pass is made. A pass (`/api/held-task-pass`) files it as
+  hers in one write, in `concept`, under the slug she asked for or one made from its title then
+  (`inbox/…`), a dash and a number after it where a task has it, with `created by ana` and
+  `passed on by bo` on its thread, and marks the row passed with that slug; the board gives the
+  task an orchestrator as it gives any quick task. A second pass is refused naming who passed it.
+  Those who may pass it on are told a `held` notice by the way each chose for questions, a link
+  alone to its card on the board, `tasks#held-task-N`, which opens the `concept` column, a phone's
+  tab too, with the card in view, and none of its words. It is no one's task yet, so they are
+  every person of the board who holds `speak` and `direct_agents`, never its author; where none
+  does, the person at the machine by the name they gave themselves, and until they give one the
+  board alone tells them. It tells once while it waits, and one passed on before a look found it
+  tells no one. The review queue does not list it: it waits in the board's `concept` column, as a
+  held message waits on its task's page.
 - **A build and a board a step apart** follow [the additive step rule](RELEASES.md): a build
   without the step never reads or writes the table, so it serves no agent the words, the board's
   line reads as any line, and it refuses a person without `direct_agents` a task's message, as
@@ -2775,7 +2912,7 @@ with the command that started it.
 
 **Agent sessions behind a task** (`task_sessions`): `just tasks launch SLUG` starts the
 agent the project's `[agents] launch` in its main checkout's `symphony.toml` names (`default`,
-`codex` or `claude`, with its `model` and `effort`), on the model `[agents.models]` names for
+`codex`, `claude` or `pi`, with its `model` and `effort`), on the model `[agents.models]` names for
 its role (`executor`, or `reviewer` under `--role reviewer`) when there is one
 ([Limits and models](#limits-and-models)), else a Codex agent (`--no-daemon`; model
 `gpt-6.1-sol`, effort `xhigh`, workspace-write with network access), in an hc terminal of its
@@ -2788,7 +2925,10 @@ under a policy that keeps only the core variables; hc names the terminal only on
 before its record names it; a thread resumed by hand registers from no terminal and retires once
 every terminal the board ran it in is closed or gone. `--kind` and `--model` win over the
 project's; its models and effort go with its agent, so `--kind` naming the other agent takes the
-board's model for that one (Codex `gpt-6.1-sol` at `xhigh`, Claude `sonnet` at its own effort).
+board's model for that one (Codex `gpt-6.1-sol` at `xhigh`, Claude `sonnet` at its own effort,
+Pi `claude-bridge/claude-sonnet-5-5`). Pi takes its first message on its command line
+(`/skill:work SLUG HANDLE`), records its conversation as `pi:ID` and is restored with
+`--session ID` ([Pi](../operations/PI.md#launching-it)).
 A table that does not parse, or names another agent, refuses the launch, and so does a machine
 running as many agents as `[limits] machine_agents` allows. The `launched` line
 names the agent, model and effort it started, and `launch --help` ends with what a bare launch
@@ -2798,7 +2938,8 @@ terminal shows in its stream tab (`code` for an executor, `review` for a reviewe
 made when missing (the labels `herdr.space` and `herdr.tab`); the owner's tabs and other
 projects' terminals are never a destination. Once hc calls the agent ready (`idle` or
 `done`), its first message goes in by `hc send`, never forced, and the launch is confirmed
-only by that send's receipt (`started`): an agent waiting on a person (a folder-trust
+only by that send's receipt (`started`), Pi's by hc's word that it is at work on the message
+it started with (`working` or `done`): an agent waiting on a person (a folder-trust
 dialog), never ready, or not starting on the message fails the launch naming the terminal,
 which is killed and removed. The refusal of an agent waiting on a person carries hc's word
 for what it waits on and, where that word is not on the screen (hc names some dialogs only
@@ -2904,7 +3045,8 @@ Use these explicit markers for owner decisions.
 Before launching, the pass prompts an idle worker/reviewer holding no unfinished
 work in a suitable open terminal: an executor already on the task's own branch, or a
 reviewer or an instruction's worker in a detached checkout. A checkout with a live or stale
-executor is never reused. Otherwise it launches what a bare `just tasks launch` of the role
+executor is never reused, nor an idle Pi agent ([Pi](../operations/PI.md#launching-it)).
+Otherwise it launches what a bare `just tasks launch` of the role
 would (the project's `[agents] launch` on the role's `[agents.models]` model, else Codex) in a
 separate worktree: the task's own branch, or detached main for an instruction or review. Live
 agent terminals and live board agent sessions without a terminal count toward the cap, the
@@ -3441,7 +3583,7 @@ both sides.
 | `blocked: cancelled dependencies: … (was STATUS)` | blocked |
 | `unblocked: no cancelled dependency left; back to STATUS` | the status it names |
 | a `changes` verdict | review back to in progress: a bounce |
-| any other verdict (`approve`, a subtask's `done`, a landing) | done |
+| any other verdict (`approve`, a subtask's `done`, a landing, a covered or concluded close) | done |
 
 The lines are replayed in the order of their message ids, the order they were
 written in: a line's time is its writer's clock, so one dated before the line
@@ -3542,13 +3684,14 @@ tasks done per day, which its header says:
 
 **Arms.** A process experiment compares tasks filed on its sides. A task's
 arm is that side's label, one word of lowercase letters, digits and dashes
-(at most 32), given where the task is filed: `just tasks create SLUG TITLE
---arm control`. It is written with the task, among the board's own fields
+(at most 32), written with the task among the board's own fields
 (`fields._board.arm`, `crates/tasks/src/arm.rs`), so no table or schema
-field holds it; no command changes it after, and `tasks api`'s `create`
-takes none. `just tasks show SLUG` prints `arm: NAME` above the stages. The
-board assigns no arm, applies no rule for one and names no winner: whoever
-files the work says which side it is on.
+field holds it, and no command changes it after. While an experiment is open
+the board gives the arm itself ([Experiments](#experiments)); otherwise
+whoever files the work may say which side it is on, `just tasks create SLUG
+TITLE --arm control`, which `tasks api`'s `create` takes none of. `just tasks
+show SLUG` prints `arm: NAME` above the stages, followed for an experiment's arm
+by the experiment and what its trial changes.
 
 Where a task of the window was filed on an arm, `stats` ends with each arm
 by name: its tasks, how many are done, the median lead time and the median
@@ -3556,7 +3699,7 @@ time in review of the done ones (`-` with none done, or none reviewed), and
 how often review sent the arm's tasks back, the open ones' too:
 
 ```
-Arms (the tasks filed with --arm; lead and review are the medians of the done):
+Arms (the tasks filed on an arm; lead and review are the medians of the done):
   control      tasks 2 · done 2 · lead 9.0 h · review 5.0 h · bounces 1
   no-review    tasks 2 · done 1 · lead 3.0 h · review 1.0 h · bounces 2
 ```
@@ -3572,6 +3715,93 @@ top-level tasks made since the window's start and the done ones written since
 by its own range of keys with the posts left out, never a thread at a time.
 With the read that opens the board that is two requests whatever the board
 holds (`tests/cli/stats.rs` counts them over 300 tasks).
+
+## Experiments
+
+An experiment tries one change on half the tasks filed while it is open and
+keeps the better arm by its figures, at a stated confidence, with nobody asked
+(`crates/tasks/src/experiment.rs`; the design and why each setting is what it
+is: [dreaming](analysis/dreaming.md#tried-an-experiment)). It is off until
+the project sets `[experiments] on = true`
+([PROJECT_FILE](../operations/PROJECT_FILE.md#experiments)), and one is open at
+a time.
+
+```
+just tasks experiment open NAME --from SLUG --measure cost|sent-back|lead \
+    [--model ROLE=MODEL]... [--lines TEXT | --lines-file FILE] \
+    [--keep-at-ceiling control|trial] --as HANDLE
+just tasks experiment [--json]                   # every experiment, newest first
+just tasks experiment show NAME [--json]         # its record and each arm's figures now
+just tasks experiment read --as HANDLE           # the read that is due, as a land makes it
+just tasks experiment end NAME --why TEXT --as HANDLE
+```
+
+- **The record.** One row of the table `experiments`, keyed by its name (a
+  word as an arm's is), the row whole in its `doc`: who opened it, when, and
+  from which task (`--from`, a dream's finding); its measure and that
+  measure's guard; what its trial arm changes; the arm kept at the ceiling
+  (`control` unless `--keep-at-ceiling` says, said before any figure: the
+  cheaper model or the arm without the lines); the `[experiments]` settings
+  in force when it opened, which it keeps however the file changes after;
+  every reading; and how it ended. A row keyed `["open"]`, which no name is,
+  names the open one, so two openings never pass each other. A board without
+  the additive step that adds the table has no experiment, and an open there
+  is refused.
+- **What the trial changes**, at least one of: a role's model, `--model
+  executor=sonnet` (executor, reviewer or assessor, never the orchestrator,
+  who serves both arms); lines added to its tasks' briefs. Control is what
+  every task gets today.
+- **Opening is refused**, nothing written, where `[experiments] on` is not
+  true in the main checkout's `symphony.toml`, an experiment is open, the
+  name was used before, `--from` names no task, the measure is none of the
+  three, or the trial changes nothing.
+- **The arm at filing.** While one is open, the board gives each top-level
+  task it files an arm in the filing's own write: `trial` where the first bit
+  of the SHA-256 of its slug is 1, else `control`, written as
+  `fields._board.arm` with `fields._board.experiment` naming the experiment.
+  It gives none to a subtask, an owner's task (one filed with a receipt: a
+  save, `docs/owner-save-N`, or a quick task, acknowledged on its one
+  creating transaction), a person's held task passed on, receipt or not,
+  as the quick task it is, the regenerator's task (`generated/outputs-at-…`),
+  a `dream/` or a `refactor-review/` task, and refuses `--arm` given by hand
+  on any task. A trial task's brief gains the trial's lines in the same
+  write, under a line naming the experiment. `just tasks show SLUG` prints
+  `arm: trial (experiment NAME: reviewer on sonnet)`.
+- **The model of an arm.** While it is open, `just tasks launch` and the
+  staffing pass start a trial task's role on the trial's model for that
+  role, and a subtask's on its top-level task's arm, which `show` prints on
+  it as `arm: trial, SLUG's (experiment NAME: …)`. `just tasks limits` says
+  which role's model the trial changes, so an Agent launch passes the model
+  `show` names for the task. Once it ends every task takes the settings in
+  force.
+- **The figures.** Each landed (done) task of the experiment gives one figure
+  a measure: `cost`, the log of its cost at the board's prices with its
+  subtasks' (none where nothing was recorded); `sent-back`, 1 where review
+  sent it back at least once; `lead`, the log of its creation to its close.
+  `cost` and `lead` are guarded by `sent-back`, and `sent-back` by `cost`.
+- **The read.** A land that closes a task reads the open experiment once its
+  landed tasks reach the next multiple of `read_every` since its last
+  reading, before it starts its sweep and the regenerator (one that fails
+  is said and left to the next land); `experiment read` makes the same
+  read by hand and reads nothing that is not due. A read takes the mixture
+  sequential test on the measure and on its guard
+  ([how](analysis/dreaming.md#how-it-is-decided)), with at least 10 figures
+  an arm, and ends the experiment where the guard is read worse in the trial
+  (control kept; read worse in control it decides nothing), else where the
+  measure is read better in one (it kept),
+  else at `ceiling` landed tasks (the arm named at opening kept, no
+  difference seen); else it runs on. Each read is a line of the record.
+- **What an end writes.** The kept arm, the end it came to and each arm's
+  figures go on the record, and a post goes to `@orchestrator` on the
+  thread of the task that opened it. A trial model kept is written at once to
+  the board's store as `agents.models.ROLE`
+  ([PROJECT_FILE](../operations/PROJECT_FILE.md#the-boards-store)); trial
+  lines kept are a committed change, which the post asks the orchestrator to
+  file as a task into the template that carries them. `experiment end` ends
+  one by hand, keeping control, with its reason on the record.
+
+`--json` carries the records as the table keeps them. The figures are read
+from the board each time, never kept beside it but in a reading's line.
 
 ## Where the tokens go
 
@@ -3590,6 +3820,13 @@ its transcript says `"isFork": true`) begins its transcript with its parent's hi
 parent's message ids, which the parent's beats count: read from its start, it is passed over up
 to the tool result answering the parent's call that made the fork (the meta's `toolUseId`), and
 counted from there.
+
+A Pi session's beats come from the Symphony's Pi extension, each naming Pi's session file as its
+transcript (`crates/tasks/src/usage/pi.rs`): an assistant message, and a call Pi makes beside the
+conversation (a `usage` entry), each count once by its entry id, Pi's `cacheWrite1h` the
+hour-long part of its `cacheWrite`, priced from the board's own table, never Pi's cost. A branched
+session file's entries older than its header are its parent's, and passed over
+([Pi](../operations/PI.md#its-tokens)).
 
 The board adds what a beat read in the beat's own one transaction to the row of the handle bound
 to the key, the task and role it works then, the model, the speed and the round. The task is

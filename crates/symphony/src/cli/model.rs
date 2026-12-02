@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
+use symphony_board::launch::Defaults;
 use symphony_board::launch::defaults::{AGENTS, ASSESSOR, ROLES};
 use symphony_board::local;
 
@@ -134,7 +135,13 @@ fn change(
         edited(&before, edit)
             .map_err(|problem| problem.replacen(crate::project::FILE, local::FILE, 1))?
     } else {
-        edited(&before, edit)?
+        let after = edited(&before, edit)?;
+        // An agent made the launch default must be one the file leaves on: Pi, off until its
+        // switch is written, is refused here rather than written into a file the board refuses.
+        if edit.agent.is_some() {
+            Defaults::parse(&project.display().to_string(), &after)?;
+        }
+        after
     };
     let Edit {
         role,

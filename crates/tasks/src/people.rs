@@ -34,6 +34,7 @@ mod fault;
 pub mod ownership;
 pub mod ways;
 
+use crate::sys::FileLock;
 use fault::Step;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -551,8 +552,7 @@ impl Profiles {
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let path = dir.join(LOCK);
         let lock = private_lock(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        lock.lock()
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let _held = FileLock::hold(lock).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut profiles = Profiles::read(dir)?;
         let before = profiles.clone();
         let result = change(&mut profiles)?;

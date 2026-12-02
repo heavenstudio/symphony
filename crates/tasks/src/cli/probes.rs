@@ -7,7 +7,7 @@ use super::agents::{Answer, Began, Pane, Probes, Process, ProcessScan, Run};
 use crate::channel::channel;
 use crate::git;
 use crate::launch::hc::{Binary, Hc};
-use crate::sys::{self, Command};
+use crate::sys::{self, Command, FileLock};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -163,16 +163,11 @@ pub fn slot_runs(dir: &Path) -> Answer<Vec<Run>> {
             else {
                 continue;
             };
-            match file.try_lock() {
-                Ok(()) => {
-                    // A forked child may still hold this description after our file closes.
-                    file.unlock().map_err(|e| e.to_string())?;
-                    continue;
-                }
-                Err(TryLockError::WouldBlock) => {}
-                Err(TryLockError::Error(problem)) => return Err(problem.to_string()),
+            match FileLock::attempt(file) {
+                Ok(_free) => continue,
+                Err((_, TryLockError::WouldBlock)) => {}
+                Err((_, TryLockError::Error(problem))) => return Err(problem.to_string()),
             }
-            drop(file);
             // Read again: the holder may have changed while we looked.
             if let Some(info) = holder(&path).filter(|info| pid_of(info).is_some()) {
                 found.push(run(&info, "holding", pool));
@@ -215,13 +210,10 @@ fn standing(path: &Path) -> Answer<bool> {
     let Ok(file) = File::open(path) else {
         return Ok(false);
     };
-    match file.try_lock_shared() {
-        Ok(()) => {
-            file.unlock().map_err(|e| e.to_string())?;
-            Ok(false)
-        }
-        Err(TryLockError::WouldBlock) => Ok(true),
-        Err(TryLockError::Error(problem)) => Err(problem.to_string()),
+    match FileLock::attempt_shared(file) {
+        Ok(_free) => Ok(false),
+        Err((_, TryLockError::WouldBlock)) => Ok(true),
+        Err((_, TryLockError::Error(problem))) => Err(problem.to_string()),
     }
 }
 
@@ -282,11 +274,8 @@ impl Pane {
             .flatten()
             .find(|cwd| !cwd.is_empty())
             .unwrap_or_default();
-        let session = hc::conversation(&hc::argv(terminal)).map(|id| {
-            id.strip_prefix(crate::launch::CODEX)
-                .unwrap_or(&id)
-                .to_string()
-        });
+        let session =
+            hc::conversation(&hc::argv(terminal)).map(|id| crate::launch::bare(&id).to_string());
         Some(Pane {
             id,
             agent: hc::agent(terminal).map(str::to_string),

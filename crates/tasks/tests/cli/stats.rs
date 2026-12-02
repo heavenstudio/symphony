@@ -492,6 +492,91 @@ fn stats_and_the_roll_up_count_the_same_tasks_done_on_each_day() {
     assert_eq!(stats.iter().map(|(_, done)| done).sum::<u64>(), 3);
 }
 
+/// A task that concluded with a result and no diff, closed as concluded by the post holding it
+/// (`Store::close_concluded`), is done where the board counts work done: `stats` gives it a lead
+/// time and its day, and the roll-up its hour's done, as the line the close writes is a verdict
+/// that closes. The task its executor cancelled instead counts in neither: from the UTC midnight
+/// before `NOW`, `sim/trial` made at 1, its result posted at 3 and closed at 4; `sim/dropped` made
+/// at 2 and cancelled at 5.
+#[test]
+fn a_task_closed_as_concluded_counts_done_and_a_cancelled_one_does_not() {
+    let d = day_start(NOW);
+    let concluded = symphony_board::concluded_line(3, "exe", "not adopted");
+    let tasks = [
+        (
+            "sim/trial",
+            "done",
+            vec![
+                (1.0, "system", "created by orch".to_string()),
+                (1.5, "system", "exe claimed it".to_string()),
+                (3.0, "msg", "measured: not adopted".to_string()),
+                (4.0, "verdict", concluded),
+            ],
+        ),
+        (
+            "sim/dropped",
+            "cancelled",
+            vec![
+                (2.0, "system", "created by orch".to_string()),
+                (2.5, "system", "exe claimed it".to_string()),
+                (
+                    5.0,
+                    "system",
+                    "exe moved it in_progress → cancelled".to_string(),
+                ),
+            ],
+        ),
+    ];
+    let mut seed = Seed::default();
+    let mut sid = 0;
+    for (n, (slug, status, lines)) in tasks.into_iter().enumerate() {
+        seed = seed.task_row(TaskRow {
+            id: n as i64 + 1,
+            created: d + lines[0].0 * H,
+            updated: d + lines[lines.len() - 1].0 * H,
+            ..task(slug, status)
+        });
+        for (hours, kind, text) in lines {
+            sid += 1;
+            seed.dump.messages.push(MessageRow {
+                id: sid,
+                slug: slug.into(),
+                sender: "exe".into(),
+                recipient: None,
+                kind: kind.into(),
+                text,
+                ts: d + hours * H,
+                person: false,
+            });
+        }
+    }
+    let c = Case::new();
+    c.store().copy(&seed.dump).expect("the seed copies");
+    let now = d + 12.0 * H;
+    let said: Value =
+        serde_json::from_str(&at(&c, now, 0.0).ok("", &["stats", "--days", "1", "--json"]))
+            .unwrap();
+    assert_eq!(said["by_status"]["done"], 1);
+    assert_eq!(said["by_status"]["cancelled"], 1);
+    assert_eq!(said["lead_seconds"]["tasks"], 1);
+    assert_eq!(said["lead_seconds"]["median"], 3.0 * H);
+    let done: Vec<(String, u64)> = (said["done_per_day"].as_array().unwrap().iter())
+        .map(|day| {
+            (
+                day["day"].as_str().unwrap().to_string(),
+                day["done"].as_u64().unwrap(),
+            )
+        })
+        .filter(|(_, done)| *done > 0)
+        .collect();
+    assert_eq!(done, [(local_minute(d + 4.0 * H)[..10].to_string(), 1)]);
+    let read = c.store().report_records(d).unwrap();
+    let hours = report_day("sim", d, now, now, &read).hours;
+    let done_in = |hour: usize| hours[hour].top.done.unwrap();
+    assert_eq!(done_in(4), 1, "closed at 4");
+    assert_eq!(hours.iter().map(|h| h.top.done.unwrap()).sum::<u32>(), 1);
+}
+
 /// A board of `tasks` top-level tasks made at `NOW`, each claimed, sent to review, sent back,
 /// reviewed again and approved, with two posts on its thread: eight messages a task.
 fn seeded(tasks: usize) -> Case {
@@ -733,7 +818,7 @@ fn stats_gives_each_arms_tasks_done_lead_review_and_bounces() {
     let said = later.ok("", &["stats", "--days", "1"]);
     assert!(
         said.ends_with(&format!(
-            "\nArms (the tasks filed with --arm; lead and review are the medians of the done):
+            "\nArms (the tasks filed on an arm; lead and review are the medians of the done):
   control      tasks 2 · done 2 · lead 9.0 h · review 5.0 h · bounces 1
   later        tasks 1 · done 0 · lead - · review - · bounces 0
   no-review    tasks 2 · done 1 · lead 3.0 h · review 1.0 h · bounces 2

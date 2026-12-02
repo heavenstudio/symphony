@@ -8,6 +8,9 @@ Finish only by the step the description names:
 - A slice of a feature: as [below](#parent-feature-delivery).
 - An instruction subtask:
   `just tasks done SLUG "complete result and remaining limits" --as HANDLE`.
+- A top-level task whose result is a post and no diff (a measurement, a run made once):
+  `just tasks done SLUG "what came of it" --result POST --as HANDLE`, POST that post's number.
+  It counts as done, never cancelled; work of its own on a branch is refused, for review.
 - Work that landed with another task's branch, or a land that refused your approved task:
   [rare-endings.md](rare-endings.md).
 

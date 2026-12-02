@@ -366,19 +366,16 @@ pub fn watch_start(env: &Env, main: &Path) -> Option<String> {
 
 /// Who holds the watcher's lock in `folder`, by the name it wrote: none while it is free.
 fn holder(folder: &Path) -> Option<String> {
-    let mut file = OpenOptions::new()
+    let file = OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .open(folder.join(WATCH_LOCK))
         .ok()?;
-    match file.try_lock() {
-        Ok(()) => {
-            let _ = file.unlock();
-            None
-        }
-        Err(_) => {
+    match sys::FileLock::attempt(file) {
+        Ok(_free) => None,
+        Err((mut file, _)) => {
             let mut name = String::new();
             let _ = file.seek(SeekFrom::Start(0));
             let _ = file.read_to_string(&mut name);
@@ -393,8 +390,7 @@ fn holder(folder: &Path) -> Option<String> {
 /// The watcher's lock `file`, taken without waiting and named by this process in one write, as a
 /// land names its lock: none while another holds it.
 fn taken(file: std::fs::File) -> Option<sys::FileLock> {
-    file.try_lock().ok()?;
-    let held = sys::FileLock(file);
+    let held = sys::FileLock::try_hold(file).ok()??;
     let mut named = &held.0;
     let _ = named.set_len(0);
     let _ = named.seek(SeekFrom::Start(0));
@@ -1291,4 +1287,4 @@ impl Landing<'_> {
 
 /// The slugs a document save is delivered under, each a task of its own (the Symphony's
 /// `commit::pending::BRANCHES`, which this crate does not link).
-const OWNER_SAVES: &str = "docs/owner-save-";
+pub(crate) const OWNER_SAVES: &str = "docs/owner-save-";

@@ -10,6 +10,8 @@ mod finished;
 mod hour;
 #[path = "reap_pending.rs"]
 mod pending;
+#[path = "reap_pi.rs"]
+mod pi;
 use codex::sweep_stopped_before_its_kill;
 
 use crate::{Folder, Hooked, World, git};
@@ -27,6 +29,7 @@ use symphony_board::launch::reap::{
     self, Closed, IDLE_ONCE, Kept, REAP_SECONDS, Reap, Sweep, lock_path, state_path,
 };
 use symphony_board::launch::{Ask, LaunchError, Processes, restore as restore_session};
+use symphony_board::sys::FileLock;
 use symphony_board::{Error, NewLaunch, NewSession, NewTask, Raw, Store};
 use symphony_board::{Health, cli};
 
@@ -212,27 +215,26 @@ impl World {
 }
 
 /// The sweep's lock, taken by the test as another sweep would hold it.
-fn sweep_lock(state: &Path) -> File {
+fn sweep_lock(state: &Path) -> FileLock {
     let held = File::options()
         .append(true)
         .create(true)
         .open(lock_path(state))
         .unwrap();
-    held.lock().unwrap();
-    held
+    FileLock::hold(held).unwrap()
 }
 
-fn hold_lock(w: &World) -> File {
+fn hold_lock(w: &World) -> FileLock {
     sweep_lock(&w.reap_state())
 }
 
-/// Another test thread can fork while this test holds the lock itself ([`hold_lock`], let go by
-/// closing): the child retains that lock until exec, even after the test drops it. Wait for that
-/// release in the kernel, without retrying a skipped round. Explicitly unlock our barrier so
-/// another fork cannot prolong it in turn. No other sweep runs on this world's state, so the
-/// following sweep can take the released lock.
+/// The sweeps' lock, waited for and let go at once: a barrier before a round that must complete,
+/// without retrying a skipped one. A sweep's hold and this test's own ([`hold_lock`]) let go by
+/// name as they drop ([`FileLock`]), so a child another test thread forked meanwhile keeps nothing
+/// of it, and the barrier lets go the same way, so no fork prolongs it in turn. No other sweep runs
+/// on this world's state, so the following sweep can take the released lock.
 fn wait_for_sweep(state: &Path) {
-    sweep_lock(state).unlock().unwrap();
+    drop(sweep_lock(state));
 }
 
 /// A presence assertion needs a completed round, not the legitimate no-op of a contended sweep.

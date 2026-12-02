@@ -21,6 +21,14 @@
 //! document's file, no line goes on any thread and no ask is opened. Its pass writes the file
 //! through the same save as the owner's comment, the passer first in its words, and then marks the
 //! row passed, kept under the checkout it wrote to ([`crate::Store::pass_on_document_into`]).
+//!
+//! A task they file from the `+` sheet ([`HeldTask`]) is a row of the same table with neither task
+//! nor document, numbered by a counter of its own and keyed `["task", N]`
+//! (users-and-identity.md, "Who acts on a task"): it is no task until it is passed on, so no
+//! agent's read (a list, `show`, `next`, a search, PULL, a callback's lines, the agents API) finds
+//! it, its slug included, as none is made yet. Its pass ([`crate::Store::pass_task`]) files it as
+//! its author's task in one write, its slug made from its title then ([`slug_of`]), a line of the
+//! passer's beside the one that says who created it, and marks the row passed with that slug.
 
 use serde::{Deserialize, Serialize};
 
@@ -125,6 +133,81 @@ pub struct PassedOn {
     pub at: f64,
 }
 
+/// A task filed by a person who may speak and may not direct agents, held for people until someone
+/// who may passes it on ([`crate::Store::hold_task`]): no task yet, only what its pass files.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeldTask {
+    /// Its number among the held tasks, its key.
+    pub id: i64,
+    /// What its pass files.
+    pub task: AskedTask,
+    /// The person who filed it, by their short name: the task's creator once it is passed on.
+    pub author: String,
+    /// The save receipt of the filing that held it, which the task its pass files keeps as an
+    /// owner's quick task keeps its own: none where its filer gave none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<String>,
+    pub at: f64,
+    /// Who passed it on, when, and the task it became: none while it is held.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passed: Option<PassedTask>,
+}
+
+/// What a held task files once passed on: its author's words, and the slug they asked for.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedTask {
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body: String,
+    /// 0, the most urgent, to 4.
+    pub priority: i64,
+    /// The documents it implements.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
+    /// The slug its author asked for: none to make one from its title at the pass ([`slug_of`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+}
+
+/// A held task passed on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PassedTask {
+    /// Who passed it: the owner, or a person a board named.
+    pub by: String,
+    pub at: f64,
+    /// The slug of the task it became.
+    pub slug: String,
+}
+
+/// What the passer's line on a held task's task says before their name, after the one that says
+/// who created it.
+pub const PASSED_BY: &str = "passed on by ";
+
+/// Why a pass of the held task `id` is refused where no task is held by that number.
+pub fn none_held_task(id: i64) -> String {
+    format!("no task #{id} is held for people: nothing was written")
+}
+
+/// The slug a quick task with no slug of its own is filed under, made from its `title`:
+/// `inbox/` and its words lowercased, each run of anything but ASCII letters and digits a dash,
+/// at most 40 characters of them; `inbox/task` where none is left.
+pub fn slug_of(title: &str) -> String {
+    let mut words = String::new();
+    for c in title.to_lowercase().chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            words.push(c);
+        } else if !words.ends_with('-') {
+            words.push('-');
+        }
+    }
+    let words: String = words.trim_matches('-').chars().take(40).collect();
+    let words = words.trim_matches('-');
+    format!("inbox/{}", if words.is_empty() { "task" } else { words })
+}
+
 /// What a person's message on a task's thread became (`Store::say_or_hold_as`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
@@ -156,6 +239,65 @@ mod tests {
         assert_eq!(
             passed_text("stefano", "approve 1a2b3c4"),
             "[passed on by stefano] approve 1a2b3c4"
+        );
+    }
+
+    #[test]
+    fn a_quick_tasks_slug_is_its_titles_words_lowercased_and_dashed_forty_at_most() {
+        for (title, slug) in [
+            ("Lamps on the wide page", "inbox/lamps-on-the-wide-page"),
+            ("  --Fix: the  HEADER!!  ", "inbox/fix-the-header"),
+            ("Café crème 2", "inbox/caf-cr-me-2"),
+            ("", "inbox/task"),
+            ("¿¡ !?", "inbox/task"),
+            (
+                "a very long title that runs well past forty characters of words",
+                "inbox/a-very-long-title-that-runs-well-past-fo",
+            ),
+            // Cut where a dash would end it, the dash goes.
+            (
+                "abcdefghij abcdefghij abcdefghij abcdef ij",
+                "inbox/abcdefghij-abcdefghij-abcdefghij-abcdef",
+            ),
+        ] {
+            assert_eq!(slug_of(title), slug, "{title:?}");
+        }
+    }
+
+    #[test]
+    fn a_held_task_reads_back_as_written_its_unset_fields_left_out() {
+        let held = HeldTask {
+            id: 3,
+            task: AskedTask {
+                title: "Lamps".into(),
+                priority: 2,
+                ..AskedTask::default()
+            },
+            author: "ana".into(),
+            receipt: None,
+            at: 10.0,
+            passed: Some(PassedTask {
+                by: "stefano".into(),
+                at: 11.0,
+                slug: "inbox/lamps".into(),
+            }),
+        };
+        let json = serde_json::to_value(&held).expect("a held task serializes");
+        assert_eq!(
+            json["task"],
+            serde_json::json!({"title": "Lamps", "priority": 2}),
+            "{json}"
+        );
+        assert!(json.get("receipt").is_none(), "{json}");
+        assert_eq!(serde_json::from_value::<HeldTask>(json).ok(), Some(held));
+        let unknown = serde_json::json!({
+            "id": 1, "task": {"title": "x", "priority": 2}, "author": "ana", "at": 1.0,
+            "more": true
+        });
+        assert!(serde_json::from_value::<HeldTask>(unknown).is_err());
+        assert_eq!(
+            none_held_task(4),
+            "no task #4 is held for people: nothing was written"
         );
     }
 

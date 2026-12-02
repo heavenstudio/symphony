@@ -319,7 +319,7 @@ fn a_value_of_the_wrong_type_or_range_is_said_with_its_line() {
         ),
         (
             "[agents.launch]\ndefault = \"gemini\"\n",
-            "[agents.launch] default (line 2) \"gemini\" is not one of codex, claude",
+            "[agents.launch] default (line 2) \"gemini\" is not one of codex, claude, pi",
         ),
     ] {
         assert_eq!(problems(text), [format!("{PATH}: {said}")], "{text}");
@@ -511,7 +511,7 @@ fn a_watched_project_file_is_read_again_when_the_local_file_changes() {
 #[test]
 fn an_agents_switch_is_read_with_its_line_and_a_wrong_one_refused() {
     let local = parsed("[agents.launch.on]\ncodex = false\nclaude = true\n").unwrap();
-    assert_eq!(local.on, [Some(false), Some(true)]);
+    assert_eq!(local.on, [Some(false), Some(true), None]);
     assert_eq!(local.line(&ON_TABLES, "codex"), Some(2));
     assert_eq!(
         local
@@ -523,7 +523,7 @@ fn an_agents_switch_is_read_with_its_line_and_a_wrong_one_refused() {
         (
             "[agents.launch.on]\ngemini = false\n",
             "/r/symphony.local.toml: [agents.launch.on] gemini (line 2) is not an agent a launch \
-             starts: it is one of codex, claude",
+             starts: it is one of codex, claude, pi",
         ),
         (
             "[agents.launch.on]\ncodex = 0\n",
@@ -554,7 +554,7 @@ fn a_local_file_that_turns_off_the_default_it_names_does_not_load() {
     let local =
         parsed("[agents.launch]\ndefault = \"claude\"\n[agents.launch.on]\ncodex = false\n")
             .unwrap();
-    assert_eq!(local.on, [Some(false), None]);
+    assert_eq!(local.on, [Some(false), None, None]);
 }
 
 /// A board's store holding `default` as the launch default.
@@ -641,13 +641,18 @@ fn a_local_switch_turning_off_a_default_it_does_not_name_is_the_places_disagreei
 #[test]
 fn the_boards_store_takes_a_switch_alone_without_a_default() {
     let one = crate::settings::judged("agents.launch.on.codex", &Value::Boolean(false)).unwrap();
-    assert_eq!(one.on, [Some(false), None]);
+    assert_eq!(one.on, [Some(false), None, None]);
     let mut merged = Local::default();
     merged.over_local(&one);
     merged.over_local(
         &crate::settings::judged("agents.launch.on.claude", &Value::Boolean(true)).unwrap(),
     );
-    assert_eq!(merged.on, [Some(false), Some(true)]);
+    assert_eq!(merged.on, [Some(false), Some(true), None]);
+    // Pi's, third, as the others'.
+    merged.over_local(
+        &crate::settings::judged("agents.launch.on.pi", &Value::Boolean(true)).unwrap(),
+    );
+    assert_eq!(merged.on, [Some(false), Some(true), Some(true)]);
     assert!(
         crate::settings::judged("agents.launch.on.codex", &Value::String("off".into())).is_err()
     );

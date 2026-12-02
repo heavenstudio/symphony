@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use symphony_api::Card;
+use symphony_board::sys::FileLock;
 
 use crate::plugins::Plugins;
 use crate::{Doc, Group, ReviewError, Who};
@@ -50,12 +51,12 @@ fn update<T>(root: &Path, change: impl FnOnce(&mut Order) -> T) -> Result<(T, bo
     let dir = path.parent().expect("the state has a parent");
     fs::create_dir_all(dir).map_err(|e| problem(dir, e))?;
     let lock_path = dir.join("lock");
-    let held = OpenOptions::new()
+    let lock = OpenOptions::new()
         .create(true)
         .append(true)
         .open(&lock_path)
         .map_err(|e| problem(&lock_path, e))?;
-    held.lock().map_err(|e| problem(&lock_path, e))?;
+    let _held = FileLock::hold(lock).map_err(|e| problem(&lock_path, e))?;
     let mut order: Order = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| problem(&path, e))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Order::default(),

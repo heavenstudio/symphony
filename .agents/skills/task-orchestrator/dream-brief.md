@@ -29,8 +29,23 @@ filed from here, by hand, until the count is built into the land.
   [then judged](../../../docs/workflow/analysis/dreaming.md#6-a-smallest-first-step) for each
   step it names: whether to build the count into the land, and whether to add the refactor
   review, each with what the two dreams found, what of it landed, what they cost and what moved.
-- The refactor review (25 by the same count) is not built and nothing files one. Experiments are
-  `tools/experiments-decided-by-their-figures`'s: a dream opens none.
+- The refactor review (25 by the same count) is not built and nothing files one.
+
+## Experiments
+
+A finding that needs an experiment opens one, never a card
+([tried](../../../docs/workflow/analysis/dreaming.md#tried-an-experiment)): the board decides it
+by its figures, and nobody is asked.
+
+- While one is open the board gives each top-level task its arm. A trial task's role runs on the
+  trial's model: `just tasks launch` and the staffing pass take it themselves; an Agent launch
+  passes the model its `just tasks show SLUG` arm line names for the role (`just tasks limits`
+  ends with the same), never the one `limits` names for every other task.
+- Its end is posted to you on the thread of the task it was opened from. A trial model kept is
+  every task's already (the board's store); trial lines kept are a task you file, by the
+  create-task skill, into the template that carries them.
+- One is open at a time: a second finding that needs one is a task to open it once the open one
+  ends.
 
 ## The brief
 
@@ -64,17 +79,24 @@ FIRST to LAST. Read that document whole first: "The dream" says what a dream rea
 - **File** each finding as a task, `ready`, by the create-task skill, whatever it changes (the
   owner's **dream-applied-kinds**): its brief names this dream, the finding and its measure, and
   it lands by its assessor's stamps and review like any task. A finding against an earlier
-  verdict of the owner's is a card that quotes it, never a task that reverses it. Experiments
-  are not open (`tools/experiments-decided-by-their-figures`): a dream opens none.
-- At the end, post `--to @orchestrator` the findings in one list, each with its task's slug or
-  its card, and what the dream cost (`just tasks show` on this task).
+  verdict of the owner's is a card that quotes it, never a task that reverses it.
+- **Open** an experiment, never a card, for a finding only a trial on half the tasks can settle
+  (a role's model, a line every brief would gain): `just tasks experiment open NAME --from
+  dream/DATE --measure cost|sent-back|lead --model ROLE=MODEL --lines-file FILE --as HANDLE`,
+  either change or both, the measure the one it should move
+  (docs/workflow/analysis/dreaming.md, "Tried: an experiment"). Its loop's own terms, a security
+  rule and what a trial's lines would have an agent skip are never tried. While one is open
+  (`just tasks experiment`), file the finding as a task to open it once that one ends.
+- At the end, post `--to @orchestrator` the findings in one list, each with its task's slug, its
+  experiment or its card, and what the dream cost (`just tasks show` on this task).
 
-**Hold to.** RULES.md, whole. Reads only: nothing on the board is changed but the tasks and
-cards you file. No tracked file names the consuming project; nothing of its board is read.
+**Hold to.** RULES.md, whole. Reads only: nothing on the board is changed but the tasks, the
+experiment and the cards you file. No tracked file names the consuming project; nothing of its
+board is read.
 
 **Touches.** docs/history/dreams/DATE.md and its index line. No code.
 
-**Acceptance.** The report lands; every finding is a task or a card.
+**Acceptance.** The report lands; every finding is a task, an experiment or a card.
 
 **Evidence.** `just docs-check` recorded at the tip.
 

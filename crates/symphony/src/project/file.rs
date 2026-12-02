@@ -35,6 +35,7 @@ pub(super) struct File {
     pub(super) releases: FileReleases,
     pub(super) limits: FileLimits,
     pub(super) stamps: FileStamps,
+    pub(super) experiments: FileExperiments,
     /// The delivery workflow, read by the board's reader of the file
     /// ([`symphony_board::workflow::written_from`], `super::workflow::require_supported`), which
     /// reads it as it reads its own rows: kept here as this one reading of the file left it, so the
@@ -73,7 +74,7 @@ impl File {
                 _ => named(&[], key, key.clone()),
             })
             .collect();
-        let tables: [(&str, &[&str], &Unknown); 13] = [
+        let tables: [(&str, &[&str], &Unknown); 14] = [
             ("[project]", &["project"], &self.project.unknown),
             ("[plugins]", &["plugins"], &self.plugins.unknown),
             ("[theme]", &["theme"], &self.theme.unknown),
@@ -99,6 +100,7 @@ impl File {
             ("[releases]", &["releases"], &self.releases.unknown),
             ("[limits]", &["limits"], &self.limits.unknown),
             ("[stamps]", &["stamps"], &self.stamps.unknown),
+            ("[experiments]", &["experiments"], &self.experiments.unknown),
         ];
         for (table, path, unknown) in tables {
             for key in unknown.keys() {
@@ -237,6 +239,22 @@ pub(super) struct FileStamps {
     pub(super) unknown: Unknown,
 }
 
+/// The `[experiments]` table: whether the board's experiments may be opened and the terms of the
+/// rule that decides them, which the board reads itself from the main checkout's committed file
+/// when one is opened (`symphony_board::experiment::Settings`). Each is known here by name, so a
+/// misspelt one is refused by name and line; their values are any the file writes, and
+/// [`super::Project::parse`] refuses one the board would refuse, as it says it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct FileExperiments {
+    pub(super) on: Option<toml::Value>,
+    pub(super) confidence: Option<toml::Value>,
+    pub(super) read_every: Option<toml::Value>,
+    pub(super) ceiling: Option<toml::Value>,
+    #[serde(flatten)]
+    pub(super) unknown: Unknown,
+}
+
 /// The `[agents.launch]` table, its agents' switches the table [`FileSwitches`].
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -253,12 +271,14 @@ pub(super) struct FileLaunch {
 /// (`symphony_board::launch::Defaults`), each known here by the agent's name so another is refused
 /// by name and line. Their values are any the file writes, as the limits' are: one that is no
 /// switch, or one turning off the launch default, [`super::Project::parse`] refuses as the board
-/// says it.
+/// says it. Pi's, off when left out, also turns on what `symphony init` installs for Pi
+/// ([`super::Agents::pi`]), which a Pi launch needs in its checkout.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct FileSwitches {
     pub(super) codex: Option<toml::Value>,
     pub(super) claude: Option<toml::Value>,
+    pub(super) pi: Option<toml::Value>,
     #[serde(flatten)]
     pub(super) unknown: Unknown,
 }

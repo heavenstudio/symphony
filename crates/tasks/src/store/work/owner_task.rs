@@ -12,14 +12,14 @@ use std::fmt::Write as _;
 impl Store {
     /// A new task, on the record. `assignee`: a session reserved without a lapse.
     pub fn create(&self, new: &NewTask) -> Result<Task, Error> {
-        self.create_with_receipt(new, None, None, true)
+        self.create_with_receipt(new, None, None, true, None)
     }
 
     /// [`Store::create`], the task filed on `arm` ([`crate::arm`]): the label is written with the
     /// task, in its one transaction, and no write changes it after.
     pub fn create_in_arm(&self, new: &NewTask, arm: &str) -> Result<Task, Error> {
         let arm = crate::arm::named(arm).map_err(refused)?;
-        self.create_with_receipt(new, None, Some(arm), true)
+        self.create_with_receipt(new, None, Some(arm), true, None)
     }
 
     /// The slugs of the owner's tasks saved under `receipt` ([`Store::create_owner_task`]), and of
@@ -66,15 +66,20 @@ impl Store {
                 repr(&new.by)
             )));
         }
-        self.create_with_receipt(new, Some(receipt), None, deliver)
+        self.create_with_receipt(new, Some(receipt), None, deliver, None)
     }
 
-    fn create_with_receipt(
+    /// `new` filed, with the owner's save `receipt`, on `arm`, its callbacks delivered in the write
+    /// where `deliver`; where `passing`, a held task's pass: its author, `new.by`, files it as a
+    /// person whichever person this store writes for, and its row is marked passed in the same
+    /// write ([`Store::pass_task`]).
+    pub(in crate::store) fn create_with_receipt(
         &self,
         new: &NewTask,
         receipt: Option<&str>,
         arm: Option<&str>,
         deliver: bool,
+        passing: Option<&Passing<'_>>,
     ) -> Result<Task, Error> {
         if !plain_slug(&new.slug) {
             return Err(refused(format!(
@@ -124,6 +129,18 @@ impl Store {
                 "an instruction task is a subtask: it needs a parent".into(),
             ));
         }
+        // While an experiment is open the board gives a top-level task its arm, and a trial task
+        // the trial's lines, in this filing's one write, on the open experiment that write reads
+        // ([`crate::experiment`], `postgres::experiments::ARMED`): one opened or ended as it files
+        // gives the task its arm or none, which no figure of an open experiment reads wrongly. An
+        // arm given by hand is refused in that write while one is open, whatever the task. An
+        // owner's task, filed with a receipt, takes none and reads nothing, so its one creating
+        // transaction acknowledges it as before; a held task passed on is a person's quick task as
+        // one filed at once is, and takes none either, receipt or not. A task that may take none
+        // and has no arm given (a subtask, a slug left out) files as it did before experiments.
+        let personal = receipt.is_some() || passing.is_some();
+        let takes = !personal && crate::experiment::takes(&new.slug, parent);
+        let trying = takes || (!personal && arm.is_some());
         let needed: Vec<Value> = new
             .depends
             .iter()
@@ -144,15 +161,32 @@ impl Store {
         }
         let file_as = |placing: Option<crate::workflow::Transition>| {
             let creating = pg::Creating {
-                acts: !self.is_person(&new.by),
+                acts: !self.is_person(&new.by) && passing.is_none(),
                 receipt: receipt.is_some(),
                 red: red.is_some(),
                 arm: arm.is_some(),
+                trying,
                 kind: kind.is_some(),
                 group: group.is_some(),
                 placed: placing.is_some(),
+                passed: passing.is_some(),
             };
-            let body = || Statement::from(Pg::script(pg::create(&creating))).posting();
+            let names: &'static [&'static str] = if passing.is_some() {
+                &crate::store::postgres::held::TABLES
+            } else {
+                &[]
+            };
+            let present: &'static [&'static str] = if trying {
+                &[crate::experiment::TABLE]
+            } else {
+                &[]
+            };
+            let body = || {
+                Statement::from(Pg::script(pg::create(&creating)))
+                    .posting()
+                    .naming(names)
+                    .reading_where_present(present)
+            };
             let mut vars = self.acting(
                 &new.by,
                 (self.clock)(),
@@ -160,7 +194,8 @@ impl Store {
                     "slug": new.slug, "title": title, "body": new.body, "status": new.status,
                     "priority": new.priority, "parent": parent, "instruction": new.instruction,
                     "needed": needed, "links": links, "assignee": new.assignee, "said": said,
-                    "owner_save": receipt, "red": red, "arm": arm, "kind": kind,
+                    "owner_save": receipt, "red": red, "arm": arm,
+                    "kind": kind,
                     "group": group,
                     "taken": format!("{REFUSED}task {} already exists", new.slug),
                     "unassignable": new.assignee.as_ref()
@@ -175,6 +210,32 @@ impl Store {
             {
                 vars.extend(filer);
             }
+            if trying {
+                vars["takes"] = takes.into();
+                vars["armed"] = format!(
+                    "{REFUSED}the experiment %s is open, so the board gives each task its arm: \
+                     --arm is refused while it is"
+                )
+                .into();
+                // The body's characters a trial brief keeps before its lines, so it is sent once
+                // and trimmed as `briefed` trims it, whatever whitespace ends it.
+                vars["kept"] = new.body.trim_end().chars().count().into();
+                vars["trial_head"] = format!("{} %s.**", crate::experiment::LINES_HEAD).into();
+            }
+            if let Some(passing) = passing {
+                // The task and its first line are its author's, a person's whoever passes it.
+                vars["by_person"] = new.by.clone().into();
+                vars["held"] = passing.id.into();
+                vars["passer"] = passing.by.into();
+                vars["passed_line"] = crate::held::PASSED_BY.into();
+                vars["none_held"] =
+                    format!("{REFUSED}{}", crate::held::none_held_task(passing.id)).into();
+                vars["passed_already"] = format!(
+                    "{REFUSED}task #{} was passed on already, by %s: nothing was written",
+                    passing.id
+                )
+                .into();
+            }
             self.retrying(|| self.written_statement(body(), vars.clone(), &new.slug, deliver))
         };
         // Filed as the board's own in its one write; a board with a custom workflow active refuses
@@ -184,6 +245,13 @@ impl Store {
             filed => filed,
         }
     }
+}
+
+/// A held task's pass a filing makes ([`Store::pass_task`]): the held task's number, and who
+/// passes it on.
+pub(in crate::store) struct Passing<'a> {
+    pub(in crate::store) id: i64,
+    pub(in crate::store) by: &'a str,
 }
 
 /// The refusal of a filing written as the board's own while a custom workflow is active, which

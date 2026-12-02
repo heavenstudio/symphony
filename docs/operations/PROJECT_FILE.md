@@ -9,7 +9,8 @@ project: the server serves the project with the defaults, and every page of it s
 until it loads. Four keys are gone, three nothing acted on (`[agents] transports`, `[board]
 export` and `[board] disposable`) and `[plugins] loopback`, each refused as any unknown key is. The
 board reads its own keys (`[board]`'s commands and thresholds, `[limits]`, `[agents] launch`,
-`[agents.models]` and `[stamps]`) from the main checkout's copy, so a branch cannot change its own.
+`[agents.models]`, `[stamps]` and `[experiments]`) from the main checkout's copy, so a branch
+cannot change its own.
 A path is relative to the project's root and stays inside it, unless its key says otherwise. A key
 the board reads itself is judged there by the rule its row below says, as the Symphony judges it.
 The board reads a path it refuses (`[board] guide`, `slot_locks` and `assessments`: one that leads
@@ -77,7 +78,8 @@ the local settings file refuses its table or key by name (`PROTECTED` and `PROTE
 as a sentence with its file and line. Its parts are the integrations and tools (the launch agents,
 Herdr's panes, GitHub, the plugins and what each plugin describes), the models and limits, the
 project's name, documents and theme, the reviewed settings (the landing, the board's commands, the
-stamps, the releases and the workflow, whose sentence names its mappings and approval authorities)
+stamps, the experiments, the releases and the workflow, whose sentence names its mappings and
+approval authorities)
 and the device's appearance. GitHub is said by its own program: the page runs
 `symphony-github describe` ([GITHUB](GITHUB.md#the-commands)) as this machine finds it, the main
 checkout's build first, in the main checkout, and draws the entry it prints, its state and why,
@@ -143,7 +145,7 @@ key the Symphony does not know, a value of the wrong type (a number where a text
 its row below refuses, and a required value left out (an entrypoint's `url` or `folder`) are each
 named on stderr, exit 1; a file that loads is exit 0. It judges no model or recipe against a list:
 either is any text, so a model nobody has heard of passes. Unlike the lint it reads no document and asks no
-build which plugins it holds. A role or launch fallback model recognizable as the other agent's warns on
+build which plugins it holds. A role or launch fallback model recognizable as another agent's warns on
 stderr with its key and line, without changing the check's exit code.
 
 [The local settings file](#the-local-settings-file) is judged with it: a setting it may not hold,
@@ -364,19 +366,26 @@ limits` prints what holds and where it came from.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
-| `default` | `"codex"` | the agent a launch starts: `"codex"` or `"claude"`, a blank one the default, any other refused |
+| `default` | `"codex"` | the agent a launch starts: `"codex"`, `"claude"` or `"pi"` (only where its switch turns it on), a blank one the default, any other refused |
 | `on` | below | the table `[agents.launch.on]` |
 | `model` | the board's own for that agent | its model |
 | `effort` | the board's own for that agent | its effort |
 
 ## `[agents.launch.on]`
 
-Each agent's switch: `false` turns it off, and an agent left out is on.
+Each agent's switch: `false` turns it off, and an agent left out is on, but Pi, which is off
+when left out.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
 | `codex` | `true` | whether a launch, the staffing pass and a restore may start Codex: `true` or `false`, any other refused |
 | `claude` | `true` | whether they may start Claude Code: `true` or `false`, any other refused |
+| `pi` | `false` | whether they may start [Pi](PI.md), and whether `symphony init` installs its extension: `true` or `false`, any other refused |
+
+Pi's switch is read from each place the others' are, and the Settings page shows it, but `init`
+reads it from the committed project file alone, since what it installs is committed, and a Pi
+launch or restore is refused in a checkout without that extension. A project file that names Pi
+its launch default turns it on itself.
 
 An agent turned off starts nowhere: `just tasks launch` naming it, the staffing pass and a restore
 of a closed pane of it (a reviewer's resume among them) are each refused, naming the agent and
@@ -405,15 +414,17 @@ codex = false
 ## `[agents.models]`
 
 `just symphony-cli model ROLE MODEL` sets one role's model in the main checkout's file;
-`all` sets all four. With `all`, `--agent codex|claude` also sets `[agents.launch] default` and its
-fallback `model`; `--assessor MODEL` sets a separate assessor model. For example,
+`all` sets all four. With `all`, `--agent codex|claude|pi` also sets `[agents.launch] default` and
+its fallback `model` (Pi only where the file turns it on); `--assessor MODEL` sets a separate
+assessor model. For example,
 `just symphony-cli model all fable --agent claude --assessor haiku` switches to Claude on Fable
 for the orchestrator, executor and reviewer, and Haiku for the assessor, in one edit.
 
 The command preserves comments and order, adds missing keys, accepts any string as the model
 and refuses unknown roles and agents. The model command and settings check warn on stderr for a
-role or launch fallback model recognizable as the other agent's: `gpt-` names Codex; `claude-`, `fable`, `opus`,
-`sonnet` and `haiku` name Claude. The warning names the key and line and never refuses the file;
+role or launch fallback model recognizable as another agent's: `PROVIDER/ID` names Pi (its
+`claude-bridge/…` ones too); `gpt-` names Codex; `claude-`, `fable`, `opus`, `sonnet` and `haiku`
+name Claude. The warning names the key and line and never refuses the file;
 unrecognized model text is accepted without warning. Checking and landing follow the project's
 settings-only policy. `just tasks limits` prints the launch agent, resulting models and their
 sources. A resumed agent keeps the model it started on.
@@ -632,6 +643,24 @@ stands is its reader's, which no key sets. A key not listed here refuses the cat
 | `applies` | the Symphony's own | where an assessor needs it, as `just tasks stamps` prints it |
 | `skips` | the Symphony's own | where an assessor leaves it out |
 | `waivable` | `true` for `pictures`, `false` for the rest | whether a gate decision may waive it for one tip ([TASKS](../workflow/TASKS.md#gate-decisions)); `true` on `tests`, `review` or `owner` refuses the catalogue, as they are never waived |
+
+## `[experiments]`
+
+Whether the board's experiments may be opened, and the rule that decides them
+([TASKS](../workflow/TASKS.md#experiments)). Read by the board from the main checkout's copy when an
+experiment opens, and kept on its record: a change holds for the next one, never for one open.
+With none written, `just tasks experiment open` is refused naming `on`, so a project has no
+experiments until it sets it. Neither the board's store nor the local file holds these, which
+refuse them by name (`PROTECTED`): they are the loop's own terms, which a branch changes by
+review. The defaults are measured on this
+repository's board ([why these](../workflow/analysis/dreaming.md#the-settings-and-why-these)).
+
+| Key | Default | What it sets |
+| --- | --- | --- |
+| `on` | `false` | whether an experiment may be opened |
+| `confidence` | `0.95` | the confidence a winner is named at, above `0.5` and below `1` |
+| `read_every` | `25` | the experiment's landed tasks between two reads of its figures, at least `1` |
+| `ceiling` | `300` | its landed tasks at which, with no answer, it ends with no difference seen and keeps the arm named at its opening; at least `read_every` |
 
 ## `[workflow]`
 

@@ -13,7 +13,7 @@ use super::attempts::Local;
 use super::hc::{self, Hc, text_of};
 use super::{
     GONE, LaunchError, Machine, Start, Started, agent_of, branch_exists, claude_args, cleanup,
-    codex_args, git, gone, live_executor_in, prompt_text, skill, start_confirmed, stream,
+    codex_args, git, gone, live_executor_in, pi_args, prompt_text, skill, start_confirmed, stream,
 };
 use crate::rows::TaskSessionRow;
 use crate::stages;
@@ -281,22 +281,29 @@ fn restore_one(
             )?;
         }
     }
-    let (agent, args) = if let Some(id) = session.claude_session.strip_prefix(crate::launch::CODEX)
-    {
-        let mut args = codex_args(&session.model, None, &session.handle, machine);
-        args.extend(["resume".into(), id.into()]);
-        ("codex", args)
-    } else {
-        (
-            "claude",
-            claude_args(
-                &session.model,
-                None,
-                &session.handle,
-                &machine.mode,
-                ["--resume", &session.claude_session],
-            ),
-        )
+    // A Pi agent the board could not hear is not started again: its record stays closed.
+    if let Some(why) = super::off::unheard(agent, Path::new(&worktree)) {
+        return Err(Error::Refused(format!(
+            "no restore of {}: {why}",
+            session.handle
+        )));
+    }
+    let conversation = super::bare(&session.claude_session);
+    let args = match agent {
+        "codex" => {
+            let mut args = codex_args(&session.model, None, &session.handle, machine);
+            args.extend(["resume".into(), conversation.into()]);
+            args
+        }
+        // Its message goes on its command line too, once `told` says it ([`pi_args`]).
+        "pi" => Vec::new(),
+        _ => claude_args(
+            &session.model,
+            None,
+            &session.handle,
+            &machine.mode,
+            ["--resume", &session.claude_session],
+        ),
     };
     if !store.renew_session(&session.handle, hold)? {
         return Err(Error::Refused(format!(
@@ -306,13 +313,14 @@ fn restore_one(
         )));
     }
     let local = Local::new(store, hc, crate::workflow::board_service("restore"));
-    let conversation = session
-        .claude_session
-        .strip_prefix(crate::launch::CODEX)
-        .unwrap_or(&session.claude_session);
     let task = store.get(slug)?;
     let text = told(&task)?;
     let text = text.as_str();
+    let args = if agent == "pi" {
+        pi_args(&session.model, None, ["--session", conversation], text)
+    } else {
+        args
+    };
     // A closed task takes no attempt: its session comes back to be asked, outside the history.
     let attempt = match closed(&task) {
         Some(_) => None,

@@ -11,7 +11,8 @@ use crate::launch::{self, Ask, Defaults, Machine, procs, running};
 use std::collections::HashSet;
 
 /// `launch SLUG --model M ...`: the agent and model named, else the project's `[agents] launch` on
-/// the model `[agents.models]` names for the role ([`Defaults`]), else the board's own. Refused
+/// the model `[agents.models]` names for the role ([`Defaults`]), or the open experiment's trial
+/// names for it on a trial task ([`crate::experiment::launched`]), else the board's own. Refused
 /// while this machine runs as many agents as `[limits] machine_agents` allows, or they cannot be
 /// counted under it ([`running::refusing_launch`]).
 pub(super) fn launch(store: &Store, c: &mut Context) -> Result<(), Stop> {
@@ -19,9 +20,14 @@ pub(super) fn launch(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let actor = c.actor()?;
     let machine = Machine::of(c.env);
     let role = p.or("role", "executor");
-    let resolved = Defaults::configured_with(&machine.root, &store.stored())
-        .map_err(Stop::Refused)?
-        .resolve_as(Some(role), p.get("kind"), p.get("model"));
+    let defaults =
+        Defaults::configured_with(&machine.root, &store.stored()).map_err(Stop::Refused)?;
+    // A trial task of the open experiment runs the role on the trial's model.
+    let resolved = store.launching_on(defaults, &c.arg("slug"))?.resolve_as(
+        Some(role),
+        p.get("kind"),
+        p.get("model"),
+    );
     let hc = Binary::of(c.env);
     if let Some(why) = running::refusing_launch(store, c.env, &hc) {
         return Err(Stop::Refused(format!("no launch: {why}")));
@@ -77,8 +83,9 @@ pub(super) fn restore(store: &Store, c: &mut Context) -> Result<(), Stop> {
     )?;
     for s in &again {
         let r = &s.row;
+        // The conversation as the launch line names it, of any agent (`codex:ID`, `pi:ID`, `ID`).
         c.say(&format!(
-            "restored {} on {}: pane {}, claude session {}",
+            "restored {} on {}: pane {}, agent session {}",
             r.handle, r.slug, r.pane, r.claude_session
         ));
     }

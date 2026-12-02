@@ -205,7 +205,7 @@ fn an_agent_no_launch_starts_is_refused_as_a_launch_refuses_it() {
         assert_eq!(
             err,
             format!(
-                "symphony.toml: [agents] launch default {agent:?} is not one of codex, claude\n\
+                "symphony.toml: [agents] launch default {agent:?} is not one of codex, claude, pi\n\
                  ✖ the project file is refused.\n"
             )
         );

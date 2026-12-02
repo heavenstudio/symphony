@@ -3,7 +3,8 @@
 //! a person holding administer, each a line of the board's log, a reader without it refused with
 //! nothing written, and a profile written by whom `symphony_board::people::change` lets. And what
 //! the power to direct agents changes on a task's page: a message held, and passed on; and what
-//! speaking alone files from the `+` sheet: a task, never a chat.
+//! speaking alone files from the `+` sheet: a task held for people until someone who may direct
+//! agents passes it on, never a chat.
 
 use super::*;
 use crate::testing::{Board, LAPTOP, Tree, laptop_with, repository_holding};
@@ -760,14 +761,27 @@ async fn a_message_of_one_who_may_not_direct_agents_is_held_and_one_who_may_pass
     assert_eq!(store.held_count("tools/x").unwrap(), 0);
 }
 
-/// A person who may speak and may not direct agents files a task from the `+` sheet, under her
-/// own name, in `concept`, where it starts no agent, its words on the board and none held; the
-/// sheet's chat, which reaches the board's agents, is still refused her. Once she may read and not
-/// speak, her next filing is refused naming the power, with nothing filed.
+/// The tasks held for people as `client` reads them: whether they may pass them on, and each held.
+async fn held_tasks(served: &Served, client: &str) -> symphony_api::HeldTasks {
+    let (status, held) = (served.asked(client, "GET", symphony_api::HELD_TASKS_PATH, "")).await;
+    assert_eq!(status, StatusCode::OK, "{held}");
+    serde_json::from_str(&held).unwrap()
+}
+
+/// A person who may speak and may not direct agents files a task from the `+` sheet, and it is
+/// held for people (users-and-identity.md, "Who acts on a task"): no task is filed, so no agent's
+/// read has it, and the save answers its number, the same when asked again. People read it whole
+/// from the board, and only one who may direct agents may pass it on: hers is refused, and the
+/// person at the machine's files it as hers, in `concept`, its slug made from its title then, the
+/// passer's line after the one that says she created it. The sheet's chat, which reaches the
+/// board's agents, is still refused her. Once she may read and not speak, her next filing is
+/// refused naming the power, with nothing held.
 #[tokio::test(flavor = "multi_thread")]
-async fn one_who_may_speak_alone_files_a_quick_task_and_one_who_may_not_is_refused() {
+async fn one_who_may_speak_alone_files_a_held_quick_task_and_one_who_may_direct_agents_passes_it() {
     let served = Served::signing_in(&[("ana", &[Power::Speak])]);
     let store = Board::store(&served.root);
+    let hub = served.shared.api.get().unwrap();
+    hub.refresh_page("", &served.root).unwrap();
     let task = |request: &str| {
         serde_json::json!({
             "request": request.repeat(32),
@@ -777,22 +791,63 @@ async fn one_who_may_speak_alone_files_a_quick_task_and_one_who_may_not_is_refus
         })
         .to_string()
     };
-    let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-task", &task("a"))).await;
+    for _ in 0..2 {
+        let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-task", &task("a"))).await;
+        assert_eq!((status, body.as_str()), (StatusCode::OK, r#"{"held":1}"#));
+    }
+    assert!(store.tasks(None).unwrap().is_empty(), "no task is filed");
+    let hers = held_tasks(&served, LAPTOP).await;
+    assert!(!hers.passes, "she may not pass it on");
+    let [held] = hers.held.as_slice() else {
+        panic!("{hers:?}")
+    };
+    assert_eq!(
+        (
+            held.id,
+            held.author.as_str(),
+            held.title.as_str(),
+            held.priority
+        ),
+        (1, "ana", "Phone header", 2)
+    );
+    assert!(
+        held.body.starts_with("the header is cut off"),
+        "{}",
+        held.body
+    );
+    assert!(
+        held_tasks(&served, HERE).await.passes,
+        "the machine's person passes"
+    );
+    let pass = serde_json::json!({"id": 1}).to_string();
+    let route = symphony_api::HELD_TASK_PASS_ROUTE;
+    let (status, body) = (served.asked(LAPTOP, "POST", route, &pass)).await;
     assert_eq!(
         (status, body.as_str()),
-        (StatusCode::OK, r#"{"slug":"inbox/phone-header"}"#)
+        (
+            StatusCode::FORBIDDEN,
+            r#"{"error":"Forbidden: ana may not direct agents on this board"}"#
+        )
+    );
+    assert!(store.tasks(None).unwrap().is_empty(), "nothing filed");
+    let (status, body) = (served.asked(HERE, "POST", route, &pass)).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::OK, r#"{"ok":true,"slug":"inbox/phone-header"}"#)
     );
     let filed = store.get("inbox/phone-header").unwrap();
     assert_eq!(
         (filed.status.as_str(), filed.created_by.as_str()),
         ("concept", "ana")
     );
-    assert!(
-        filed.body.starts_with("the header is cut off"),
-        "{}",
-        filed.body
-    );
-    assert_eq!(store.held_count("inbox/phone-header").unwrap(), 0);
+    let lines: Vec<String> = (store.thread_rows("inbox/phone-header").unwrap().into_iter())
+        .map(|line| line.text)
+        .collect();
+    assert_eq!(lines[0], "created by ana");
+    assert!(lines[1].starts_with("passed on by "), "{lines:?}");
+    assert!(held_tasks(&served, HERE).await.held.is_empty());
+    let (status, _) = (served.asked(HERE, "POST", route, &pass)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "passed once");
     let chat = serde_json::json!({"text": "why is it cut?", "page": "/docs/README.md"});
     let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-chat", &chat.to_string())).await;
     assert_eq!(
@@ -817,10 +872,30 @@ async fn one_who_may_speak_alone_files_a_quick_task_and_one_who_may_not_is_refus
             r#"{"error":"Forbidden: ana may not speak on this board"}"#
         )
     );
+    assert!(store.held_tasks().unwrap().is_empty(), "nothing more held");
     let slugs: Vec<String> = (store.tasks(None).unwrap().into_iter())
         .map(|task| task.slug)
         .collect();
     assert_eq!(slugs, ["inbox/phone-header"], "nothing more filed");
+}
+
+/// One who may speak and direct agents files a task from the `+` sheet as before: no hold.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_who_may_direct_agents_files_a_quick_task_as_before() {
+    let served = Served::signing_in(&[("ana", &[Power::Speak, Power::DirectAgents])]);
+    let store = Board::store(&served.root);
+    let task = serde_json::json!({
+        "request": "c".repeat(32),
+        "title": "Phone header",
+        "page": "/docs/README.md",
+    });
+    let (status, body) = (served.asked(LAPTOP, "POST", "/api/quick-task", &task.to_string())).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::OK, r#"{"slug":"inbox/phone-header"}"#)
+    );
+    assert_eq!(store.get("inbox/phone-header").unwrap().created_by, "ana");
+    assert!(store.held_tasks().unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

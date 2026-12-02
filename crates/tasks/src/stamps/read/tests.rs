@@ -597,6 +597,121 @@ fn the_owners_stamp_is_the_owners_approve_naming_the_tip_and_stale_at_a_later_co
     );
 }
 
+/// The owner's approve said in chat and recorded by the task's orchestrator is the board's line
+/// under the recorder's handle: it meets the stamp at the tip it names as the owner's, the reading
+/// naming who recorded it, and is stale at a later commit as the owner's own line is.
+#[test]
+fn the_owners_approve_recorded_from_chat_meets_the_stamp_as_the_owners_naming_its_recorder() {
+    let line = recorded_line(
+        TIP,
+        "approved, but those two things need fixing",
+        "coral-badger",
+    );
+    assert_eq!(
+        line,
+        format!(
+            "owner approved {TIP} in chat: \"approved, but those two things need fixing\"; \
+             recorded by coral-badger"
+        )
+    );
+    let thread = [post(4, "system", "coral-badger", &line)];
+    assert_eq!(recorded(&thread[0]), Some(TIP));
+    assert!(!owner_approves(&thread[0]), "no line the owner typed");
+    let met = owner(&thread, TIP);
+    assert_eq!(
+        met,
+        Reading {
+            met: true,
+            by: Some("owner".into()),
+            at: Some(400.0),
+            commit: Some(TIP.into()),
+            detail: "Approved by the owner at 4be91c2, recorded from chat by coral-badger".into(),
+            line: Some(4),
+            cards: Vec::new(),
+            recorded: Some("coral-badger".into()),
+            carry: None,
+        }
+    );
+    // On a board whose deciders are others, it is still the owner's.
+    let deciders = ["ana".to_string()];
+    assert_eq!(owner_by(&thread, TIP, &deciders, None), met);
+    let stale = owner(&thread, LATER);
+    assert_eq!(
+        (stale.met, stale.commit.as_deref(), stale.detail.as_str()),
+        (
+            false,
+            Some(TIP),
+            "The owner approved 4be91c2, recorded from chat by coral-badger, not the tip 7c0ffee"
+        )
+    );
+    assert_eq!(stale.recorded.as_deref(), Some("coral-badger"));
+    // The person at the machine is named as they are shown.
+    let machine = MachinePerson {
+        name: "stefano".into(),
+        shown: "stefano".into(),
+    };
+    assert_eq!(
+        owner_by(&thread, TIP, &[], Some(&machine)).detail,
+        "Approved by stefano at 4be91c2, recorded from chat by coral-badger"
+    );
+    // The owner's own approve of the tip after it stands as theirs, no recorder named.
+    let typed = [
+        thread[0].clone(),
+        post(5, "msg", "owner", &format!("approve {TIP}")),
+    ];
+    let theirs = owner(&typed, TIP);
+    assert_eq!(
+        (theirs.line, theirs.recorded),
+        (Some(5), None),
+        "the newest approve naming the tip"
+    );
+}
+
+/// Only the board's own line, under a session's handle, starting as the board writes it and naming
+/// a whole commit, records the owner's approve; the tip is the word it names, never a commit the
+/// owner's quoted words name.
+#[test]
+fn only_the_boards_line_records_the_owners_approve_and_its_tip_is_the_word_it_names() {
+    let line = recorded_line(TIP, "ship it", "coral-badger");
+    for (kind, sender, text) in [
+        // A session's own post saying the same, the owner's board line, and others' shapes.
+        ("msg", "coral-badger", line.as_str()),
+        ("verdict", "coral-badger", line.as_str()),
+        ("system", "owner", line.as_str()),
+        (
+            "system",
+            "coral-badger",
+            "owner approved 4be91c2 in chat: \"ok\"; recorded by x",
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("owner approved {TIP}: \"ok\""),
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("owner approved {}g in chat: \"ok\"", &TIP[..39]),
+        ),
+        (
+            "system",
+            "coral-badger",
+            &format!("gate pictures waived at {TIP}: ok; by x"),
+        ),
+        ("system", "coral-badger", "owner approved é"),
+    ] {
+        let post = post(4, kind, sender, text);
+        assert_eq!(recorded(&post), None, "{kind} {sender} {text}");
+        assert!(!owner(&[post], TIP).met, "{kind} {sender} {text}");
+    }
+    // Words quoting another commit name none it records: at that commit it is stale.
+    let quoting = recorded_line(TIP, "approve 7c0ffee, the later one", "coral-badger");
+    let thread = [post(4, "system", "coral-badger", &quoting)];
+    assert!(owner(&thread, TIP).met);
+    let later = owner(&thread, LATER);
+    assert_eq!((later.met, later.commit.as_deref()), (false, Some(TIP)));
+}
+
 /// A decider's approve on the thread meets the stamp as the owner's does, named as theirs; one
 /// who holds no decide, or a line of the board's under their name, is no approve. Who decides is
 /// the board's now: the same approve meets it only while its sender is among `deciders`.
@@ -660,6 +775,7 @@ fn a_deciders_approve_on_the_thread_meets_the_owners_stamp_and_only_while_they_d
             cards: strings(&["layout"]),
         },
         by: "ana".into(),
+        merged: Vec::new(),
     });
     assert_eq!(
         (cards.met, cards.by.as_deref(), cards.detail.as_str()),
@@ -675,6 +791,7 @@ fn a_deciders_approve_on_the_thread_meets_the_owners_stamp_and_only_while_they_d
             commit: LATER.into(),
         },
         by: "ana".into(),
+        merged: Vec::new(),
     });
     assert!(
         changed.detail.ends_with(
@@ -715,6 +832,8 @@ fn the_owners_stamp_is_met_by_the_thread_or_else_by_the_cards_the_branch_posted(
                 detail: "Approved by the owner on card layout, at 4be91c2".into(),
                 line: None,
                 cards: strings(&["layout"]),
+                recorded: None,
+                carry: None,
             }
         );
     }
@@ -788,6 +907,7 @@ fn the_owner_stamp_names_the_machines_person_by_how_they_are_shown() {
             cards: strings(&["layout"]),
         },
         by: "owner".into(),
+        merged: Vec::new(),
     });
     assert_eq!(
         cards.detail,
@@ -799,10 +919,235 @@ fn the_owner_stamp_names_the_machines_person_by_how_they_are_shown() {
             commit: LATER.into(),
         },
         by: "owner".into(),
+        merged: Vec::new(),
     });
     assert!(
         changed.detail.ends_with("; Stefano's approve of card layout came before 7c0ffee, which changes more than the owner's lines"),
         "{}",
         changed.detail
+    );
+}
+
+/// The commit the owner approved before the merges of the default branch that make the tip.
+const EARLIER: &str = "a1b2c3d4cccccccccccccccccccccccccccccccc";
+/// A merge of the default branch between [`EARLIER`] and the tip.
+const BETWEEN: &str = "e5f6a7b8dddddddddddddddddddddddddddddddd";
+
+/// What git says of the tip where the cards say nothing: `merged` the commits only merges of the
+/// default branch came after.
+fn merges(merged: &[&str]) -> Approval {
+    Approval {
+        posted: Posted::Nothing,
+        by: "owner".into(),
+        merged: strings(merged),
+    }
+}
+
+/// A fresh reviewer's verdict on the thread.
+fn verdict(id: i64, text: &str) -> Message {
+    post(id, "verdict", "teal-merlin", text)
+}
+
+/// The owner's approve of an earlier commit carries to a tip only merges of the default branch
+/// came after: it waits on a fresh reviewer's approve of the tip, never on the owner, and stands
+/// once the thread's newest review verdict is one.
+#[test]
+fn the_owners_approve_carries_over_merges_of_the_default_branch_once_a_reviewer_approves_the_tip() {
+    let approve = post(4, "msg", "owner", &format!("approve {}", &EARLIER[..7]));
+    let carried = |thread: &[Message]| owner_with(thread, TIP, || Posted::Nothing);
+    let read = |thread: &[Message], merged: &[&str]| {
+        owner_with_by(thread, TIP, &[], None, || merges(merged))
+    };
+    // A merge settled by hand, no reviewer's approve of it yet: it waits on one.
+    let waits = read(std::slice::from_ref(&approve), &[EARLIER]);
+    assert_eq!(
+        waits,
+        Reading {
+            met: false,
+            by: Some("owner".into()),
+            at: Some(400.0),
+            commit: Some(EARLIER.into()),
+            detail: "Approved by the owner at a1b2c3d, carried over 1 merge of the default branch \
+                     to 4be91c2 once a fresh reviewer approves it"
+                .into(),
+            line: Some(4),
+            cards: Vec::new(),
+            recorded: None,
+            carry: Some(Carry {
+                from: EARLIER.into(),
+                reviewer: None,
+            }),
+        }
+    );
+    // A fresh reviewer's approve naming the tip: it stands there.
+    let reviewed = [
+        approve.clone(),
+        verdict(5, &format!("approve: {TIP}: the merge keeps the page")),
+    ];
+    let met = read(&reviewed, &[EARLIER]);
+    assert_eq!(
+        (
+            met.met,
+            met.commit.as_deref(),
+            met.line,
+            met.detail.as_str()
+        ),
+        (
+            true,
+            Some(TIP),
+            Some(4),
+            "Approved by the owner at a1b2c3d, carried over 1 merge of the default branch to \
+             4be91c2, which teal-merlin approved"
+        )
+    );
+    assert_eq!(
+        met.carry.and_then(|carry| carry.reviewer),
+        Some(("teal-merlin".into(), 5))
+    );
+    // Two merges since: the approve of the commit below both carries, as one of the first does.
+    let two = read(&reviewed, &[BETWEEN, EARLIER]);
+    assert!(two.met, "{}", two.detail);
+    assert!(two.detail.contains("over 2 merges of the default branch"));
+    let first = [
+        post(4, "msg", "owner", &format!("approve {BETWEEN}")),
+        reviewed[1].clone(),
+    ];
+    assert!(read(&first, &[BETWEEN, EARLIER]).met);
+    // A commit of the task's own after the approve: nothing carries, the owner is asked again.
+    let asked = read(&reviewed, &[]);
+    assert_eq!(
+        (asked.met, asked.carry.clone(), asked.detail.as_str()),
+        (
+            false,
+            None,
+            "The owner approved a1b2c3d, not the tip 4be91c2"
+        )
+    );
+    assert_eq!(asked, carried(&reviewed));
+    // A commit below the one the walk ended on is none it carries from.
+    assert_eq!(read(&reviewed, &[BETWEEN]).carry, None);
+}
+
+/// Only the thread's newest review verdict, an approve naming the tip, is the reviewer's approve an
+/// owner's approve carries by: one of an earlier commit, a changes after it, a message saying
+/// approve, or an approve naming no commit, and it waits on a reviewer still.
+#[test]
+fn only_the_newest_review_verdict_approving_the_tip_carries_the_owners_approve() {
+    let approve = post(4, "msg", "owner", &format!("approve {EARLIER}"));
+    let approves = |text: &str| verdict(5, text);
+    let tip = format!("approve: {TIP}: read the merge");
+    assert_eq!(reviewed(&[approves(&tip)], TIP).map(|v| v.id), Some(5));
+    for thread in [
+        vec![approves(&format!("approve: {EARLIER}: read the work"))],
+        vec![
+            approves(&tip),
+            verdict(6, "changes: the merge lost a field"),
+        ],
+        vec![post(5, "msg", "teal-merlin", &tip)],
+        vec![approves("approve: read it")],
+        vec![approves(&format!("approved {TIP}"))],
+        vec![],
+    ] {
+        assert_eq!(reviewed(&thread, TIP), None, "{thread:?}");
+        let mut thread = thread;
+        thread.insert(0, approve.clone());
+        let reading = owner_with_by(&thread, TIP, &[], None, || merges(&[EARLIER]));
+        assert!(!reading.met, "{thread:?}");
+        assert!(
+            reading
+                .detail
+                .ends_with("once a fresh reviewer approves it")
+        );
+    }
+    // A landing's line or a done after the approve is no review verdict: the approve stands.
+    let landed = [
+        approves(&tip),
+        verdict(6, "done: landed tools/x on main at 0123456789ab"),
+    ];
+    assert_eq!(reviewed(&landed, TIP).map(|v| v.id), Some(5));
+}
+
+/// The owner's approve recorded from chat, and a decider's, carry as the owner's own line does:
+/// each named as its reading names it at the tip, the reviewer last.
+#[test]
+fn an_approve_recorded_from_chat_or_a_deciders_carries_as_the_owners_does() {
+    let review = verdict(6, &format!("approve: {TIP}: read the merge"));
+    let chat = post(
+        4,
+        "system",
+        "coral-badger",
+        &recorded_line(EARLIER, "approved", "coral-badger"),
+    );
+    let read = |thread: &[Message], deciders: &[String]| {
+        owner_with_by(thread, TIP, deciders, None, || merges(&[EARLIER]))
+    };
+    let recorded = read(&[chat.clone(), review.clone()], &[]);
+    assert_eq!(
+        (
+            recorded.met,
+            recorded.recorded.as_deref(),
+            recorded.detail.as_str()
+        ),
+        (
+            true,
+            Some("coral-badger"),
+            "Approved by the owner at a1b2c3d, recorded from chat by coral-badger, carried over \
+             1 merge of the default branch to 4be91c2, which teal-merlin approved"
+        )
+    );
+    let waits = read(std::slice::from_ref(&chat), &[]);
+    assert_eq!((waits.met, waits.line), (false, Some(4)));
+    let deciders = strings(&["ana"]);
+    let hers = post(5, "msg", "ana", &format!("approve {EARLIER}"));
+    let theirs = read(&[hers.clone(), review.clone()], &deciders);
+    assert_eq!(
+        (theirs.met, theirs.by.as_deref()),
+        (true, Some("ana")),
+        "{}",
+        theirs.detail
+    );
+    assert!(
+        theirs
+            .detail
+            .starts_with("Approved by ana at a1b2c3d, carried")
+    );
+    // Her approve while she decides nothing carries nothing.
+    assert_eq!(read(&[hers, review], &[]).carry, None);
+}
+
+/// The thread's approve of the tip, and the cards' approve, stand before any carry: neither asks
+/// a reviewer. Cards a commit came after leave the carry to stand, else say that commit.
+#[test]
+fn an_approve_of_the_tip_or_of_the_cards_stands_before_a_carry() {
+    let earlier = post(4, "msg", "owner", &format!("approve {EARLIER}"));
+    let tip = post(5, "msg", "owner", &format!("approve {TIP}"));
+    let both = [earlier.clone(), tip];
+    let direct = owner_with_by(&both, TIP, &[], None, || merges(&[EARLIER]));
+    assert_eq!((direct.met, direct.carry), (true, None));
+    let cards = owner_with_by(std::slice::from_ref(&earlier), TIP, &[], None, || {
+        Approval {
+            posted: Posted::Approved {
+                cards: strings(&["layout"]),
+            },
+            ..merges(&[EARLIER])
+        }
+    });
+    assert_eq!((cards.met, cards.carry, cards.cards.len()), (true, None, 1));
+    let changed = |merged: &[&str]| {
+        owner_with_by(std::slice::from_ref(&earlier), TIP, &[], None, || {
+            Approval {
+                posted: Posted::Changed {
+                    cards: strings(&["layout"]),
+                    commit: LATER.into(),
+                },
+                ..merges(merged)
+            }
+        })
+    };
+    assert!(changed(&[EARLIER]).carry.is_some());
+    assert!(
+        changed(&[])
+            .detail
+            .ends_with("which changes more than the owner's lines")
     );
 }

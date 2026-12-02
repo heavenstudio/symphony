@@ -6,12 +6,12 @@ use std::io::Write;
 use std::path::Path;
 
 use symphony_board::launch::defaults::{
-    AGENT_KEY, AGENTS, CLAUDE_MODEL, CLAUDE_SMALLEST, ROLES, agent,
+    AGENT_KEY, AGENTS, CLAUDE_MODEL, CLAUDE_SMALLEST, PI, ROLES, agent,
 };
 use symphony_board::local::Local;
 use toml::de::DeTable;
 
-/// Warn for each model in force that clearly names the other agent than the one in force: the
+/// Warn for each model in force that clearly names another agent than the one in force: the
 /// settings of `text`, the project file `file`, with what the local settings file `local` writes
 /// over them (`symphony_board::local`), so a local preference that changes the pairing is judged as
 /// a launch takes it. Each warning names the file, key and line that supply the model, located by
@@ -89,8 +89,12 @@ pub(crate) fn warn(text: &str, file: &Path, local: Option<&Local>, err: &mut dyn
     }
 }
 
+/// The agent `model` clearly names: Pi's `PROVIDER/ID` (its `claude-bridge/…` ones too, which
+/// would otherwise read as Claude's), Codex's `gpt-…`, Claude's names; none for any other text.
 fn agent_of(model: &str) -> Option<&'static str> {
-    if model.starts_with("gpt-") {
+    if model.contains('/') {
+        Some(PI)
+    } else if model.starts_with("gpt-") {
         Some("codex")
     } else if model.starts_with("claude-")
         || [CLAUDE_MODEL, CLAUDE_SMALLEST, "opus", "fable"].contains(&model)
@@ -131,6 +135,23 @@ mod tests {
         assert_eq!(
             said(&format!("[agents.launch]\ndefault = 'claude'\n{fable}")),
             ""
+        );
+        // A Pi model is a provider's and its id; a bridged Claude model is still Pi's.
+        let bridged = "[agents.models]\nreviewer = 'claude-bridge/claude-sonnet-5-5'\n";
+        assert_eq!(
+            said(&format!("[agents.launch]\ndefault = 'claude'\n{bridged}")),
+            "warning: /p/symphony.toml: [agents.models] reviewer (line 4) model \
+             \"claude-bridge/claude-sonnet-5-5\" names pi, but [agents.launch] default is \
+             \"claude\"\n"
+        );
+        assert_eq!(
+            said(&format!("[agents.launch]\ndefault = 'pi'\n{bridged}")),
+            ""
+        );
+        assert_eq!(
+            said(&format!("[agents.launch]\ndefault = 'pi'\n{fable}")),
+            "warning: /p/symphony.toml: [agents.models] executor (line 4) model \"fable\" names \
+             claude, but [agents.launch] default is \"pi\"\n"
         );
         // One no launch starts, which the load refuses, leaves nothing to pair a model with.
         for agent in ["gemini", "Claude", " codex"] {

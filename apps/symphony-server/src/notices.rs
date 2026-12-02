@@ -12,7 +12,11 @@
 //!   gave one. The board's line of a message held for people (`symphony_board::held`) tells `held`
 //!   to those who may pass it on, of whose its task is else of the board, and to the person at the
 //!   machine, named, of a task of theirs, never its author, and no one once it is passed on
-//!   (`crate::live`'s `told_lines`). Each is reached by the way their profile chose for that kind,
+//!   (`crate::live`'s `told_lines`). A comment held on a document tells those who may pass it on
+//!   of whose its card or document is, else of the board, and a task held for people, no one's
+//!   yet, every person of the board who may, else the person at the machine, named; each never its
+//!   author, once while it waits, as a card does (`crate::live`'s `held_waiting` and
+//!   `held_tasks_waiting`). Each is reached by the way their profile chose for that kind,
 //!   a held message by the question's ([`symphony::notices::Kind::chosen_as`]), and their address
 //!   for it ([`symphony_board::people::Profiles::reach`]); a kind with no way, a way with no
 //!   address, or one no program is named for, sends nothing, as the page and the Mac app show every

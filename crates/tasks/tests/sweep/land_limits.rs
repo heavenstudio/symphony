@@ -152,9 +152,10 @@ fn a_land_waits_for_another_past_its_timeout_naming_it_and_lands_once_it_ends() 
     let people = approved(&r, SLUG, "good");
     let path = r.root.join(".git/symphony/tasks/land.lock");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut held = fs::File::create(&path).unwrap();
-    held.lock().unwrap();
-    held.write_all(b"the land of sim/fall (pid 4242)").unwrap();
+    let held = sys::FileLock::hold(fs::File::create(&path).unwrap()).unwrap();
+    held.file()
+        .write_all(b"the land of sim/fall (pid 4242)")
+        .unwrap();
     let before = head(&r.root, "main");
     let said = Arc::new(Mutex::new(Vec::new()));
     // The land's clock, an hour past its timeout once it waits: its wait reads no clock, and each

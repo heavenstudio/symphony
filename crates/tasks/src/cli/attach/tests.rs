@@ -364,6 +364,26 @@ fn a_launched_terminal_is_found_by_its_conversation_once_its_recorded_address_is
         ]
     );
     assert_eq!(after.blocked["w"].pane, "t7");
+    // A Pi agent's, reopened by its session, as Node runs Pi.
+    let open = [launched("w", "t/a", "t1", "pi:0b5e")];
+    let argv = json!([
+        "node",
+        "/opt/homebrew/bin/pi",
+        "--approve",
+        "--session",
+        "0b5e",
+        "go on"
+    ]);
+    let terminal = json!({"address": "t8", "status": "blocked", "argv": argv, "agent": "pi"});
+    let pi = Pane::from_hc(terminal.as_object().unwrap()).unwrap();
+    assert_eq!(
+        (pi.agent.as_deref(), pi.session.as_deref()),
+        (Some("pi"), Some("0b5e"))
+    );
+    let (after, said) = look(&board, "orch", &open, Ok(vec![pi]), &PaneWatch::default());
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("BLOCKED w t/a t8 "), "{said:?}");
+    assert_eq!(after.blocked["w"].pane, "t8");
 }
 
 #[test]

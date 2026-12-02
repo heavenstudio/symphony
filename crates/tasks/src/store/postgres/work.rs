@@ -16,14 +16,20 @@ pub(in crate::store) struct Creating {
     pub(in crate::store) receipt: bool,
     /// Its filer marks it red.
     pub(in crate::store) red: bool,
-    /// It is filed on an arm.
+    /// It is filed on an arm given by hand.
     pub(in crate::store) arm: bool,
+    /// It reads the open experiment first (`super::experiments::ARMED`): a top-level task may take
+    /// its arm (`crate::experiment::MARK`), and an arm given by hand is refused while one is open.
+    pub(in crate::store) trying: bool,
     /// It is filed as a kind (`crate::kind`).
     pub(in crate::store) kind: bool,
     /// It is filed for a group or a person (`crate::people::ownership`).
     pub(in crate::store) group: bool,
     /// A custom workflow is active, and it starts at the initial pair (`super::workflow::PLACED`).
     pub(in crate::store) placed: bool,
+    /// It is a held task passed on (`super::held::passing_task`): the held row is marked passed in
+    /// the same write, and the passer's line follows the one that says who created it.
+    pub(in crate::store) passed: bool,
 }
 
 /// The task, its dependencies and parent there, its assignee a session, and a slug nobody took.
@@ -96,6 +102,14 @@ pub(in crate::store) fn create(new: &Creating) -> String {
         block.push_str(UNPLACED);
         block.push('\n');
     }
+    if new.passed {
+        block.push_str(&super::held::passing_task());
+        block.push('\n');
+    }
+    if new.trying {
+        block.push_str(super::experiments::ARMED);
+        block.push('\n');
+    }
     block.push_str(CREATE);
     block.push('\n');
     if new.placed {
@@ -112,8 +126,16 @@ pub(in crate::store) fn create(new: &Creating) -> String {
         block.push_str(&field_set("_board,red", "v -> 'red'"));
         block.push('\n');
     }
-    if new.arm {
-        block.push_str(&field_set("_board,arm", "v -> 'arm'"));
+    // Read first, the open experiment gives the arm or none, and an arm given by hand stands only
+    // where none is open: each is written where `v` holds it.
+    let arm = field_set("_board,arm", "v -> 'arm'");
+    if new.trying {
+        let experiment = field_set("_board,experiment", "v -> 'experiment'");
+        block.push_str(&format!(
+            "IF v ? 'arm' THEN {arm} END IF;\nIF v ? 'experiment' THEN {experiment} END IF;\n"
+        ));
+    } else if new.arm {
+        block.push_str(&arm);
         block.push('\n');
     }
     if new.kind {
@@ -126,6 +148,10 @@ pub(in crate::store) fn create(new: &Creating) -> String {
     }
     block.push_str(&said("v ->> 'said'"));
     block.push('\n');
+    if new.passed {
+        block.push_str(&super::held::passed_task_line());
+        block.push('\n');
+    }
     block.push_str(&block_cancelled_dependencies(false));
     block
 }
@@ -586,9 +612,11 @@ mod tests {
             receipt,
             red,
             arm,
+            trying: false,
             kind: false,
             group: false,
             placed: false,
+            passed: false,
         };
         let placed = |acts| Creating {
             placed: true,
@@ -600,6 +628,7 @@ mod tests {
             field_set("_board,arm", "v -> 'arm'"),
             field_set("_board,kind", "v -> 'kind'"),
             field_set("_board,group", "v -> 'group'"),
+            field_set("_board,experiment", "v -> 'experiment'"),
         ];
         // Filed as the board's own, refused in the write while a custom workflow is active.
         let bare = create(&new(false, false, false, false));
@@ -621,21 +650,43 @@ mod tests {
         let all = create(&Creating {
             kind: true,
             group: true,
+            trying: true,
             ..new(true, true, true, true)
         });
         let act = act();
         let said = said("v ->> 'said'");
         let blocks = block_cancelled_dependencies(false);
+        // Trying, the open experiment is read before the task is written, and its arm and name are
+        // written where it gave them, or an arm by hand where none is open.
+        let (armed, named) = (
+            format!("IF v ? 'arm' THEN {} END IF;", marks[2]),
+            format!("IF v ? 'experiment' THEN {} END IF;", marks[5]),
+        );
+        let armed_by = super::super::experiments::ARMED;
         in_order(
             &all,
             &[
-                &act, UNPLACED, CREATE, &marks[0], FILED, &marks[1], &marks[2], &marks[3],
-                &marks[4], &said, &blocks,
+                &act, UNPLACED, armed_by, CREATE, &marks[0], FILED, &marks[1], &armed, &named,
+                &marks[3], &marks[4], &said, &blocks,
             ],
         );
+        let tried = create(&Creating {
+            trying: true,
+            ..new(true, false, false, false)
+        });
+        in_order(&tried, &[UNPLACED, armed_by, CREATE, &armed, &named, &said]);
         let red = create(&new(true, false, true, false));
         assert!(red.contains(FILED) && red.contains(marks[1].as_str()));
         assert!(!red.contains(marks[2].as_str()) && !red.contains(marks[3].as_str()));
+        assert!(
+            !red.contains(marks[5].as_str()),
+            "a red names no experiment"
+        );
+        // An arm by hand on a filing that reads no experiment (no step to read it on) is written
+        // as given.
+        let by_hand = create(&new(true, false, false, true));
+        assert!(by_hand.contains(marks[2].as_str()) && !by_hand.contains(marks[5].as_str()));
+        assert!(!by_hand.contains(&armed), "{by_hand}");
         let kind = create(&Creating {
             kind: true,
             ..new(false, false, false, false)
@@ -647,6 +698,30 @@ mod tests {
             ..new(false, false, false, false)
         });
         assert!(group.contains(marks[4].as_str()) && !group.contains(marks[3].as_str()));
+        // A held task's pass marks its row before the task is made, and says who passed it after
+        // the line that says who created it; no other filing names the held table.
+        let (passing, passer) = (
+            super::super::held::passing_task(),
+            super::super::held::passed_task_line(),
+        );
+        let passed = create(&Creating {
+            passed: true,
+            receipt: true,
+            ..new(false, false, false, false)
+        });
+        in_order(
+            &passed,
+            &[
+                UNPLACED, &passing, CREATE, &marks[0], &said, &passer, &blocks,
+            ],
+        );
+        for other in [&bare, &all, &red, &kind, &group, &at_initial] {
+            assert!(!other.contains("held_message"), "{other}");
+        }
+        // Only a filing that tries reads the experiments.
+        for other in [&bare, &red, &kind, &group, &at_initial, &passed, &by_hand] {
+            assert!(!other.contains("experiments"), "{other}");
+        }
     }
 
     #[test]

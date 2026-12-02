@@ -227,6 +227,25 @@ const COMMANDS: &[Command] = &[
         opts: &[AS, opt("--json", "json", Takes::Bool)],
     },
     Command {
+        name: "experiment",
+        pos: &[maybe("action"), maybe("name")],
+        opts: &[
+            AS,
+            opt("--from", "from", STR),
+            choice("--measure", "measure", &["cost", "sent-back", "lead"]),
+            opt("--model", "model", Takes::Append),
+            opt("--lines", "lines", STR),
+            opt("--lines-file", "lines_file", STR),
+            choice(
+                "--keep-at-ceiling",
+                "keep_at_ceiling",
+                &["control", "trial"],
+            ),
+            opt("--why", "why", STR),
+            opt("--json", "json", Takes::Bool),
+        ],
+    },
+    Command {
         name: "people",
         pos: &[
             pos("action"),
@@ -342,6 +361,21 @@ const COMMANDS: &[Command] = &[
             },
         ],
     },
+    Command {
+        name: "owner-ok",
+        pos: SLUG,
+        opts: &[
+            AS,
+            Opt {
+                required: true,
+                ..opt("--tip", "tip", STR)
+            },
+            Opt {
+                required: true,
+                ..opt("--words", "words", STR)
+            },
+        ],
+    },
     plain("claim", SLUG),
     plain("reserve", SLUG),
     Command {
@@ -379,7 +413,11 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "done",
         pos: &[pos("slug"), pos("note")],
-        opts: &[AS, opt("--covered-by", "covered_by", STR)],
+        opts: &[
+            AS,
+            opt("--covered-by", "covered_by", STR),
+            opt("--result", "result", STR),
+        ],
     },
     Command {
         name: "role",
@@ -443,7 +481,11 @@ const COMMANDS: &[Command] = &[
         opts: &[
             AS,
             opt("--model", "model", STR),
-            choice("--kind", "kind", &["codex", "claude", "worker", "reviewer"]),
+            choice(
+                "--kind",
+                "kind",
+                &["codex", "claude", "pi", "worker", "reviewer"],
+            ),
             choice("--role", "role", &["executor", "reviewer"]),
             Opt {
                 group: 1,
@@ -1389,7 +1431,7 @@ mod tests {
         }
         assert!(help_of(&["create", "--help"]).contains("--priority {0,1,2,3,4}"));
         let launch = help_of(&["launch", "--help"]);
-        assert!(launch.contains("[--kind {codex,claude}] [--role {executor,reviewer}]"));
+        assert!(launch.contains("[--kind {codex,claude,pi}] [--role {executor,reviewer}]"));
         assert!(launch.contains("the role it takes on the task (default: executor)"));
         let callback = help_of(&["callback", "--help"]);
         assert!(callback.starts_with("usage: just tasks callback [-h] [--as ACTOR] [--chat]"));

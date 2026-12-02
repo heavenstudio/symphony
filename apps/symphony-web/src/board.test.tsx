@@ -322,6 +322,21 @@ describe("the approved B board", () => {
       ),
     ).toEqual(["ready"]);
   });
+  it("opens the concept stage for a held task's card before a saved phone tab", () => {
+    vi.stubGlobal("innerWidth", 390);
+    localStorage.setItem(STAGE_KEY, "design");
+    vi.stubGlobal("location", { hash: "#held-task-4" });
+    expect(columns(board())).toEqual(["concept"]);
+    // Any other fragment leaves the tab saved.
+    vi.stubGlobal("location", { hash: "#held-task-" });
+    expect(columns(board())).toEqual(["design"]);
+  });
+  it("keeps every lane on a desk for a held task's card, the concept column first", () => {
+    const lanes = columns(board());
+    vi.stubGlobal("location", { hash: "#held-task-4" });
+    expect(columns(board())).toEqual(lanes);
+    expect(lanes[0]).toBe("concept");
+  });
   it("opens a linked row in a hidden desktop rail", () => {
     vi.stubGlobal("location", { hash: "#row-work/a" });
     expect(columns(board({ tasks: [aTask("work/a", { status: "backlog" })] }))).toEqual([

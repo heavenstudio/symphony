@@ -237,7 +237,14 @@ symphony = 12_640_000
 # the line was that plus 4 %, rounded down to 10,000. SurrealDB's code out of the board
 # (tools/surrealdb-code-removed: its server, its client's statements and the engine move) took
 # back more. Measured 8,233,344 at 0665b8e52; the line is that plus 4 %, rounded down to 10,000.
-tasks = 8_560_000
+# The board's experiments (tools/experiments-decided-by-their-figures: the record, the deciding
+# rule, the command and a land's read) took tasks past that line merged with main. Reduced first:
+# the record read and written by field through the one value reader took 31,848 bytes of text
+# back, but main's board code since (13,600 bytes of text from 16d5d21c8 to 78c8d251d) crossed a
+# page, and the 8,632 bytes less text that page needs is more than the experiments' code can give
+# without changing what it does. Measured 8,564,544 at 2702d21bf; the line is that plus 4 %,
+# rounded down to 10,000, by the orchestrator's gate decision. Independent review is required.
+tasks = 8_900_000
 # The board's operations on tasks a workflow holds (tools/workflow-operations) add 264,656 bytes to
 # agent-send: 3,087,168 at the runtime's d7e3b719d, 3,351,824 with them. agent-send delivers what
 # it sends itself (send_agent, then the recipient's dispatch), and that dispatch composes an

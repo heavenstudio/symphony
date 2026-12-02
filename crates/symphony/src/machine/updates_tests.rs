@@ -277,7 +277,7 @@ fn the_updates_lock_is_free_once_dropped_whatever_copy_of_its_descriptor_lives_o
         "a third took the next one's lock"
     );
     assert!(
-        copy.try_lock().is_err(),
+        FileLock::attempt(copy).is_err(),
         "the copy took the next one's lock"
     );
 }

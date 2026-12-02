@@ -1,12 +1,17 @@
-//! The Reports page's one read: `GET` [`REPORTS_PATH`]`?grain=hour|day|week&days=N` answers a
-//! [`ReportsPage`], the project's figures over a window of whole periods, summed by the server out of
-//! the three day folders of `symphony/` in the project's git common dir and nothing else: the hourly
-//! roll-up's ([`crate::ReportDay`]), the agents' hour lines ([`crate::AgentHour`]) and the board's
-//! health hours ([`crate::HealthHour`]), all keyed by the UTC hour they name. It never reads the
-//! board.
+//! The Reports page's one read: `GET` [`REPORTS_PATH`]`?grain=hour|day|week&days=N&zone=NAME`
+//! answers a [`ReportsPage`], the project's figures over a window of whole periods, summed by the
+//! server out of the three day folders of `symphony/` in the project's git common dir and nothing
+//! else: the hourly roll-up's ([`crate::ReportDay`]), the agents' hour lines ([`crate::AgentHour`])
+//! and the board's health hours ([`crate::HealthHour`]), all keyed by the UTC hour they name. It
+//! never reads the board.
 //!
-//! The periods ([`ReportBucket`]) are UTC hours, UTC days or weeks from Monday 00:00 UTC, the last
-//! one the period the server's clock is in, cut at the end of its current hour ([`ReportsPage::to`]).
+//! The periods ([`ReportBucket`]) are hours, or the reader's days or weeks from Monday in the zone
+//! `zone` names (the IANA name the browser gives, `America/Sao_Paulo`), so a day's 23 or 25 hours
+//! across a change of clocks are one period; UTC's for none, or one the server does not know
+//! ([`ReportsPage::zone`]). The last period is the one the server's clock is in, cut at the end of
+//! its current hour ([`ReportsPage::to`]). An hour stands in the period its start is in, and what
+//! the roll-up keeps of a whole UTC day alone (lead time, verdicts) in the one that holds most of
+//! that day.
 //! Each source's part of a period is none when no file holds any hour of it, which the page shows
 //! as missing, never as a zero, and says how much of the period it covers when it holds part
 //! ([`ReportBucket::rolled`], [`BucketAgents::observed_s`], [`BucketHealth::covered_s`]).
@@ -95,6 +100,10 @@ pub struct ReportsPage {
     pub grain: Grain,
     /// The days the window reaches back, as [`Grain::days`] took the ask.
     pub days: u32,
+    /// The zone its days and weeks are cut in, by its IANA name: the one the ask named, or `UTC`
+    /// where it named none the server knows; empty from a server that cut every period in UTC.
+    #[serde(default)]
+    pub zone: String,
     /// The first second of its first period.
     pub from: f64,
     /// Where it ends: the end of the hour the server's clock is in, so an answer stays the same
@@ -143,7 +152,7 @@ pub struct RoleSpend {
     pub cost: crate::AgentCost,
 }
 
-/// The Landed tasks tab's read: `GET` [`REPORTS_LANDED_PATH`]`?grain=hour|day|week&days=N`
+/// The Landed tasks tab's read: `GET` [`REPORTS_LANDED_PATH`]`?grain=hour|day|week&days=N&zone=NAME`
 /// answers a [`LandedPage`], the top-level tasks landed in the same window as [`REPORTS_PATH`]'s,
 /// each once at its last landing in it, priced with its subtasks at the table the server embeds,
 /// out of the roll-up's day files alone: by task, not by period. Its own read, as a window of
@@ -157,6 +166,9 @@ pub struct LandedPage {
     pub grain: Grain,
     /// The days the window reaches back, as [`Grain::days`] took the ask.
     pub days: u32,
+    /// The zone its days and weeks are cut in, as [`ReportsPage::zone`].
+    #[serde(default)]
+    pub zone: String,
     /// The first second of its first period and where it ends, as [`ReportsPage`]'s.
     pub from: f64,
     pub to: f64,

@@ -155,6 +155,7 @@ fn read_posted(
     let approval = |tip: &str| Approval {
         posted: posted(tip),
         by: "owner".into(),
+        merged: Vec::new(),
     };
     let read = Reads {
         thread,
@@ -292,6 +293,47 @@ fn each_needed_stamp_is_met_at_the_tip_it_names() {
     assert_eq!(gates[3].link.as_deref(), Some("/task/tools/x#message-4"));
 }
 
+/// The owner's approve said in chat and recorded by the task's orchestrator meets the owner gate
+/// as the owner's, the gate naming who recorded it and linking its line, and ends the page's
+/// Approve offer as the owner's own line does.
+#[test]
+fn the_owners_approve_recorded_from_chat_meets_the_owner_gate_as_the_owners() {
+    let record = task("review", Some(assessed(&["owner"], Some(TIP))));
+    let recorded = line(
+        5,
+        "system",
+        "coral-badger",
+        &read::recorded_line(TIP, "approved, ship it", "coral-badger"),
+    );
+    let thread = [recorded];
+    let owner = read(&record, &thread, &[], Some(TIP)).pop().unwrap();
+    assert_eq!(
+        (
+            owner.name.as_str(),
+            owner.state,
+            owner.by.as_deref(),
+            owner.detail.as_str(),
+            owner.link.as_deref()
+        ),
+        (
+            "owner",
+            GateState::Met,
+            Some("owner"),
+            "Approved by the owner at 4be91c2, recorded from chat by coral-badger",
+            Some("/task/tools/x#message-5")
+        )
+    );
+    assert!(!awaits_owner("review", &thread, TIP, nowhere(), &[]));
+    let later = read(&record, &thread, &[], Some(LATER)).pop().unwrap();
+    assert_eq!(
+        (later.state, later.detail.as_str()),
+        (
+            GateState::Held,
+            "The owner approved 4be91c2, recorded from chat by coral-badger, not the tip 7c0ffee"
+        )
+    );
+}
+
 #[test]
 fn each_needed_stamp_read_at_a_later_commit_is_stale_and_names_the_one_it_stood_on() {
     let every = assessed(&["tests", "review", "pictures", "owner"], Some(TIP));
@@ -327,7 +369,10 @@ fn each_needed_stamp_read_at_a_later_commit_is_stale_and_names_the_one_it_stood_
     assert_eq!(gates[2].commit.as_deref(), Some("4be91c2"));
     assert_eq!(
         gates[3].why.as_deref(),
-        Some("the task needs the owner's approve of its tip, which its page offers")
+        Some(
+            "the task needs the owner's approve of its tip, which its page offers, or which its \
+             orchestrator records from chat"
+        )
     );
     // An approve naming no commit stands on no tip either.
     let thread = [line(3, "verdict", "lucid-heron", "approve: holds")];
@@ -583,6 +628,22 @@ fn a_done_task_with_an_assessment_reads_its_stamps_and_a_covered_close_stays_wai
 }
 
 #[test]
+fn a_done_task_with_an_assessment_closed_as_concluded_keeps_its_review_waived() {
+    // Done by a concluded close: it has no work of its own to review, needed or not.
+    let concluded = symphony_board::concluded_line(4, "quiet-plover", "not adopted");
+    let thread = [
+        line(4, "msg", "quiet-plover", "measured: not adopted"),
+        line(5, "verdict", "quiet-plover", &concluded),
+    ];
+    for needs in [assessed(&["review"], Some(TIP)), assessed(&[], Some(TIP))] {
+        let gates = read(&task("done", Some(needs)), &thread, &[], Some(TIP));
+        assert_eq!(gates[1].state, GateState::Waived);
+        assert_eq!(gates[1].detail, "Concluded, its result #4");
+        assert!(!left_out(&gates[1]), "its lane stays: {:?}", gates[1]);
+    }
+}
+
+#[test]
 fn only_a_stamp_left_out_by_an_assessment_or_by_default_goes_without_a_timeline_lane() {
     let named = |gates: &[Gate]| -> Vec<String> {
         (gates.iter())
@@ -741,6 +802,7 @@ fn a_deciders_approve_meets_the_owner_gate_on_the_thread_and_on_the_cards() {
     let nothing = |_: &str| Approval {
         posted: Posted::Nothing,
         by: "owner".into(),
+        merged: Vec::new(),
     };
     let owner_gate =
         |thread: &[Message], deciders: &[String], posted: &dyn Fn(&str) -> Approval| {
@@ -764,6 +826,7 @@ fn a_deciders_approve_meets_the_owner_gate_on_the_thread_and_on_the_cards() {
             cards: vec!["look".into()],
         },
         by: "ana".into(),
+        merged: Vec::new(),
     };
     assert_eq!(
         owner_gate(&[], &deciders, &cards),
@@ -788,6 +851,7 @@ fn the_owner_gate_names_the_machines_person_by_how_they_are_shown() {
     let nothing = |_: &str| Approval {
         posted: Posted::Nothing,
         by: "owner".into(),
+        merged: Vec::new(),
     };
     let owner_gate = |thread: &[Message]| {
         let read = Reads {
@@ -955,4 +1019,102 @@ fn the_owners_approve_alone_gives_a_gate() {
     ] {
         assert_eq!(gives(other), None, "{other:?}");
     }
+}
+
+/// The commit the owner approved before the merge of the default branch that makes [`TIP`].
+const EARLIER: &str = "a1b2c3d4cccccccccccccccccccccccccccccccc";
+
+/// The owner's approve of an earlier commit that only merges of the default branch came after
+/// carries to the tip: its gate is missing, waiting on a fresh reviewer's approve and held on no
+/// owner, and met, the owner's line its link, once one names the tip.
+#[test]
+fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_owner_gate() {
+    let record = task("review", Some(assessed(&["owner"], Some(TIP))));
+    let catalogue = Catalogue::symphony();
+    let merged = |_: &str| Approval {
+        posted: Posted::Nothing,
+        by: "owner".into(),
+        merged: vec![EARLIER.into()],
+    };
+    let owner_gate = |thread: &[Message]| {
+        let read = Reads {
+            thread,
+            runs: &[],
+            tip: Some(TIP),
+            cards: &[],
+        };
+        let gates = read_deciding(&record, &read, &catalogue, &[], None, &merged);
+        gates.into_iter().find(|gate| gate.name == "owner").unwrap()
+    };
+    let approve = line(4, "msg", "owner", &format!("approve {}", &EARLIER[..7]));
+    let waits = owner_gate(std::slice::from_ref(&approve));
+    assert_eq!(
+        (
+            waits.state,
+            waits.why,
+            waits.commit.as_deref(),
+            waits.detail.as_str()
+        ),
+        (
+            GateState::Missing,
+            None,
+            Some(EARLIER),
+            "Approved by the owner at a1b2c3d, carried over 1 merge of the default branch to \
+             4be91c2 once a fresh reviewer approves it"
+        )
+    );
+    let reviewed = [
+        approve,
+        line(
+            5,
+            "verdict",
+            "lucid-heron",
+            &format!("approve: {TIP}: holds"),
+        ),
+    ];
+    let met = owner_gate(&reviewed);
+    assert_eq!(
+        (met.state, met.commit.as_deref(), met.link.as_deref()),
+        (GateState::Met, Some(TIP), Some("/task/tools/x#message-4"))
+    );
+    assert!(
+        met.detail.ends_with(", which lucid-heron approved"),
+        "{}",
+        met.detail
+    );
+    // With nothing carried, an approve of another commit holds the task on the owner as before.
+    let other = [line(4, "msg", "owner", &format!("approve {LATER}"))];
+    assert_eq!(owner_gate(&other).state, GateState::Held);
+}
+
+/// Where the owner's approve carries to the tip over a merge of main, read in the repository, the
+/// task waits on its reviewer: the page offers the owner no approve of the tip. An approve of a
+/// commit the merge does not stand on is waited on as before.
+#[test]
+fn the_owner_is_not_waited_on_where_their_approve_carries_to_the_tip() {
+    use crate::gates::tests::git;
+    let tree = crate::test_tree::Tree::new();
+    let root = tree.root.as_path();
+    let commit = |file: &str| {
+        tree.write(file, file);
+        git(root, &["add", file]);
+        git(root, &["commit", "-q", "-m", file]);
+        git(root, &["rev-parse", "HEAD"])
+    };
+    git(root, &["init", "-q", "-b", "main"]);
+    let first = commit("a.txt");
+    git(root, &["checkout", "-q", "-b", SLUG]);
+    let approved = commit("b.txt");
+    git(root, &["checkout", "-q", "main"]);
+    commit("c.txt");
+    git(root, &["checkout", "-q", SLUG]);
+    git(
+        root,
+        &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
+    );
+    let tip = git(root, &["rev-parse", "HEAD"]);
+    let owner = |commit: &str| [line(4, "msg", "owner", &format!("approve {commit}"))];
+    assert!(!awaits_owner("review", &owner(&approved), &tip, root, &[]));
+    assert!(awaits_owner("review", &owner(&first), &tip, root, &[]));
+    assert!(!awaits_owner("review", &owner(&tip), &tip, root, &[]));
 }

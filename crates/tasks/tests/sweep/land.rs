@@ -236,6 +236,62 @@ fn an_approved_branch_lands_as_one_merge_commit_checked_and_the_task_closes() {
     assert!(log.ends_with("exit 0\n"), "{log}");
 }
 
+/// A land moves the open experiment's count of landed tasks, so it makes the read that is due, and
+/// says what it read and, at an end, what it kept, with nobody asked.
+#[test]
+fn a_land_makes_the_open_experiments_read_that_is_due_and_says_what_it_kept() {
+    use symphony_board::experiment::{CONTROL, End, Experiment, Measure, Settings, Trial};
+    let r = Repo::new();
+    manifest(&r, "");
+    let store = &r.board.store;
+    let dreamer = r.board.session("orchestrator");
+    r.task("dream/night-1");
+    store
+        .take_role("dream/night-1", &dreamer, "orchestrator")
+        .unwrap();
+    // Read at each landed task, the ceiling at the first: one land ends it.
+    let experiment = Experiment {
+        name: "reviewer-sonnet".into(),
+        opened: store.now(),
+        by: dreamer.clone(),
+        from: "dream/night-1".into(),
+        measure: Measure::Lead,
+        guard: Measure::SentBack,
+        trial: Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
+        keep_at_ceiling: CONTROL.into(),
+        settings: Settings {
+            on: true,
+            confidence: 0.95,
+            read_every: 1,
+            ceiling: 1,
+        },
+        readings: Vec::new(),
+        ended: None,
+    };
+    store.open_new_experiment(&experiment).unwrap();
+    let wt = branch(&r, SLUG, "sim/jump.gd", "extends Node\n");
+    let tip = head(&wt, "HEAD");
+    let people = approved(&r, SLUG, &format!("covers {tip}, good"));
+    assert!(store.get(SLUG).unwrap().experiment() == Some("reviewer-sonnet"));
+    let (said, result) = landed(&r, SLUG, &people.orch);
+    result.unwrap();
+    assert!(
+        said.contains(&format!(
+            "land {SLUG}: experiment reviewer-sonnet: 1 landed; lead: "
+        )),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "land {SLUG}: Experiment reviewer-sonnet ended: control kept, the ceiling came with no \
+             difference seen (1 landed tasks)."
+        )),
+        "{said}"
+    );
+    let ended = store.experiment("reviewer-sonnet").unwrap().ended.unwrap();
+    assert_eq!((ended.kept.as_str(), ended.end), (CONTROL, End::Ceiling));
+}
+
 #[test]
 fn a_landing_starts_the_projects_on_land_command_with_its_slug_and_merge() {
     let r = Repo::new();
@@ -1859,6 +1915,8 @@ mod answers;
 mod approval;
 #[path = "land_carried.rs"]
 mod carried;
+#[path = "land_concluded.rs"]
+mod concluded;
 #[path = "land_covered.rs"]
 mod covered;
 #[path = "land_gates.rs"]
@@ -1869,6 +1927,8 @@ mod generated;
 mod hooks;
 #[path = "land_limits.rs"]
 mod limits;
+#[path = "land_owner_carry.rs"]
+mod owner_carry;
 #[path = "land_regenerate.rs"]
 mod regenerate;
 #[path = "land_signals.rs"]

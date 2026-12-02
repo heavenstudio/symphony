@@ -138,6 +138,8 @@ describe("a feed event's changes", () => {
         ["tasks-status", { available: false, slow: true }],
         ["queue", {}],
         ["task-signoff", "unread"],
+        // A task held for people, or passed on: the board reads again, its held tasks with it.
+        ["held-tasks", {}],
       ),
     );
     expect(changes?.map((change) => change.region)).toEqual([
@@ -150,6 +152,7 @@ describe("a feed event's changes", () => {
       "counts",
       "counts",
       "tasks-status",
+      "counts",
     ]);
     expect(changes?.[3]).toEqual({ region: "session", key: "amber", health: "stale" });
     expect(changes?.[8]).toEqual({ region: "tasks-status", available: false, slow: true });

@@ -120,6 +120,32 @@ fn recovery_resumes_once_per_post_for_closed_or_missing_open_conversations() {
 }
 
 #[test]
+fn recovery_reopens_a_lost_pi_terminal_by_its_session() {
+    let w = World::new();
+    w.pi_on();
+    let s = w.try_launch(&w.pi("sim/jump")).unwrap().row;
+    w.store().claim(&s.slug, &s.handle).unwrap();
+    w.edit_terminals(|panes| panes.clear());
+    w.store()
+        .say(&s.slug, "owner", "reconcile", Some("@executor"))
+        .unwrap();
+    w.f.advance(31.0 * 60.0);
+    let mut warnings = Vec::new();
+    let lines = restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings).unwrap();
+    assert_eq!(lines.len(), 1, "{warnings:?}");
+    let run = w.calls_of(&["run"]).pop().unwrap();
+    let at = run
+        .iter()
+        .position(|a| a == "--session")
+        .expect("by its session");
+    assert_eq!(run[at - 1], "claude-bridge/claude-sonnet-5-5");
+    assert_eq!(run[at + 1], "00000001-0000-4000-8000-000000000000");
+    let current = w.store().task_sessions(&s.slug).unwrap().remove(0);
+    assert_eq!(current.claude_session, s.claude_session);
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn a_departed_executor_replacement_resumes_without_reviving_its_predecessor() {
     for before_departure in [false, true] {
         let w = World::new();
@@ -415,22 +441,23 @@ fn automatic_recovery_respects_a_successor_running_a_test_without_a_recent_heart
         "[board]\nslot_locks = 'slots'\n",
     )
     .unwrap();
-    let mut held = fs::File::options()
+    let held = fs::File::options()
         .create(true)
         .read(true)
         .write(true)
         .truncate(true)
         .open(slots.join("slot-1.lock"))
         .unwrap();
-    held.lock().unwrap();
+    let held = symphony_board::sys::FileLock::hold(held).unwrap();
+    let mut written = held.file();
     write!(
-        held,
+        written,
         "{}",
         serde_json::json!({"pid":std::process::id(),"handle":next,
         "worktree":w.repo,"recipe":"test-rs"})
     )
     .unwrap();
-    held.flush().unwrap();
+    written.flush().unwrap();
     let mut warnings = Vec::new();
     assert!(
         restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings)
@@ -438,7 +465,7 @@ fn automatic_recovery_respects_a_successor_running_a_test_without_a_recent_heart
             .is_empty()
     );
     assert_eq!(w.calls_of(&["run"]).len(), 1);
-    held.unlock().unwrap();
+    drop(held);
     assert_eq!(
         restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings)
             .unwrap()

@@ -7,16 +7,34 @@ use std::time::Duration;
 use symphony_board::land::RECIPE;
 use symphony_board::land::regenerate::{self, PENDING, Pending, WITHDRAWN};
 
-/// How many times the bundle was made.
-fn made(r: &Repo) -> usize {
-    fs::read_to_string(r.dir.join("made"))
+/// Each time the bundle was made, a line: `made`, then the task it was made for, where it was made
+/// for one (`TASKS_TASK`).
+fn runs(r: &Repo) -> Vec<String> {
+    (fs::read_to_string(r.dir.join("made"))
         .unwrap_or_default()
-        .lines()
-        .count()
+        .lines())
+    .map(str::to_string)
+    .collect()
+}
+
+/// How many times the bundle was made of a tip: for no task.
+fn made(r: &Repo) -> usize {
+    runs(r).iter().filter(|line| *line == "made").count()
+}
+
+/// The tasks the bundle was made again for at the commit made of a tip, each time it was.
+fn again(r: &Repo) -> Vec<String> {
+    (runs(r).iter())
+        .filter_map(|line| line.strip_prefix("made "))
+        .map(str::to_string)
+        .collect()
 }
 
 /// The project file of a project that delivers by pull request and makes `gen/out.txt` of
-/// `src/*.txt`, counting each time it does; with `key`, by the key those sources hash to.
+/// `src/*.txt`, counting each time it does and the task it does it for; with `key`, by the key
+/// those sources hash to. Made for a task, it records a test for it by the board's recorder (the
+/// `tasks` [`BUNDLE_TASKS`] names), as a project's generator does (`just client-check`, a test of
+/// the committed client).
 fn manifest(r: &Repo, key: bool) -> String {
     let keys = if key {
         "keys = { \"the bundle\" = [\"sh\", \"-c\", \"cat src/*.txt | cksum\"] }\n"
@@ -25,7 +43,9 @@ fn manifest(r: &Repo, key: bool) -> String {
     };
     format!(
         "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
-         \"-c\", \"echo made >> '{}'; mkdir -p gen && cat src/*.txt > gen/out.txt\"] }}]\n{keys}",
+         \"-c\", \"echo made $TASKS_TASK >> '{}'; mkdir -p gen && cat src/*.txt > gen/out.txt && \
+         if [ -n \\\"$TASKS_TASK\\\" ]; then \\\"$BUNDLE_TASKS\\\" run --phase test --label \
+         'just bundle-check' -- true; fi\"] }}]\n{keys}",
         r.dir.join("made").display()
     )
 }
@@ -44,8 +64,28 @@ fn generating(key: bool) -> (Repo, PathBuf) {
 fn round(r: &Repo, host: Option<&Host>) -> (String, Result<String, String>) {
     let mut out = Vec::new();
     let host = host.map(|host| host as &dyn Transport);
-    let result = regenerate::run_by(&r.board.store, &r.env(&r.root), &mut out, host);
+    let result = regenerate::run_by(&r.board.store, &regenerating(r, &[]), &mut out, host);
     (String::from_utf8(out).unwrap(), result)
+}
+
+/// Names the `tasks` the bundle's generator records its test by: not `TASKS_BIN`, which names what
+/// a land or a dispatch starts, a stand-in in some tests.
+const BUNDLE_TASKS: &str = "BUNDLE_TASKS";
+/// The recorder's waits at a scratch board's scale, far past what a loaded machine takes.
+const SCALED: (&str, &str) = ("TASKS_RUN_WAIT_SCALE", "20");
+
+/// What the regenerator runs with here: a land's environment ([`landing`]), with the `tasks` its
+/// generator records by, the recorder's waits [`SCALED`], and `vars`.
+fn regenerating(r: &Repo, vars: &[(&str, &str)]) -> Env {
+    let mut all = vec![(BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks")), SCALED];
+    all.extend_from_slice(vars);
+    landing(r, &all)
+}
+
+/// The test its generator recorded at the head gone from the work folder, as from a machine that
+/// lost it: the regenerator's task waits on its tests again, and what follows is a test's to read.
+fn unrecorded(r: &Repo) {
+    fs::remove_dir_all(work(r)).unwrap();
 }
 
 fn pending(r: &Repo) -> Option<Pending> {
@@ -131,21 +171,36 @@ fn a_round_files_what_it_made_as_a_task_and_commits_nothing_to_the_default_branc
         git(&r.root, &["diff", "--name-only", &tip, &made_as.head]),
         "gen/out.txt"
     );
-    // A task in review, which nothing assessed and no stamp was waived for.
+    // Made again at the commit made, for its task, before the task was filed: once.
+    assert_eq!((made(&r), again(&r)), (1, vec![made_as.slug.clone()]));
+    // A task in review, which the regenerator assessed at its head as needing its tests alone.
     let task = r.board.store.get(&made_as.slug).unwrap();
     assert_eq!(task.status, "review");
     assert_eq!(
         task.title,
         format!("Regenerate the bundle for main at {}", &tip[..7])
     );
+    let needs = task.needs().unwrap();
+    assert_eq!(
+        (needs.stamps, needs.tip.as_deref()),
+        (vec!["tests".to_string()], Some(made_as.head.as_str()))
+    );
+    assert!(
+        needs
+            .why
+            .starts_with("tests: the regenerator's commit of gen/ alone, made of "),
+        "{}",
+        needs.why
+    );
+    // With no test of its head (the record its generator made there gone), the land refuses it for
+    // its tests alone: no review is missing.
+    unrecorded(&r);
     let host = Host::new(&r, &bare);
     let orch = r.board.session("orchestrator");
     let (_, refused) = landed(&r, &made_as.slug, &orch, &host);
     let refused = refused.unwrap_err();
-    assert!(
-        refused.contains("no assessment names what") || refused.contains("approve"),
-        "{refused}"
-    );
+    assert!(refused.contains("tests"), "{refused}");
+    assert!(!refused.contains("review"), "{refused}");
     assert!(!host.verbs().contains(&"merge".to_string()));
     assert_eq!(head(&bare, "main"), tip);
     // Where it stands: not current, and not being made.
@@ -188,6 +243,340 @@ fn one_input_key_is_generated_once_however_often_it_is_asked_and_main_moves() {
     assert_eq!(pending(&r).unwrap(), first);
     assert_eq!(head(&r.root, "main"), moved);
     assert_eq!(r.board.store.tasks(None).unwrap().len(), 1, "one task");
+}
+
+#[test]
+fn its_outputs_alone_land_on_the_test_made_again_at_the_head_with_no_reviewer_and_no_assessor() {
+    let (r, bare) = generating(true);
+    round(&r, None).1.unwrap();
+    let made_as = pending(&r).unwrap();
+    let slug = made_as.slug.as_str();
+    // What its generator recorded when made again at the head, for its task, by the board's own
+    // recorder: the one test its land stands on.
+    assert_eq!(again(&r), [slug]);
+    let tested: Vec<(String, Option<String>)> = (recorded::runs(&work(&r)).into_iter())
+        .filter(|run| run.task.as_deref() == Some(slug))
+        .map(|run| (run.label, run.commit))
+        .collect();
+    assert_eq!(
+        tested,
+        [("just bundle-check".to_string(), Some(made_as.head.clone()))]
+    );
+    let host = Host::new(&r, &bare);
+    let orch = r.board.session("orchestrator");
+    let (said, result) = landed(&r, slug, &orch, &host);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let squash = head(&bare, "main");
+    assert!(
+        line.starts_with(&format!("landed {slug} on main at {}", &squash[..12])),
+        "{line}"
+    );
+    assert_eq!(
+        host.verbs(),
+        ["publish", "arm", "merge", "result", "landed"]
+    );
+    let published = host.request("publish");
+    assert_eq!(published["snapshot"]["eligible"], true);
+    // Landed by its tests alone: no approve, and the land says the needs it stood on.
+    let thread = r.board.store.thread(slug).unwrap();
+    let verdicts: Vec<&str> = (thread.iter())
+        .filter(|m| m.kind == "verdict")
+        .map(|m| m.text.as_str())
+        .collect();
+    assert_eq!(verdicts.len(), 1, "{verdicts:?}");
+    assert!(
+        verdicts[0].contains(&format!("its needs (tests) stood at {}", made_as.head)),
+        "{verdicts:?}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
+    assert_eq!(status(&r, slug), "done");
+}
+
+#[test]
+fn a_generator_that_does_not_make_again_what_it_made_is_red_and_nothing_is_filed() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    // Each run writes what it was made for into its output, as a build that differs each time.
+    let manifest = format!(
+        "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt && echo x$TASKS_TASK >> \
+         gen/out.txt\"] }}]\n"
+    );
+    project_file(&r, &manifest);
+    remote(&r);
+    let tip = head(&r.root, "main");
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.contains(&format!(
+            "the generator the bundle made again at the commit made of main at {} changed \
+             gen/out.txt: it does not make what it made, and nothing was filed",
+            &tip[..7]
+        )),
+        "{line}\n{said}"
+    );
+    assert!(pending(&r).is_none());
+    assert_eq!(
+        git(
+            &r.root,
+            &[
+                "for-each-ref",
+                "--format=%(refname)",
+                "refs/heads/generated"
+            ]
+        ),
+        ""
+    );
+    let red = r.board.store.get(regenerate::RED).unwrap();
+    assert!(
+        r.board
+            .store
+            .tasks(None)
+            .unwrap()
+            .iter()
+            .all(|t| t.slug == red.slug),
+        "only its red is filed"
+    );
+}
+
+#[test]
+fn a_generator_that_fails_at_the_commit_it_made_is_red_and_nothing_is_filed() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    // It makes the bundle of the tip, and fails where it is made for a task.
+    let manifest = format!(
+        "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt && [ -z \\\"$TASKS_TASK\\\" ]\"] \
+         }}]\n"
+    );
+    project_file(&r, &manifest);
+    remote(&r);
+    let tip = head(&r.root, "main");
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.starts_with(&format!(
+            "the generator the bundle failed made again at the commit made of main at {}; its \
+             output is in ",
+            &tip[..7]
+        )),
+        "{line}\n{said}"
+    );
+    assert!(pending(&r).is_none());
+    let slugs: Vec<String> = (r.board.store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, [regenerate::RED]);
+}
+
+#[test]
+fn a_generator_that_records_no_test_at_the_commit_it_made_is_red_and_nothing_is_filed() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    // It makes the bundle, again for the task too, and records nothing: as a project's check runs
+    // unrecorded when the recorder does not answer it in time (`tools/record.sh`'s probe).
+    let manifest = format!(
+        "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt\"] }}]\n"
+    );
+    project_file(&r, &manifest);
+    remote(&r);
+    let tip = head(&r.root, "main");
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let named = format!(
+        "the generators made again at the commit made of main at {} recorded no green test of \
+         generated/outputs-at-{}-",
+        &tip[..7],
+        &tip[..12]
+    );
+    assert!(line.starts_with(&named), "{line}\n{said}");
+    assert!(
+        line.contains(" there (No build or test recorded for it at ")
+            && line.ends_with("): its tests would never stand, and nothing was filed"),
+        "{line}"
+    );
+    assert!(pending(&r).is_none());
+    let slugs: Vec<String> = (r.board.store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, [regenerate::RED]);
+}
+
+/// A FIFO the bundle's check, made again for a task, holds open while it waits for a line: its
+/// recorder holds its lease until then. Dropped, it lets the check go, so no check outlives the
+/// test.
+struct Held(PathBuf);
+
+impl Held {
+    fn at(path: PathBuf) -> Held {
+        fifo(&path);
+        Held(path)
+    }
+
+    /// The check let go: a line written to its FIFO, where it holds it open; else nothing waits.
+    fn release(&self) {
+        use std::io::Write as _;
+        use std::os::unix::fs::OpenOptionsExt as _;
+        // Never blocking: with no check holding it, the open is refused and nothing is to let go.
+        let opened = (fs::OpenOptions::new().write(true))
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&self.0);
+        if let Ok(mut fifo) = opened {
+            fifo.write_all(b"go\n").unwrap();
+        }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+fn fifo(path: &Path) {
+    use crate::children::Child as _;
+    let made = symphony_board::sys::output(symphony_board::sys::Command::of("mkfifo").arg(path));
+    assert!(made.unwrap().status.success(), "mkfifo {}", path.display());
+}
+
+#[test]
+fn a_round_whose_recorder_had_not_written_its_end_is_stopped_and_the_next_one_lands_as_usual() {
+    let r = Repo::new();
+    write(&r.root, "src/a.txt", "a\n");
+    git(&r.root, &["add", "src"]);
+    let held = Held::at(r.dir.join("held"));
+    let started = r.dir.join("started");
+    fifo(&started);
+    // Made again for a task while `held` is there, its check runs in a process group of its own,
+    // which the land does not end with the generator's, and holds its recorder's lease until the
+    // test lets it go: a recorder past the regenerator's wait, as on a loaded machine. The generator
+    // returns once that check runs, its lease taken, or once its recorder ended without running it.
+    // Without `held`, it records its check as `manifest`'s does.
+    let script = r.dir.join("bundle.sh");
+    let (scale, times) = SCALED;
+    fs::write(
+        &script,
+        format!(
+            "echo made $TASKS_TASK >> '{made}'\n\
+             mkdir -p gen && cat src/*.txt > gen/out.txt || exit 1\n\
+             [ -n \"$TASKS_TASK\" ] || exit 0\n\
+             if [ -p '{held}' ]; then\n\
+             \x20 set -m\n\
+             \x20 {{ {scale}={times} \"$BUNDLE_TASKS\" run --phase test --label 'just bundle-check' \
+             -- sh -c 'exec 3<>\"$1\"; echo held > \"$2\"; read -r go <&3' check '{held}' \
+             '{started}'; echo ended 1<>'{started}'; }} </dev/null >/dev/null 2>&1 &\n\
+             \x20 read -r check < '{started}'\n\
+             \x20 [ \"$check\" = held ]\n\
+             else\n\
+             \x20 \"$BUNDLE_TASKS\" run --phase test --label 'just bundle-check' -- true\n\
+             fi\n",
+            made = r.dir.join("made").display(),
+            held = held.0.display(),
+            started = started.display(),
+        ),
+    )
+    .unwrap();
+    project_file(
+        &r,
+        &format!(
+            "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = \
+             [\"sh\", \"{}\"] }}]\n",
+            script.display()
+        ),
+    );
+    let bare = remote(&r);
+    let tip = head(&r.root, "main");
+
+    // The regenerator waits its recorder's own bound for the check's end (no scratch board's
+    // scale), which the check outlives whatever the machine's load.
+    let mut out = Vec::new();
+    let unscaled = landing(&r, &[(BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks"))]);
+    let result = regenerate::run_by(&r.board.store, &unscaled, &mut out, None);
+    let said = String::from_utf8(out).unwrap();
+    let line = result.expect_err(&said);
+    let first = again(&r);
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].starts_with(&format!("{}{}-", regenerate::SLUGS, &tip[..12])));
+    assert!(
+        line.starts_with(&format!(
+            "the generators made again at the commit made of main at {} recorded no green test \
+             of {} there (",
+            &tip[..7],
+            first[0]
+        )) && line.ends_with(
+            "; a recorder of it had not written its end): nothing was filed, and the next round \
+             makes it again"
+        ),
+        "{line}\n{said}"
+    );
+    // Stopped, never red: nothing filed, not even a red, and no branch made.
+    assert!(pending(&r).is_none());
+    assert!(r.board.store.tasks(None).unwrap().is_empty());
+    let branches = [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/heads/generated",
+    ];
+    assert_eq!(git(&r.root, &branches), "");
+
+    // The check let go, its recorder writes its end; the next round makes the tip again, for a
+    // task of its own, and that one lands as usual on the test its generator recorded.
+    held.release();
+    let backstop = test_time::backstop(Duration::from_secs(60));
+    assert!(recorded::ended(&work(&r), |_| true, backstop));
+    fs::remove_file(&held.0).unwrap();
+    let (said, result) = round(&r, None);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let made_as = pending(&r).unwrap();
+    let slug = made_as.slug.as_str();
+    assert!(
+        line.contains(&format!("awaiting delivery by pull request as {slug}")),
+        "{line}"
+    );
+    assert_eq!(again(&r), [first[0].as_str(), slug]);
+    let slugs: Vec<String> = (r.board.store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, [slug]);
+    let host = Host::new(&r, &bare);
+    let orch = r.board.session("orchestrator");
+    let (said, result) = landed(&r, slug, &orch, &host);
+    let line = result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    assert!(
+        line.starts_with(&format!("landed {slug} on main at ")),
+        "{line}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
+    assert_eq!(status(&r, slug), "done");
+    assert!(r.board.store.get(regenerate::RED).is_err());
+}
+
+#[test]
+fn an_assessment_of_the_head_is_never_overwritten_by_a_later_round() {
+    let (r, _bare) = generating(true);
+    round(&r, None).1.unwrap();
+    let made_as = pending(&r).unwrap();
+    // An assessor of the head adds `review`: the stamps only rise, and a later round keeps them.
+    let assessor = r.board.session("reviewer");
+    assess(
+        &r,
+        &made_as.slug,
+        &assessor,
+        &["tests", "review"],
+        &made_as.head,
+    );
+    let (said, result) = round(&r, None);
+    assert!(result.unwrap().contains("awaiting delivery"), "{said}");
+    let needs = r.board.store.get(&made_as.slug).unwrap().needs().unwrap();
+    assert_eq!(
+        (needs.stamps, needs.by),
+        (vec!["tests".to_string(), "review".to_string()], assessor)
+    );
+    assert_eq!((made(&r), again(&r).len()), (1, 1));
 }
 
 #[test]
@@ -632,6 +1021,8 @@ fn a_land_of_a_delivered_task_run_again_starts_the_regenerator_it_never_started(
         (RECIPE, "1"),
         ("TASKS_REGENERATE", "on"),
         ("TASKS_BIN", env!("CARGO_BIN_EXE_tasks")),
+        (BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks")),
+        SCALED,
     ];
     let again = Host::new(&r, &bare);
     let (said, result) = landed_with(&r, SLUG, &people.orch, &again, &vars);
@@ -739,6 +1130,8 @@ fn a_land_cut_before_it_started_the_regenerator_loses_no_output_and_makes_none_t
         (RECIPE, "1"),
         ("TASKS_REGENERATE", "on"),
         ("TASKS_BIN", env!("CARGO_BIN_EXE_tasks")),
+        (BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks")),
+        SCALED,
     ];
     let (said, result) = landed_with(&r, SLUG, &people.orch, &host, &vars);
     result.unwrap();
@@ -830,8 +1223,10 @@ fn the_land_waits_for_a_regenerator_that_runs_when_it_must_read_a_key() {
     let (r, bare) = generating(true);
     let (made_as, orch) = assessed(&r);
     on_main(&r, "sim/other.gd", "extends Node\n");
-    let lock = fs::File::open(lands(&r).join("regenerate.lock")).unwrap();
-    lock.try_lock().unwrap();
+    let lock = symphony_board::sys::FileLock::attempt(
+        fs::File::open(lands(&r).join("regenerate.lock")).unwrap(),
+    )
+    .unwrap();
     let host = Host::new(&r, &bare);
     let refused = landed(&r, &made_as.slug, &orch, &host).1.unwrap_err();
     assert!(
@@ -1071,7 +1466,7 @@ fn a_check_that_passed_on_a_tip_is_not_run_again_while_its_generated_task_waits(
 /// A round as the board runs one, `vars` in its environment: what it said, and how it ended.
 fn round_with(r: &Repo, vars: &[(&str, &str)]) -> (String, Result<String, String>) {
     let mut out = Vec::new();
-    let result = regenerate::run_by(&r.board.store, &landing(r, vars), &mut out, None);
+    let result = regenerate::run_by(&r.board.store, &regenerating(r, vars), &mut out, None);
     (String::from_utf8(out).unwrap(), result)
 }
 
@@ -1124,6 +1519,41 @@ fn vars(on: &[(String, String)]) -> Vec<(&str, &str)> {
 }
 
 #[test]
+fn a_task_it_files_is_merged_by_its_first_dispatch_on_its_tests_with_nobody_staffed() {
+    let (r, bare, on, record, _) = dispatching();
+    let on = vars(&on);
+    let (said, result) = round_with(&r, &on);
+    result.unwrap_or_else(|why| panic!("{why}\n{said}"));
+    let made_as = pending(&r).unwrap();
+    let slug = made_as.slug.as_str();
+    // The dispatch its move to review started, run: published eligible on the test its generator
+    // recorded at the head, and merged, with no assessor, no reviewer and no land.
+    let host = Host::new(&r, &bare);
+    let (_, ended) = replayed(&r, &started(&record, 1)[0], &host);
+    let line = ended.unwrap();
+    let squash = head(&bare, "main");
+    assert!(
+        line.starts_with(&format!("landed {slug} on main at {}", &squash[..12])),
+        "{line}"
+    );
+    let published = host.request("publish");
+    assert_eq!(
+        (
+            published["head"].as_str(),
+            &published["snapshot"]["eligible"]
+        ),
+        (Some(made_as.head.as_str()), &json!(true))
+    );
+    let thread = r.board.store.thread(slug).unwrap();
+    assert!(
+        !(thread.iter()).any(|m| m.kind == "verdict" && m.text.contains("approve")),
+        "{thread:?}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
+    assert_eq!(status(&r, slug), "done");
+}
+
+#[test]
 fn a_task_it_files_is_dispatched_as_one_moved_to_review_and_merged_once_approved_with_no_land() {
     let (r, bare, on, record, orch) = dispatching();
     let on = vars(&on);
@@ -1157,8 +1587,9 @@ fn a_task_it_files_is_dispatched_as_one_moved_to_review_and_merged_once_approved
     let (said, result) = round_with(&r, &on);
     assert!(result.unwrap().contains("awaiting delivery"), "{said}");
     assert!(!said.contains("its dispatch"), "{said}");
-    // That dispatch, run: its pull request opened with nothing assessed, eligible pending, and
-    // the host's merge armed.
+    // That dispatch, run with its test gone: its pull request opened assessed by the regenerator,
+    // eligible pending on its tests, and the host's merge armed.
+    unrecorded(&r);
     let host = Host::new(&r, &bare);
     let (actor, ended) = replayed(&r, &starts[0], &host);
     assert_eq!(actor, orch);
@@ -1361,6 +1792,8 @@ fn a_later_round_dispatches_no_task_bound_to_its_pull_request_or_cancelled() {
     let on = vars(&on);
     round_with(&r, &on).1.unwrap();
     let slug = pending(&r).unwrap().slug;
+    // Its test gone, its dispatch binds it and merges nothing.
+    unrecorded(&r);
     let host = Host::new(&r, &bare);
     replayed(&r, &started(&record, 1)[0], &host).1.unwrap();
     // Bound: its writes dispatch it by its binding, and a round starts nothing.

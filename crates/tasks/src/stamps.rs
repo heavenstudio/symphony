@@ -92,9 +92,12 @@ const OWN: [Own; 4] = [
                 file gives settings the Symphony already reads (a model, an agent, a limit, a \
                 count, a name), written, changed or removed, with the guide's and the rules' \
                 words that repeat those values and nothing else: the settings check green at the \
-                tip stands in the reviewer's place, as `tests`; a fix of a few lines that \
-                leaves the failing test its task names unchanged; a hotfix restoring something \
-                wholly broken, read afterwards as its postmortem",
+                tip stands in the reviewer's place, as `tests`; a commit of a generator's outputs \
+                alone (the client distribution rebuilt from main), which the regenerator checks \
+                and assesses itself as `tests` alone, met by its generators made again at the \
+                commit; a fix of a few lines that leaves the failing test its task names \
+                unchanged; a hotfix restoring something wholly broken, read afterwards as its \
+                postmortem",
     },
     Own {
         name: "pictures",
@@ -119,7 +122,12 @@ const OWN: [Own; 4] = [
         name: "owner",
         waivable: false,
         default: false,
-        met: "the owner's own approve naming the tip, given on the task's page",
+        met: "the owner's own approve naming the tip, given on the task's page, or said in chat \
+              to the task's orchestrator, who records it (tasks owner-ok); or that approve of an \
+              earlier tip of the task, carried to the tip over merges of the default branch alone \
+              (two parents, the second on the default branch, settled by git or by hand) once a \
+              fresh reviewer's approve names the tip: a commit of the task's own after it, and \
+              the owner is asked again",
         applies: "a result the owner asked, in the brief or on the thread, to see before it lands: \
                   a new page or look, a behaviour they will use themselves",
         skips: "anything else: a fresh reviewer stands for the owner, and nothing waits on the \

@@ -42,6 +42,8 @@ export const TASK_ACTION_ROUTE = "/api/task-action";
 export const TASK_PASS_ROUTE = "/api/task-pass";
 export const DOCUMENT_HELD_PATH = "/api/document-held";
 export const DOCUMENT_PASS_ROUTE = "/api/document-pass";
+export const HELD_TASKS_PATH = "/api/held-tasks";
+export const HELD_TASK_PASS_ROUTE = "/api/held-task-pass";
 export const TASK_TOKENS_PATH = "/api/task-tokens";
 export const TASK_COSTS_PATH = "/api/task-costs";
 export const TASK_COSTS_MOST = 200;
@@ -500,6 +502,10 @@ export type LandedPage = {
    * The days the window reaches back, as [`Grain::days`] took the ask.
    */
   days: number;
+  /**
+   * The zone its days and weeks are cut in, as [`ReportsPage::zone`].
+   */
+  zone: string;
   /**
    * The first second of its first period and where it ends, as [`ReportsPage`]'s.
    */
@@ -1165,6 +1171,39 @@ export type HeldComment = {
    * That section's last line.
    */
   line?: number | null;
+};
+
+export type HeldTasks = {
+  held: Array<HeldQuickTask>;
+  /**
+   * The one reading may pass them on ([`HELD_TASK_PASS_ROUTE`]): the person at the machine, or
+   * a person holding speak and direct agents.
+   */
+  passes: boolean;
+};
+
+export type HeldQuickTask = {
+  /**
+   * Its number, which a pass names.
+   */
+  id: number;
+  /**
+   * Who filed it, by their short name.
+   */
+  author: string;
+  title: string;
+  /**
+   * Its brief, as they wrote it.
+   */
+  body?: string;
+  /**
+   * 0, the most urgent, to 4.
+   */
+  priority: number;
+  /**
+   * When it was filed, in seconds since the epoch.
+   */
+  at: number;
 };
 
 export type RunsPage = {

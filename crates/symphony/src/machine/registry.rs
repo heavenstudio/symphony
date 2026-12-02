@@ -2,11 +2,12 @@
 //! a project's file, and the file read, changed under its lock and written whole.
 
 use std::collections::BTreeSet;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use symphony_board::sys::FileLock;
 
 use super::{LOCK, PIN, PROJECTS};
 use crate::project::{FILE, Project};
@@ -144,12 +145,12 @@ impl Registry {
     ) -> Result<T, String> {
         fs::create_dir_all(dir).map_err(|e| crate::text::os_error(&e, dir))?;
         let path = dir.join(LOCK);
-        let lock: File = OpenOptions::new()
+        let lock = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&path)
             .map_err(|e| crate::text::os_error(&e, &path))?;
-        lock.lock().map_err(|e| crate::text::os_error(&e, &path))?;
+        let _held = FileLock::hold(lock).map_err(|e| crate::text::os_error(&e, &path))?;
         let mut registry = Registry::read(dir)?;
         let before = registry.clone();
         let result = change(&mut registry)?;
