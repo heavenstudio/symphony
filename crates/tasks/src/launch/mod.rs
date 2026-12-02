@@ -966,8 +966,8 @@ mod tests {
         assert_eq!(agent_of(""), "claude");
     }
 
-    /// A Pi agent's conversation is `pi:` and its session id, which a launch records from the start:
-    /// the prefix alone resumes nothing, and an unprefixed id stays Claude's.
+    /// A Pi agent's conversation is `pi:` and its session id, which a launch records from the
+    /// start: the prefix alone resumes nothing, and an unprefixed id stays Claude's.
     #[test]
     fn a_pi_conversation_is_its_prefix_and_session_id_and_an_unprefixed_one_stays_claudes() {
         assert!(resumable("pi:0b5e-55"));

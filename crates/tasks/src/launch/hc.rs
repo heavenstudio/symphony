@@ -559,9 +559,9 @@ pub fn status(terminal: &Object) -> String {
     word.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-/// `claude`, `codex` or `pi` for an agent's terminal, from what hc calls it or what runs in it; None
-/// for a shell or anything else. Pi runs as `node`, its script `pi` the program's first argument,
-/// so a foreground `node` is Pi's only by its command line ([`super::procs::pi`]).
+/// `claude`, `codex` or `pi` for an agent's terminal, from what hc calls it or what runs in it;
+/// None for a shell or anything else. Pi runs as `node`, its script `pi` the program's first
+/// argument, so a foreground `node` is Pi's only by its command line ([`super::procs::pi`]).
 pub fn agent(terminal: &Object) -> Option<&'static str> {
     let app = match terminal.get("status") {
         Some(Value::Object(status)) => text_of(status, "app"),

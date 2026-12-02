@@ -16,9 +16,10 @@
 //! is `claude` or `codex`) waits at its prompt, `idle`, as hc runs one with no template: no
 //! `first_message`; its foreground is the program as it runs, the wrapper's `-c` given the
 //! terminal's address. Pi (`pi`), whose first message is on its command line, is at work on it
-//! from the start, `working` on turn 1, its foreground `node` running its script, as Node runs it. `send` gives it its next message as hc does: refused while it is `blocked`
-//! (unless `--force`), else it goes `working` and the answer says `started` (null for a program
-//! that reports no status), `status` (its word when the text went in) and `turn`.
+//! from the start, `working` on turn 1, its foreground `node` running its script, as Node runs it.
+//! `send` gives it its next message as hc does: refused while it is `blocked` (unless `--force`),
+//! else it goes `working` and the answer says `started` (null for a program that reports no
+//! status), `status` (its word when the text went in) and `turn`.
 //! `FAKE_HC_SILENT=N` leaves the first N agents saying nothing, `FAKE_HC_BUSY=N` `working` before
 //! any message, `FAKE_HC_BLOCKED=N` `blocked` on Claude's folder-trust dialog (its status `msg` the
 //! question; with `FAKE_HC_BLOCKED_SCREEN=FILE`, on a dialog showing FILE that hc names only

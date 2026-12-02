@@ -282,7 +282,8 @@ fn pi_is_refused_until_its_switch_turns_it_on_and_in_a_checkout_without_its_exte
     assert!(w.calls_of(&["run"]).is_empty(), "no terminal");
     assert!(!w.wt.join("sim-jump").exists(), "no worktree");
     // Turned on, but in a checkout with no extension: the board would neither hear it nor reach
-    // it, so it starts nowhere and leaves nothing behind but the worktree a retry takes.
+    // it, so it starts nowhere and leaves nothing behind, its rollback removing the checkout the
+    // launch made.
     fs::write(
         w.repo.join("symphony.toml"),
         "[agents.launch.on]\npi = true\n",
@@ -305,6 +306,9 @@ fn pi_is_refused_until_its_switch_turns_it_on_and_in_a_checkout_without_its_exte
         w.store().task_sessions("sim/jump").unwrap().is_empty(),
         "no record"
     );
+    assert!(!worktree.exists(), "no worktree");
+    let task = w.store().get("sim/jump").unwrap();
+    assert!(task.holders("reserved").is_empty(), "{:?}", task.roles);
 }
 
 #[test]

@@ -63,11 +63,12 @@ of its own:
 pi --approve --model MODEL --session-id UUID "/skill:work SLUG HANDLE"
 ```
 
-- **Its prompt is on its command line.** Pi reads a skill as `/skill:NAME ARGS` there and not
-  when the text is typed into its terminal, so nothing is sent: a reviewer's is
-  `/skill:review-task SLUG HANDLE`. The launch is confirmed once hc sees Pi at work on it (or
-  done with it). `--approve` trusts the checkout for that run alone, so Pi loads the extension
-  and the skills with no question.
+- **Its prompt is on its command line**, where Pi reads `/skill:NAME ARGS` as a skill: a
+  reviewer's is `/skill:review-task SLUG HANDLE`. Nothing is sent, as `hc send` hands Pi its text
+  wrapped as another terminal's message (`<hc from=…>`), which Pi takes for no command; so the
+  staffing pass never gives a job to an idle Pi, and the job goes to a launch. The launch is
+  confirmed once hc sees Pi at work on it (or done with it). `--approve` trusts the checkout for
+  that run alone, so Pi loads the extension and the skills with no question.
 - **Its model** is the one `[agents.models]` names for the role, else `[agents.launch] model`,
   else the board's own for Pi, `claude-bridge/claude-sonnet-5-5`. A Pi model is `PROVIDER/ID`,
   and the model warnings read such a name as Pi's. An effort is Pi's `--thinking` level, Claude's

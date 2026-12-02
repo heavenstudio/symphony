@@ -5,9 +5,9 @@
 //! hc records a first message only for a template run (`first_message`); the board runs the agent's
 //! own command line, so the receipt is `hc send`'s: never forced (hc refuses a program blocked on a
 //! person), its `started` saying whether the agent went to work on the text. Pi is started with its
-//! first message on its command line, where a skill's `/skill:NAME` is read (typed into its
-//! terminal, the text reaches the model as it is): hc's word that it works on it, or is done with
-//! it, is the receipt.
+//! first message on its command line, where a skill's `/skill:NAME` is read (`hc send` hands Pi
+//! its text wrapped as another terminal's message, `<hc from=…>`, which Pi takes for no command):
+//! hc's word that it works on it, or is done with it, is the receipt.
 
 use super::hc::{self, Hc, Object, text_of};
 use super::{CONFIRM_LOOKS, LaunchError, PROMPT_WAIT, READY_STATES};

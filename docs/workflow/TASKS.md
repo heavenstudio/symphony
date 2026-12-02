@@ -3045,7 +3045,8 @@ Use these explicit markers for owner decisions.
 Before launching, the pass prompts an idle worker/reviewer holding no unfinished
 work in a suitable open terminal: an executor already on the task's own branch, or a
 reviewer or an instruction's worker in a detached checkout. A checkout with a live or stale
-executor is never reused. Otherwise it launches what a bare `just tasks launch` of the role
+executor is never reused, nor an idle Pi agent ([Pi](../operations/PI.md#launching-it)).
+Otherwise it launches what a bare `just tasks launch` of the role
 would (the project's `[agents] launch` on the role's `[agents.models]` model, else Codex) in a
 separate worktree: the task's own branch, or detached main for an instruction or review. Live
 agent terminals and live board agent sessions without a terminal count toward the cap, the

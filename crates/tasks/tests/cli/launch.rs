@@ -817,6 +817,14 @@ fn pi_launches_once_turned_on_with_its_conversation_recorded_named_pi_and_restor
     assert_eq!((ran.code, ran.err.as_str()), (0, ""));
     let [again] = <[_; 1]>::try_from(p.board().task_sessions("sim/jump").unwrap()).unwrap();
     assert_eq!(again.claude_session, s.claude_session);
+    // Said as the launch said it: the agent's session, pi: and its id.
+    assert_eq!(
+        ran.out,
+        format!(
+            "restored {} on sim/jump: pane {}, agent session {}\n",
+            s.handle, again.pane, s.claude_session
+        )
+    );
     let run = p.calls_of("run").pop().unwrap();
     let at = run
         .iter()
@@ -943,7 +951,7 @@ fn a_restore_says_each_session_it_reopened() {
         (
             0,
             format!(
-                "restored {} on sim/jump: pane {}, claude session {}\n",
+                "restored {} on sim/jump: pane {}, agent session {}\n",
                 s.handle, again.pane, s.claude_session
             ),
             ""

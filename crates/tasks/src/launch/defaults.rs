@@ -2,9 +2,9 @@
 //! the main checkout's `symphony.toml` (`default`, the agent, `codex`, `claude` or `pi`; `model`;
 //! `effort`), read there as `[board] on_review` is, else the board's own: Codex on [`CODEX_MODEL`]
 //! at effort [`CODEX_EFFORT`], Claude on [`CLAUDE_MODEL`] at its own effort, Pi on [`PI_MODEL`] at
-//! its own thinking level. A `--kind` or `--model` the caller gives wins. The project's model and effort go with its agent (Codex when it names none): a caller
-//! naming another agent gets the board's model and effort for that one, never a model that agent
-//! does not run.
+//! its own thinking level. A `--kind` or `--model` the caller gives wins. The project's model and
+//! effort go with its agent (Codex when it names none): a caller naming another agent gets the
+//! board's model and effort for that one, never a model that agent does not run.
 //!
 //! The model each role runs on is `[agents.models]` (`orchestrator`, `executor`, `reviewer`,
 //! `assessor`, each a model of the project's agent): a launch of an executor or a reviewer takes
@@ -18,15 +18,16 @@
 //! refuses a role it does not know.
 //!
 //! An agent can be turned off: `[agents.launch.on]` holds a switch for each agent ([`ON`]), `false`
-//! off, and none written is none off but Pi ([`PI`]), which is off unless a switch turns it on. A launch, the staffing pass and a restore start no agent
-//! that is off ([`Defaults::off`], `super::off`); its files stay installed, so on again is the
-//! switch alone. The launch default cannot be off: a file that turns off the default it names (or,
-//! naming none, the board's own) does not load ([`Defaults::parse`], [`crate::local`]), the board's
-//! store refuses the same write, and where the layers disagree (a default written over an older
-//! switch) the default wins and its switch does not hold ([`Defaults::overruled`]). Each switch
-//! keeps where it was written ([`Switch`]), which a refusal names; Pi's, written nowhere, is
-//! [`PI_UNWRITTEN`]. The project file's Pi switch also turns on what `symphony init` installs for
-//! Pi: the extension a Pi agent starts with only where it is there (`super::off`).
+//! off, and none written is none off but Pi ([`PI`]), which is off unless a switch turns it on. A
+//! launch, the staffing pass and a restore start no agent that is off ([`Defaults::off`],
+//! `super::off`); its files stay installed, so on again is the switch alone. The launch default
+//! cannot be off: a file that turns off the default it names (or, naming none, the board's own)
+//! does not load ([`Defaults::parse`], [`crate::local`]), the board's store refuses the same write,
+//! and where the layers disagree (a default written over an older switch) the default wins and its
+//! switch does not hold ([`Defaults::overruled`]). Each switch keeps where it was written
+//! ([`Switch`]), which a refusal names; Pi's, written nowhere, is [`PI_UNWRITTEN`]. The project
+//! file's Pi switch also turns on what `symphony init` installs for Pi: the extension a Pi agent
+//! starts with only where it is there (`super::off`).
 
 use crate::limits::{self, Written};
 use crate::on_review::MANIFEST;

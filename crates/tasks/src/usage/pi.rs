@@ -1,7 +1,7 @@
 //! A Pi session file's model calls, read beside Claude Code's lines by the transcript reader
 //! ([`super::transcript`]): Pi's extension names its session file as the beat's transcript
-//! ([Pi](../../../../docs/operations/PI.md)), so a Pi session's tokens stand on its task as a Claude
-//! Code session's do.
+//! ([Pi](../../../../docs/operations/PI.md)), so a Pi session's tokens stand on its task as a
+//! Claude Code session's do.
 //!
 //! Each model call is one entry of the file, under an `id` of its own: an assistant message
 //! (`"type":"message"`, `message.role` `assistant`, by `message.model` and `message.usage`), or a
