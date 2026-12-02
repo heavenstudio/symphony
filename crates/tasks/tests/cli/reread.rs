@@ -3,10 +3,9 @@
 //! on one task (`symphony_board::usage::reread`).
 
 use crate::common::NOW;
-use crate::{Ran, env, run, scratch};
+use crate::{Ran, append, env, run, scratch};
 use serde_json::{Value, json};
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use symphony_api::reports::{ReportDay, TokenSum};
 use symphony_board::ReportRead;
@@ -22,18 +21,6 @@ fn assistant(id: &str, n: u64, t: f64) -> String {
         "model": "claude-opus-5-5", "usage": {"input_tokens": n, "cache_read_input_tokens": 1000 * n,
         "output_tokens": 2 * n, "speed": "standard"}}})
     .to_string()
-}
-
-fn append(path: &Path, lines: &[String]) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .unwrap();
-    for line in lines {
-        writeln!(file, "{line}").unwrap();
-    }
 }
 
 fn worth(n: u64, calls: u64) -> Value {

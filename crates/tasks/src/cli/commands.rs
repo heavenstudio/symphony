@@ -976,10 +976,8 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let slugs: Vec<&str> = std::iter::once(slug.as_str())
         .chain(children.iter().map(|child| child.slug.as_str()))
         .collect();
-    let spent = store.spent_on(&slugs)?;
     let prices = crate::usage::Prices::embedded();
-    let mut tally = crate::usage::Tally::at(&spent, prices);
-    tally.floor = store.unread_on(&slugs)?;
+    let (spent, tally) = store.tally_on(&slugs, prices)?;
     let launched = store.task_sessions(&slug)?;
     // How many messages are held for people, never what they say (crate::held).
     let held_messages = store.held_count(&slug)?;

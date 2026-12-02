@@ -6,9 +6,9 @@ use super::statement::Statement;
 use super::{Error, REFUSED, Store};
 use crate::health::FINISHED;
 use crate::rows::UsageRow;
-use crate::stages::{ARROW, Line, MOVED};
+use crate::stages::{Line, MOVED, into_review};
 use crate::usage::reread::{Counted, Key, Sum};
-use crate::usage::{Prices, Spend, Spent};
+use crate::usage::{Prices, Spend, Spent, Tally};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -34,7 +34,7 @@ pub(super) fn vars(vars: &mut Value, spent: &[Spent]) {
     vars["spent"] = json!(spent);
     vars["finished"] = json!(FINISHED);
     vars["moved"] = json!(MOVED);
-    vars["into_review"] = json!(format!("{ARROW}review"));
+    vars["into_review"] = json!(into_review());
 }
 
 impl Store {
@@ -44,6 +44,20 @@ impl Store {
             return Ok(Vec::new());
         }
         self.retrying(|| self.read(Statement::from(pg::spent_on()), json!({"slugs": slugs})))
+    }
+
+    /// The rows of the tokens spent on `slugs` ([`Store::spent_on`]) and their tally at `prices`,
+    /// a floor where some of their calls have no reader ([`Store::unread_on`]): a task's figures,
+    /// its subtasks' with them, as `tasks show` and the task page both say them.
+    pub fn tally_on(
+        &self,
+        slugs: &[&str],
+        prices: &Prices,
+    ) -> Result<(Vec<UsageRow>, Tally), Error> {
+        let spent = self.spent_on(slugs)?;
+        let mut tally = Tally::at(&spent, prices);
+        tally.floor = self.unread_on(slugs)?;
+        Ok((spent, tally))
     }
 
     /// What each of `slugs` took, its subtasks' with it as its page counts them, and what that
