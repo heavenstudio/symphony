@@ -680,7 +680,11 @@ fn chrome_args(profile: &Path) -> Vec<String> {
     [
         "--headless=new",
         "--mute-audio",
-        "--disable-gpu",
+        // No --disable-gpu: the GPU rasters the page's tiles, each a task at foreground priority.
+        // In software Chrome rasters a tile outside the viewport at background priority, and a
+        // scroll that brings it in waits for it on the page's main thread
+        // (`LayerTreeHost::WaitForCommitCompletion`), which a loaded Mac left unscheduled for
+        // minutes, the page answering nothing meanwhile (restored.rs, Later's step).
         "--no-sandbox",
         "--no-first-run",
         "--no-default-browser-check",

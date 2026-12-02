@@ -218,14 +218,14 @@ pub fn snapshot(
                 .into_iter()
                 .collect(),
             needs::OWNER => {
-                let machine = evidence.machine.as_ref();
-                let reading = read::owner_at_by(thread, head, main, &evidence.deciders, machine);
-                (reading
-                    .line
+                let reading = evidence.owner(thread, head);
+                // An approve carried to the head stands on the reviewer's approve of it too.
+                let reviewer = (reading.carry.iter()).filter_map(|carry| carry.reviewer.as_ref());
+                (reading.line.into_iter())
+                    .chain(reviewer.map(|(_, line)| *line))
                     .map(|line| format!("thread:{line}"))
-                    .into_iter())
-                .chain(reading.cards.iter().map(|card| format!("card:{card}")))
-                .collect()
+                    .chain(reading.cards.iter().map(|card| format!("card:{card}")))
+                    .collect()
             }
             _ => Vec::new(),
         }

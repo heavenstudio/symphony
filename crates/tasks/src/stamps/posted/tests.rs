@@ -518,6 +518,7 @@ fn a_deciders_approve_of_a_posted_card_meets_the_stamp_as_hers_and_only_while_sh
     let by = |posted: Posted, by: &str| Approval {
         posted,
         by: by.into(),
+        merged: Vec::new(),
     };
     assert_eq!(
         repo.read_by(&tip, &["ana"]),

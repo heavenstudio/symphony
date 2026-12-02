@@ -20,7 +20,7 @@
 //! recorded run that it still works on the default branch as merged.
 
 use super::{git_z, run_git, short};
-use crate::sweep::git::{ancestor, git};
+use crate::sweep::git::{ancestor, git, stdout};
 use std::path::Path;
 
 /// How many paths a refusal names of those that keep a merge with its reviewer.
@@ -105,10 +105,52 @@ fn listed(paths: &[String]) -> String {
     said
 }
 
+/// The parents `parents` of a commit in `dir` as a merge of the default branch, at `base`, into
+/// its first: two and no more, the second a commit the default branch holds, whatever the merge
+/// settled and by whose hand. None for any other commit. The one rule by which an approve stands
+/// over a merge it did not read ([`over`]), the owner's approve of the cards a branch posted over a
+/// merge git made (`stamps::posted`), and the owner's approve on the thread carries to a later tip
+/// ([`below`]).
+pub fn of_default<'a>(dir: &Path, base: &str, parents: &[&'a str]) -> Option<(&'a str, &'a str)> {
+    let [ours, theirs] = parents[..] else {
+        return None;
+    };
+    ancestor(dir, theirs, base).then_some((ours, theirs))
+}
+
+/// The commits below `tip` in `dir` that only merges of the default branch, at `base`, came after
+/// ([`of_default`]), newest first: on `tip`'s first-parent line past `fork` (where the branch left
+/// the default branch), each such merge's first parent, down to the first commit that is no such
+/// merge, which ends them and is the last. An approve of one of them carries to the tip over those
+/// merges; one of a commit below the last, a commit of the task's own after it, carries nothing.
+/// None where git could not say.
+pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String>> {
+    let exclude = format!("^{fork}");
+    let line = stdout(
+        dir,
+        &["log", "--first-parent", "--format=%H %P", tip, &exclude],
+    )?;
+    let line: Vec<Vec<&str>> = (line.lines())
+        .map(|commit| commit.split_whitespace().collect())
+        .collect();
+    let mut below = Vec::new();
+    for (at, commit) in line.iter().enumerate() {
+        let Some((ours, _)) = of_default(dir, base, commit.get(1..).unwrap_or_default()) else {
+            break;
+        };
+        // The first parent past the fork is the default branch's, none of the task's.
+        if line.get(at + 1).and_then(|next| next.first()) != Some(&ours) {
+            break;
+        }
+        below.push(ours.to_string());
+    }
+    Some(below)
+}
+
 /// Whether an approve naming one of the commits `named` stands at `tip` in the checkout `dir`,
 /// `base` the default branch's tip: the merge it stands over. Otherwise nothing where `tip` is no
-/// merge of a commit the default branch holds into a commit named, the approve's ordinary reading
-/// then; or, where it is that merge, why the approve does not stand over it.
+/// merge of a commit the default branch holds into a commit named ([`of_default`]), the approve's
+/// ordinary reading then; or, where it is that merge, why the approve does not stand over it.
 pub fn over(
     dir: &Path,
     base: &str,
@@ -117,12 +159,10 @@ pub fn over(
 ) -> Result<Carried, Option<String>> {
     let parents = run_git(dir, &["rev-list", "--parents", "-n", "1", tip]).map_err(|_| None)?;
     let parents: Vec<&str> = parents.split_whitespace().skip(1).collect();
-    let [approved, from] = parents[..] else {
-        return Err(None);
-    };
-    if !named.iter().any(|sha| sha == approved) || !ancestor(dir, from, base) {
+    if !(parents.first()).is_some_and(|first| named.iter().any(|sha| sha == first)) {
         return Err(None);
     }
+    let (approved, from) = of_default(dir, base, &parents).ok_or(None)?;
     let cannot = |why: String| Some(format!("what that merge settles cannot be read ({why})"));
     let (tree, conflicted) = merged(dir, approved, from).map_err(cannot)?;
     let regular = regular(dir, tip, &conflicted).map_err(cannot)?;

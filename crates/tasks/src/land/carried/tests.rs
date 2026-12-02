@@ -68,3 +68,14 @@ fn a_refusal_names_the_first_paths_and_how_many_more() {
         "src/1.rs, src/2.rs, src/3.rs, src/4.rs, src/5.rs and 2 more"
     );
 }
+
+#[test]
+fn a_merge_of_the_default_branch_has_two_parents_and_no_more() {
+    // Read before git is asked: a commit of one parent, or of three, is no merge of it.
+    let nowhere = Path::new("/nowhere");
+    assert_eq!(of_default(nowhere, "main", &["a"]), None);
+    assert_eq!(of_default(nowhere, "main", &[]), None);
+    assert_eq!(of_default(nowhere, "main", &["a", "b", "c"]), None);
+    // Two, the second one git cannot place on the default branch: none either.
+    assert_eq!(of_default(nowhere, "main", &["a", "b"]), None);
+}
