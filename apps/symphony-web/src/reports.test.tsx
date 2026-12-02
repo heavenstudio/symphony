@@ -829,6 +829,27 @@ describe("the axis", () => {
     for (const first of [null, MONDAY + 30 * DAY]) {
       expect(fromFirstRecord(read(unrecorded(wide(first)))).buckets).toHaveLength(5);
     }
+    // The first file's first hour, from its UTC midnight, stands in the period that holds its
+    // middle, as the server places it: a period ending by then holds none of it and goes.
+    const git = { git: { commits: 1, merges: 0, added: 0, removed: 0, reverts: 0 } };
+    const days = (zone: string, from: number) =>
+      fromFirstRecord(
+        read({
+          ...wire(),
+          zone,
+          from,
+          first: MONDAY,
+          buckets: [bucket(from, from + DAY), bucket(from + DAY, from + 2 * DAY, git)],
+        }),
+      );
+    // Kolkata's days begin at 18:30 UTC: its Sunday, before the first file, goes, and its Monday,
+    // which holds the first hour whole, stays.
+    expect(weekdays(days("Asia/Kolkata", MONDAY - DAY - 5.5 * HOUR))).toEqual(["Mon"]);
+    // A day that ends half an hour past the first file's start, as a zone half an hour behind
+    // UTC would cut it, holds only the first half of the first hour, which stands in the next.
+    expect(weekdays(days("UTC", MONDAY - DAY + 0.5 * HOUR))).toEqual(["Mon"]);
+    // One that ends a second later holds the hour's middle, and stays, a gap.
+    expect(weekdays(days("UTC", MONDAY - DAY + 0.5 * HOUR + 1))).toEqual(["Sun", "Mon"]);
   });
 
   it("keeps a gap after the roll-up began however early in the window", () => {

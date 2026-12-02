@@ -9,9 +9,10 @@
 //! `zone` names (the IANA name the browser gives, `America/Sao_Paulo`), so a day's 23 or 25 hours
 //! across a change of clocks are one period; UTC's for none, or one the server does not know
 //! ([`ReportsPage::zone`]). The last period is the one the server's clock is in, cut at the end of
-//! its current hour ([`ReportsPage::to`]). An hour stands in the period its start is in, and what
-//! the roll-up keeps of a whole UTC day alone (lead time, verdicts) in the one that holds most of
-//! that day.
+//! its current hour ([`ReportsPage::to`]). Each UTC hour, and what happened in it, stands in the
+//! period that holds its middle, the later of two that hold half each, so a reader's midnight half
+//! an hour off the UTC hours begins the day with the hour across it; and what the roll-up keeps of
+//! a whole UTC day alone (lead time, verdicts) in the one that holds most of that day.
 //! Each source's part of a period is none when no file holds any hour of it, which the page shows
 //! as missing, never as a zero, and says how much of the period it covers when it holds part
 //! ([`ReportBucket::rolled`], [`BucketAgents::observed_s`], [`BucketHealth::covered_s`]).
@@ -313,7 +314,9 @@ pub struct ReportBucket {
     pub start: f64,
     /// Its end: the period's own, or [`ReportsPage::to`] for the one under way.
     pub end: f64,
-    /// The hours of the roll-up's files in it, of the whole hours from `start` to `end`.
+    /// The hours of the roll-up's files in it, those whose middle it holds: as many as its whole
+    /// hours, or one more where it holds part of an hour (Asia/Kolkata's day under way, 5.5 h of
+    /// it, holds 6).
     #[serde(default)]
     pub rolled: u32,
     /// How the top-level tasks moved; none when no roll-up hour is in it.
