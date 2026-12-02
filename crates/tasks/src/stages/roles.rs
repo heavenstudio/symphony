@@ -170,10 +170,26 @@ pub fn replay(lines: &[Line]) -> Replay {
     result
 }
 
-/// Each reservation the lines say (role `reserved`), in id order, from its line until a line ends
-/// it: a claim, its holder's or another's (which lapses it first), another session's reservation,
-/// its holder's release of it or of every role, or the task's closing. A reservation's lapse writes
-/// no line, and its row counts as held until a line says it went, so a span runs on until one does.
+/// The session a line gives the task's reservation to: a reservation's (`plum reserved it`), or
+/// a creation's for an assignee (`created by jade for plum`, [`super::CREATED`]), which the
+/// creation's write reserves the task for; none for any other line.
+pub fn reserves(line: &Line) -> Option<&str> {
+    if line.kind != "system" {
+        return None;
+    }
+    let text = line.text.as_str();
+    let by = text.strip_suffix(super::RESERVED).or_else(|| {
+        let (_, assignee) = text.strip_prefix(super::CREATED)?.rsplit_once(" for ")?;
+        Some(assignee)
+    })?;
+    handle(by).then_some(by)
+}
+
+/// Each reservation the lines say (role `reserved`, [`reserves`]), in id order, from its line
+/// until a line ends it: a claim, its holder's or another's (which lapses it first), another
+/// session's reservation, its holder's release of it or of every role, or the task's closing. A
+/// reservation's lapse writes no line, and its row counts as held until a line says it went, so a
+/// span runs on until one does.
 pub fn reservations(lines: &[Line]) -> Vec<Span> {
     let mut ordered = BTreeMap::new();
     for line in lines {
@@ -199,7 +215,7 @@ pub fn reservations(lines: &[Line]) -> Vec<Span> {
         if line.kind != "system" {
             continue;
         }
-        if let Some(by) = (line.text.strip_suffix(super::RESERVED)).filter(|by| handle(by)) {
+        if let Some(by) = reserves(line) {
             let others: Vec<String> = (spans.iter())
                 .filter(|span| span.to.is_none() && span.by != by)
                 .map(|span| span.by.clone())

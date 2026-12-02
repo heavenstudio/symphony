@@ -4,8 +4,9 @@
 //! read once by hand from each transcript's ledger ([`super::transcript::Reread`]).
 //!
 //! A call no beat counted counts on the task the session's handle held when it was made, as the
-//! threads say it ([`History`], from the claim, hand-over, release, reservation and closing lines
-//! `stages::roles` replays): an open executor's role before a reviewer's, before a reservation,
+//! threads say it ([`History`], from the claim, hand-over, join, release, reservation and closing
+//! lines `stages::roles` replays, a task created for the session a reservation among them): an
+//! open executor's role before a reviewer's, before a reservation,
 //! then by priority and slug, as a beat chooses; the round is 1 and the moves into review that
 //! task's thread holds before the call. A call made while it held none counts on no task, in the
 //! session's kind.

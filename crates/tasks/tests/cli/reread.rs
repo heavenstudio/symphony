@@ -117,6 +117,24 @@ impl Board {
         agent["tokens"].clone()
     }
 
+    /// The session's own ledger made as a beat before ledgers said where kept it, last written `t`
+    /// seconds after `NOW` by the board's clock.
+    fn kept_before_ledgers_said_where(&self, t: f64) {
+        let file = self.dir.join("usage/s-1.json");
+        let mut kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        let fields = kept.as_object_mut().unwrap();
+        assert!(fields.remove("counted").is_some());
+        fields.remove("pending_from");
+        fs::write(&file, kept.to_string()).unwrap();
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(NOW + t);
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(at)
+            .unwrap();
+    }
+
     fn thread(&self, slug: &str) -> Vec<String> {
         let shown: Value = serde_json::from_str(&self.ok(&["show", slug, "--json"])).unwrap();
         (shown["thread"].as_array().unwrap().iter())
@@ -537,20 +555,7 @@ fn a_ledger_kept_before_ledgers_said_where_moves_only_what_no_hold_met_and_never
     b.at(30.0);
     b.beat(&b.call(None, None));
     assert_eq!(b.spent_by(&h), worth(1 + 2, 2), "both on no task");
-    // As a beat before this change kept it, last written at 40 by the board's clock.
-    let file = b.dir.join("usage/s-1.json");
-    let mut kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-    let fields = kept.as_object_mut().unwrap();
-    assert!(fields.remove("counted").is_some());
-    fields.remove("pending_from");
-    fs::write(&file, kept.to_string()).unwrap();
-    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(NOW + 40.0);
-    fs::File::options()
-        .write(true)
-        .open(&file)
-        .unwrap()
-        .set_modified(at)
-        .unwrap();
+    b.kept_before_ledgers_said_where(40.0);
     let since = utc(NOW + 15.0);
     let by_hand = [
         "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
@@ -588,6 +593,100 @@ fn a_ledger_kept_before_ledgers_said_where_moves_only_what_no_hold_met_and_never
     assert_eq!(
         b.thread("sim/jump").len(),
         lines.len(),
+        "nothing counted, no line"
+    );
+}
+
+/// The review's third probe: a task created for the session is reserved for it, as its creation
+/// line says. A stretch by hand meeting it on another task is refused, and a call no beat counted,
+/// made while the session held it alone, counts on it as a beat would have.
+#[test]
+fn a_task_created_for_the_session_is_a_reservation_the_reread_reads() {
+    let mut b = Board::new("reread-created-for");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    b.at(100.0)
+        .ok(&["--as", &orch, "create", "sim/other", "Other", "--for", &h]);
+    append(&b.main(), &[assistant("m1", 4, 120.0)]);
+    b.at(120.0);
+    b.beat(&b.call(None, None));
+    assert_eq!(b.tokens("sim/other"), worth(4, 1), "a beat counts on it");
+    let w1 = b.dir.join("s-1/subagents/workflows/wf_1/agent-w1.jsonl");
+    append(&w1, &[assistant("w1a", 8, 130.0)]);
+    let since = utc(NOW + 50.0);
+    let held = b.at(200.0).refused(&[
+        "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
+    ]);
+    assert!(
+        held.contains(&format!(
+            "the session held a reservation on sim/other from {}",
+            utc(NOW + 100.0)
+        )),
+        "{held}"
+    );
+    let said = b.ok(&["reread", "s-1", "--as", &orch]);
+    assert!(
+        said.contains("\n  sim/other: 1 call, 8k tokens by the thread"),
+        "{said}"
+    );
+    assert_eq!(b.tokens("sim/other"), worth(4 + 8, 2));
+    assert_eq!(b.tokens("sim/jump"), worth(0, 0));
+}
+
+/// An old ledger's call is left where it is when a task created for the session reserved one
+/// between the call and the ledger's last write, as a beat then may have counted it there: here
+/// one did, and moving it would count it twice.
+#[test]
+fn a_reservation_made_at_creation_keeps_an_old_ledgers_call_where_it_is() {
+    let mut b = Board::new("reread-old-created");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/base", "Base"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/base --as {h}"))));
+    for (id, n, t) in [("m0", 8, 12.0), ("m1", 1, 20.0)] {
+        append(&b.main(), &[assistant(id, n, t)]);
+        b.at(t);
+        b.beat(&b.call(None, None));
+    }
+    b.at(25.0)
+        .ok(&["--as", &orch, "create", "sim/jump", "Jump", "--for", &h]);
+    append(&b.main(), &[assistant("m2", 2, 30.0)]);
+    b.at(30.0);
+    b.beat(&b.call(None, None));
+    assert_eq!(
+        b.tokens("sim/jump"),
+        worth(2, 1),
+        "m2's beat counted it there"
+    );
+    assert_eq!(b.spent_by(&h), worth(8 + 1 + 2, 3));
+    b.kept_before_ledgers_said_where(40.0);
+    let lines = b.thread("sim/jump").len();
+    let said = b.at(50.0).ok(&[
+        "reread",
+        "s-1",
+        "--on",
+        "sim/jump",
+        "--since",
+        &utc(NOW + 15.0),
+        "--as",
+        &orch,
+    ]);
+    assert!(
+        said.contains(
+            "(0 calls, 0 tokens moved from no task); 2 calls, 3k tokens of the stretch left where \
+             beats counted them before ledgers said where"
+        ),
+        "{said}"
+    );
+    assert_eq!(b.tokens("sim/jump"), worth(2, 1), "m2 once");
+    assert_eq!(b.spent_by(&h), worth(8 + 1 + 2, 3));
+    assert_eq!(
+        b.thread("sim/jump").len(),
+        lines,
         "nothing counted, no line"
     );
 }

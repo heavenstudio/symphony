@@ -1,0 +1,248 @@
+//! Every write that gives a session a role its beats' tokens count on (`usage`'s SPEND: every
+//! role but the orchestrator's) says so on the task's thread in a line the re-read's replay reads
+//! (`symphony_board::usage::reread::History`): one case each below, and the writers listed by
+//! where they write a role row, so one added without its line here fails.
+
+use super::common::{Fixture, Seed, held_flow, take_edge};
+use std::path::Path;
+use symphony_board::NewTask;
+use symphony_board::health::{LIVE_SECONDS, RESERVE_SECONDS, STALE_SECONDS};
+use symphony_board::usage::reread::History;
+use symphony_board::workflow::Host;
+
+/// Each file under `crates/tasks/src` that writes a role row: what writes it there, how many
+/// times, and the writers, each with the line its case below finds the replay reading.
+const WRITERS: &[(&str, &str, usize, &str)] = &[
+    (
+        "store/mod.rs",
+        "Some(RoleRow",
+        2,
+        "claim, a hand-over among them: `H claimed it`, `H claimed it, handed over from G (lost)`; \
+         reserve, and a launch's, which reserves through it (`launch/mod.rs`, `launch/staff.rs`): \
+         `H reserved it`",
+    ),
+    (
+        "store/work/roles.rs",
+        "Some(RoleRow",
+        2,
+        "take_role as reviewer: `H joined as reviewer`; as orchestrator, and hand_over, the \
+         orchestrator's, which no beat counts on",
+    ),
+    (
+        "store/postgres/work.rs",
+        "insert into role (",
+        2,
+        "create --for: `created by A for H`; the board's give, the orchestrator's",
+    ),
+    (
+        "store/postgres/workflow.rs",
+        "insert into role (",
+        1,
+        "a custom workflow's acquire_role: `H joined as ROLE`",
+    ),
+    (
+        "store/postgres/write.rs",
+        "insert into role (",
+        1,
+        "the one write of the `Some(RoleRow` changes above",
+    ),
+];
+
+/// Each writer of a role row in `src`, as `(file, needle, count)`: test files left out, SQL read
+/// in any case.
+fn writers_in(src: &Path) -> Vec<(String, &'static str, usize)> {
+    let mut found = Vec::new();
+    let mut folders = vec![src.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap().flatten() {
+            let path = entry.path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            if !name.ends_with(".rs") || name == "tests.rs" || name.ends_with("_tests.rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let file = path
+                .strip_prefix(src)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            for (needle, n) in [
+                ("Some(RoleRow", text.matches("Some(RoleRow").count()),
+                (
+                    "insert into role (",
+                    text.to_lowercase().matches("insert into role (").count(),
+                ),
+            ] {
+                if n > 0 {
+                    found.push((file.clone(), needle, n));
+                }
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn the_writers_of_a_role_row_are_those_listed_each_with_its_line() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut listed: Vec<(String, &str, usize)> = (WRITERS.iter())
+        .map(|(file, needle, n, _)| (file.to_string(), *needle, *n))
+        .collect();
+    listed.sort();
+    assert_eq!(
+        writers_in(&src),
+        listed,
+        "a write of a role row was added or moved: name it in WRITERS with the thread line the \
+         re-read's replay reads for it, and give it a case in \
+         every_writer_of_a_counted_role_says_it_in_a_line_the_replay_reads"
+    );
+}
+
+/// What the replay reads `handle` held on `slug`, from the board's own lines as the re-read reads
+/// them: each role, from when, until when.
+fn held(f: &Fixture, handle: &str, slug: &str) -> Vec<(String, f64, Option<f64>)> {
+    let read = f.store.reread_history(handle, Some(slug)).unwrap();
+    (History::of(handle, &read.tasks).held.into_iter())
+        .filter(|held| held.slug == slug)
+        .map(|held| (held.role, held.from, held.to))
+        .collect()
+}
+
+/// When `slug`'s thread said `text`, which it must have said once.
+fn said(f: &Fixture, slug: &str, text: &str) -> f64 {
+    let thread = f.store.thread(slug).unwrap();
+    let lines: Vec<f64> = (thread.iter())
+        .filter(|m| m.text == text)
+        .map(|m| m.ts)
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "{text:?} on {slug}: {:?}",
+        thread.iter().map(|m| &m.text).collect::<Vec<_>>()
+    );
+    lines[0]
+}
+
+fn role(role: &str, from: f64, to: Option<f64>) -> (String, f64, Option<f64>) {
+    (role.into(), from, to)
+}
+
+#[test]
+fn every_writer_of_a_counted_role_says_it_in_a_line_the_replay_reads() {
+    let f = Fixture::new(Seed::default().task("sim/review", "review"));
+    let orch = f.session("orchestrator");
+    let new = |slug: &str| {
+        f.store.create(&NewTask::new(slug, "Jump", &orch)).unwrap();
+    };
+    // A claim, and a hand-over from a session lost.
+    new("sim/claim");
+    let amber = f.session("worker");
+    f.advance(1.0);
+    f.store.claim("sim/claim", &amber).unwrap();
+    let claimed = said(&f, "sim/claim", &format!("{amber} claimed it"));
+    assert_eq!(
+        held(&f, &amber, "sim/claim"),
+        [role("executor", claimed, None)]
+    );
+    f.advance(LIVE_SECONDS + STALE_SECONDS + 1.0);
+    let cobalt = f.session("worker");
+    f.store.claim("sim/claim", &cobalt).unwrap();
+    let handed = said(
+        &f,
+        "sim/claim",
+        &format!("{cobalt} claimed it, handed over from {amber} (lost)"),
+    );
+    assert_eq!(
+        held(&f, &cobalt, "sim/claim"),
+        [role("executor", handed, None)]
+    );
+    assert_eq!(
+        held(&f, &amber, "sim/claim"),
+        [role("executor", claimed, Some(handed))]
+    );
+    // A reservation, as a launch makes it.
+    new("sim/reserve");
+    let birch = f.session("worker");
+    f.advance(1.0);
+    f.store
+        .reserve("sim/reserve", &birch, RESERVE_SECONDS)
+        .unwrap();
+    let reserved = said(&f, "sim/reserve", &format!("{birch} reserved it"));
+    assert_eq!(
+        held(&f, &birch, "sim/reserve"),
+        [role("reserved", reserved, None)]
+    );
+    // A task created for a session, which the creation reserves for it.
+    let dune = f.session("worker");
+    f.advance(1.0);
+    let mut assigned = NewTask::new("sim/for", "Jump", &orch);
+    assigned.assignee = Some(dune.clone());
+    f.store.create(&assigned).unwrap();
+    let created = said(&f, "sim/for", &format!("created by {orch} for {dune}"));
+    assert_eq!(
+        held(&f, &dune, "sim/for"),
+        [role("reserved", created, None)]
+    );
+    assert_eq!(
+        f.store.get("sim/for").unwrap().holders("reserved").len(),
+        1,
+        "the row the line says"
+    );
+    // A reviewer's join.
+    let elm = f.session("worker");
+    f.advance(1.0);
+    f.store.take_role("sim/review", &elm, "reviewer").unwrap();
+    let joined = said(&f, "sim/review", &format!("{elm} joined as reviewer"));
+    assert_eq!(
+        held(&f, &elm, "sim/review"),
+        [role("reviewer", joined, None)]
+    );
+    // The orchestrator's role, taken, handed over or given by the board, no beat counts on.
+    let gum = f.session("orchestrator");
+    f.store
+        .take_role("sim/reserve", &gum, "orchestrator")
+        .unwrap();
+    let hazel = f.session("orchestrator");
+    f.store.hand_over("sim/reserve", &gum, &hazel).unwrap();
+    let ivy = f.session("orchestrator");
+    f.store
+        .create(&NewTask::new("sim/given", "Jump", &ivy))
+        .unwrap();
+    let given = f.store.give_filed("sim/given", &ivy, None).unwrap();
+    assert_eq!(
+        given.as_deref(),
+        Some(ivy.as_str()),
+        "filed by an orchestrator, given to it"
+    );
+    for (handle, slug) in [
+        (&gum, "sim/reserve"),
+        (&hazel, "sim/reserve"),
+        (&given.unwrap(), "sim/given"),
+    ] {
+        assert_eq!(held(&f, handle, slug), [], "{handle} on {slug}");
+    }
+
+    // A custom workflow's edge that acquires a role.
+    let f = Fixture::new(Seed::default());
+    let orch = f.session("orchestrator");
+    f.store
+        .activate_workflow(&held_flow(), &Host::local())
+        .unwrap();
+    f.store
+        .create(&NewTask::new("sim/flow", "Jump", &orch))
+        .unwrap();
+    let fir = f.session("worker");
+    f.advance(1.0);
+    take_edge(&f.store, "sim/flow", &fir, "claim");
+    let acquired = said(&f, "sim/flow", &format!("{fir} joined as executor"));
+    assert_eq!(
+        held(&f, &fir, "sim/flow"),
+        [role("executor", acquired, None)]
+    );
+}

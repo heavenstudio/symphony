@@ -3885,6 +3885,9 @@ What is not recorded:
   board call outlasts the beat's 2 s wait (a loaded machine) after the server committed it, the
   beat keeps what it read as not taken, and the next beat hands it again. A transaction retried
   on a conflict is safe, as the conflict aborted it.
+- **A re-read killed after a part's write**, before its ledgers kept where that part's calls
+  went, counts that part again at the next run: the board took it, and the ledgers still say
+  what they said before.
 
 `just tasks show SLUG` sums the task's rows, its subtasks' with them, under its stages line:
 
@@ -3917,12 +3920,13 @@ its unit, so no number in it reads as a commit. A copy of the board carries the 
 (`crates/tasks/src/cli/commands/reread.rs`, `crates/tasks/src/usage/reread.rs`): each of its
 transcripts, its own, its subagents' and its workflows' agents', read from where its ledger
 stopped to its end, each call on the task the session's handle held when it was made, as the
-threads' claim, hand-over, release, reservation and closing lines say (an executor's role before
-a reviewer's, before a reservation, then priority and slug), in that task's round then; a call
-made while it held none counts on no task. SESSION is the id its beats were bound by, and its own
-transcript is the one its ledger names: only a session the board's beats read is re-read, and
-nothing outside its folder. A subagent bound to another handle is left to it, though that handle
-left. Each transcript's ledger is held while it is read, 64 transcripts to a transaction, and
+threads' claim, hand-over, join, release, reservation and closing lines say (a task created for a
+session reserves it, and its line says so; an executor's role before a reviewer's, before a
+reservation, then priority and slug), in that task's round then; a call made while it held none
+counts on no task. SESSION is the id its beats were bound by, and its own transcript is the one
+its ledger names: only a session the board's beats read is re-read, and nothing outside its
+folder. A subagent bound to another handle is left to it, though that handle left. Each
+transcript's ledger is held while it is read, 64 transcripts to a transaction, and
 once the board has taken what they gave, each ledger moves to its end and keeps where each call
 counts now, so nothing is counted twice, by a beat after it or by a second re-read; a ledger a
 beat holds meanwhile is passed over and said, for the next re-read. It is never run by a beat: on
