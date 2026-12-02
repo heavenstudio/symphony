@@ -259,6 +259,65 @@ fn a_call_counted_before_ledgers_said_where_moves_only_where_no_hold_met_it_unti
     assert_eq!((all["sim/a"].left.input, all["sim/a"].moved.input), (12, 2));
 }
 
+/// What a hour of `counted` says: its first second, role and the input of its calls.
+/// Each key's first element (an hour's first second, or a millisecond), its role and its input.
+fn by_hour(hours: &BTreeMap<Hour, Tokens>) -> Vec<(i64, &str, u64)> {
+    (hours.iter())
+        .map(|((start, role, _, _), tokens)| (*start, role.as_str(), tokens.input))
+        .collect()
+}
+
+#[test]
+fn what_a_call_adds_is_kept_by_the_hour_it_was_made_in_and_what_a_move_takes_by_its_millisecond() {
+    let h = history();
+    let hand = ByHand {
+        slug: "sim/a".into(),
+        role: "executor".into(),
+        since: 50.0,
+        until: 8000.0,
+    };
+    let mut counted = Counted::default();
+    let mut place = |whose: &Whose, at: f64, n: u64, was: Was| {
+        counted.place(&h, Some(&hand), whose, &found(at, n, was))
+    };
+    // No beat counted them: on the task held then (sim/c from 70), else the stretch's, else none.
+    place(&AMBER, 5.0, 1, Was::Fresh);
+    place(&AMBER, 52.0, 2, Was::Fresh);
+    place(&AMBER, 3700.0, 4, Was::Fresh);
+    // Moved from the role each was counted in, made in the hour and the millisecond each was made.
+    place(&AMBER, 3601.0, 8, Was::On(on("amber", "", "helper")));
+    place(&AMBER, 53.0004, 16, Was::Unrecorded(56.0));
+    // Left where it is: on a task, another handle's, or one a hold may have met.
+    place(&AMBER, 54.0, 32, Was::On(on("amber", "sim/b", "reviewer")));
+    place(&AMBER, 55.0, 64, Was::On(on("slate", "", "worker")));
+    place(&AMBER, 57.0, 128, Was::Unrecorded(65.0));
+    assert_eq!(
+        by_hour(&counted.hours.added),
+        [
+            (0, "executor", 2 + 16),
+            (0, "worker", 1),
+            (3600, "executor", 4 + 8)
+        ]
+    );
+    assert_eq!(
+        by_hour(&counted.hours.taken),
+        [(53_000, "worker", 16), (3_601_000, "helper", 8)]
+    );
+    let models: Vec<&str> = (counted.hours.added.keys())
+        .map(|(_, _, model, _)| model.as_str())
+        .collect();
+    assert_eq!(models, ["claude-opus-5-5"; 3], "by model and speed too");
+    // The parts of one re-read add up.
+    let mut all = Hours::default();
+    all.with(&counted.hours);
+    all.with(&counted.hours);
+    assert_eq!(
+        by_hour(&all.taken),
+        [(53_000, "worker", 32), (3_601_000, "helper", 16)]
+    );
+    assert_eq!(all.added.len(), 3);
+}
+
 fn p4(slug: &str, role: &str, round: i64) -> Key {
     (
         slug.into(),

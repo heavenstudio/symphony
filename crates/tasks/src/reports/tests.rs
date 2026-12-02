@@ -955,6 +955,28 @@ fn a_task_landed_in_the_day_is_named_once_at_its_last_landing_with_what_it_took(
 }
 
 #[test]
+fn the_day_files_lock_is_one_holder_s_at_a_time_and_its_folder_is_made() {
+    let folder = std::env::temp_dir().join(format!("symphony-reports-lock-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let held = super::hold(&folder).unwrap();
+    assert!(folder.join(super::LOCK).is_file(), "made with its folder");
+    assert!(
+        super::try_hold(&folder).unwrap().is_none(),
+        "held: a roll-up does not wait"
+    );
+    drop(held);
+    let tried = super::try_hold(&folder).unwrap();
+    assert!(tried.is_some(), "let go: taken");
+    drop(tried);
+    // A file in the folder's place: no lock, and why.
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "").unwrap();
+    let refused = super::try_hold(&folder).unwrap_err();
+    assert!(refused.contains(&*folder.to_string_lossy()), "{refused}");
+    std::fs::remove_file(&folder).unwrap();
+}
+
+#[test]
 fn a_day_file_is_written_whole_read_back_and_none_where_there_is_none() {
     let folder = std::env::temp_dir().join(format!("symphony-reports-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

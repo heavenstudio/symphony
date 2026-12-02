@@ -206,7 +206,8 @@ only the newest three are listed, so the first chart stays on the first screen.
 - A window this device kept is drawn at once only in the zone it was cut in: once the reader's
   zone has changed, on a trip say, the page waits for the read, as on a first visit.
 - An hour's tokens are what the board's count gained between two hourly sums: an hour no two sums
-  span has none, and is a gap.
+  span has none, and is a gap. Calls counted again by hand, which no hook had counted or had
+  counted on no task, are in the hours they were made, once.
 - A session with two roles counts in both in **Agents at work**; the line counts it once.
 - A link to one chart (`/<project>/reports#chart-cost`) opens the page at that chart, until a
   window is chosen. A figure's link on **Landed tasks** does the same for its chart.
