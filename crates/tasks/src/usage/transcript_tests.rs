@@ -1254,3 +1254,30 @@ fn a_span_that_says_neither_where_nor_when_reads_as_counted_at_any_time() {
         Unread::Ledger
     );
 }
+
+#[test]
+fn an_old_ledger_that_read_nothing_says_nothing_and_a_fresh_call_left_unplaced_reads_as_counted() {
+    let s = Session::new("old-empty");
+    let (ledgers, transcript) = (s.ledgers(), s.main());
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m1", 1, 0, 0, 0, 1), 100.0)),
+    );
+    fs::create_dir_all(&ledgers).unwrap();
+    // As a beat before this change kept it when it read nothing: every call is fresh.
+    let kept = json!({"transcript": transcript.to_string_lossy(), "offset": 0});
+    fs::write(ledgers.join("s-1.json"), kept.to_string()).unwrap();
+    let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(reads(&one), [(100.0, 1, Was::Fresh)]);
+    // Placed nowhere, it is kept as counted before the close, never fresh again.
+    let before = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    one.close(Some(&[None]));
+    let again = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    let Was::Unrecorded(counted) = again.reads[0].was else {
+        panic!("{:?}", again.reads);
+    };
+    assert!(counted >= before, "{counted} {before}");
+}
