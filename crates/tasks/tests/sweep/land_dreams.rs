@@ -44,7 +44,12 @@ fn dreaming(r: &Repo, counts: &str) {
 /// said.
 fn land_one(r: &Repo, slug: &str) -> String {
     r.board.advance(1.0);
-    let wt = branch(r, slug, &format!("{}.txt", slug.replace('/', "-")), "work\n");
+    let wt = branch(
+        r,
+        slug,
+        &format!("{}.txt", slug.replace('/', "-")),
+        "work\n",
+    );
     let tip = head(&wt, "HEAD");
     let people = approved(r, slug, &format!("covers {tip}, good"));
     r.board.advance(1.0);
@@ -143,9 +148,16 @@ fn the_land_reaching_the_count_files_the_dream_none_while_it_is_open_and_the_cou
     // this project counts none of.
     for landed in ["app/one", "app/two", "app/three"] {
         let thread = store.thread(landed).unwrap();
-        assert!(!thread.iter().any(|m| m.text.contains("dream")), "{thread:?}");
+        assert!(
+            !thread.iter().any(|m| m.text.contains("dream")),
+            "{thread:?}"
+        );
     }
-    assert!(of_kind(&r, &REFACTOR_REVIEW).iter().all(|s| s.ends_with("2026-01-01")));
+    assert!(
+        of_kind(&r, &REFACTOR_REVIEW)
+            .iter()
+            .all(|s| s.ends_with("2026-01-01"))
+    );
 
     // While it is open, a fourth land files none.
     let fourth = land_one(&r, "app/four");
@@ -163,12 +175,10 @@ fn the_land_reaching_the_count_files_the_dream_none_while_it_is_open_and_the_cou
         )),
         "{sixth}"
     );
-    assert!(
-        (store.get(&next).unwrap().body).starts_with(&format!(
-            "Read since {slug}, from app/four to app/six; write docs/history/dreams/{}-2.md.",
-            day(&r)
-        ))
-    );
+    assert!((store.get(&next).unwrap().body).starts_with(&format!(
+        "Read since {slug}, from app/four to app/six; write docs/history/dreams/{}-2.md.",
+        day(&r)
+    )));
     assert_eq!(of_kind(&r, &DREAM).len(), 3);
 }
 
@@ -222,7 +232,10 @@ fn both_due_at_one_land_are_both_filed_and_a_second_ask_files_neither() {
         format!("dream/{}", day(&r)),
         format!("refactor-review/{}", day(&r)),
     );
-    for (slug, name, key) in [(&dream, "dream", "every"), (&review, "refactor review", "refactor_every")] {
+    for (slug, name, key) in [
+        (&dream, "dream", "every"),
+        (&review, "refactor review", "refactor_every"),
+    ] {
         assert!(
             said.contains(&format!(
                 "land app/b: filed {slug}: a {name} is due, 2 counted tasks closed since none: \
@@ -246,7 +259,10 @@ fn a_project_that_sets_no_count_files_nothing_however_many_close() {
         closed(&r, slug);
     }
     let said = land_one(&r, "app/d");
-    assert!(!said.contains("dream") && !said.contains("refactor"), "{said}");
+    assert!(
+        !said.contains("dream") && !said.contains("refactor"),
+        "{said}"
+    );
     assert!(of_kind(&r, &DREAM).is_empty() && of_kind(&r, &REFACTOR_REVIEW).is_empty());
     // A count of 0 is none as well.
     manifest(&r, "\n[dreams]\nevery = 0\nrefactor_every = 0\n");
@@ -266,7 +282,10 @@ fn a_due_one_whose_template_cannot_be_read_is_said_and_filed_by_a_later_land() {
         ),
         "{said}"
     );
-    assert!(said.contains("`symphony init` installs it; nothing was filed"), "{said}");
+    assert!(
+        said.contains("`symphony init` installs it; nothing was filed"),
+        "{said}"
+    );
     assert!(of_kind(&r, &DREAM).is_empty());
     templates(&r);
     let later = land_one(&r, "app/b");

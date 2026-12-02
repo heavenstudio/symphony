@@ -125,8 +125,8 @@ impl Settings {
         let Some(table) = file.get(TABLE) else {
             return Ok(settings);
         };
-        let table = (table.as_table())
-            .ok_or_else(|| format!("symphony.toml: [{TABLE}] is a table"))?;
+        let table =
+            (table.as_table()).ok_or_else(|| format!("symphony.toml: [{TABLE}] is a table"))?;
         for (key, value) in table {
             let named = format!("symphony.toml: [{TABLE}] {key}");
             let count = || {
@@ -337,8 +337,9 @@ impl Template {
                     .or_else(|| rest.strip_suffix("\n---").map(|front| (front, "")))
                     .ok_or("its front matter has no closing `---` line")?;
                 for line in front.lines().filter(|line| !line.trim().is_empty()) {
-                    let (key, value) = (line.split_once(':'))
-                        .ok_or_else(|| format!("its front matter's line {line:?} is no `key: value`"))?;
+                    let (key, value) = (line.split_once(':')).ok_or_else(|| {
+                        format!("its front matter's line {line:?} is no `key: value`")
+                    })?;
                     let value = value.trim().to_string();
                     match key.trim() {
                         "title" => template.title = value,
@@ -365,7 +366,10 @@ impl Template {
         let folder = root.join(TEMPLATES);
         let path = folder.join(look.template);
         let text = std::fs::read_to_string(&path).map_err(|e| {
-            format!("its template {TEMPLATES}/{} cannot be read ({e})", look.template)
+            format!(
+                "its template {TEMPLATES}/{} cannot be read ({e})",
+                look.template
+            )
         })?;
         let mut template = Template::parse(&text)
             .map_err(|why| format!("its template {TEMPLATES}/{}: {why}", look.template))?;
@@ -452,7 +456,11 @@ pub fn report(main: &Path, branch: &str, folder: &str) -> Option<(String, f64)> 
 pub fn file_due(store: &Store, main: &Path, branch: &str) -> Vec<String> {
     let settings = match Settings::of(&main.join(crate::project::FILE)) {
         Ok(settings) => settings,
-        Err(why) => return vec![format!("⚠ [{TABLE}] was not read, so nothing was filed: {why}")],
+        Err(why) => {
+            return vec![format!(
+                "⚠ [{TABLE}] was not read, so nothing was filed: {why}"
+            )];
+        }
     };
     let looks: Vec<(Look, u32)> = (LOOKS.iter())
         .map(|look| (*look, settings.every(look)))

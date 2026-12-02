@@ -23,7 +23,11 @@ fn the_land_a_pull_request_delivered_files_the_dream_its_close_made_due() {
     let (r, bare) = dreaming();
     let (people, _, _) = ready(&r, SLUG);
     let (said, result) = landed(&r, SLUG, &people.orch, &Host::new(&r, &bare));
-    assert!(result.unwrap().starts_with(&format!("landed {SLUG} on main at ")));
+    assert!(
+        result
+            .unwrap()
+            .starts_with(&format!("landed {SLUG} on main at "))
+    );
     let day = symphony_board::sys::local_minute(r.board.now())[..10].to_string();
     let dream = format!("dream/{day}");
     assert!(
@@ -35,8 +39,16 @@ fn the_land_a_pull_request_delivered_files_the_dream_its_close_made_due() {
     );
     let filed = r.board.store.get(&dream).unwrap();
     assert_eq!(
-        (filed.status.as_str(), filed.title.as_str(), filed.body.as_str()),
-        ("ready", "A dream of 1", "From sim/jump to sim/jump, since none: this is the first.")
+        (
+            filed.status.as_str(),
+            filed.title.as_str(),
+            filed.body.as_str()
+        ),
+        (
+            "ready",
+            "A dream of 1",
+            "From sim/jump to sim/jump, since none: this is the first."
+        )
     );
     // The next delivered land, the dream still open, files none.
     r.board.advance(1.0);
@@ -46,6 +58,10 @@ fn the_land_a_pull_request_delivered_files_the_dream_its_close_made_due() {
     ran(&r, next, &tip, "cargo test -p sim", 0);
     approve(&r, next, &format!("{tip}: reads well"));
     let (said, result) = landed(&r, next, &people.orch, &Host::new(&r, &bare));
-    assert!(result.unwrap().starts_with(&format!("landed {next} on main at ")));
+    assert!(
+        result
+            .unwrap()
+            .starts_with(&format!("landed {next} on main at "))
+    );
     assert!(!said.contains("filed "), "{said}");
 }

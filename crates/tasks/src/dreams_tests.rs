@@ -88,7 +88,11 @@ fn a_count_that_is_no_whole_number_or_a_key_the_table_lacks_is_refused_by_name()
     ] {
         assert_eq!(Settings::parse(text).unwrap_err(), said, "{text}");
     }
-    assert!(Settings::parse("[dreams\n").unwrap_err().starts_with("symphony.toml: "));
+    assert!(
+        Settings::parse("[dreams\n")
+            .unwrap_err()
+            .starts_with("symphony.toml: ")
+    );
 }
 
 #[test]
@@ -99,7 +103,10 @@ fn a_project_with_no_file_has_no_counts_and_one_unreadable_is_said() {
         Settings::default()
     );
     folder.write("symphony.toml", "[dreams]\nevery = 4\n");
-    assert_eq!(Settings::of(&folder.0.join("symphony.toml")).unwrap().every, 4);
+    assert_eq!(
+        Settings::of(&folder.0.join("symphony.toml")).unwrap().every,
+        4
+    );
     // A folder where the file should be: it cannot be read, and says where.
     fs::create_dir_all(folder.0.join("folder.toml")).unwrap();
     let why = Settings::of(&folder.0.join("folder.toml")).unwrap_err();
@@ -108,7 +115,11 @@ fn a_project_with_no_file_has_no_counts_and_one_unreadable_is_said() {
 
 #[test]
 fn only_an_agents_work_counts_never_the_regenerators_a_save_or_the_loops_own() {
-    for slug in ["app/x", "tests/release-red-verify-3", "docs/owner-saves-explained"] {
+    for slug in [
+        "app/x",
+        "tests/release-red-verify-3",
+        "docs/owner-saves-explained",
+    ] {
         assert!(counts(slug), "{slug}");
     }
     for slug in [
@@ -123,7 +134,10 @@ fn only_an_agents_work_counts_never_the_regenerators_a_save_or_the_loops_own() {
     assert!(!the_loops_own("refactor/2026-12-02"));
     assert_eq!(
         (DREAM.own(), REFACTOR_REVIEW.own()),
-        ("dream.project.md".into(), "refactor-review.project.md".into())
+        (
+            "dream.project.md".into(),
+            "refactor-review.project.md".into()
+        )
     );
 }
 
@@ -205,7 +219,11 @@ fn the_blanks_name_the_new_one_the_last_one_the_count_and_its_first_and_last() {
         slug: "dream/2026-12-01".into(),
         at: 0.0,
     };
-    let closes = [close("app/b", 2.0), close("app/a", 1.0), close("app/c", 3.0)];
+    let closes = [
+        close("app/b", 2.0),
+        close("app/a", 1.0),
+        close("app/c", 3.0),
+    ];
     let window = Window::of(DREAM, &[], opens, &closes);
     let blanks = window.blanks("dream/2026-12-02-2");
     assert_eq!(
@@ -223,16 +241,24 @@ fn the_blanks_name_the_new_one_the_last_one_the_count_and_its_first_and_last() {
         "3 closed since dream/2026-12-01, app/a to app/c: dream/2026-12-02-2, {OTHER} 3"
     );
     let none = Window::of(DREAM, &[], Opens::Start, &[]).blanks("dream/2026-12-02");
-    assert_eq!((none.first.as_str(), none.last.as_str(), none.n), ("", "", 0));
+    assert_eq!(
+        (none.first.as_str(), none.last.as_str(), none.n),
+        ("", "", 0)
+    );
 }
 
 #[test]
 fn a_days_slug_takes_the_next_number_free_on_the_board() {
-    let taken = |slugs: &[&str]| -> Vec<String> { slugs.iter().map(|s| (*s).to_string()).collect() };
+    let taken =
+        |slugs: &[&str]| -> Vec<String> { slugs.iter().map(|s| (*s).to_string()).collect() };
     assert_eq!(slug(&DREAM, "2026-12-02", &[]), "dream/2026-12-02");
     let day = taken(&["dream/2026-12-01", "dream/2026-12-02"]);
     assert_eq!(slug(&DREAM, "2026-12-02", &day), "dream/2026-12-02-2");
-    let more = taken(&["dream/2026-12-02", "dream/2026-12-02-2", "dream/2026-12-02/slice"]);
+    let more = taken(&[
+        "dream/2026-12-02",
+        "dream/2026-12-02-2",
+        "dream/2026-12-02/slice",
+    ]);
     assert_eq!(slug(&DREAM, "2026-12-02", &more), "dream/2026-12-02-3");
     assert_eq!(
         slug(&REFACTOR_REVIEW, "2026-12-02", &more),
@@ -258,7 +284,9 @@ fn a_templates_front_matter_gives_its_title_and_links_and_the_rest_is_its_brief(
     // With none, the whole text is the brief; front matter alone leaves none.
     assert_eq!(Template::parse("Words.\n").unwrap().body, "Words.");
     assert_eq!(
-        Template::parse("---\nlink: docs/a.md#A\n---").unwrap().links,
+        Template::parse("---\nlink: docs/a.md#A\n---")
+            .unwrap()
+            .links,
         ["docs/a.md#A"]
     );
     for (text, said) in [
@@ -284,9 +312,8 @@ fn a_template_is_read_with_the_projects_own_words_after_it_and_filled() {
     let root = Folder::new("templates");
     let missing = Template::read(&root.0, &DREAM).unwrap_err();
     assert!(
-        missing.starts_with(
-            "its template .agents/skills/task-orchestrator/dream.md cannot be read ("
-        ),
+        missing
+            .starts_with("its template .agents/skills/task-orchestrator/dream.md cannot be read ("),
         "{missing}"
     );
     root.write(
@@ -324,9 +351,15 @@ fn a_template_is_read_with_the_projects_own_words_after_it_and_filled() {
         "---\ntitle: Ours: {N}\n---\n",
     );
     let ours = Template::read(&root.0, &DREAM).unwrap();
-    assert_eq!((ours.title.as_str(), ours.body.as_str()), ("Ours: {N}", "Read since {PREV}."));
+    assert_eq!(
+        (ours.title.as_str(), ours.body.as_str()),
+        ("Ours: {N}", "Read since {PREV}.")
+    );
     // A template that gives no title files nothing, and a broken front matter says whose it is.
-    root.write(".agents/skills/task-orchestrator/refactor-review.md", "Words.\n");
+    root.write(
+        ".agents/skills/task-orchestrator/refactor-review.md",
+        "Words.\n",
+    );
     assert_eq!(
         Template::read(&root.0, &REFACTOR_REVIEW).unwrap_err(),
         "its template .agents/skills/task-orchestrator/refactor-review.md gives no title"
@@ -372,7 +405,10 @@ fn a_report_is_found_where_the_first_parent_line_added_it_newest_first() {
     commit("docs/other.md", "1796150000 +0000");
     assert_eq!(
         report(&repo.0, "main", folder),
-        Some(("docs/history/refactor-reviews/2026-12-01.md".into(), 1_796_100_000.0))
+        Some((
+            "docs/history/refactor-reviews/2026-12-01.md".into(),
+            1_796_100_000.0
+        ))
     );
     // A report merged in from a branch counts when the merge landed it.
     repo.git(&["checkout", "-qb", "side"]);
@@ -385,13 +421,23 @@ fn a_report_is_found_where_the_first_parent_line_added_it_newest_first() {
         crate::sys::git()
             .current_dir(&repo.0)
             .env("GIT_COMMITTER_DATE", "1796300000 +0000")
-            .args(["merge", "-q", "--no-ff", "-m", "Merge branch 'side'", "side"]),
+            .args([
+                "merge",
+                "-q",
+                "--no-ff",
+                "-m",
+                "Merge branch 'side'",
+                "side",
+            ]),
     )
     .unwrap();
     assert!(merged.status.success(), "{merged:?}");
     assert_eq!(
         report(&repo.0, "main", folder),
-        Some(("docs/history/refactor-reviews/2026-12-02.md".into(), 1_796_300_000.0))
+        Some((
+            "docs/history/refactor-reviews/2026-12-02.md".into(),
+            1_796_300_000.0
+        ))
     );
     assert_eq!(report(&repo.0, "no-such-branch", folder), None);
 }

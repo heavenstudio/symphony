@@ -268,14 +268,26 @@ fn the_templates_the_land_fills_are_installed_where_the_board_reads_them() {
     let root = project.path();
     for look in LOOKS {
         let template = Template::read(root, &look).unwrap();
-        assert!(!template.title.is_empty() && !template.body.is_empty(), "{}", look.template);
+        assert!(
+            !template.title.is_empty() && !template.body.is_empty(),
+            "{}",
+            look.template
+        );
         assert!(template.links.is_empty(), "a project names its own links");
         let text = std::fs::read_to_string(root.join(TEMPLATES).join(look.template)).unwrap();
         for (at, _) in text.match_indices('{') {
             let blank = &text[at..=at + text[at..].find('}').unwrap()];
-            assert!(BLANKS.contains(&blank), "{}: {blank} is no blank", look.template);
+            assert!(
+                BLANKS.contains(&blank),
+                "{}: {blank} is no blank",
+                look.template
+            );
         }
-        assert!(text.contains(look.prefix), "{} names its own task", look.template);
+        assert!(
+            text.contains(look.prefix),
+            "{} names its own task",
+            look.template
+        );
         let own = root.join(TEMPLATES).join(look.own());
         std::fs::write(&own, "---\nlink: docs/ours.md#Ours\n---\n\nOurs.\n").unwrap();
         let ours = Template::read(root, &look).unwrap();

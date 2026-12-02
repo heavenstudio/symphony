@@ -13,7 +13,10 @@ use symphony::project::{FILE, Project};
 fn the_dreams_table_is_a_setting_and_changes_nothing_else() {
     let written = "[dreams]\nevery = 50\nrefactor_every = 25\n";
     assert_eq!(parsed(written).unwrap(), parsed("").unwrap());
-    assert_eq!(parsed("[dreams]\nevery = 0\n").unwrap(), parsed("").unwrap());
+    assert_eq!(
+        parsed("[dreams]\nevery = 0\n").unwrap(),
+        parsed("").unwrap()
+    );
 }
 
 #[test]
