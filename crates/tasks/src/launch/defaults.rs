@@ -96,6 +96,12 @@ impl Switch {
             said
         }
     }
+
+    /// Whether it is Pi's switch where none is written ([`PI_UNWRITTEN`]), which is that one
+    /// switch itself: off, though nobody turned it off.
+    pub(crate) fn unwritten(&self) -> bool {
+        std::ptr::eq(self, &*PI_UNWRITTEN)
+    }
 }
 
 /// The project's `[agents] launch` and `[agents.models]`: each `None` leaves the board's own.
@@ -505,7 +511,7 @@ impl Defaults {
                 .said(),
                 None => "the board's own".into(),
             };
-            if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+            if switch.unwritten() {
                 return Err(format!(
                     "{path}: {own} is the launch default ({chosen}), which cannot be off, and no \
                      {} is written, which leaves it off: turn it on ({own} = true) or pick \
@@ -552,7 +558,7 @@ impl Defaults {
     pub fn overruled(&self) -> Option<String> {
         let own = self.default_agent();
         let switch = in_force(&self.on, own).filter(|switch| !switch.on)?;
-        if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+        if switch.unwritten() {
             return Some(format!(
                 "{own} is off where no {} is written, which does not hold: {own} is the launch \
                  default, which wins",
@@ -672,7 +678,7 @@ impl Defaults {
             // Pi off where nothing turns it on is how a project starts, and goes unsaid.
             if let Some(switch) = defaults
                 .off(agent)
-                .filter(|s| !std::ptr::eq(*s, &*PI_UNWRITTEN))
+                .filter(|s| !s.unwritten())
             {
                 said.push_str(&format!(
                     "{agent} is turned off ({}): a launch of it is refused\n",
@@ -1282,6 +1288,20 @@ default = \"claude\"\n",
                  the launch default, which wins"
             )
         );
+    }
+
+    #[test]
+    fn only_pis_switch_written_nowhere_is_unwritten_and_a_copy_of_it_is_not() {
+        assert!(PI_UNWRITTEN.unwritten());
+        assert!(parsed("").off(PI).is_some_and(Switch::unwritten));
+        // The same words written somewhere are a switch someone wrote.
+        let copy = Switch {
+            on: PI_UNWRITTEN.on,
+            at: PI_UNWRITTEN.at.clone(),
+        };
+        assert!(!copy.unwritten());
+        let written = parsed("[agents.launch.on]\npi = false\n");
+        assert!(!written.off(PI).unwrap().unwritten());
     }
 
     #[test]
