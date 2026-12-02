@@ -3,7 +3,12 @@
 // until someone who may passes it on, so no agent reads it, and the board's `concept` column draws
 // it first, for people alone. Each card says it is held, its title, who filed it and its priority,
 // opens to its brief, and for one who may pass it on (`passes`) draws Pass on, which files it as
-// its author's task: the board's feed brings that task, and the next read leaves the card out.
+// its author's task: the card goes as the pass is answered, the board's feed brings that task, and
+// the next read leaves the card out.
+//
+// A held task's notice links its card, `/tasks#held-task-N` (`heldAnchor`): the board opens the
+// concept column for it (board.tsx), and once the held tasks are drawn the card the address names
+// is landed, as the shell lands any element the address names (`scrollAnchor`).
 //
 // The column reads them once it comes near the screen, and again each time the board is refreshed
 // (`refreshed`), which a hold or a pass makes (its feed's `held-tasks`, boardlive.tsx). Until the
@@ -16,6 +21,7 @@ import { Button } from "./button";
 import { useMount } from "./mount";
 import { scoped } from "./project";
 import { getJson, post, said } from "./request";
+import { anchor, anchorIds, scrollAnchor } from "./route";
 import { field, holdPlace, STALE, useStore } from "./shared";
 import { load, save } from "./storage";
 import type { HeldTasks as Held, HeldQuickTask as HeldTask } from "./wire";
@@ -24,6 +30,18 @@ import { CHECKING } from "./words";
 
 /** Where this device keeps how many held tasks it last drew: the ghosts' count. */
 export const HELD_KEY = "board-held-tasks";
+
+/** The id of the held task `id`'s card, which its notice's link names. */
+export const heldAnchor = (id: number): string => `held-task-${id}`;
+
+/** Whether the fragment `target` names a held task's card. */
+export const namesHeld = (target: string): boolean => /^held-task-\d+$/.test(target);
+
+/** Whether the fragment `target` names the card of one of `held`. */
+export function landsOn(held: HeldTask[], target: string): boolean {
+  const named = anchorIds(target);
+  return held.some((task) => named.includes(heldAnchor(task.id)));
+}
 
 const isText = (value: unknown): value is string => typeof value === "string";
 const isCount = (value: unknown): value is number =>
@@ -97,6 +115,16 @@ export function HeldTasks({
 }) {
   const [kept] = useState(() => keptCount(load(HELD_KEY)));
   const read = useHeldTasks(scope, shown, refreshed);
+  // The tasks passed on from here: their cards go at once, and no read that left before the pass
+  // brings them back.
+  const [passed, setPassed] = useState<number[]>([]);
+  const arrived = read !== null;
+  // A link to a held task's card names an element that mounts only once they are read: landed
+  // then, once, as they arrive; a later read leaves the page where the reader put it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the held tasks as they arrived
+  useEffect(() => {
+    if (read !== null && landsOn(read.held, anchor())) scrollAnchor();
+  }, [arrived]);
   if (read === null) {
     if (kept === 0) return null;
     return (
@@ -105,11 +133,21 @@ export function HeldTasks({
       </div>
     );
   }
-  if (read.held.length === 0) return null;
+  const held = read.held.filter((task) => !passed.includes(task.id));
+  if (held.length === 0) return null;
   return (
     <div className="held-tasks">
-      {read.held.map((task) => (
-        <HeldCard key={task.id} scope={scope} task={task} passes={read.passes} />
+      {held.map((task) => (
+        <HeldCard
+          key={task.id}
+          scope={scope}
+          task={task}
+          passes={read.passes}
+          onPassed={() => {
+            holdPlace(readerRows());
+            setPassed((before) => [...before, task.id]);
+          }}
+        />
       ))}
     </div>
   );
@@ -129,15 +167,17 @@ export async function passTask(scope: string, id: number): Promise<string> {
 }
 
 /** One held task: "held", its title, who filed it and its priority, its brief once opened, and
- * Pass on where the reader may. */
+ * Pass on where the reader may, which says `onPassed` once the pass is made. */
 export function HeldCard({
   scope,
   task,
   passes,
+  onPassed,
 }: {
   scope: string;
   task: HeldTask;
   passes: boolean;
+  onPassed: () => void;
 }) {
   const mount = useMount();
   const working = useRef(false);
@@ -151,7 +191,8 @@ export function HeldCard({
     setBusy(true);
     setTold("");
     const refused = await passTask(scope, task.id);
-    if (mount.aborted || refused === "") return;
+    if (mount.aborted) return;
+    if (refused === "") return onPassed();
     setTold(refused);
     working.current = false;
     setBusy(false);
@@ -159,7 +200,7 @@ export function HeldCard({
   return (
     <div
       className={`taskcard waiting-card held-task p${task.priority}`}
-      id={`held-task-${task.id}`}
+      id={heldAnchor(task.id)}
       data-open={open || told !== "" ? "true" : undefined}
     >
       <p className="taskcard-title">

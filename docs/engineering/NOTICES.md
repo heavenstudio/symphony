@@ -52,8 +52,8 @@ The notices the Symphony gives today, the first three of which the Mac app shows
 - `card`: a card waits on the person.
 - `question`: an agent's question on a task waits on them.
 - `verdict`: a reviewer gave a verdict.
-- `held`: a person's words held on a task or a document wait on them to pass on
-  ([TASKS](../workflow/TASKS.md#words-held-for-people)). A profile chooses no way for it: it goes by
+- `held`: a person's words held on a task or a document, or a task they filed, wait on them to
+  pass on ([TASKS](../workflow/TASKS.md#words-held-for-people)). A profile chooses no way for it: it goes by
   the way chosen for questions.
 
 A kind is added without a new format: a reader that does not know one sends it as a notice that
@@ -122,7 +122,8 @@ replacement's first read. Its module doc is `apps/symphony-server/src/notices.rs
 - **What tells.** A card starting to wait on the main page's queue, an agent's question on a task
   to the person at the machine (a thread line to `owner` that no person wrote), a reviewer's
   verdict, the board's line of a held message, a line to `owner` whose number is a message's
-  held on its task, and a comment held on a document, not passed on yet. What stood when the
+  held on its task, and a comment held on a document or a task held for people, not passed on
+  yet. What stood when the
   server first looked at a project is taken as told, and so is what stood when the person at the
   machine gave themselves a name, for them: they are told of what starts waiting after.
 - **Who is told.** Whose the thing is, by the board's map of places and the name written on it
@@ -137,7 +138,10 @@ replacement's first read. Its module doc is `apps/symphony-server/src/notices.rs
   `/task/SLUG#message-N`. A comment held on a document tells those of whose its card or its
   document is who may pass it on, else every person of the board who may, never its author, once
   while it waits, as a card does; its link is its place on the document's page, `/DOC#held-N`,
-  and no notice carries its words.
+  and no notice carries its words. A task held for people is no one's yet: it tells every person
+  of the board who may pass it on, never its author, else the person at the machine, once named,
+  once while it waits; its link is its card on the board, `/tasks#held-task-N`. One passed on
+  before a look found it tells no one.
 - **By which way.** The way the person's profile chose for that kind, at their address for it, and
   for `held` the way chosen for questions. A person who chose none is not told, nor one whose way
   the machine names no program for.

@@ -873,6 +873,10 @@ async fn one_who_may_speak_alone_files_a_held_quick_task_and_one_who_may_direct_
         )
     );
     assert!(store.held_tasks().unwrap().is_empty(), "nothing more held");
+    let slugs: Vec<String> = (store.tasks(None).unwrap().into_iter())
+        .map(|task| task.slug)
+        .collect();
+    assert_eq!(slugs, ["inbox/phone-header"], "nothing more filed");
 }
 
 /// One who may speak and direct agents files a task from the `+` sheet as before: no hold.

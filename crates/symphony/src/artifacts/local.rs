@@ -5,6 +5,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use symphony_board::sys::FileLock;
 
 /// Private local disk adapter. An acknowledged write survives its process; it makes no promise
 /// about losing this disk or container. Legacy `uploads::store`, paths and calls are untouched.
@@ -26,7 +27,7 @@ impl Local {
         self.root.join(scope.key())
     }
 
-    fn locked(&self, scope: &Scope, id: &ArtifactId) -> Result<(File, PathBuf), Failure> {
+    fn locked(&self, scope: &Scope, id: &ArtifactId) -> Result<(FileLock, PathBuf), Failure> {
         if !hex(id.as_str(), 64) {
             return Err(Failure::Forbidden);
         }
@@ -41,12 +42,8 @@ impl Local {
             .custom_flags(libc::O_NOFOLLOW)
             .open(folder.join(format!("{}.lock", id.as_str())))
             .map_err(io_failure)?;
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a waiter-only holder (symphony_board::sys::file_lock): every taker of this lock blocks on it, so a copy a child keeps for a moment delays one and refuses none"
-        )]
-        lock.lock().map_err(io_failure)?;
-        Ok((lock, folder.join(id.as_str())))
+        let held = FileLock::hold(lock).map_err(io_failure)?;
+        Ok((held, folder.join(id.as_str())))
     }
 }
 

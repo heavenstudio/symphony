@@ -138,7 +138,7 @@ fn look(
     let look = Look {
         people,
         cards,
-        held_read: true,
+        unread: vec![],
         lines,
         latest,
     };
@@ -250,7 +250,7 @@ fn origins_asked(
     let look = Look {
         people,
         cards: Some(cards),
-        held_read: true,
+        unread: vec![],
         lines,
         latest,
     };
@@ -574,18 +574,16 @@ fn a_look_whose_held_comments_did_not_read_keeps_what_was_told_of_them() {
     let tree = Tree::new();
     let people = people();
     let (mut runner, _) = opened(&tree);
-    let held = Waiting {
-        key: format!("{HELD}4"),
-        page: "/docs/design/palette.md#held-4".into(),
-        owning: owned_by(&people, "design"),
-        kind: Kind::Held,
-        told: Some(vec!["bo".into()]),
-    };
+    let held = Waiting::held(
+        format!("{HELD}4"),
+        "/docs/design/palette.md#held-4".into(),
+        vec!["bo".into()],
+    );
     let without = |runner: &mut Runner, cards: Vec<Waiting>| {
         let look = Look {
             people: &people,
             cards: Some(cards),
-            held_read: false,
+            unread: vec![HELD],
             lines: vec![],
             latest: 10,
         };
@@ -616,6 +614,86 @@ fn a_look_whose_held_comments_did_not_read_keeps_what_was_told_of_them() {
     assert_eq!(record(&runner).pending.len(), 2, "nobody told again");
 }
 
+/// Each kind of held thing stands on its own read: a look whose held tasks did not read keeps what
+/// was told of them, while the held comments it did read are told and one passed on since leaves;
+/// a first look missing either waits; and the look that reads them again tells only the held task
+/// that is new.
+#[test]
+fn a_look_whose_held_tasks_did_not_read_keeps_theirs_and_tells_the_held_comments() {
+    let tree = Tree::new();
+    let people = people();
+    let task = |n: u32| {
+        let page = format!("/tasks#held-task-{n}");
+        Waiting::held(format!("{HELD_TASK}{n}"), page, vec!["bo".into()])
+    };
+    let comment = |n: u32| {
+        let page = format!("/docs/design/palette.md#held-{n}");
+        Waiting::held(format!("{HELD}{n}"), page, vec!["ana".into()])
+    };
+    let tasks_unread = |runner: &mut Runner, cards: Vec<Waiting>| {
+        let look = Look {
+            people: &people,
+            cards: Some(cards),
+            unread: vec![HELD_TASK],
+            lines: vec![],
+            latest: 10,
+        };
+        let mut origin = || ORIGIN.to_string();
+        (runner.look(&look, &profiles(), &programs(), 0.0, &mut origin)).unwrap();
+    };
+    let (mut runner, _) = opened(&tree);
+    tasks_unread(&mut runner, vec![comment(4)]);
+    assert_eq!(
+        runner.cursor(),
+        None,
+        "a first look without the held tasks waits"
+    );
+    look(
+        &mut runner,
+        &people,
+        Some(vec![task(1), comment(4)]),
+        vec![],
+        10,
+    );
+    assert_eq!(runner.cursor(), Some(10));
+    // Comment 4 passed on and comment 5 held since, while the held tasks do not read.
+    tasks_unread(&mut runner, vec![comment(5)]);
+    let links = |runner: &Runner| -> Vec<(String, String)> {
+        (record(runner).pending.iter())
+            .map(|notice| (notice.person.clone(), notice.link.clone()))
+            .collect()
+    };
+    assert_eq!(
+        links(&runner),
+        [(
+            "ana".into(),
+            format!("{ORIGIN}/symphony/docs/design/palette.md#held-5")
+        )]
+    );
+    let cards = &record(&runner).cards;
+    assert_eq!(
+        cards.get(&format!("{HELD_TASK}1")),
+        Some(&["bo".to_string()].into())
+    );
+    assert!(
+        !cards.contains_key(&format!("{HELD}4")),
+        "a comment passed on leaves"
+    );
+    // They read again: task 1 stood as told, task 2 is new.
+    look(
+        &mut runner,
+        &people,
+        Some(vec![task(1), task(2), comment(5)]),
+        vec![],
+        10,
+    );
+    assert_eq!(
+        links(&runner)[1..],
+        [("bo".into(), format!("{ORIGIN}/symphony/tasks#held-task-2"))]
+    );
+    assert_eq!(record(&runner).pending[1].kind, "held");
+}
+
 /// The person at the machine, once they give themselves a name, is taken as told of the cards that
 /// stood at the last look, as the first look takes everyone, and a record written before it kept
 /// the name holds none: they are told of a card that starts waiting after, as anyone is. Held
@@ -632,12 +710,9 @@ fn a_name_the_person_at_the_machine_gives_is_taken_as_told_of_the_cards_that_sto
         )
     };
     // A held comment on a task of theirs: told to them once they gave a name, to nobody before.
-    let held = |n: u32, told: &[&str]| Waiting {
-        key: format!("{HELD}{n}"),
-        page: format!("/task/app/x#held-{n}"),
-        owning: ownership::owning(&people, &Map::default(), None, &[]),
-        kind: Kind::Held,
-        told: Some(told.iter().map(|name| name.to_string()).collect()),
+    let held = |n: u32, told: &[&str]| {
+        let told = told.iter().map(|name| name.to_string()).collect();
+        Waiting::held(format!("{HELD}{n}"), format!("/task/app/x#held-{n}"), told)
     };
     let mut named = profiles();
     named.people.push(Profile {
@@ -657,7 +732,7 @@ fn a_name_the_person_at_the_machine_gives_is_taken_as_told_of_the_cards_that_sto
         let look = Look {
             people: &people,
             cards: Some(cards),
-            held_read,
+            unread: if held_read { vec![] } else { vec![HELD] },
             lines: vec![],
             latest: 10,
         };
@@ -724,7 +799,7 @@ fn a_held_messages_notice_goes_by_the_way_chosen_for_questions_to_whom_its_line_
     let look_at = Look {
         people: &people,
         cards: None,
-        held_read: true,
+        unread: vec![],
         lines: vec![held.clone()],
         latest: 11,
     };

@@ -29,10 +29,11 @@
 //! commits nothing to the default branch and pushes nothing. Its generators are made again at the
 //! commit made, recorded for the task that delivers it, each to pass and change nothing, else the
 //! round is red ([`Regenerator::again`]), or stopped while a recorder of the task had not written
-//! its end ([`untested`]). Then what it made is kept as [`Pending`], pointed at by a
-//! branch and filed as a task in review ([`Regenerator::propose`]), whose needs at the commit the
-//! regenerator writes in code: `tests` alone, met by those runs, for a commit of the outputs alone,
-//! with no reviewer ([`assessed`]). It is dispatched as a task moved to review is once the run
+//! its end and no command's newest run there had ended red ([`untested`]). Then what it made is
+//! kept as [`Pending`], pointed at by a branch and filed as a task in review
+//! ([`Regenerator::propose`]), whose needs at the commit the regenerator writes in code: `tests`
+//! alone, met by those runs, for a commit of the outputs alone, with no reviewer ([`assessed`]).
+//! It is dispatched as a task moved to review is once the run
 //! lets go of its lock ([`dispatched`]), and the host merges it once its stamps stand, as any
 //! task, checked first as the regenerator's own ([`Landing::generated`]). While that record's
 //! inputs are the tip's, a round
@@ -66,7 +67,7 @@ use super::{
 use crate::cli::Env;
 use crate::cli::machine_work::recorded;
 use crate::stamps::Catalogue;
-use crate::stamps::read::Reading;
+use crate::stamps::read::{self, Reading};
 use crate::sweep::git::{ancestor, rev, worktrees};
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -1304,7 +1305,8 @@ impl Regenerator<'_, '_> {
     /// green test of the task stands at `head` ([`Self::tested`]); else the red round's line, as a
     /// generator that does not make again what it made is red on the default branch, and nothing
     /// is filed. Stopped where it could not run, or where a recorder of the task had not written
-    /// its end when the wait for it ran out.
+    /// its end when the wait for it ran out and no command's newest run of the task's at `head`
+    /// had ended red.
     fn again(
         &mut self,
         path: &Path,
@@ -1345,10 +1347,12 @@ impl Regenerator<'_, '_> {
 
     /// None once a green test of `slug` stands at `head`, as the generators made again there
     /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
-    /// else what [`untested`] makes of the reading: the red round's line, or the stopped round's
-    /// where a recorder had not written its end by then. A command whose recorder did not answer in
-    /// time runs unrecorded (`tools/record.sh`'s probe), and a task filed with no test of its head
-    /// would wait in review on `tests` with nobody staffed to run one.
+    /// else what [`untested`] makes of the reading and of the task's finished reds there
+    /// ([`read::reds`]): the red round's line, or the stopped round's where a recorder had not
+    /// written its end by then and no command's newest run there had ended red. A command whose
+    /// recorder did not answer in time runs unrecorded (`tools/record.sh`'s probe), and a task
+    /// filed with no test of its head would wait in review on `tests` with nobody staffed to run
+    /// one.
     fn tested(&self, slug: &str, head: &str, at: &str) -> Result<Option<String>, String> {
         let env = self.landing.env;
         let folder = recorded::folder(env);
@@ -1357,8 +1361,9 @@ impl Regenerator<'_, '_> {
             recorded::ended(folder, |run| run.task.as_deref() == Some(slug), within)
         });
         let runs = (folder.as_deref()).map(recorded::runs).unwrap_or_default();
-        let reading = crate::stamps::read::tests(&runs, head, |task| task == slug);
-        untested(&reading, ended, slug, at)
+        let ours = |task: &str| task == slug;
+        let reading = read::tests(&runs, head, ours);
+        untested(&reading, &read::reds(&runs, head, ours), ended, slug, at)
     }
 
     /// The regenerator's worktree at `path`, made when missing, checked out at `tip` with nothing
@@ -1919,13 +1924,20 @@ fn stray<'p>(paths: &'p [String], generators: &[Generator]) -> Option<&'p str> {
 
 /// What `reading`, the `tests` stamp of the task `slug` at the commit `at` names, read once each
 /// recorder of the task's was waited for, `ended` when each had written its end by then, makes of
-/// the generators made again there ([`Regenerator::tested`]): none where it is met. Else, every
-/// recorder having ended, the red round's line: what ran there is no green test of the task, and
-/// its tests would never stand. Else the stopped round's line, never a red: the reading may have
-/// missed a green run whose recorder was still writing its end, which a loaded machine makes
-/// ordinary, so nothing is filed or judged and the next round makes the tip again, reading its own.
+/// the generators made again there ([`Regenerator::tested`]): none where it is met. Else the red
+/// round's line where every recorder had ended, or where `reds`, the commands whose newest run of
+/// the task's there ended red ([`read::reds`]), name one: what ran there is no green test of the
+/// task, and its tests would never stand. A recorder still writing its end cannot put a green run
+/// in such a red's place: its record is written before its command starts, and the generators are
+/// made one at a time for a task of the regenerator's own, so a run of that command begun after
+/// the red (a retry that supersedes it, as `client-check`'s does) would already be read as its
+/// newest, still going, and name no red. Else the stopped round's line, never a red: the reading
+/// may have missed a green run whose recorder was still writing its end, which a loaded machine
+/// makes ordinary, so nothing is filed or judged and the next round makes the tip again, reading
+/// its own.
 fn untested(
     reading: &Reading,
+    reds: &[(String, String)],
     ended: bool,
     slug: &str,
     at: &str,
@@ -1937,7 +1949,7 @@ fn untested(
         "the generators made again at {at} recorded no green test of {slug} there ({}",
         reading.detail
     );
-    if ended {
+    if ended || !reds.is_empty() {
         Ok(Some(format!(
             "{read}): its tests would never stand, and nothing was filed"
         )))
