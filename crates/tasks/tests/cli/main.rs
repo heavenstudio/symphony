@@ -59,6 +59,7 @@ mod pull;
 mod record_script;
 mod recorder;
 mod recovery;
+mod reread;
 mod runs;
 mod scratch_folder;
 mod search;

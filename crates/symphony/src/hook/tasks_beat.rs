@@ -6,11 +6,13 @@
 //! owner's) whose key is not bound and that is not a board command, which may bind it: bound is a
 //! file in the bound keys' folder ([`bound`]), a look at one path. Any other event goes whole to
 //! the `tasks` binary's `beat` (`crates/tasks/src/cli/beat.rs`), which beats only for a handle
-//! bound to that key: a subagent by its agent id, a full session with no monitor (one started in an
-//! hc terminal) by its session id; a session with a monitor beats through it and is never bound.
+//! bound to that key: a subagent by its agent id, else, one never bound itself (a workflow's agent),
+//! by its session's; a full session with no monitor (one started in an hc terminal) by its session
+//! id; a session with a monitor beats through it and is never bound.
 //! The beat is one call to the board's server, which it never starts, and waits on it at most two
 //! seconds; it carries the tokens the session's own transcript gained since its last beat, read
-//! from where the last one stopped (`crates/tasks/src/usage/transcript.rs`).
+//! from where the last one stopped (`crates/tasks/src/usage/transcript.rs`), a workflow agent's
+//! found in its run's folder.
 //!
 //! The binary is `TASKS_BIN`, else the build this tree last ran, `.target/bin/tasks` under the project
 //! (`SYMPHONY_HOOK_ROOT`, else `CLAUDE_PROJECT_DIR`).

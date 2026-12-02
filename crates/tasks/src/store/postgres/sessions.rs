@@ -179,12 +179,16 @@ pub(in crate::store) fn agent_bindings() -> Pg<'static> {
     )
 }
 
-/// One beat and its optional usage share a transaction and the bound session it found.
+/// One beat and its optional usage share a transaction and the bound session it found: the key's,
+/// else, for a subagent's key no session was ever bound to, its Claude Code session's (`session`).
 pub(in crate::store) fn beat(spends: bool) -> Pg<'static> {
     let spend = if spends { super::spending::SPEND } else { "" };
     Pg::script(format!("DECLARE s_ session; bound_ jsonb; last_ jsonb; boot_ jsonb := v -> 'boot';
 BEGIN
     SELECT s.* INTO s_ FROM session s WHERE agent = v ->> 'agent' AND left_at IS NULL LIMIT 1;
+    IF NOT FOUND AND v ->> 'session' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM session WHERE agent = v ->> 'agent') THEN
+        SELECT s.* INTO s_ FROM session s WHERE agent = v ->> 'session' AND left_at IS NULL LIMIT 1;
+    END IF;
     IF FOUND THEN
         UPDATE session SET last_seen = greatest(last_seen, (v ->> 'now')::double precision), last_tool = greatest(coalesce(last_tool, (v ->> 'now')::double precision), (v ->> 'now')::double precision),
             busy_until = CASE WHEN v ? 'busy_for' AND (s_.busy_until IS NULL OR (v ->> 'now')::double precision + (v ->> 'busy_for')::double precision >= s_.busy_until) THEN (v ->> 'now')::double precision + (v ->> 'busy_for')::double precision WHEN (v ->> 'ended')::boolean AND s_.busy_call IS NOT DISTINCT FROM v ->> 'call' THEN NULL ELSE s_.busy_until END,

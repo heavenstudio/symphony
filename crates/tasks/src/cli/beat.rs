@@ -220,7 +220,9 @@ fn truthy(value: Option<&Value>) -> bool {
 /// Only with `bind` does a board command in the call bind its key: not for a beat run through `just
 /// tasks`, whose event an agent wrote, not its own tool call ([`crate::launch::may_bind`]).
 /// `spent`, the tokens the session's model calls took since its last beat, is added to the handle
-/// bound to the key in the beat's one transaction ([`Store::agent_beat_spending`]).
+/// bound to the key in the beat's one transaction ([`Store::agent_beat_for`]). A subagent's key no
+/// session was ever bound to (a workflow's agent, a helper that runs no board command) beats for the
+/// handle bound to its `session_id`, which its calls count on and keep live.
 /// What came of it ([`Beaten`]); none for an event with no key.
 pub fn beat_event(
     store: &Store,
@@ -252,14 +254,19 @@ pub fn beat_event(
         .map(|(top, branch)| (top.to_str().unwrap_or_default(), branch.as_str()))
         .filter(|(top, _)| !top.is_empty());
     let boot = boot.filter(|_| by_agent);
+    // A subagent bound to nobody beats for its session's handle ([`Store::agent_beat_for`]).
+    let session = by_agent
+        .then(|| event.get("session_id").and_then(Value::as_str))
+        .flatten();
     let empty = Map::new();
     let tool = event
         .get("tool_input")
         .and_then(Value::as_object)
         .unwrap_or(&empty);
     if event.get("tool_name").and_then(Value::as_str) != Some("Bash") {
-        return Ok(full(store.agent_beat_spending(
+        return Ok(full(store.agent_beat_for(
             agent,
+            session,
             &Beat::default(),
             place,
             boot,
@@ -294,9 +301,9 @@ pub fn beat_event(
             ended: false,
         }
     };
-    Ok(full(
-        store.agent_beat_spending(agent, &beat, place, boot, spent)?,
-    ))
+    Ok(full(store.agent_beat_for(
+        agent, session, &beat, place, boot, spent,
+    )?))
 }
 
 /// What one beat came to.

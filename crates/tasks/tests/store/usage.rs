@@ -459,3 +459,82 @@ fn the_cards_read_gives_each_task_its_subtasks_spend_in_one_round_trip() {
     );
     assert!(f.store.spent_under(&[]).unwrap().is_empty());
 }
+
+/// What a re-read moves to `sim/jump`'s executor in round 1: `n` calls' worth on Opus.
+fn moving(n: u64) -> symphony_board::usage::reread::Counted {
+    let mut counted = symphony_board::usage::reread::Counted::default();
+    let key = (
+        "sim/jump".to_string(),
+        "executor".to_string(),
+        1,
+        "claude-opus-5-5".to_string(),
+        "standard".to_string(),
+    );
+    let sum = symphony_board::usage::reread::Sum {
+        tokens: tokens(n),
+        first: NOW,
+        last: NOW,
+    };
+    counted.moved.insert(key, sum);
+    counted
+}
+
+#[test]
+fn a_reread_moves_from_the_handles_tokens_on_no_task_only_what_they_hold_and_by_the_orchestrator() {
+    let f = working();
+    // brisk-finch holds no task yet: its calls are on none, in its kind.
+    beat(&f, "rev", &[opus(3)]);
+    let line = [("sim/jump".to_string(), "counted by hand".to_string())];
+    let refused = |actor: &str, n: u64| {
+        let error = (f.store)
+            .record_reread(
+                actor,
+                "brisk-finch",
+                "worker",
+                &moving(n),
+                &line,
+                Some("sim/jump"),
+            )
+            .unwrap_err();
+        error.to_string()
+    };
+    assert!(
+        refused("ochre-owl", 4).contains("hold less than"),
+        "more than it holds"
+    );
+    assert!(refused("amber-heron", 1).contains("amber-heron does not orchestrate sim/jump"));
+    let before = f.store.thread("sim/jump").unwrap().len();
+    assert!(
+        f.store.spent_on(&["sim/jump"]).unwrap().is_empty(),
+        "nothing written"
+    );
+    (f.store)
+        .record_reread(
+            "ochre-owl",
+            "brisk-finch",
+            "worker",
+            &moving(2),
+            &line,
+            Some("sim/jump"),
+        )
+        .unwrap();
+    let moved = f.store.spent_on(&["sim/jump"]).unwrap();
+    assert_eq!(moved.len(), 1);
+    assert_eq!(
+        (
+            moved[0].handle.as_str(),
+            moved[0].role.as_str(),
+            moved[0].tokens()
+        ),
+        ("brisk-finch", "executor", tokens(2))
+    );
+    let all = &f.store.spent_by(&["brisk-finch"]).unwrap()["brisk-finch"];
+    assert_eq!(all.tokens, tokens(3), "moved, not added");
+    let thread = f.store.thread("sim/jump").unwrap();
+    assert_eq!(thread.len(), before + 1);
+    let said = thread.last().unwrap();
+    assert_eq!(
+        (said.sender.as_str(), said.text.as_str()),
+        ("ochre-owl", "counted by hand")
+    );
+}

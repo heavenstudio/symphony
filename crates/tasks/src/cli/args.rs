@@ -376,6 +376,17 @@ const COMMANDS: &[Command] = &[
             },
         ],
     },
+    Command {
+        name: "reread",
+        pos: &[pos("session")],
+        opts: &[
+            AS,
+            opt("--on", "on", STR),
+            opt("--since", "since", STR),
+            opt("--until", "until", STR),
+            opt("--dry-run", "dry_run", Takes::Bool),
+        ],
+    },
     plain("claim", SLUG),
     plain("reserve", SLUG),
     Command {

@@ -591,3 +591,385 @@ fn a_new_ledger_prunes_those_left_a_week_whose_transcript_is_gone() {
         [opus(tokens(2, 0, 0, 20, 2, 1))]
     );
 }
+
+/// `line` with its `timestamp` set to `at`, seconds since the epoch.
+fn at(line: &str, at: f64) -> String {
+    let mut value: Value = serde_json::from_str(line).unwrap();
+    value["timestamp"] = json!(super::super::reread::utc(at));
+    value.to_string()
+}
+
+/// A session's folder in the real layout: `PROJECT/s-1.jsonl`, its subagents' and its workflows'.
+struct Session {
+    folder: Folder,
+}
+
+impl Session {
+    fn new(name: &str) -> Session {
+        let folder = Folder::new(name);
+        fs::create_dir_all(folder.path("s-1/subagents/workflows")).unwrap();
+        Session { folder }
+    }
+
+    fn main(&self) -> PathBuf {
+        self.folder.path("s-1.jsonl")
+    }
+
+    /// Where a beat of subagent `agent` looks first: beside the session's transcript.
+    fn named(&self, agent: &str) -> PathBuf {
+        self.folder
+            .path(&format!("s-1/subagents/agent-{agent}.jsonl"))
+    }
+
+    /// A workflow agent's transcript in run `run`.
+    fn workflow(&self, run: &str, agent: &str) -> PathBuf {
+        let folder = self.folder.path(&format!("s-1/subagents/workflows/{run}"));
+        fs::create_dir_all(&folder).unwrap();
+        folder.join(format!("agent-{agent}.jsonl"))
+    }
+
+    fn ledgers(&self) -> PathBuf {
+        self.folder.path("usage")
+    }
+}
+
+#[test]
+fn a_workflow_agents_transcript_is_found_in_its_run_once_and_kept_by_its_ledger() {
+    let s = Session::new("workflow");
+    let own = s.workflow("wf_2", "w1");
+    s.workflow("wf_1", "other");
+    append(&own, &format!("{}\n", assistant("w1", 1, 0, 0, 10, 1)));
+    assert_eq!(found(&s.named("w1"), ""), own);
+    assert_eq!(
+        beat(&s.ledgers(), "w1", &s.named("w1"), true),
+        [opus(tokens(1, 0, 0, 10, 1, 1))]
+    );
+    // Its runs can no longer be listed, its path still be reached: the ledger's is taken as is.
+    let runs = s.folder.path("s-1/subagents/workflows");
+    let mode = |bits: u32| {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&runs, fs::Permissions::from_mode(bits)).unwrap();
+    };
+    mode(0o100);
+    append(&own, &format!("{}\n", assistant("w2", 2, 0, 0, 20, 2)));
+    let read = beat(&s.ledgers(), "w1", &s.named("w1"), true);
+    let unlisted = found(&s.named("w1"), "");
+    mode(0o755);
+    assert_eq!(read, [opus(tokens(2, 0, 0, 20, 2, 1))]);
+    assert_eq!(
+        unlisted,
+        s.named("w1"),
+        "with no ledger, the run is looked for"
+    );
+    // A path a ledger kept is taken only for this subagent of this session.
+    let elsewhere = s.folder.path("agent-w1.jsonl");
+    append(&elsewhere, "");
+    assert_eq!(found(&s.named("w1"), elsewhere.to_str().unwrap()), own);
+    // A plain subagent's transcript, where the event puts it, is never looked for elsewhere.
+    append(&s.named("p1"), "");
+    assert_eq!(found(&s.named("p1"), ""), s.named("p1"));
+    // Nor is a session's own, or a file no subagents' folder holds.
+    assert_eq!(found(&s.main(), ""), s.main());
+    assert_eq!(found(&s.folder.path("agent-w1.jsonl"), ""), elsewhere);
+}
+
+#[test]
+fn a_ledger_that_named_where_the_event_put_a_workflow_agent_reads_its_run_from_its_start() {
+    let s = Session::new("stale");
+    fs::create_dir_all(s.ledgers()).unwrap();
+    // As every workflow agent's beats left it before its transcript was found: read nothing.
+    let stale = json!({"transcript": s.named("w1"), "offset": 0, "seen": [], "pending": []});
+    fs::write(s.ledgers().join("w1.json"), stale.to_string()).unwrap();
+    let own = s.workflow("wf_1", "w1");
+    append(
+        &own,
+        &format!(
+            "{}\n{}\n",
+            assistant("w1", 1, 0, 0, 0, 1),
+            assistant("w2", 2, 0, 0, 0, 2)
+        ),
+    );
+    assert_eq!(
+        beat(&s.ledgers(), "w1", &s.named("w1"), true),
+        [opus(tokens(3, 0, 0, 0, 3, 2))]
+    );
+}
+
+#[test]
+fn a_beat_of_one_of_a_thousand_workflow_agents_reads_its_own_transcript_alone() {
+    let s = Session::new("thousand");
+    for run in 0..20 {
+        s.workflow(&format!("wf_{run:02}"), "none");
+    }
+    for n in 0..1000 {
+        let own = s.workflow("wf_big", &format!("a{n}"));
+        append(
+            &own,
+            &format!("{}\n", assistant(&format!("m{n}"), 1, 0, 0, 0, 1)),
+        );
+    }
+    let mut all = Tokens::default();
+    for n in 0..1000 {
+        let agent = format!("a{n}");
+        let read = beat(&s.ledgers(), &agent, &s.named(&agent), true);
+        assert_eq!(read, [opus(tokens(1, 0, 0, 0, 1, 1))], "{agent}");
+        all.add(&read[0].tokens);
+    }
+    assert_eq!(all.calls, 1000);
+    // A beat after reads nothing again, each ledger holding its own file's end.
+    let kept = fs::read_to_string(s.ledgers().join("a7.json")).unwrap();
+    assert!(kept.contains("wf_big/agent-a7.jsonl"), "{kept}");
+    assert_eq!(beat(&s.ledgers(), "a7", &s.named("a7"), true), []);
+}
+
+#[test]
+fn a_sessions_transcripts_are_its_own_its_subagents_and_its_workflows_agents() {
+    let s = Session::new("listed");
+    append(&s.main(), "");
+    for agent in ["b2", "a1"] {
+        append(&s.named(agent), "");
+        meta(&s.named(agent), "{}");
+    }
+    let w = s.workflow("wf_1", "w1");
+    append(&w, "");
+    append(&w.with_file_name("journal.jsonl"), "");
+    append(&s.workflow("wf_0", "w0"), "");
+    let keys: Vec<String> = of_session(&s.main())
+        .into_iter()
+        .map(|(key, path)| {
+            assert!(path.is_file(), "{}", path.display());
+            key
+        })
+        .collect();
+    assert_eq!(keys, ["s-1", "a1", "b2", "w0", "w1"]);
+    let lone = Folder::new("lone");
+    append(&lone.path("s-9.jsonl"), "");
+    assert_eq!(of_session(&lone.path("s-9.jsonl")).len(), 1);
+    assert!(of_session(&lone.path("bad name.jsonl")).is_empty());
+}
+
+#[test]
+fn a_reread_reads_what_no_beat_handed_with_each_calls_time_and_moves_the_ledger_on() {
+    let s = Session::new("reread");
+    let ledgers = s.ledgers();
+    let transcript = s.main();
+    let user = json!({"type": "user", "timestamp": "2026-12-01T00:00:00Z"}).to_string();
+    append(
+        &transcript,
+        &format!(
+            "{}\n{}\n{user}\n",
+            at(&assistant("m1", 1, 0, 0, 0, 1), 100.0),
+            at(&assistant("m2", 2, 0, 0, 0, 2), 200.0),
+        ),
+    );
+    // A beat took m1 and m2; one after it did not take m3.
+    beat(&ledgers, "s-1", &transcript, true);
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m3", 4, 0, 0, 0, 4), 300.0)),
+    );
+    beat(&ledgers, "s-1", &transcript, false);
+    // Written after the last beat, the last with no time of its own.
+    append(
+        &transcript,
+        &format!(
+            "{}\n{}\n",
+            at(&assistant("m4", 8, 0, 0, 0, 8), 400.0),
+            assistant("m5", 16, 0, 0, 0, 16)
+        ),
+    );
+    let times = |calls: &[Call]| -> Vec<(f64, u64)> {
+        calls.iter().map(|c| (c.at, c.spent.tokens.input)).collect()
+    };
+    let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(times(&one.counted), [(100.0, 1), (200.0, 2)]);
+    assert_eq!(times(&one.fresh), [(300.0, 4), (400.0, 8), (400.0, 16)]);
+    assert!(one.waiting.is_empty());
+    // A second re-read meanwhile, or a beat, finds the key held.
+    assert_eq!(
+        Reread::open(&ledgers, "s-1", &transcript, false).unwrap_err(),
+        Unread::Busy
+    );
+    assert!(Ledger::open(&ledgers, "s-1", &transcript).is_none());
+    // Not taken: the ledger is as it was.
+    one.close(false);
+    let again = Reread::open(&ledgers, "s-1", &transcript, false).unwrap();
+    assert!(again.counted.is_empty(), "not asked for");
+    assert_eq!(times(&again.fresh), [(300.0, 4), (400.0, 8), (400.0, 16)]);
+    again.close(true);
+    // Taken: no beat or re-read after counts any of it again, and what is new is read.
+    assert_eq!(beat(&ledgers, "s-1", &transcript, true), []);
+    append(
+        &transcript,
+        &format!(
+            "{}\n{}\n",
+            at(&assistant("m5", 16, 0, 0, 0, 16), 500.0),
+            at(&assistant("m6", 32, 0, 0, 0, 32), 600.0)
+        ),
+    );
+    let last = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(times(&last.fresh), [(600.0, 32)], "m5 once");
+    assert_eq!(last.counted.len(), 5);
+    last.close(true);
+}
+
+#[test]
+fn a_reread_hands_what_waited_from_another_transcript_at_its_ledgers_time() {
+    let s = Session::new("waited");
+    let ledgers = s.ledgers();
+    let (old, new) = (s.folder.path("old.jsonl"), s.main());
+    append(&old, &format!("{}\n", assistant("o1", 1, 0, 0, 0, 1)));
+    beat(&ledgers, "s-1", &old, false);
+    append(
+        &new,
+        &format!("{}\n", at(&assistant("n1", 2, 0, 0, 0, 2), 50.0)),
+    );
+    let then = fs::metadata(ledgers.join("s-1.json"))
+        .unwrap()
+        .modified()
+        .unwrap()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    let one = Reread::open(&ledgers, "s-1", &new, false).unwrap();
+    assert_eq!(one.waiting.len(), 1);
+    assert_eq!(
+        (one.waiting[0].at, one.waiting[0].spent.tokens.input),
+        (then, 1)
+    );
+    assert_eq!(one.fresh.len(), 1);
+    one.close(true);
+    let kept = fs::read_to_string(ledgers.join("s-1.json")).unwrap();
+    assert!(kept.contains("\"pending\":[]"), "{kept}");
+}
+
+#[test]
+fn a_reread_reads_a_fork_from_its_own_calls_and_says_what_it_could_not_read() {
+    let s = Session::new("fork");
+    let ledgers = s.ledgers();
+    let fork = s.named("f1");
+    meta(
+        &fork,
+        r#"{"isFork": true, "toolUseId": "toolu_fork", "parentAgentId": "p1"}"#,
+    );
+    append(
+        &fork,
+        &format!(
+            "{}\n{}{}\n",
+            assistant("p1", 5, 0, 0, 0, 5),
+            forked_from("p2"),
+            at(&assistant("f1", 1, 0, 0, 0, 1), 10.0)
+        ),
+    );
+    let one = Reread::open(&ledgers, "f1", &fork, true).unwrap();
+    assert_eq!(one.fresh.len(), 1, "the parent's two calls passed over");
+    assert_eq!(one.fresh[0].spent.tokens.input, 1);
+    one.close(true);
+    assert_eq!(
+        Reread::open(&ledgers, "g1", &s.named("g1"), false).unwrap_err(),
+        Unread::Transcript
+    );
+    fs::write(ledgers.join("b1.json"), "{").unwrap();
+    append(&s.named("b1"), "");
+    assert_eq!(
+        Reread::open(&ledgers, "b1", &s.named("b1"), false).unwrap_err(),
+        Unread::Ledger
+    );
+    assert_eq!(
+        Reread::open(&ledgers, "../x", &s.named("b1"), false).unwrap_err(),
+        Unread::Ledger
+    );
+    assert_eq!(kept_transcript(&ledgers, "f1"), Some(fork));
+    assert_eq!(kept_transcript(&ledgers, "b1"), None);
+    assert_eq!(kept_transcript(&ledgers, "zz"), None);
+    assert_eq!(kept_transcript(&ledgers, "../f1"), None);
+}
+
+#[test]
+fn a_new_ledger_prunes_the_folder_at_most_once_an_hour() {
+    let folder = Folder::new("prune-due");
+    let ledgers = folder.path("usage");
+    fs::create_dir_all(&ledgers).unwrap();
+    let gone = folder.path("gone.jsonl");
+    let old = |key: &str| {
+        let text = serde_json::to_string(&Kept {
+            transcript: gone.to_string_lossy().into_owned(),
+            ..Kept::default()
+        })
+        .unwrap();
+        let file = ledgers.join(format!("{key}.json"));
+        fs::write(&file, text).unwrap();
+        let week_ago = SystemTime::now() - PRUNE_AFTER - Duration::from_secs(60);
+        File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(week_ago)
+            .unwrap();
+    };
+    old("first");
+    beat(&ledgers, "k1", &gone, true);
+    assert!(
+        !ledgers.join("first.json").exists(),
+        "the first new key prunes"
+    );
+    old("second");
+    beat(&ledgers, "k2", &gone, true);
+    assert!(
+        ledgers.join("second.json").exists(),
+        "the next within the hour does not"
+    );
+    let hour_ago = SystemTime::now() - PRUNE_EVERY - Duration::from_secs(60);
+    File::options()
+        .write(true)
+        .open(ledgers.join(PRUNED))
+        .unwrap()
+        .set_modified(hour_ago)
+        .unwrap();
+    beat(&ledgers, "k3", &gone, true);
+    assert!(
+        !ledgers.join("second.json").exists(),
+        "an hour on, one does"
+    );
+}
+
+#[test]
+fn what_a_reread_by_hand_moved_is_not_counted_again_by_the_next() {
+    let s = Session::new("moved");
+    let ledgers = s.ledgers();
+    let transcript = s.main();
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m1", 1, 0, 0, 0, 1), 100.0)),
+    );
+    beat(&ledgers, "s-1", &transcript, true);
+    let first = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(first.counted.len(), 1);
+    first.close(true);
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m2", 2, 0, 0, 0, 2), 200.0)),
+    );
+    beat(&ledgers, "s-1", &transcript, true);
+    // A plain re-read keeps nothing of what it was not asked for.
+    Reread::open(&ledgers, "s-1", &transcript, false)
+        .unwrap()
+        .close(true);
+    let second = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    let counted: Vec<u64> = second
+        .counted
+        .iter()
+        .map(|c| c.spent.tokens.input)
+        .collect();
+    assert_eq!(counted, [2], "m1 was moved once already");
+    second.close(true);
+    let third = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert!(third.counted.is_empty());
+    // Another transcript under the key starts again.
+    let other = s.folder.path("other.jsonl");
+    append(&other, &format!("{}\n", assistant("o1", 4, 0, 0, 0, 4)));
+    third.close(true);
+    beat(&ledgers, "s-1", &other, true);
+    let fourth = Reread::open(&ledgers, "s-1", &other, true).unwrap();
+    assert_eq!(fourth.counted.len(), 1);
+}

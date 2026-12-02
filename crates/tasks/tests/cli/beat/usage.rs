@@ -197,3 +197,172 @@ fn a_test_board_with_no_usage_folder_reads_no_transcript() {
     assert!(!ok(&env, &["show", "sim/jump"]).contains("Tokens:"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// `handle`'s entry in `who --json`.
+fn who(env: &Env, handle: &str) -> Value {
+    let all: Value = serde_json::from_str(&ok(env, &["who", "--json"])).unwrap();
+    let all = all["sessions"].as_array().cloned().unwrap_or_default();
+    all.into_iter()
+        .find(|s| s["handle"] == handle)
+        .unwrap_or_else(|| panic!("no {handle} in who"))
+}
+
+/// A case with a usage folder of its own in `dir`, a worker `h` bound by Claude Code session
+/// `s-1` (a board command of its own) and executing `sim/jump`.
+fn bound_session(dir: &Path) -> (Env, String) {
+    let mut env = env();
+    env.vars.insert(
+        "TASKS_USAGE".into(),
+        dir.join("usage").to_string_lossy().into_owned(),
+    );
+    let h = ok(&env, &["register", "--kind", "worker"]);
+    ok(&env, &["--as", &h, "create", "sim/jump", "Jump"]);
+    ok(&env, &["--as", &h, "claim", "sim/jump"]);
+    let mut bind = bash(&format!("just tasks show sim/jump --as {h}")).0;
+    bind["transcript_path"] = json!(dir.join("s-1.jsonl"));
+    beat(&env, &bind);
+    (env, h)
+}
+
+#[test]
+fn a_workflows_agents_and_an_unbound_helper_count_on_their_sessions_handle_and_keep_it_live() {
+    let dir = scratch("beat-usage-workflow");
+    let (mut env, h) = bound_session(&dir);
+    let main = dir.join("s-1.jsonl");
+    let runs = dir.join("s-1").join("subagents").join("workflows");
+    let (w1, w2) = (
+        runs.join("wf_a").join("agent-w1.jsonl"),
+        runs.join("wf_b").join("agent-w2.jsonl"),
+    );
+    let helper = dir.join("s-1").join("subagents").join("agent-x1.jsonl");
+    append(&w1, &[assistant("w1-1", 1), assistant("w1-1", 1)]);
+    append(&w2, &[assistant("w2-1", 2)]);
+    append(&helper, &[assistant("x1-1", 4)]);
+    // As Claude Code sends a workflow agent's event: its agent id, its session's id and transcript.
+    let at = |agent: &str| {
+        let mut event = tool("Read", agent);
+        event["session_id"] = json!("s-1");
+        event["transcript_path"] = json!(main);
+        event
+    };
+    let later = |env: &mut Env, seconds: f64| {
+        let now: f64 = env.vars["TASKS_NOW"].parse().unwrap();
+        env.vars
+            .insert("TASKS_NOW".into(), (now + seconds).to_string());
+    };
+    let seen = |env: &Env| who(env, &h)["last_seen"].as_f64().unwrap();
+    let before = seen(&env);
+    later(&mut env, 600.0);
+    for agent in ["w1", "w2", "x1"] {
+        beat(&env, &at(agent));
+    }
+    assert_eq!(total(&env), worth(1 + 2 + 4, 3), "each once, on h's task");
+    assert_eq!(seen(&env), before + 600.0, "its agents' calls keep h live");
+    let shown = run(&env, &["show", "sim/jump", "--json"], "");
+    let rows: Value = serde_json::from_str(&shown.out).unwrap();
+    let rows = rows["tokens"]["rows"].as_array().unwrap().clone();
+    assert!(
+        rows.iter()
+            .all(|row| row["handle"] == h.as_str() && row["role"] == "executor"),
+        "{rows:?}"
+    );
+    // A later call of each is read from where its last beat stopped.
+    append(&w1, &[assistant("w1-2", 8)]);
+    beat(&env, &at("w1"));
+    beat(&env, &at("w2"));
+    assert_eq!(total(&env), worth(15, 4));
+    // A subagent bound by its own board command counts on its own handle, never its session's.
+    let other = ok(&env, &["register", "--kind", "worker"]);
+    ok(&env, &["--as", &other, "create", "sim/other", "Other"]);
+    ok(&env, &["--as", &other, "claim", "sim/other"]);
+    let own = dir.join("s-1").join("subagents").join("agent-o1.jsonl");
+    append(&own, &[assistant("o1-1", 16)]);
+    let mut binds = bash(&format!("just tasks inbox --as {other}"))
+        .agent("o1")
+        .0;
+    binds["transcript_path"] = json!(main);
+    beat(&env, &binds);
+    assert_eq!(total(&env), worth(15, 4), "not h's");
+    let other_rows = run(&env, &["show", "sim/other", "--json"], "");
+    let other_rows: Value = serde_json::from_str(&other_rows.out).unwrap();
+    assert_eq!(other_rows["tokens"]["total"], worth(16, 1));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_handle_that_goes_quiet_and_comes_back_loses_none_of_its_sessions_calls() {
+    let dir = scratch("beat-usage-lapse");
+    let (mut env, h) = bound_session(&dir);
+    let main = dir.join("s-1.jsonl");
+    let call = |id: &str| {
+        let mut event = json!({"hook_event_name": "PostToolUse", "tool_name": "Read",
+                               "session_id": "s-1"});
+        event["transcript_path"] = json!(main);
+        let _ = id;
+        event
+    };
+    append(&main, &[assistant("m1", 1)]);
+    beat(&env, &call("m1"));
+    // An hour with no beat: the board reads h lost, and its task is still its own.
+    let now: f64 = env.vars["TASKS_NOW"].parse().unwrap();
+    env.vars
+        .insert("TASKS_NOW".into(), (now + 3600.0).to_string());
+    assert_eq!(who(&env, &h)["health"], "lost");
+    append(&main, &[assistant("m2", 2), assistant("m3", 4)]);
+    beat(&env, &call("m2"));
+    assert_eq!(
+        total(&env),
+        worth(7, 3),
+        "every call made while it held the task"
+    );
+    assert_eq!(who(&env, &h)["health"], "live");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_task_a_codex_session_worked_says_its_tokens_and_cost_as_a_floor() {
+    let dir = scratch("beat-usage-floor");
+    let (env, h) = bound_session(&dir);
+    let main = dir.join("s-1.jsonl");
+    append(&main, &[assistant("m1", 1)]);
+    let mut call =
+        json!({"hook_event_name": "PostToolUse", "tool_name": "Read", "session_id": "s-1"});
+    call["transcript_path"] = json!(main);
+    beat(&env, &call);
+    let shown = ok(&env, &["show", "sim/jump"]);
+    assert!(shown.contains("  Tokens: 1k in 1 call"), "{shown}");
+    assert!(shown.contains("  Cost: $"), "{shown}");
+    let json = run(&env, &["show", "sim/jump", "--json"], "");
+    let json: Value = serde_json::from_str(&json.out).unwrap();
+    assert!(
+        json["tokens"].get("floor").is_none(),
+        "said only where it is one"
+    );
+    // A Codex reviewer on a subtask: no beat reads its calls.
+    ok(
+        &env,
+        &[
+            "--as",
+            &h,
+            "create",
+            "sim/jump-check",
+            "Check",
+            "--parent",
+            "sim/jump",
+        ],
+    );
+    crate::Case { env: env.clone() }
+        .store()
+        .record_launch(&symphony_board::NewLaunch {
+            claude_session: "codex:0abc-def".into(),
+            ..symphony_board::NewLaunch::new("sim/jump-check", &h, "reviewer")
+        })
+        .unwrap();
+    let shown = ok(&env, &["show", "sim/jump"]);
+    assert!(shown.contains("  Tokens: at least 1k in 1 call"), "{shown}");
+    assert!(shown.contains("  Cost: at least $"), "{shown}");
+    let json = run(&env, &["show", "sim/jump", "--json"], "");
+    let json: Value = serde_json::from_str(&json.out).unwrap();
+    assert_eq!(json["tokens"]["floor"], true);
+    let _ = fs::remove_dir_all(&dir);
+}

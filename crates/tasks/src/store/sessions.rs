@@ -367,10 +367,28 @@ impl Store {
         boot: Option<&Boottime>,
         spent: &[Spent],
     ) -> Result<Option<String>, Error> {
+        self.agent_beat_for(agent, None, beat, place, boot, spent)
+    }
+
+    /// [`Store::agent_beat_spending`] for subagent key `agent` of the Claude Code session whose key
+    /// is `session`: a subagent no session was ever bound to (a workflow's agent, a helper that runs
+    /// no board command) beats for the handle bound to its session, which its calls keep live and
+    /// its tokens count on, on the task and role that handle works now. One bound by its own board
+    /// command beats for its own handle alone, and one bound to a handle that left for none.
+    pub fn agent_beat_for(
+        &self,
+        agent: &str,
+        session: Option<&str>,
+        beat: &Beat,
+        place: Option<(&str, &str)>,
+        boot: Option<&Boottime>,
+        spent: &[Spent],
+    ) -> Result<Option<String>, Error> {
         let place = place.map(|(worktree, branch)| json!({"worktree": worktree, "branch": branch}));
+        let session = session.filter(|session| !session.is_empty() && *session != agent);
         let mut vars = json!({
-            "agent": agent, "now": (self.clock)(), "busy_for": beat.busy_for, "call": beat.call,
-            "ended": beat.ended, "place": place, "boot": boot,
+            "agent": agent, "session": session, "now": (self.clock)(), "busy_for": beat.busy_for,
+            "call": beat.call, "ended": beat.ended, "place": place, "boot": boot,
         });
         let spends = !spent.is_empty();
         if spends {
