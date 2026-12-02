@@ -10,7 +10,8 @@
 //! line and the API read it first (`crate::covering::close`), for the landing's commit on the
 //! default branch and for a branch of the task's own with commits the default branch lacks.
 
-use super::{Change, Error, Message, Say, Store, Task, refused};
+use super::landing_line::{LandingLine, landing};
+use super::{Change, Error, Say, Store, Task, refused};
 use crate::health::FINISHED;
 
 /// What starts the line a covered close leaves on the thread, as its verdict.
@@ -18,17 +19,6 @@ pub const COVERED: &str = "covered by ";
 
 /// The roles whose holder closes a task as covered by another's landing.
 const CLOSERS: [&str; 2] = ["executor", "orchestrator"];
-
-/// The commit a landing's line on `thread` names: the thread's last verdict, when it starts
-/// `landed `, and the first commit its first line names after its first ` at `. The Symphony's land
-/// writes `landed SLUG on DEFAULT at SHA`; a consuming project's own, through [`Store::landed`],
-/// may say more after the commit (`landed BRANCH on main at SHA; stamps counted: …`).
-pub fn landing(thread: &[Message]) -> Option<&str> {
-    let last = thread.iter().rev().find(|m| m.kind == "verdict")?;
-    let first = last.text.strip_prefix("landed ")?.lines().next()?;
-    let (_, at) = first.split_once(" at ")?;
-    crate::land::named(at).first().copied()
-}
 
 /// The command that closes `slug` as covered by another's landing, as `board`
 /// ([`Store::board_command`]) reaches it: what a refusal of another way to close it names.
@@ -90,7 +80,7 @@ impl Store {
         }
         let last = thread.iter().rev().find(|m| m.kind == "verdict");
         Err(refused(match last {
-            Some(line) if line.text.starts_with("landed ") => format!(
+            Some(line) if LandingLine::read(&line.text).is_some() => format!(
                 "{other}'s landing names no commit (\"{}\"): a task is closed as covered only by \
                  a landing whose merge the default branch holds",
                 line.text.lines().next().unwrap_or_default()
@@ -168,78 +158,6 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn verdict(text: &str) -> Message {
-        Message {
-            id: 1,
-            slug: "a/b".into(),
-            sender: "lander".into(),
-            recipient: None,
-            kind: "verdict".into(),
-            text: text.into(),
-            ts: 1.0,
-        }
-    }
-
-    fn said(kind: &str, text: &str) -> Message {
-        Message {
-            kind: kind.into(),
-            ..verdict(text)
-        }
-    }
-
-    #[test]
-    fn a_landing_names_the_commit_after_its_at() {
-        for (text, commit) in [
-            (
-                "landed a/b on main at 3e0c66192471; pushed to origin",
-                "3e0c66192471",
-            ),
-            ("landed a/b on trunk at 3e0c661", "3e0c661"),
-            // A consuming project's own land, through `Store::landed`: its branch, which may look
-            // like a commit, and the stamps it counted after the commit.
-            (
-                "landed review/abc1234 on main at 0e97e33aa123; stamps counted: certificate, \
-                 nightly, dependency",
-                "0e97e33aa123",
-            ),
-            (
-                "landed a/b on main at 3e0c66192471, finishing a land interrupted after its merge",
-                "3e0c66192471",
-            ),
-            (
-                "landed a/b on main at 3e0c66192471\nmore at 1234567",
-                "3e0c66192471",
-            ),
-        ] {
-            assert_eq!(landing(&[verdict(text)]), Some(commit), "{text}");
-        }
-    }
-
-    #[test]
-    fn only_a_landing_that_is_the_last_verdict_names_one() {
-        for text in [
-            "landed a/b on main",
-            "landed a/b on main at nothing",
-            "approve: 3e0c66192471",
-            "done: landed at 3e0c66192471",
-            "covered by c/d, whose landing at 3e0c66192471 holds its work; closed by x: y",
-        ] {
-            assert_eq!(landing(&[verdict(text)]), None, "{text}");
-        }
-        let landed = verdict("landed a/b on main at 3e0c661");
-        // A verdict after the landing is the last; a post or a system line is no verdict.
-        assert_eq!(landing(&[landed.clone(), verdict("changes: again")]), None);
-        assert_eq!(
-            landing(&[
-                landed,
-                said("msg", "landed x on main at 1234567"),
-                said("system", "x moved it done → review"),
-            ]),
-            Some("3e0c661")
-        );
-        assert_eq!(landing(&[]), None);
-    }
 
     #[test]
     fn the_line_names_the_covering_task_the_commit_and_who_closed_it() {

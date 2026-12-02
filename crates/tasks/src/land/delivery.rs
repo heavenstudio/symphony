@@ -85,6 +85,7 @@ use super::{
     Ended, GIT_VARS, Judged, Landing, REMOTE, Refusal, Stop, at, file_stem, owns, run_git, short,
     signal_name, watched,
 };
+use crate::store::{LandingLine, landed_line};
 use crate::sweep::git::{ancestor, git, rev, succeeds};
 use crate::sys::{self, Stdio};
 use crate::{Message, Task};
@@ -661,8 +662,11 @@ impl Landing<'_> {
     /// such word: a board made again numbers its tasks again.
     fn own(&self, receipt: &Receipt) -> Result<bool, Stop> {
         let slug = self.slug;
-        let landed = landed_line(slug, &self.settings.default_branch, &receipt.squash);
-        if (self.store.thread(slug)?.iter()).any(|post| post.text.starts_with(&landed)) {
+        let default = &self.settings.default_branch;
+        let landed = |post: &Message| {
+            LandingLine::read(&post.text).is_some_and(|l| l.at(slug, default, &receipt.squash))
+        };
+        if self.store.thread(slug)?.iter().any(landed) {
             return Ok(true);
         }
         let journal = Journal::read(&self.folder, slug);
@@ -1983,7 +1987,10 @@ impl Landing<'_> {
         if journal.stage == Stage::Reconciled {
             // Closed once: a run cut short after the board's write finds its line there.
             let thread = self.store.thread(slug)?;
-            if !thread.iter().any(|post| post.text.starts_with(&landed)) {
+            let closed = |post: &Message| {
+                LandingLine::read(&post.text).is_some_and(|l| l.at(slug, &default, &squash))
+            };
+            if !thread.iter().any(closed) {
                 let said = format!("{line}{}", self.tokens_said());
                 let from: Vec<&str> = journal.closes.iter().map(String::as_str).collect();
                 if let Err(error) = self.store.landed(slug, self.actor, &said, true, &from) {
@@ -2042,15 +2049,6 @@ impl Landing<'_> {
         super::dispatch::unstopped(&self.folder, slug);
         Ok(line)
     }
-}
-
-/// How the landed line of `slug`, delivered to `default` as `squash`, starts: what a land that
-/// closed its task wrote, and what a land run again reads.
-fn landed_line(slug: &str, default: &str, squash: &str) -> String {
-    format!(
-        "landed {slug} on {default} at {}",
-        &squash[..squash.len().min(12)]
-    )
 }
 
 /// Why a commit the host named is not proved.

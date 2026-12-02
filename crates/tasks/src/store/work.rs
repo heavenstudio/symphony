@@ -25,13 +25,17 @@ mod covered;
 
 mod gates;
 pub(crate) use covered::covered_command;
-pub use covered::{COVERED, CoveredLine, covered_by, covered_line, landing};
+pub use covered::{COVERED, CoveredLine, covered_by, covered_line};
 
 mod given;
 pub(super) use given::Pass;
 pub use given::{Filed, Given};
 
 mod kind;
+
+mod landing_line;
+pub use landing_line::landing;
+pub(crate) use landing_line::{LANDED, LandingLine, landed_line};
 
 mod moves;
 use moves::Moving;

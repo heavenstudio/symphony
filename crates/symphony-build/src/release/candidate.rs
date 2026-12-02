@@ -978,7 +978,7 @@ fn approving(messages: &[serde_json::Value]) -> Vec<String> {
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'));
             if approve {
                 Some(text)
-            } else if text.starts_with("landed ") {
+            } else if text.starts_with(symphony_board::reports::LANDED) {
                 symphony_board::land::needs::stood_at(text)
             } else {
                 None

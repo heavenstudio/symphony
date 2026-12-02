@@ -100,12 +100,12 @@ pub use stamp::TaskStamp;
 pub use thread_window::{THREAD_WINDOW_LIMIT, ThreadWindow};
 pub use unanswered::{LOOKUP_WAIT as UNANSWERED_WAIT, LOOKUP_WAIT_VAR as UNANSWERED_WAIT_VAR};
 pub use waits::{AssessmentReceipt, AssessmentState};
-pub(crate) use work::subtask_refusal;
 pub use work::{
     BEFORE_WORK, CONCLUDED, COVERED, ConcludedLine, CoveredLine, Filed, Given, Held, LANDS_FROM,
     Landed, NewTask, On, PIPELINE, PULLABLE, ROLES, RunPlace, STATUSES, Unfresh, approved,
     can_transition, concluded_by, concluded_line, covered_by, covered_line, landing,
 };
+pub(crate) use work::{LANDED, LandingLine, landed_line, subtask_refusal};
 pub use writers::{
     EVERY as WRITERS_EVERY, Program, RECENT as WRITERS_RECENT, SINCE as WRITERS_SINCE, Writer,
 };
