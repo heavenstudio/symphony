@@ -236,8 +236,7 @@ export function readReports(value: unknown): Page | null {
   return {
     grain: grain as Grain,
     days,
-    // A server that names no zone cut every period in UTC.
-    zone: zone === "" ? "UTC" : zone,
+    zone: cutIn(zone),
     from,
     to,
     buckets: buckets.map((bucket) => new Bucket(bucket)),
