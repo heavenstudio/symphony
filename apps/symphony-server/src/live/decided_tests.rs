@@ -3,8 +3,9 @@
 //! or in the worktree of the task that posted it (a subtask's block on its parent's card too), with
 //! the verdict named, once; an owner's line that decides nothing leaves it blocked and is told to
 //! its orchestrator once; a hold on the owner's approve ends on the approve of its branch's tip
-//! alone; a verdict written while no server ran is read at the first look; a move of the owner's
-//! in between wins; and a private server leaves them all.
+//! alone, or of an earlier tip carried to it by a reviewer's approve the land takes; a verdict
+//! written while no server ran is read at the first look; a move of the owner's in between wins;
+//! and a private server leaves them all.
 
 use super::Hub;
 use crate::testing::{Tree, board::Fixture, git, repository_holding};
@@ -489,4 +490,78 @@ fn other_blocks_stay_whatever_the_cards_say() {
         assert!(!look(&shared, &f), "{on}");
         assert_eq!(status(&f), "blocked", "{on}");
     }
+}
+
+/// The owner's approve of an earlier tip carried over a merge of main ends the hold on the owner's
+/// approve once a reviewer's approve of the tip stands that the land takes, naming both commits;
+/// held again once that reviewer orchestrates the task, the same approve ends nothing, as the land
+/// refuses it (`land::needs::owner_carried`).
+#[test]
+fn a_hold_ends_on_a_carried_approve_only_by_a_reviewers_approve_the_land_takes() {
+    let tree = Tree::new();
+    let root = project(&tree, "");
+    let (worktree, main) = (tree.path("wt"), tree.path("main-wt"));
+    let at = |dir: &std::path::Path| dir.to_str().unwrap().to_string();
+    git(
+        &root,
+        &["worktree", "add", "-q", "-b", SLUG, &at(&worktree), "main"],
+    );
+    git(&root, &["worktree", "add", "-q", &at(&main), "main"]);
+    std::fs::write(worktree.join("NOTE.md"), "work\n").unwrap();
+    git(&worktree, &["add", "NOTE.md"]);
+    git(&worktree, &["commit", "-qm", "Work"]);
+    std::fs::write(main.join("MAIN.md"), "main\n").unwrap();
+    git(&main, &["add", "MAIN.md"]);
+    git(&main, &["commit", "-qm", "Main"]);
+    let rev =
+        |name: &str| symphony_board::sweep::git::rev(&root, name).expect("the commit is there");
+    let approved = rev(SLUG);
+    git(
+        &worktree,
+        &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
+    );
+    let tip = rev(SLUG);
+    let (f, orch) = board("review", true);
+    f.store
+        .say(SLUG, "owner", &format!("approve {approved}"), None)
+        .unwrap();
+    let reviewer = f.session("reviewer");
+    (f.store.take_role(SLUG, &reviewer, "reviewer")).unwrap();
+    let verdict = format!("{tip}: the merge of main holds");
+    f.store
+        .verdict(SLUG, &reviewer, "approve", &verdict)
+        .unwrap();
+    let hold = || {
+        f.store.move_to(SLUG, "review", &orch).unwrap();
+        let on = On {
+            thing: "check:owner",
+            why: None,
+        };
+        f.store.hold_blocked_on(SLUG, &orch, Some(on)).unwrap();
+    };
+    hold();
+    let shared = hub(&root, true);
+    assert!(look(&shared, &f));
+    assert_eq!(status(&f), "review");
+    assert_eq!(
+        lines(&f, "unblocked: "),
+        [format!(
+            "unblocked: the owner approved {}, carried to {}; back to review",
+            &approved[..7],
+            &tip[..7]
+        )]
+    );
+    f.store.hand_over(SLUG, &orch, &reviewer).unwrap();
+    f.store
+        .hold_blocked_on(
+            SLUG,
+            &reviewer,
+            Some(On {
+                thing: "check:owner",
+                why: None,
+            }),
+        )
+        .unwrap();
+    assert!(!look(&shared, &f), "its reviewer orchestrates it now");
+    assert_eq!(status(&f), "blocked");
 }

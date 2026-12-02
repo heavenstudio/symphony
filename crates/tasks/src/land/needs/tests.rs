@@ -386,3 +386,124 @@ fn the_lands_owner_reading_is_the_readers_where_nothing_carries() {
     );
     assert!(!read.owner(&thread, OTHER).met);
 }
+
+/// A reading whose owner's approve of `OTHER` carries to the tip, met by `reviewer`'s approve of it
+/// as the reader gives it, or waiting on one with none.
+fn carried(reviewer: Option<&str>) -> crate::stamps::read::Reading {
+    crate::stamps::read::Reading {
+        met: reviewer.is_some(),
+        by: Some("owner".into()),
+        commit: Some(TIP.into()),
+        detail: "Approved by the owner at 7c0ffee, carried over 1 merge".into(),
+        line: Some(2),
+        carry: Some(crate::stamps::read::Carry {
+            from: OTHER.into(),
+            reviewer: reviewer.map(|reviewer| (reviewer.to_string(), 5)),
+        }),
+        ..crate::stamps::read::Reading::default()
+    }
+}
+
+/// `task()` held by `roles` now, each a `(handle, role)`.
+fn holding(roles: &[(&str, &str)]) -> Task {
+    let mut task = task(Vec::new());
+    task.roles = (roles.iter())
+        .map(|(handle, role)| crate::Role {
+            handle: (*handle).into(),
+            role: (*role).into(),
+            since: 0.0,
+            expires: None,
+            health: crate::Health::Live,
+        })
+        .collect();
+    task
+}
+
+fn held(executed: &[&str], orchestrated: &[&str]) -> Held {
+    let set = |handles: &[&str]| handles.iter().map(|handle| handle.to_string()).collect();
+    Held {
+        executed: set(executed),
+        orchestrated: set(orchestrated),
+    }
+}
+
+/// A reading with no carry, or a carry still waiting on a reviewer, is the reader's as it is, and
+/// asks nobody who held the task's roles.
+#[test]
+fn a_reading_no_reviewers_approve_carries_is_the_readers_and_reads_no_roles() {
+    let unasked = || -> Option<(Task, Held)> { panic!("who held the roles is not asked") };
+    let plain = crate::stamps::read::Reading {
+        met: true,
+        detail: "Approved by the owner at 4be91c2".into(),
+        ..crate::stamps::read::Reading::default()
+    };
+    assert_eq!(owner_carried(plain.clone(), unasked), plain);
+    let waits = carried(None);
+    assert_eq!(owner_carried(waits.clone(), unasked), waits);
+}
+
+/// The reviewer's approve a carry is met by counts as the land counts an approve: a fresh
+/// reviewer's stands; one that executed the task or work under it, orchestrates it now or did, or
+/// filed it, meets nothing, saying why, nor does one whose roles the board cannot say.
+#[test]
+fn a_carry_is_met_only_by_an_approve_the_lands_rule_takes() {
+    let fresh = || Some((holding(&[("ochre", "orchestrator")]), held(&[], &["ochre"])));
+    assert_eq!(
+        owner_carried(carried(Some("lucid-heron")), fresh),
+        carried(Some("lucid-heron"))
+    );
+    let detail =
+        |why: &str| format!("Approved by the owner at 7c0ffee, carried over 1 merge; {why}");
+    let cases = [
+        (
+            "amber",
+            holding(&[]),
+            held(&["amber"], &[]),
+            "tools/lamp's approve is amber's, which executed it or work under it: a fresh \
+             reviewer, one that did not write or execute it, approves it",
+        ),
+        (
+            "ochre",
+            holding(&[("ochre", "orchestrator")]),
+            held(&[], &[]),
+            "tools/lamp's approve is ochre's, which orchestrated it: a fresh reviewer approves it",
+        ),
+        (
+            "taupe",
+            holding(&[("ochre", "orchestrator")]),
+            held(&[], &["taupe", "ochre"]),
+            "tools/lamp's approve is taupe's, which orchestrated it: a fresh reviewer approves it",
+        ),
+        (
+            "owner",
+            holding(&[]),
+            held(&[], &[]),
+            "tools/lamp's approve is owner's, which filed it: a fresh reviewer approves it",
+        ),
+    ];
+    for (reviewer, task, held, why) in cases {
+        let reading = owner_carried(carried(Some(reviewer)), || Some((task, held)));
+        assert_eq!(
+            (reading.met, reading.detail.as_str()),
+            (false, detail(why).as_str()),
+            "{reviewer}"
+        );
+        assert_eq!(
+            Reading {
+                met: true,
+                detail: carried(Some(reviewer)).detail,
+                ..reading
+            },
+            carried(Some(reviewer)),
+            "{reviewer}: nothing else of the reading moves"
+        );
+    }
+    let unread = owner_carried(carried(Some("lucid-heron")), || None);
+    assert_eq!(
+        (unread.met, unread.detail),
+        (
+            false,
+            detail("whose approve lucid-heron's is, the board cannot say")
+        )
+    );
+}

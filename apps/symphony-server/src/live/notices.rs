@@ -174,10 +174,19 @@ impl Hub {
     /// Wake the notices' worker, where the hub has one: something it reads may have moved.
     pub(crate) fn wake_notices(&self) {
         #[cfg(test)]
-        woken::found(self.people_looked());
+        {
+            woken::found(self.people_looked());
+            (self.notice_wakes).fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
         if let Some(worker) = self.notice_worker.get() {
             let _ = worker.wake.try_send(());
         }
+    }
+
+    /// How many times this hub woke the notices so far ([`Hub::wake_notices`]).
+    #[cfg(test)]
+    pub(crate) fn notice_wakes(&self) -> u64 {
+        (self.notice_wakes).load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// End a notice's program under way, with its group, and the worker after it.

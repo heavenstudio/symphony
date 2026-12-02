@@ -285,38 +285,47 @@ impl<'a> Evidence<'a> {
         }
     }
 
-    /// The `owner` stamp at `tip` as the land reads it ([`read::owner_at_by`]), where an owner's
-    /// approve carries to the tip ([`read::Carry`]) by a reviewer's approve that the land's rule
-    /// for an approve takes alone ([`super::independent`]): not met, saying why, where it is none a
-    /// fresh reviewer gave, or the board cannot say whose it is.
+    /// The `owner` stamp at `tip` as the land reads it ([`read::owner_at_by`]), a carried approve
+    /// held to the land's rule for an approve ([`owner_carried`]).
     pub fn owner(&self, thread: &[Message], tip: &str) -> Reading {
         let machine = self.machine.as_ref();
         let reading = read::owner_at_by(thread, tip, &self.main, &self.deciders, machine);
-        let Some((reviewer, _)) = (reading.carry.as_ref()).and_then(|carry| carry.reviewer.clone())
-        else {
-            return reading;
-        };
-        let approve = super::Approval {
-            by: reviewer,
-            at: 0.0,
-            text: String::new(),
-            review_from: None,
-        };
-        let unfresh = match &self.held {
-            Some((task, held)) => super::independent(task, &approve, held).err(),
-            None => Some(format!(
-                "whose approve {}'s is, the board cannot say",
-                approve.by
-            )),
-        };
-        match unfresh {
-            None => reading,
-            Some(why) => Reading {
-                met: false,
-                detail: format!("{}; {why}", reading.detail),
-                ..reading
-            },
-        }
+        owner_carried(reading, || self.held.clone())
+    }
+}
+
+/// The `owner` stamp `reading` as a land goes by it: where an owner's approve carries to the tip
+/// by a reviewer's approve ([`read::Carry`]), met only where the land's rule for an approve takes
+/// that reviewer's ([`super::independent`]), by the task and who held its roles (`held`, asked
+/// only then, [`Store::ever_held`]); not met, saying why, where it is none a fresh reviewer gave,
+/// or `held` cannot say whose it is. Any other reading is as it was. The land, the task page's
+/// gate and the end of a hold on the owner's approve read a carry by this one rule, so none of
+/// them takes an approve another refuses.
+pub fn owner_carried(reading: Reading, held: impl FnOnce() -> Option<(Task, Held)>) -> Reading {
+    let Some((reviewer, _)) = (reading.carry.as_ref()).and_then(|carry| carry.reviewer.clone())
+    else {
+        return reading;
+    };
+    let approve = super::Approval {
+        by: reviewer,
+        at: 0.0,
+        text: String::new(),
+        review_from: None,
+    };
+    let unfresh = match held() {
+        Some((task, held)) => super::independent(&task, &approve, &held).err(),
+        None => Some(format!(
+            "whose approve {}'s is, the board cannot say",
+            approve.by
+        )),
+    };
+    match unfresh {
+        None => reading,
+        Some(why) => Reading {
+            met: false,
+            detail: format!("{}; {why}", reading.detail),
+            ..reading
+        },
     }
 }
 

@@ -1137,6 +1137,7 @@ pub fn answer(
         branch: task.branch.clone(),
         ours: &|| task.ours(store).to_vec(),
         deciders: &|| task.deciders(store),
+        held: &|| task.held(store),
     };
     Ok(put_together(&read, root, pending, kept))
 }
@@ -1161,6 +1162,7 @@ pub fn answer_from(
         branch,
         ours: &|| stamps::family(store, &record.slug),
         deciders: &|| store.task_deciders(record),
+        held: &|| store.ever_held(&record.slug).ok(),
     };
     Ok(put_together(&read, root, pending, kept))
 }
@@ -1179,6 +1181,9 @@ struct Read<'a> {
     /// The people of the task's owner who hold decide ([`symphony_board::Store::task_deciders`]),
     /// asked only when the task needs its `owner` stamp.
     deciders: &'a dyn Fn() -> Vec<String>,
+    /// Who held the task's roles ([`symphony_board::Store::ever_held`]), asked only where a
+    /// reviewer's approve carries the owner's to the tip ([`stamps::Evidence::held`]).
+    held: &'a dyn Fn() -> Option<symphony_board::Held>,
 }
 
 /// The gates of the task `read` holds, in the project at `root`: the Symphony's own from what was
@@ -1260,6 +1265,7 @@ fn put_together(read: &Read<'_>, root: &Path, pending: &Pending, kept: &Kept) ->
                 deciders: &deciders,
                 machine: machine.as_ref(),
                 posted: &by_cards,
+                held: read.held,
             };
             stamps::stamps(record, &catalogue, &evidence)
         }
@@ -1309,4 +1315,4 @@ fn put_together(read: &Read<'_>, root: &Path, pending: &Pending, kept: &Kept) ->
 
 #[cfg(test)]
 #[path = "gates/tests.rs"]
-mod tests;
+pub(crate) mod tests;

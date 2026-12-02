@@ -19,9 +19,10 @@
 //! resolved on every read, as nothing cheaper says a ref has not moved.
 //!
 //! One thing is read later than it changes. The tasks under a task, whose runs the `tests` stamp
-//! counts, are read with the task ([`OfBoard::ours`]), and its stamp holds only the tasks right
-//! under it: a task moved under one of its subtasks joins at the task's next post, role, status
-//! or subtask. This is the task page's reading only: a land reads its own.
+//! counts, are read with the task ([`OfBoard::ours`]), and so are who held its roles and theirs
+//! ([`OfBoard::held`]), while its stamp holds only the tasks right under it: a task moved under
+//! one of its subtasks, or a claim deeper down, joins at the task's next post, role, status or
+//! subtask. This is the task page's reading only: a land reads its own.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -32,7 +33,7 @@ use symphony_board::cli::machine_work::recorded::{self, Record};
 use symphony_board::lock::Recovered as _;
 use symphony_board::stamps::Catalogue;
 use symphony_board::stamps::posted::{self, Approval};
-use symphony_board::{Error, Message, Store, Task, TaskStamp};
+use symphony_board::{Error, Held, Message, Store, Task, TaskStamp};
 
 /// How many times each part a task's gates are read from was read anew ([`super::Kept::reads`]):
 /// a read that found nothing new adds to none.
@@ -60,6 +61,7 @@ pub struct OfBoard {
     /// The branch its gates are answered for (`taskview::approval_branch`).
     pub branch: String,
     ours: OnceLock<Vec<String>>,
+    held: OnceLock<Held>,
 }
 
 impl OfBoard {
@@ -78,6 +80,17 @@ impl OfBoard {
     pub fn ours(&self, store: &Store) -> &[String] {
         self.ours
             .get_or_init(|| super::stamps::family(store, &self.record.slug))
+    }
+
+    /// Who held the task's roles ([`Store::ever_held`]), read once a stamp, when a gate first
+    /// holds an owner's approve carried to the tip to the land's rule: none where the board cannot
+    /// say, read again at the next ask.
+    pub fn held(&self, store: &Store) -> Option<Held> {
+        if let Some(held) = self.held.get() {
+            return Some(held.clone());
+        }
+        let held = store.ever_held(&self.record.slug).ok()?;
+        Some(self.held.get_or_init(|| held).clone())
     }
 }
 
@@ -168,6 +181,7 @@ impl Inputs {
             thread,
             branch,
             ours: OnceLock::new(),
+            held: OnceLock::new(),
         });
         if read.stamp.is_some() {
             self.tasks.lock().recover().insert(key, Arc::clone(&read));

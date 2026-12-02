@@ -286,6 +286,10 @@ pub(crate) struct Hub {
     /// published under the project's id ([`notices`]); none on a private server, which tells no
     /// one.
     notice_worker: OnceLock<notices::Worker>,
+    /// How many times the notices were woken ([`Hub::wake_notices`]), worker or none: what a test
+    /// counts to see that a write woke them, from whichever thread it ran on.
+    #[cfg(test)]
+    notice_wakes: AtomicU64,
     /// Independent deadlines for failed board work ([`retry`]).
     board_retry: Mutex<retry::Retry>,
     chat_retry: Mutex<retry::Retry>,
@@ -472,6 +476,8 @@ impl Hub {
             renders: AtomicU64::new(0),
             reader: Mutex::default(),
             notice_worker: OnceLock::new(),
+            #[cfg(test)]
+            notice_wakes: AtomicU64::new(0),
             board_retry: Mutex::default(),
             chat_retry: Mutex::default(),
             dispatch_retry: Mutex::default(),

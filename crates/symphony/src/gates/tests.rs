@@ -1560,7 +1560,7 @@ fn kept_theirs_reads_only_what_is_kept_and_known_asking_nothing() {
 }
 
 /// `git` with `args` in `root`, its output trimmed.
-pub(super) fn git(root: &Path, args: &[&str]) -> String {
+pub(crate) fn git(root: &Path, args: &[&str]) -> String {
     let done = symphony_board::sys::output(
         symphony_board::sys::Command::new("git")
             .args([
