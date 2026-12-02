@@ -603,6 +603,13 @@ pub fn refused<T: std::fmt::Debug>(result: Result<T, symphony_board::Error>) -> 
     }
 }
 
+/// `call`'s answer and the requests it sent `store`'s database.
+pub fn counted<T>(store: &Store, call: impl FnOnce() -> T) -> (usize, T) {
+    let before = store.database().requests();
+    let given = call();
+    (store.database().requests() - before, given)
+}
+
 /// The workflow pair `phase/state`.
 pub fn pair(phase: &str, state: &str) -> symphony_api::workflow::Pair {
     symphony_api::workflow::Pair {
