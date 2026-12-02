@@ -1,7 +1,8 @@
 // The Symphony's Pi extension (crates/symphony/shipped/pi/symphony.ts) against a stand-in of Pi's
-// extension API: no Pi runs. Node strips the extension's types, as it imports Pi's by type alone.
+// extension API: no Pi runs. Node strips this file's types and the extension's, which imports
+// Pi's by type alone.
 // Run by `pi_extension.rs` beside this file on the client's pinned Node (tools/node.sh):
-// `node --test crates/symphony/tests/hooks/pi_extension.test.mjs`.
+// `node --test crates/symphony/tests/hooks/pi_extension.test.ts`.
 //
 // The extension is copied into a project of the test's own (`.pi/extensions/symphony.ts`) whose
 // `.target/bin/symphony` is a stand-in that writes each beat's event on a line of `beats.log`. Its

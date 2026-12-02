@@ -379,7 +379,7 @@ kind is refused, never read as Codex ([Pi](../../operations/PI.md#launching-it))
 | the heartbeat | `crates/symphony/src/init.rs` (`install_pi`), `crates/symphony/shipped/pi/symphony.ts` | built: the extension, installed by init into the project's `.pi/extensions/` | done |
 | board messages | `crates/tasks/src/store/callbacks.rs` (`validate`, `deliver`), `cli/commands.rs` (detecting the address) | built: the extension's socket, named in `CLAUDE_CODE_MESSAGING_SOCKET`, which `callback` detects as it is; nothing changed in the board | done |
 | tokens and cost | `crates/tasks/src/usage/transcript.rs`, `usage/price.rs` with `prices.toml` | built: a reader of Pi's session lines (`usage/pi.rs`), the extension naming its file; the board's prices, Pi's cost being 0 through the bridge | done |
-| the skills | `crates/symphony/shipped/skills/`: `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | built: Pi's `/skill:` form and `--kind …|pi` named | done |
+| the skills | `crates/symphony/shipped/skills/`: `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | built: Pi's `/skill:` form and `--kind pi` named | done |
 | tests | `crates/tasks/src/bin/fake-hc.rs`, `tests/launch/` (launch, restore, reap, off), the unit tests in `defaults.rs`, `startup.rs`, `hc.rs`, `bounds.rs` | built: a Pi case beside each, the extension's own under Node with no Pi | done |
 
 **What a consuming project installs** is [Pi](../../operations/PI.md#what-a-project-installs)'s:
