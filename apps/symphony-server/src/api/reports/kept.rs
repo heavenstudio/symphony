@@ -23,7 +23,7 @@
 //! what it was before, and the next read finds it moved. An answer whose marks could not be read
 //! is not kept, nor one whose branch tip could not be read: the next read asks git again.
 
-use super::{Folders, Grain, ReportMark, Zone, day_files, days_read, first, page, periods};
+use super::{Folders, ReportMark, Window, day_files, days_read, first, page, periods};
 use crate::api::validated::checksum;
 use axum::body::Bytes;
 use std::os::unix::fs::MetadataExt as _;
@@ -64,11 +64,9 @@ struct Seen {
 }
 
 /// A window's kept answer.
-struct Window {
-    grain: Grain,
-    days: u32,
-    /// The name of the zone its days and weeks are cut in.
-    zone: String,
+struct Held {
+    /// The window, its zone the same by its name ([`super::Zone`]).
+    window: Window,
     /// Held while this window is read, so its readers share one read without holding up a kept
     /// answer of another window.
     answer: Mutex<Option<(Seen, Answer)>>,
@@ -85,7 +83,7 @@ struct Marks {
 #[derive(Default)]
 pub(crate) struct Kept {
     /// Held only to find a window and move it to the end, never for its files or git.
-    windows: Mutex<Vec<Arc<Window>>>,
+    windows: Mutex<Vec<Arc<Held>>>,
     marks: Mutex<Option<Marks>>,
     passes: AtomicU64,
     gits: AtomicU64,
@@ -135,25 +133,17 @@ impl Kept {
         self.gits.load(Ordering::Relaxed)
     }
 
-    /// The answer of a window of `days` by `grain` in `zone` at `now`, from `folders` and the
-    /// default branch of the project at `root`: the kept one where what it was read from is what is
-    /// there now, else read, and kept in its place.
+    /// The answer of `window` at `now`, from `folders` and the default branch of the project at
+    /// `root`: the kept one where what it was read from is what is there now, else read, and kept
+    /// in its place.
     pub(crate) fn answer(
         &self,
         folders: &Folders,
         root: &Path,
-        grain: Grain,
-        days: u32,
-        zone: &Zone,
+        window: &Window,
         now: f64,
     ) -> Answer {
-        self.answer_with_tip(
-            folders,
-            root,
-            (grain, days, zone),
-            now,
-            symphony::gates::tip,
-        )
+        self.answer_with_tip(folders, root, window, now, symphony::gates::tip)
     }
 
     /// Read the branch tip separately from git's marks read, so a missing observation can be
@@ -162,17 +152,17 @@ impl Kept {
         &self,
         folders: &Folders,
         root: &Path,
-        (grain, days, zone): (Grain, u32, &Zone),
+        window: &Window,
         now: f64,
         tip: impl FnOnce(&Path, &str) -> Option<String>,
     ) -> Answer {
         let branch = symphony::project::Project::of(root).default_branch.clone();
-        let spans = periods(grain, days, now, zone);
+        let spans = periods(window, now);
         let from = spans.first().map_or(now, |span| span.0);
         let to = spans.last().map_or(now, |span| span.1);
         let seen = Seen::now(folders, tip(root, &branch), from, to);
-        let window = self.window(grain, days, zone.name());
-        let mut kept = lock(&window.answer);
+        let held = self.held(window);
+        let mut kept = lock(&held.answer);
         if let Some((before, answer)) = kept.as_ref()
             && *before == seen
         {
@@ -181,7 +171,7 @@ impl Kept {
         *kept = None;
         let mut failed = false;
         self.passes.fetch_add(1, Ordering::Relaxed);
-        let page = page(folders, grain, days, now, zone, |since| {
+        let page = page(folders, window, now, |since| {
             self.marks(root, &branch, seen.tip.as_deref(), since)
                 .inspect_err(|_| failed = true)
         });
@@ -198,27 +188,22 @@ impl Kept {
 
     /// Find this window and mark it as the most recently asked for, making room for a new one
     /// when needed. Its answer has its own lock, which stays alive for any readers after eviction.
-    fn window(&self, grain: Grain, days: u32, zone: &str) -> Arc<Window> {
+    fn held(&self, window: &Window) -> Arc<Held> {
         let mut windows = lock(&self.windows);
-        let window = match windows
-            .iter()
-            .position(|window| window.grain == grain && window.days == days && window.zone == zone)
-        {
+        let held = match windows.iter().position(|held| held.window == *window) {
             Some(at) => windows.remove(at),
             None => {
                 if windows.len() >= WINDOWS {
                     windows.remove(0);
                 }
-                Arc::new(Window {
-                    grain,
-                    days,
-                    zone: zone.to_string(),
+                Arc::new(Held {
+                    window: window.clone(),
                     answer: Mutex::default(),
                 })
             }
         };
-        windows.push(Arc::clone(&window));
-        window
+        windows.push(Arc::clone(&held));
+        held
     }
 
     /// The marks of `branch` since `since`, oldest first: the kept ones where they were

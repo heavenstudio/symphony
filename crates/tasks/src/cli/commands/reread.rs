@@ -13,10 +13,20 @@
 //! part, of how many, where there are more), and its ledgers then keep where each call counts now,
 //! so a batch the board did not take is read again by the next re-read and none is counted twice.
 //! A write refused stops the run, which says what the parts before it wrote.
+//!
+//! Where the board keeps day files ([`crate::reports::folder`]), each batch's calls are placed in
+//! them, each in the hour it was made ([`crate::reports::reread`]), under their lock
+//! ([`crate::reports::hold`]), which waits out a roll-up: the files are read and the calls placed,
+//! the board takes the batch, and the files are written. A batch whose files cannot be read, or
+//! whose lock cannot be taken, is not written to the board either, and the run stops there, as on
+//! a write refused, so nothing is counted twice. Files that cannot be written once the board took
+//! the batch are said: its calls may count twice in their hours. A dry run says what the files
+//! would take.
 
 use super::{Context, Stop};
 use crate::Store;
-use crate::usage::reread::{ByHand, Counted, History, Told, Whose, seconds, utc};
+use crate::reports::reread::{Placed, placing};
+use crate::usage::reread::{ByHand, Counted, History, Hours, Told, Whose, seconds, utc};
 use crate::usage::transcript::{self, On, Reread, Unread};
 use crate::usage::{Tokens, amount};
 use std::collections::BTreeMap;
@@ -109,6 +119,13 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         !theirs
     });
     let mut told: BTreeMap<String, Told> = BTreeMap::new();
+    // The day files, where the board keeps them: a folder no roll-up made holds none.
+    let days = crate::reports::folder(c.env)
+        .ok()
+        .filter(|folder| folder.is_dir());
+    let mut placed = Placed::default();
+    let mut unplaced: Vec<String> = Vec::new();
+    let mut every = Hours::default();
     let batches: Vec<&[(String, PathBuf)]> = files.chunks(BATCH).collect();
     for (at, batch) in batches.iter().enumerate() {
         let mut held = Vec::new();
@@ -136,9 +153,37 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         let part = (batches.len() > 1).then_some((at + 1, batches.len()));
         let lines = lines(&actor, &key, &handle, &counted.told, by_hand.as_ref(), part);
         let written = if dry {
+            every.with(&counted.hours);
             Ok(())
         } else {
-            store.record_reread(&actor, &handle, &counted, &lines, on.as_deref())
+            // Under the day files' lock, so no roll-up reads the board between this write and the
+            // files'; placed before the board takes the part, which it does not where they cannot.
+            let files = days.as_deref().map(|folder| -> Result<_, String> {
+                let lock = crate::reports::hold(folder)?;
+                Ok((
+                    folder,
+                    lock,
+                    placing(folder, c.clock.now(), &counted.hours)?,
+                ))
+            });
+            match files.transpose() {
+                Err(why) => Err(format!(
+                    "the day files could not take this part ({why}), so the board did not either"
+                )),
+                Ok(files) => {
+                    let written =
+                        (store.record_reread(&actor, &handle, &counted, &lines, on.as_deref()))
+                            .map_err(|error| error.to_string());
+                    if let (Ok(()), Some((folder, _, placing))) = (&written, &files) {
+                        match placing.write(folder) {
+                            Ok(()) => placed.with(&placing.placed),
+                            Err(why) => unplaced.push(why),
+                        }
+                    }
+                    drop(files);
+                    written
+                }
+            }
         };
         let taken = written.is_ok() && !dry;
         for (one, placed) in held {
@@ -153,11 +198,70 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         Counted::told_with(&mut told, &counted.told);
     }
     let mut out = said(&key, &handle, &told, &met, by_hand.as_ref());
+    if dry && let Some(folder) = days.as_deref() {
+        match placing(folder, c.clock.now(), &every) {
+            Ok(would) => placed = would.placed,
+            Err(why) => unplaced.push(why),
+        }
+    }
+    out.push_str(&in_days(&placed, &unplaced, dry));
     if dry {
         out.push_str("\n  a dry run: nothing written, no ledger moved, no line posted");
     }
     c.say(&out);
     Ok(())
+}
+
+/// What the day files took of the calls, as the command says it: those put in their hours, those
+/// taken from the hours that held them before, and those left to the next roll-up; then the files
+/// a dry run could not read, or a run could not write once the board took a part. Nothing where
+/// they took and left none.
+fn in_days(placed: &Placed, unplaced: &[String], dry: bool) -> String {
+    let (put, take) = if dry {
+        ("would put", "would take")
+    } else {
+        ("put", "took")
+    };
+    let held = "from the hours and roles that held them before";
+    let mut parts = Vec::new();
+    match (placed.placed.calls > 0, placed.taken.calls > 0) {
+        (true, true) => parts.push(format!(
+            "{put} {} in the hours they were made, taking {} {held}",
+            worth(&placed.placed),
+            worth(&placed.taken)
+        )),
+        (true, false) => parts.push(format!(
+            "{put} {} in the hours they were made",
+            worth(&placed.placed)
+        )),
+        (false, true) => parts.push(format!("{take} {} {held}", worth(&placed.taken))),
+        (false, false) => {}
+    }
+    if placed.left.calls > 0 {
+        parts.push(format!(
+            "{} made in hours no day file holds, left to the next roll-up",
+            worth(&placed.left)
+        ));
+    }
+    let mut out = if parts.is_empty() {
+        String::new()
+    } else {
+        format!("\n  the day files: {}", parts.join("; "))
+    };
+    for why in unplaced {
+        out.push_str(&if dry {
+            format!(
+                "\n  the day files could not be read ({why}): a run would stop before the board \
+                 takes anything"
+            )
+        } else {
+            format!(
+                "\n  the day files could not be written once the board took a part ({why}): its \
+                 calls may count twice in their hours"
+            )
+        });
+    }
+    out
 }
 
 /// The stretch given by hand, checked against the threads: refused when it ends before it begins
@@ -320,4 +424,75 @@ fn said(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn calls(n: u64) -> Tokens {
+        Tokens {
+            input: 1000 * n,
+            calls: n,
+            ..Tokens::default()
+        }
+    }
+
+    fn placed(placed: u64, taken: u64, left: u64) -> Placed {
+        Placed {
+            placed: calls(placed),
+            taken: calls(taken),
+            left: calls(left),
+        }
+    }
+
+    #[test]
+    fn the_day_files_line_names_only_what_they_took_and_left() {
+        let none: &[String] = &[];
+        assert_eq!(in_days(&placed(0, 0, 0), none, false), "");
+        assert_eq!(
+            in_days(&placed(2, 1, 0), none, false),
+            "\n  the day files: put 2 calls, 2k tokens in the hours they were made, taking 1 call, \
+             1k tokens from the hours and roles that held them before"
+        );
+        assert_eq!(
+            in_days(&placed(2, 0, 3), none, true),
+            "\n  the day files: would put 2 calls, 2k tokens in the hours they were made; 3 calls, \
+             3k tokens made in hours no day file holds, left to the next roll-up"
+        );
+        assert_eq!(
+            in_days(&placed(0, 1, 2), none, false),
+            "\n  the day files: took 1 call, 1k tokens from the hours and roles that held them \
+             before; 2 calls, 2k tokens made in hours no day file holds, left to the next roll-up"
+        );
+        assert_eq!(
+            in_days(&placed(0, 1, 0), none, true),
+            "\n  the day files: would take 1 call, 1k tokens from the hours and roles that held \
+             them before"
+        );
+    }
+
+    #[test]
+    fn files_a_dry_run_could_not_read_or_a_run_could_not_write_are_said_after_what_they_took() {
+        let why = [
+            "r/2026-12-02.json: EOF".to_string(),
+            "r/2026-12-01.json: denied".into(),
+        ];
+        assert_eq!(
+            in_days(&placed(0, 0, 0), &why[..1], true),
+            "\n  the day files could not be read (r/2026-12-02.json: EOF): a run would stop before \
+             the board takes anything"
+        );
+        let unwritten = "\n  the day files could not be written once the board took a part \
+                         (r/2026-12-02.json: EOF): its calls may count twice in their hours\n  the \
+                         day files could not be written once the board took a part \
+                         (r/2026-12-01.json: denied): its calls may count twice in their hours";
+        assert_eq!(in_days(&placed(0, 0, 0), &why, false), unwritten);
+        assert_eq!(
+            in_days(&placed(1, 0, 0), &why, false),
+            format!(
+                "\n  the day files: put 1 call, 1k tokens in the hours they were made{unwritten}"
+            )
+        );
+    }
 }

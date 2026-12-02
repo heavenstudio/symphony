@@ -2,8 +2,9 @@
 //! hour, the waits that ended, the review rounds and the reds, from the one read the hourly
 //! roll-up makes of the board ([`crate::Store::report_records`]). Nothing here reads the board or
 //! the clock: [`day`] is given the read and the times. Where the day files are kept ([`folder`]),
-//! their write ([`write`]), whether one is final ([`closed`]) and their read ([`read`], a test's
-//! and a page's), are here too.
+//! their write ([`write`]), whether one is final ([`closed`]), their read ([`read`], a test's
+//! and a page's) and their lock ([`hold`]), are here too, and what a re-read does to them
+//! ([`reread`]).
 //!
 //! Each task is replayed as `tasks show` replays it ([`crate::stages::stages`]): its stretches in
 //! one status are what the flow counts. Its lines are taken in the order the read gives them, the
@@ -564,6 +565,46 @@ pub fn write(folder: &Path, day: &ReportDay) -> Result<(), String> {
     crate::board_health::write_whole(&path, &text)
 }
 
+/// The day files' lock, in their folder: held by a roll-up from its read of the board to its last
+/// write of a file, and by a re-read's part from its read of the files, before its write to the
+/// board, to its last write of one ([`reread`]), so a roll-up reads a re-read's calls on the board
+/// and in the files, or in neither.
+pub const LOCK: &str = ".lock";
+
+fn lock_file(folder: &Path) -> Result<std::fs::File, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let path = folder.join(LOCK);
+    std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The day files' lock in `folder` ([`LOCK`]), waited for while another holds it: a re-read's, which
+/// waits out a roll-up. The folder is made where there is none.
+///
+/// # Errors
+///
+/// When the lock's file cannot be opened or its lock taken.
+pub fn hold(folder: &Path) -> Result<crate::sys::FileLock, String> {
+    let file = lock_file(folder)?;
+    crate::sys::FileLock::hold(file).map_err(|e| format!("{}: {e}", folder.join(LOCK).display()))
+}
+
+/// The day files' lock in `folder` ([`LOCK`]), taken without waiting: none while another holds it.
+/// A roll-up's, which never waits on a re-read: it rolls up on a later tick.
+///
+/// # Errors
+///
+/// When the lock's file cannot be opened, or the attempt fails otherwise.
+pub fn try_hold(folder: &Path) -> Result<Option<crate::sys::FileLock>, String> {
+    let file = lock_file(folder)?;
+    crate::sys::FileLock::try_hold(file)
+        .map_err(|e| format!("{}: {e}", folder.join(LOCK).display()))
+}
+
 /// Whether the day file of `day` (`YYYY-MM-DD`) in `folder` is final ([`ReportDay::closed`]): false
 /// when there is none or it does not read. It is read as any JSON is, for its one field: a reader
 /// of the day file's shape would cost the server's binary its own (docs/workflow/CHECKS.md, size budgets).
@@ -588,6 +629,7 @@ pub fn read(folder: &Path, day: &str) -> Result<Option<ReportDay>, String> {
 }
 
 mod json;
+pub mod reread;
 pub mod spend;
 
 #[cfg(test)]

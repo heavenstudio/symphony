@@ -4023,8 +4023,31 @@ task's work while the board held it on none, as when a session was taken for los
 handed on while its work went on. Each transaction's write puts a line by the actor on each task
 it counted on: what it counted, of which session, from when, and its part of how many; a write
 refused stops the run, which says what the parts before it wrote. `--dry-run` reads all of it and
-says what it would count, writing nothing. What it adds counts in the hour it was written on
-Reports.
+says what it would count, writing nothing.
+
+Where the board keeps [day files](../product/analysis/reports-and-monitoring.md#the-day-files),
+each part's calls go into them, each in the hour its transcript gives it
+(`crates/tasks/src/reports/reread.rs`): a call it counted under the role it counts in now, and
+one it moved, made before the last roll-up's read, taken out of the hours that held it under the
+role it was counted in, its own hour first. A moved call made since is in no hour yet: the
+board's loss of its row keeps it out of the next difference. The newest file's sums move by what
+was put in and taken out, so the next roll-up's difference counts none of them again: each call
+once, in its own hour. Under the day files' lock, which a roll-up holds from its read of the
+board to its last write, a part reads the files and places its calls, the board takes the part,
+and the files are written, so a roll-up sees both or neither. A part whose files cannot be read,
+or whose lock cannot be taken, is not written to the board either, and the run stops there, as on
+a write refused. A file whose day had ended is written again for this alone. A call made in an
+hour no file holds as known is left to the next roll-up, which counts it once, in its own hours.
+The run says what the files took, and a dry run what they would.
+
+What remains, as the hours hold sums by role and model and never calls: a moved call made before
+a roll-up's read but counted by a beat after it is taken out of an hour that never held it
+(another session's call of its role and model, where one is there), and the next roll-up counts it
+again in its own span; and a call made in the seconds between an hour's turn and the roll-up's
+read lies in part in the hour before, yet is taken from its own hour first. Each leaves two hours
+off by the call, their sum right. Files that cannot be written once the board took a part, or a
+run stopped between the two, can leave that part's calls counted twice in the hours; the run says
+the first.
 
 The pages draw the same figures, each with the day its prices were read and as an estimate, never
 money spent ([What the tokens cost](#what-the-tokens-cost)):
@@ -4059,8 +4082,9 @@ money spent ([What the tokens cost](#what-the-tokens-cost)):
   ([REPORTS](../product/REPORTS.md#landed-tasks)), all from the
   [day files](../product/analysis/reports-and-monitoring.md#the-day-files). An hour's tokens are
   what the board's `usage` gained between two hourly roll-ups, shared among the hours between
-  them by time: an hour no two roll-ups span is a gap, never a zero. What is not recorded above
-  counts on no task, and the page says so.
+  them by time, with a re-read's calls in the hours they were made
+  ([Counting again by hand](#counting-again-by-hand)): an hour no two roll-ups span is a gap,
+  never a zero. What is not recorded above counts on no task, and the page says so.
 
 `just tasks stats` ends with the same reading of its window's day files: tokens and cost by day
 and role, the landed tasks' median and ten dearest, the review rounds against the first, and
