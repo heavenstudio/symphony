@@ -18,12 +18,12 @@ const PROC_PIDTHREADID64INFO: libc::c_int = 15;
 /// for a thread that has not said its id yet.
 #[cfg(target_vendor = "apple")]
 pub fn id() -> u64 {
+    // SAFETY: pthread_self names the calling thread and cannot fail.
+    let me = unsafe { libc::pthread_self() };
     let mut mine = 0u64;
-    // SAFETY: mine is writable, and pthread_self is this thread.
-    assert_eq!(
-        unsafe { libc::pthread_threadid_np(libc::pthread_self(), &raw mut mine) },
-        0
-    );
+    // SAFETY: mine is writable, and me is this thread, alive while it asks.
+    let read = unsafe { libc::pthread_threadid_np(me, &raw mut mine) };
+    assert_eq!(read, 0, "the calling thread's id");
     mine
 }
 
@@ -34,10 +34,12 @@ pub fn waiting_in_the_kernel(id: u64) -> bool {
     // SAFETY: proc_threadinfo is integers and a byte array, for which zero is a value.
     let mut info: libc::proc_threadinfo = unsafe { std::mem::zeroed() };
     let size = libc::c_int::try_from(size_of_val(&info)).expect("its size fits an int");
+    // SAFETY: getpid reads this process's id and cannot fail.
+    let this = unsafe { libc::getpid() };
     // SAFETY: info is writable for size bytes, the size given, and outlives the call.
     let got = unsafe {
         libc::proc_pidinfo(
-            libc::getpid(),
+            this,
             PROC_PIDTHREADID64INFO,
             id,
             (&raw mut info).cast(),
