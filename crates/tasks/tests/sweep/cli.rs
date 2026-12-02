@@ -358,14 +358,89 @@ fn it_reads_the_work_its_boards_recorder_records_beside_the_live_boards() {
     );
 }
 
+/// The line a pass says for `shots/owner-carry`, no task on its board, named by `how`.
+fn unplaced(how: &str) -> String {
+    format!(
+        "no task 'shots/owner-carry' on this board, named by {how}: left as it is; the pass goes \
+         on without it"
+    )
+}
+
+/// How many of `out`'s lines are `line`.
+fn said(out: &str, line: &str) -> usize {
+    out.lines().filter(|l| *l == line).count()
+}
+
+/// A name that is no task on this board, queued as a scratch board's done move queued one from a
+/// checkout of this repository (its pass found another holding the lock): the pass that serves the
+/// queue says it once, naming where, and goes on to every other worktree; no pass after meets it.
+/// A foreground `--task` and a dry run say it the same and go on.
 #[test]
-fn a_task_it_cannot_find_is_refused() {
+fn a_name_that_is_no_task_is_said_once_and_every_other_worktree_still_goes() {
     let r = Repo::new();
-    let (code, _, err) = run(&r, &r.root, &["sweep", "--task", "sim/nowhere"], |_| {});
-    assert_eq!(code, 2);
-    assert!(
-        err.starts_with("✖ ") && err.contains("sim/nowhere"),
+    let wt = r.detached("reviewer");
+    let common = r.root.join(".git");
+    let held = symphony_board::sweep::trigger::hold(&common)
+        .unwrap()
+        .unwrap();
+    let done = ["--background", "shots/owner-carry is done"];
+    let (code, out, err) = sweep(&r, &[&done[..], &["--task", "shots/owner-carry"]].concat());
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        out, "worktree sweep already running; another pass requested\n",
         "{err}"
+    );
+    drop(held);
+    for args in [
+        &["--task", "shots/owner-carry"][..],
+        &["--dry-run", "--task", "shots/owner-carry"],
+    ] {
+        let (code, out, err) = sweep(&r, args);
+        assert_eq!(code, 0, "{args:?}: {err}");
+        assert_eq!(said(&out, &unplaced("--task")), 1, "{args:?}: {out}");
+        r.assert_kept(&wt, &out);
+    }
+    let (code, out, err) = sweep(&r, &["--dry-run"]);
+    assert_eq!(code, 0, "{err}");
+    let row = format!("worktree {}: ", wt.display());
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with(&row) && l.contains("would remove: detached at ")),
+        "{out}"
+    );
+    assert!(
+        !out.contains("shots/owner-carry"),
+        "a dry run reads no queue: {out}"
+    );
+    // An append a full disk cut short, which the next request's completes into no list at all.
+    let requests = folder(&common).join("sweep.requests");
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&requests)
+        .and_then(|mut file| std::io::Write::write_all(&mut file, b"[\"tools/cu"))
+        .unwrap();
+    // The pass a reap starts serves the queue.
+    let (code, out, err) = sweep(&r, &["--background", "a reap"]);
+    assert_eq!(code, 0, "{err}");
+    let queued = unplaced(&format!("a sweep request in {}", requests.display()));
+    assert_eq!(said(&out, &queued), 1, "{out}");
+    let torn = format!(
+        "a sweep request in {} names no task list ({:?}): left as it is; the pass goes on \
+         without it",
+        requests.display(),
+        "[\"tools/cu[]"
+    );
+    assert_eq!(said(&out, &torn), 1, "{out}");
+    r.assert_removed(&wt, &out);
+    assert!(
+        out.contains("\nworktree sweep: removed 1 of 2 worktrees, deleted 0 merged worktree-agent-* branches; freed "),
+        "{out}"
+    );
+    let (code, out, err) = sweep(&r, &["--background", "a reap"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        !out.contains("shots/owner-carry") && !out.contains("names no task list"),
+        "{out}"
     );
 }
 

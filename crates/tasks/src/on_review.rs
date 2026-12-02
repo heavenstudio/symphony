@@ -4,7 +4,8 @@
 //! review never waits on it. The branch is the slug, or what follows a `review/` (`review-N/`)
 //! prefix; a slug naming no branch starts nothing, and the log says so. Each start appends its
 //! lines to `symphony/tasks/on-review.log` in the git common dir. A board `TASKS_SERVER` names (a
-//! test's) starts none unless `TASKS_ON_REVIEW=on`; `TASKS_ON_REVIEW=off` starts none anywhere.
+//! test's), or a scratch database `TASKS_DATABASE` names, starts none unless `TASKS_ON_REVIEW=on`;
+//! `TASKS_ON_REVIEW=off` starts none anywhere.
 //!
 //! The `tasks` that moved the task records it (`tasks run`, a test's `TASKS_BIN` on a test's board):
 //! a run of the pipeline `review-callback` started by `on_review`, for the task, on its branch's tip
@@ -32,7 +33,8 @@ pub fn delivery_task(parent: Option<&str>, instruction: bool) -> bool {
 }
 
 /// Whether a task moving to review in `env` may start the command: `TASKS_ON_REVIEW=on` or `off`
-/// says; else only on the repository's own board, which no `TASKS_SERVER` names.
+/// says; else only on the repository's own board, which no `TASKS_SERVER` names and no scratch
+/// `TASKS_DATABASE`.
 pub fn enabled(env: &Env) -> bool {
     env.switch("TASKS_ON_REVIEW")
 }

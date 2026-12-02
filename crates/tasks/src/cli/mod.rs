@@ -70,14 +70,20 @@ impl Env {
     }
 
     /// Whether what the switch `name` guards may start here: `on` or `off` says; else only on the
-    /// repository's own board, which no `TASKS_SERVER` names (a test's starts none). The one rule
-    /// of every command a board write starts detached: the review and land commands, the
-    /// dispatch, the regenerator and the sweep.
+    /// repository's own board, which no `TASKS_SERVER` names (a test's starts none) and whose
+    /// database is the live one: a scratch board `TASKS_DATABASE` (or `--database`) names on the
+    /// live server starts none either, as its tasks are not the repository's, so its done move
+    /// would ask the repository's sweep to finish a task its board does not hold. The one rule of
+    /// every command a board write starts detached: the review and land commands, the dispatch,
+    /// the regenerator and the sweep.
     pub(crate) fn switch(&self, name: &str) -> bool {
         match self.var(name) {
             Some("off") => false,
             Some("on") => true,
-            _ => self.var("TASKS_SERVER").is_none(),
+            _ => {
+                self.var("TASKS_SERVER").is_none()
+                    && self.var("TASKS_DATABASE").is_none_or(|db| db == DATABASE)
+            }
         }
     }
 
@@ -194,7 +200,7 @@ fn run(
 ) -> i32 {
     // A plain-word spelling for scratch runs, also accepted before `api`. It is the exact
     // TASKS_DATABASE override, without a shell environment prefix or a second board server; the
-    // last of several leading ones wins.
+    // last of several leading ones wins. A scratch one starts nothing detached ([`Env::switch`]).
     let mut lead = 0;
     let mut scratch = None;
     while args.get(lead).is_some_and(|arg| arg == "--database") {
@@ -206,9 +212,6 @@ fn run(
         scratch
             .vars
             .insert("TASKS_DATABASE".into(), database.clone());
-        if database != DATABASE {
-            scratch.vars.insert("TASKS_SWEEP".into(), "off".into());
-        }
         lead += 2;
     }
     let env = scratch.as_ref().unwrap_or(env);
@@ -1136,7 +1139,8 @@ mod tests {
     }
 
     /// A switch says `on` or `off`; unset, empty or any other word leaves the rule: only the
-    /// repository's own board, which no `TASKS_SERVER` names, starts what it guards.
+    /// repository's own board, which no `TASKS_SERVER` names and whose database is the live one,
+    /// starts what it guards.
     #[test]
     fn a_switch_is_on_or_off_else_only_the_boards_own_server_starts_it() {
         let env = |vars: &[(&str, &str)]| Env {
@@ -1160,5 +1164,16 @@ mod tests {
         assert!(env(&[("TASKS_X", "ON")]).switch("TASKS_X"));
         // An empty `TASKS_SERVER` names no server.
         assert!(env(&[("TASKS_SERVER", "")]).switch("TASKS_X"));
+        // A scratch database on the live server, as `TASKS_DATABASE` or `--database` names one,
+        // is not the repository's board: it starts none unless told, and `off` holds there too.
+        let scratch = ("TASKS_DATABASE", "ownercarryshots");
+        assert!(!env(&[scratch]).switch("TASKS_X"));
+        assert!(env(&[scratch, ("TASKS_X", "on")]).switch("TASKS_X"));
+        assert!(!env(&[scratch, ("TASKS_X", "off")]).switch("TASKS_X"));
+        assert!(!env(&[server, scratch]).switch("TASKS_X"));
+        // The live database by its name, or an empty one, is the board's own.
+        assert!(env(&[("TASKS_DATABASE", DATABASE)]).switch("TASKS_X"));
+        assert!(env(&[("TASKS_DATABASE", "")]).switch("TASKS_X"));
+        assert!(!env(&[server, ("TASKS_DATABASE", DATABASE)]).switch("TASKS_X"));
     }
 }

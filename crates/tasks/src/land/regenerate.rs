@@ -119,7 +119,8 @@ const STALE: &str = "what was made is stale";
 const KEPT: usize = 64;
 
 /// Whether a land in `env` starts the regenerator: `TASKS_REGENERATE=on` or `off` says; else only
-/// on the repository's own board, which no `TASKS_SERVER` names (a test's starts none).
+/// on the repository's own board, which no `TASKS_SERVER` names (a test's starts none) and no
+/// scratch `TASKS_DATABASE`.
 pub fn enabled(env: &Env) -> bool {
     env.switch("TASKS_REGENERATE")
 }

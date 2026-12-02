@@ -230,6 +230,74 @@ fn a_reap_starts_one_and_its_dry_run_none() {
     r.assert_removed(&wt, &text);
 }
 
+/// A request naming no task on this board waits in the queue, as a scratch board's done move from
+/// a checkout of this repository left one on this machine: the sweep a reap starts says it once
+/// and removes every worktree its rules let go, and the next reap's sweep does not meet it again.
+#[test]
+fn a_reaps_sweep_goes_past_a_queued_name_that_is_no_task() {
+    let r = Repo::with(Seed::default().session("amber-heron"));
+    let wt = idle_worktree(&r, "idle");
+    let common = r.root.join(".git");
+    let held = symphony_board::sweep::trigger::hold(&common)
+        .unwrap()
+        .unwrap();
+    let queued = run(
+        &r,
+        "amber-heron",
+        &r.root,
+        &[
+            "sweep",
+            "--background",
+            "shots/owner-carry is done",
+            "--task",
+            "shots/owner-carry",
+        ],
+        |_| {},
+    );
+    assert_eq!(
+        queued,
+        "worktree sweep already running; another pass requested\n"
+    );
+    drop(held);
+    run(&r, "amber-heron", &r.root, &["reap"], |_| {});
+    let text = swept(&r, 1);
+    started_for(&text, "a reap");
+    let said = format!(
+        "no task 'shots/owner-carry' on this board, named by a sweep request in {}: left as it \
+         is; the pass goes on without it",
+        home(&r).join("sweep.requests").display()
+    );
+    assert_eq!(text.lines().filter(|l| *l == said).count(), 1, "{text}");
+    assert!(!text.contains('✖'), "{text}");
+    r.assert_removed(&wt, &text);
+    run(&r, "amber-heron", &r.root, &["reap"], |_| {});
+    let text = swept(&r, 2);
+    assert_eq!(text.matches("shots/owner-carry'").count(), 1, "{text}");
+}
+
+/// A scratch database on the live server, as `TASKS_DATABASE` names one from a checkout of this
+/// repository with no `TASKS_SERVER`, is not the repository's board: its done move starts no sweep
+/// (nor any other detached command), so it never queues a name this board does not hold.
+#[test]
+fn a_scratch_database_from_a_checkout_of_the_repository_starts_none() {
+    let r = Repo::new();
+    let mut vars = r.vars();
+    vars.remove("TASKS_SERVER");
+    vars.insert("TASKS_DATABASE".into(), "ownercarryshots".into());
+    let env = Env {
+        vars,
+        cwd: r.root.clone(),
+    };
+    let task = Some("shots/owner-carry");
+    let why = "shots/owner-carry is done";
+    assert!(!symphony_board::sweep::trigger::trigger(
+        &env, &r.root, why, task
+    ));
+    assert!(!symphony_board::sweep::trigger::hourly(&env, &r.root));
+    none_started(&r);
+    assert!(!home(&r).join("sweep.requests").exists());
+}
+
 #[test]
 fn inbox_starts_one_at_most_once_an_hour() {
     let r = Repo::with(Seed::default().session("amber-heron"));

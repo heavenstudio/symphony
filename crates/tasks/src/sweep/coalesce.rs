@@ -31,6 +31,15 @@ pub struct Pass {
     held: sys::FileLock,
     end: u64,
     pub tasks: Vec<String>,
+    /// The lines among its requests that name no list of tasks (one cut short as a full disk cuts
+    /// a write): each said by the pass, which goes on without it, so no line stops every pass after.
+    pub unread: Vec<String>,
+}
+
+/// The file the sweep requests of the git common dir `common` are appended to, one list of task
+/// names a line.
+pub fn requests(common: &Path) -> PathBuf {
+    trigger::folder(common).join(REQUESTS)
 }
 
 /// Record one request, then try the lock without waiting. No board is needed for either step.
@@ -71,17 +80,19 @@ fn take(common: &Path) -> Result<Option<Pass>, String> {
         requests.take(end - served).read_to_string(&mut text),
     )?;
     let mut tasks = std::collections::BTreeSet::new();
+    let mut unread = Vec::new();
     for line in text.lines() {
-        tasks.extend(
-            serde_json::from_slice::<Vec<String>>(line.as_bytes())
-                .map_err(|e| format!("{}: {e}", dir.join(REQUESTS).display()))?,
-        );
+        match serde_json::from_str::<Vec<String>>(line) {
+            Ok(named) => tasks.extend(named),
+            Err(_) => unread.push(line.to_string()),
+        }
     }
     Ok(Some(Pass {
         common: common.to_path_buf(),
         held,
         end,
         tasks: tasks.into_iter().collect(),
+        unread,
     }))
 }
 
@@ -122,6 +133,30 @@ mod tests {
         let resumed = request(&dir, &[]).unwrap().unwrap();
         assert_eq!(resumed.tasks, ["tools/new", "tools/old"]);
         assert!(resumed.next().unwrap().is_none());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A line cut short (as a full disk cuts an append, the next request then written after it)
+    /// names no task list: the pass reads the lines around it, holds it aside to be said, and once
+    /// served no pass after meets it again.
+    #[test]
+    fn a_line_that_names_no_task_list_is_held_aside_and_served_like_the_rest() {
+        let dir =
+            std::env::temp_dir().join(format!("symphony-sweep-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(trigger::folder(&dir)).unwrap();
+        fs::write(
+            requests(&dir),
+            "[\"tools/before\"]\n[\"tools/cu[\"tools/after\"]\n{}\n",
+        )
+        .unwrap();
+        let pass = request(&dir, &["tools/own"]).unwrap().unwrap();
+        assert_eq!(pass.tasks, ["tools/before", "tools/own"]);
+        assert_eq!(pass.unread, ["[\"tools/cu[\"tools/after\"]", "{}"]);
+        assert!(pass.next().unwrap().is_none());
+        let later = request(&dir, &[]).unwrap().unwrap();
+        assert!(later.tasks.is_empty() && later.unread.is_empty());
+        assert!(later.next().unwrap().is_none());
         fs::remove_dir_all(dir).unwrap();
     }
 
