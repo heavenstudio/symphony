@@ -326,6 +326,8 @@ fn branch_decisions_share_ranking_counts_and_navigation_with_main() {
                     vec!["@design~policy/docs/DECISIONS.md#beta".to_string()]
                 ]
             );
+            // Home, which draws no tree, says how many cards wait on beta.
+            assert_eq!(snapshot.board.next[0].why, "design · gates 1 card");
             let proposed = &snapshot.queue.waiting[0];
             assert_eq!(proposed.href(), "/@design~policy/docs/DECISIONS.md#beta");
             assert_eq!(proposed.task.as_deref(), Some("design/policy"));
