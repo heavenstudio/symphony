@@ -81,6 +81,7 @@ mod run_records;
 mod runs;
 mod server_notices;
 mod settings;
+mod settled_requests;
 mod shot;
 mod site;
 mod skeleton;
@@ -577,25 +578,37 @@ fn timeline_file(request: &chrome::Request) -> bool {
             .is_some_and(|rest| rest.ends_with(".js") && !rest.contains('/'))
 }
 
-/// Include styles and API replies still in flight when the view first appeared. A live feed
-/// intentionally never completes; its head and messages still count in `needed_bytes`, all but
-/// its keep-alive pings.
+/// Include styles and API replies still in flight when the view first appeared, each once it
+/// [`settled`]. A live feed intentionally never completes; its head and messages still count in
+/// `needed_bytes`, all but its keep-alive pings.
 fn completed_requests(chrome: &mut Chrome) -> Vec<chrome::Request> {
-    test_time::until("the page's resources finished", STALL, || {
+    completed_within(chrome, STALL)
+}
+
+/// [`completed_requests`], looking until `backstop`, past which it panics naming every request.
+fn completed_within(chrome: &mut Chrome, backstop: Duration) -> Vec<chrome::Request> {
+    test_time::until("the page's resources finished", backstop, || {
         let requests = chrome.requests();
-        requests
-            .iter()
-            .all(|r| r.finished || r.streams() || r.kind == "Image")
-            .then_some(requests)
+        requests.iter().all(settled).then_some(requests)
     })
     .unwrap_or_else(|stall| panic!("{stall}: {:#?}", chrome.requests()))
+}
+
+/// Whether a page's wait for its requests is over for `request`: it finished, the page gave it up
+/// (an abort, a read the page made again, which the repeat answers), it is a stream the page holds
+/// open, or it is a picture. One the network failed (refused, reset) never settles: that page went
+/// without a read it needed, so a budget measured on it would pass short of its bytes, and the wait
+/// stalls, naming it with its error.
+fn settled(request: &chrome::Request) -> bool {
+    request.finished || request.canceled || request.streams() || request.kind == "Image"
 }
 
 /// What the board needed over the wire: every request but pictures, which are the cards'
 /// content, not the app; idle prefetches, which are a later click's, reported apart
 /// ([`prefetched_bytes`]); and the feed's keep-alive pings, which arrive every `ping_ms` for as
 /// long as the page is open (the owner's, 2026-11-11). The feed's head and its content messages
-/// count; the pings are reported beside the total ([`ping_bytes`]).
+/// count; the pings are reported beside the total ([`ping_bytes`]). A request the page gave up
+/// counts what arrived before it did, which is nothing when it was given up before its answer.
 fn needed_bytes(requests: &[chrome::Request]) -> f64 {
     loaded(requests)
         .map(|request| request.bytes - pings_of(request))
