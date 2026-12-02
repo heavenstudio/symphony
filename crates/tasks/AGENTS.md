@@ -316,8 +316,8 @@ The crate's tests run their own `tasks` binary; `SYMPHONY_TASKS_CLI` injects it 
   so no case reads this machine's terminals;
 - `TASKS_PS_TABLE`, a file read in place of `ps`;
 - `TASKS_SWEEP=on`, `TASKS_ON_REVIEW=on`, `TASKS_ON_LAND=on` and `TASKS_REGENERATE=on`, without
-  which a board `TASKS_SERVER` names, or a scratch `TASKS_DATABASE`, starts none of them, and `TASKS_BIN`, the build the triggers
-  spawn there.
+  which a board `TASKS_SERVER` names, or a scratch `TASKS_DATABASE`, starts none of them, and
+  `TASKS_BIN`, the build the triggers spawn there.
 
 A test of a command that reads a mark (`SYMPHONY_UNASKED`, `SYMPHONY_LAND`) runs it in an
 environment of its own (`symphony::cli::main_in`, the board's `Env`), never this process's, so a

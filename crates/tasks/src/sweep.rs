@@ -102,16 +102,17 @@
 //! is a land's that ended or the release run's, and nothing ran there for an hour, the recorder's
 //! builds and tests included ([`build_output`]); a worktree tied to no task keeps its build.
 //!
-//! Each removal and clear says what it held on disk ([`size`]), and the summary the bytes freed.
-//! Every worktree a pass leaves, but the main checkout, is said with why, whichever rule kept it
-//! (`kept PATH: WHY`), and the summary counts them: the background passes' log names each. A
-//! dry run removes nothing and says, for every worktree it visits ([`report`]), what it holds on
-//! disk, the tasks tied to it and their stage, whether its HEAD is in main, and what the sweep would
-//! do with it and why: a worktree with tracked edits or commits not in main is never removed,
-//! whatever its task's stage, and is listed with its size for an orchestrator to decide. It then
-//! says what the main checkout holds set aside, which nothing empties, and its summary what a
-//! sweep would free of what they hold, which a sweep on the same state frees. Tests:
-//! `crates/tasks/tests/sweep/`.
+//! Each removal and clear says what it held on disk ([`size`]), and the summary the bytes freed. A
+//! dry run walks each worktree it visits once, [`size::AT_ONCE`] at a time, before judging any, and
+//! counts in that walk what each build folder its clear would remove holds. Every worktree a pass
+//! leaves, but the main checkout, is said with why, whichever rule kept it (`kept PATH: WHY`), and
+//! the summary counts them: the background passes' log names each. A dry run removes nothing and
+//! says, for every worktree it visits ([`report`]), what it holds on disk, the tasks tied to it and
+//! their stage, whether its HEAD is in main, and what the sweep would do with it and why: a
+//! worktree with tracked edits or commits not in main is never removed, whatever its task's stage,
+//! and is listed with its size for an orchestrator to decide. It then says what the main checkout
+//! holds set aside, which nothing empties, and its summary what a sweep would free of what they
+//! hold, which a sweep on the same state frees. Tests: `crates/tasks/tests/sweep/`.
 
 mod aside;
 pub mod build_output;
@@ -274,6 +275,9 @@ type Commands = Box<dyn Fn(i64) -> Option<String>>;
 type Working = Option<Option<Vec<(i64, PathBuf)>>>;
 type Occupied = Box<dyn Fn(&Path) -> Option<bool>>;
 type Pause = Box<dyn Fn(&str, &str)>;
+/// What a folder holds with what each mark inside it holds ([`size::measure`]), from as many
+/// threads at once as [`size::each`] walks.
+type Measurer = Box<dyn Fn(&Path, &[PathBuf]) -> size::Measure + Send + Sync>;
 /// A branch a removed worktree had checked out that stays, and why.
 pub type Kept = (String, String);
 /// What may still name a path under the artifacts folder, each with where it is said
@@ -301,6 +305,9 @@ pub struct Options {
     /// What a process runs, by its pid: what names the one working inside a worktree it keeps.
     pub command: Commands,
     pub occupied: Occupied,
+    /// How a worktree or a build folder is measured, its marks with it: [`size::measure`]. Every
+    /// measure of a worktree the pass says, and of a build folder it clears, is taken through it.
+    pub measure: Measurer,
     pub now: Box<dyn Fn() -> f64>,
     pub pause: Pause,
     /// Where the board swept keeps its recorded work, as its recorder finds it
@@ -328,6 +335,7 @@ impl Options {
             }),
             command: Box::new(move |pid| process::process_command(pid, &ps)),
             occupied: Box::new(|tree| process_cwd::occupied_with(sys::command("lsof"), tree)),
+            measure: Box::new(size::measure),
             now: Box::new(trigger::now),
             pause: Box::new(|_, _| {}),
             board_work: None,
@@ -1024,6 +1032,7 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
         documents,
         disposable.clone(),
     );
+    let measured = measured(&trees, &paths, o);
     for (number, (entry, path)) in trees.iter().zip(&paths).enumerate() {
         if o.only.as_ref().is_some_and(|only| !only.contains(path)) {
             continue;
@@ -1034,7 +1043,11 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
             .as_deref()
             .and_then(|b| b.strip_prefix("refs/heads/"));
         // What a dry run says each linked worktree holds, measured once.
-        let held = (o.dry_run && number != 0).then(|| size::bytes(path));
+        let held = (o.dry_run && number != 0).then(|| {
+            measured
+                .get(path)
+                .map_or_else(|| (o.measure)(path, &[]).bytes, |measured| measured.bytes)
+        });
         let verdict: String = 'judged: {
             if number == 0 {
                 break 'judged "kept: the main checkout".into();
@@ -1186,7 +1199,16 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
     }
     // A board that cannot be read for it costs that pass alone, never the removals said above, the
     // prune or the branches.
-    match build_output::clear(root, &here, store, o, &gone, &mut working, &trees) {
+    match build_output::clear(
+        root,
+        &here,
+        store,
+        o,
+        &gone,
+        &mut working,
+        &trees,
+        &measured,
+    ) {
         Ok(cleared) => result.cleared = cleared,
         Err(why) => result.uncleared = Some(why),
     }
@@ -1237,6 +1259,25 @@ pub fn sweep(root: &Path, here: &Path, store: &Store, o: &Options) -> Result<Swe
             measure_set_aside(root, checkout, folder, set_aside_from, &stage, &read, o);
     }
     Ok(result)
+}
+
+/// What a dry run measures of each linked worktree it visits, by its canonical path, before any is
+/// judged: what it holds, and what each build folder its clear would remove holds
+/// ([`build_output::marks`]), in one walk of each, [`size::AT_ONCE`] at a time. A pass that is no
+/// dry run measures none here: it measures what it removes or clears, each once, as it goes.
+fn measured(
+    trees: &[git::Listed],
+    paths: &[PathBuf],
+    o: &Options,
+) -> BTreeMap<PathBuf, size::Measure> {
+    if !o.dry_run {
+        return BTreeMap::new();
+    }
+    let visited: Vec<(PathBuf, Vec<PathBuf>)> = (trees.iter().zip(paths).skip(1))
+        .filter(|(_, path)| o.only.as_ref().is_none_or(|only| only.contains(*path)))
+        .map(|(_, path)| (path.clone(), build_output::marks(path, &*o.alive)))
+        .collect();
+    size::each(&visited, &*o.measure)
 }
 
 /// The documents whose lines [`mentions`] reads, on the default branch.
@@ -1472,7 +1513,7 @@ fn remove(
     }
     // Measured here, before a lock is lifted or HEAD held: a big worktree takes a while to walk.
     let bytes = held
-        .unwrap_or_else(|| size::bytes(path))
+        .unwrap_or_else(|| (o.measure)(path, &[]).bytes)
         .saturating_sub(aside::bytes(path, &evidence.entries));
     if o.dry_run {
         if (o.occupied)(path) != Some(false) {
