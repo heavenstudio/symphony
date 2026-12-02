@@ -79,7 +79,7 @@ fn an_exchange_on_a_socket_macos_drained_gets_the_servers_answer() {
     let id = Arc::new(AtomicU64::new(0));
     let said = Arc::clone(&id);
     let client = std::thread::spawn(move || {
-        said.store(drain::thread_id(), Ordering::SeqCst);
+        said.store(test_time::thread::id(), Ordering::SeqCst);
         exchanged(kept, REQUEST, PATIENT)
     });
     peer.set_read_timeout(Some(READ_PATIENCE)).unwrap();
@@ -87,7 +87,7 @@ fn an_exchange_on_a_socket_macos_drained_gets_the_servers_answer() {
     let backstop = test_time::backstop(Duration::from_secs(10));
     test_time::until_true("the exchange waits for its answer", backstop, || {
         let id = id.load(Ordering::SeqCst);
-        client.is_finished() || (id != 0 && drain::waiting_in_the_kernel(id))
+        client.is_finished() || (id != 0 && test_time::thread::waiting_in_the_kernel(id))
     })
     .unwrap_or_else(|stall| panic!("{stall}"));
     // A client that already failed has closed its end: what this write meets is no matter.

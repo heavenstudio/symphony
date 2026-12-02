@@ -232,44 +232,65 @@ mod tests {
 
     /// A shared hold waits in the kernel while an exclusive holder holds the lock, neither taking
     /// it nor giving up, and takes it once that one lets go: a shared lock, which another shared
-    /// taker holds beside. The waiter opens its file before it starts and says its thread right
-    /// before the take, so what waits in the kernel from then on is the take; and it says so the
-    /// moment the take returns, which a look reads again after seeing it wait, so a take that did
-    /// not wait is caught however its thread spends what follows. The look is macOS's
-    /// ([`crate::socket::drain::waiting_in_the_kernel`]).
-    #[cfg(target_vendor = "apple")]
+    /// taker holds beside. The waiter, a thread of its own name, opens its file before it starts
+    /// and says its thread right before the take, so what waits in the kernel from then on is the
+    /// take; and it says so the moment the take returns, which a look reads again after seeing it
+    /// wait, so a take that did not wait is caught however its thread spends what follows. Each
+    /// wait on it is a wait on its condition, whose backstop only a stall reaches and whose failure
+    /// names the waiter: a take still waiting once the exclusive holder let go fails the test
+    /// rather than hang it. The look into the kernel is [`test_time::thread`]'s, which macOS and
+    /// Linux give and no other platform does; there the portable test below still covers the take
+    /// and its let-go.
+    #[cfg(any(target_vendor = "apple", target_os = "linux"))]
     #[test]
     fn a_shared_hold_waits_in_the_kernel_while_an_exclusive_one_holds_and_takes_it_once_let_go() {
-        use crate::socket::drain;
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+        use std::time::Duration;
 
+        const WAITER: &str = "shared taker";
         let scratch = Scratch::new("wait-shared");
         let exclusive = FileLock::hold(open(&scratch.lock())).unwrap();
         let id = Arc::new(AtomicU64::new(0));
         let taken = Arc::new(AtomicBool::new(false));
-        let waiter = std::thread::spawn({
-            let (id, taken, file) = (Arc::clone(&id), Arc::clone(&taken), open(&scratch.lock()));
-            move || {
-                id.store(drain::thread_id(), Ordering::SeqCst);
-                let shared = FileLock::hold_shared(file);
-                taken.store(true, Ordering::SeqCst);
-                shared.unwrap()
-            }
-        });
-        let backstop = test_time::backstop(std::time::Duration::from_secs(10));
-        test_time::until_true("the shared taker waits or is done", backstop, || {
-            let id = id.load(Ordering::SeqCst);
-            taken.load(Ordering::SeqCst)
-                || waiter.is_finished()
-                || (id != 0 && drain::waiting_in_the_kernel(id))
-        })
+        let waiter = std::thread::Builder::new()
+            .name(WAITER.to_owned())
+            .spawn({
+                let (id, taken, file) =
+                    (Arc::clone(&id), Arc::clone(&taken), open(&scratch.lock()));
+                move || {
+                    id.store(test_time::thread::id(), Ordering::SeqCst);
+                    let shared = FileLock::hold_shared(file);
+                    taken.store(true, Ordering::SeqCst);
+                    shared.unwrap()
+                }
+            })
+            .unwrap();
+        let backstop = test_time::backstop(Duration::from_secs(10));
+        test_time::until_true(
+            format!("thread '{WAITER}' waits in its shared take, or is done"),
+            backstop,
+            || {
+                let id = id.load(Ordering::SeqCst);
+                taken.load(Ordering::SeqCst)
+                    || waiter.is_finished()
+                    || (id != 0 && test_time::thread::waiting_in_the_kernel(id))
+            },
+        )
         .unwrap_or_else(|stall| panic!("{stall}"));
         assert!(
             !taken.load(Ordering::SeqCst) && !waiter.is_finished(),
-            "the shared take returned while an exclusive holder held the lock"
+            "thread '{WAITER}': the shared take returned while an exclusive holder held the lock"
         );
         drop(exclusive);
+        test_time::until_true(
+            format!(
+                "thread '{WAITER}' returns from its shared take once the exclusive holder let go"
+            ),
+            backstop,
+            || waiter.is_finished(),
+        )
+        .unwrap_or_else(|stall| panic!("{stall}"));
         let shared = waiter.join().unwrap();
         let beside = FileLock::attempt_shared(open(&scratch.lock()))
             .expect("a shared holder holds beside another");

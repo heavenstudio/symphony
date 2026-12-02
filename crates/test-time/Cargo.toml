@@ -8,8 +8,8 @@ license.workspace = true
 authors.workspace = true
 
 # Time as a test reads it (RULES.md `tests/no-test-fails-on-load`): the CPU a piece of work took and
-# waits on a condition with a backstop that names a stall. A development dependency of the
-# workspace's test targets; no shipped binary links it.
+# waits on a condition with a backstop that names a stall, a thread's wait in the kernel among them.
+# A development dependency of the workspace's test targets; no shipped binary links it.
 [dependencies]
 libc.workspace = true
 
