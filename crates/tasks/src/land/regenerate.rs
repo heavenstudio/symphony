@@ -1805,7 +1805,7 @@ impl Landing<'_> {
     /// The regenerator started, as a land's end starts it, by a land of a task the host delivered
     /// already (its receipt, of the head `tip` its branch is at) that is run again: the retry of
     /// a start a run cut short never made, with no later land to make it. A start makes nothing
-    /// twice. What the land answers is as it was.
+    /// twice. The land then answers that the task landed already ([`super::landed_already`]).
     pub(super) fn delivered_before(&mut self) {
         let slug = self.slug;
         let tip = rev(&self.main, &format!("refs/heads/{slug}"));

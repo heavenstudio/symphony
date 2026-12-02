@@ -1107,6 +1107,85 @@ fn no_approval_stands_on_open_work_on_work_closed_since_or_closed_another_way() 
 }
 
 #[test]
+fn a_task_its_own_landing_closed_landed_already_at_the_commit_its_line_names() {
+    // Its landed line as each landing writes it: a land here, a delivery, a workflow's, one a land
+    // finished, one that closed it from in progress.
+    for (line, at) in [
+        ("landed tools/lamp on main at 3e0c66192471", "3e0c66192471"),
+        (
+            "landed tools/lamp on main at 0e97e33aa123; squashed from \
+             4b5e7b0aa1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6 by pull request #3 of owner/name",
+            "0e97e33aa123",
+        ),
+        (
+            "landed tools/lamp on main at 3e0c66192471, by its workflow (tools/lamp@5)",
+            "3e0c66192471",
+        ),
+        (
+            "landed tools/lamp on main at 3e0c66192471, finishing a land interrupted after its \
+             merge; pushed to origin",
+            "3e0c66192471",
+        ),
+        (
+            "landed tools/lamp on trunk at 3e0c66192471; its needs (tests) stood at 4b5e7b0",
+            "3e0c66192471",
+        ),
+        (
+            "landed tools/lamp on main at 3e0c66192471; tools/lamp was taken back to \
+             in_progress, so the landing closes it: further changes go in a new task",
+            "3e0c66192471",
+        ),
+        ("landed tools/lamp on main at 3e0c661\nmore at 1234567", "3e0c661"),
+    ] {
+        let lines = thread(&[
+            ("verdict", "slate", "approve: good"),
+            ("verdict", "amber", line),
+            // What comes after it that is no verdict leaves it the last.
+            ("msg", "amber", "thanks"),
+            ("system", "amber", "closed the pane of amber"),
+        ]);
+        assert_eq!(landed_already(&task("done"), &lines), Some(at), "{line:?}");
+        // A document done with no reviewer lands by its line alone.
+        assert_eq!(landed_already(&task("done"), &lines[1..]), Some(at), "{line:?}");
+    }
+}
+
+#[test]
+fn a_task_closed_any_other_way_has_not_landed_already() {
+    let landed = ("verdict", "amber", "landed tools/lamp on main at 3e0c66192471");
+    for last in [
+        // Closed as covered by another's landing, or as concluded by a post: no landing of its own.
+        "covered by tools/other, whose landing at 3e0c66192471 holds its work; closed by amber: \
+         its fix landed there",
+        "concluded by #7, which holds its result; closed by amber: measured",
+        "done: integrated in 3e0c661",
+        // Another task's landing, a slug it starts, and one this slug starts.
+        "landed tools/lamp-post on main at 3e0c66192471",
+        "landed review/abc1234 on main at 0e97e33aa123",
+        "landed tools on main at 3e0c66192471",
+        // Its landing's words naming no commit.
+        "landed tools/lamp on main at nothing",
+        "landed tools/lamp on main",
+        // An approve after it, as no board writes, is no landing.
+        "approve: good",
+    ] {
+        let lines = thread(&[landed, ("verdict", "amber", last)]);
+        assert_eq!(landed_already(&task("done"), &lines), None, "{last:?}");
+    }
+    // Its landing's line said as a post, not as its verdict: the land reads verdicts alone.
+    let said = thread(&[
+        ("verdict", "slate", "approve: good"),
+        ("msg", "amber", "landed tools/lamp on main at 3e0c66192471"),
+    ]);
+    assert_eq!(landed_already(&task("done"), &said), None);
+    // Open or cancelled, it is not closed by its landing, whatever the thread says.
+    for status in ["ready", "in_progress", "review", "blocked", "cancelled"] {
+        assert_eq!(landed_already(&task(status), &thread(&[landed])), None, "{status}");
+    }
+    assert_eq!(landed_already(&task("done"), &[]), None);
+}
+
+#[test]
 fn the_words_that_may_name_a_commit() {
     assert_eq!(
         named("Approve at 4b5e7b0, merged with main 4f4c8fd (tip 4b5e7b0a1c2d)."),
