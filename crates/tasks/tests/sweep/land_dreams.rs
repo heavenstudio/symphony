@@ -185,7 +185,7 @@ fn the_land_reaching_the_count_files_the_dream_none_while_it_is_open_and_the_cou
 #[test]
 fn a_refactor_review_with_none_on_the_board_is_counted_from_its_newest_reports_landing() {
     let r = Repo::new();
-    dreaming(&r, "refactor_every = 2\n");
+    dreaming(&r, "refactor_every = 25\n");
     // Closed before the last review's report landed: its window's, not the next one's.
     closed(&r, "app/a");
     closed(&r, "app/b");
@@ -201,22 +201,29 @@ fn a_refactor_review_with_none_on_the_board_is_counted_from_its_newest_reports_l
     )
     .unwrap();
     assert!(committed.status.success(), "{committed:?}");
-    // The first land after it counts one, the second files the next review.
-    let first = land_one(&r, "app/c");
-    assert!(!first.contains("filed "), "{first}");
+    // Each of the next 24 counted closes, asked after it as a land would ask, files nothing.
+    for n in 1..25 {
+        closed(&r, &format!("app/after-{n:02}"));
+        assert_eq!(
+            file_due(&r.board.store, &r.root, "main"),
+            [""; 0],
+            "after {n}"
+        );
+    }
     assert!(of_kind(&r, &REFACTOR_REVIEW).is_empty());
-    let second = land_one(&r, "app/d");
+    // The 25th, a land, files the next review.
+    let said = land_one(&r, "app/z");
     let slug = format!("refactor-review/{}", day(&r));
     assert!(
-        second.contains(&format!(
-            "land app/d: filed {slug}: a refactor review is due, 2 counted tasks closed since \
-             {report} ([dreams] refactor_every = 2); "
+        said.contains(&format!(
+            "land app/z: filed {slug}: a refactor review is due, 25 counted tasks closed since \
+             {report} ([dreams] refactor_every = 25); "
         )),
-        "{second}"
+        "{said}"
     );
     let review = r.board.store.get(&slug).unwrap();
-    assert_eq!(review.title, "A refactor review: the last 2");
-    assert_eq!(review.body, format!("Since {report}, to app/d."));
+    assert_eq!(review.title, "A refactor review: the last 25");
+    assert_eq!(review.body, format!("Since {report}, to app/z."));
     assert!(review.links.is_empty());
     assert!(of_kind(&r, &DREAM).is_empty(), "no dream is counted here");
 }
@@ -267,6 +274,15 @@ fn a_project_that_sets_no_count_files_nothing_however_many_close() {
     // A count of 0 is none as well.
     manifest(&r, "\n[dreams]\nevery = 0\nrefactor_every = 0\n");
     assert_eq!(file_due(&r.board.store, &r.root, "main"), [""; 0]);
+    // A count the board cannot read files nothing, and says why.
+    manifest(&r, "\n[dreams]\nevery = \"fifty\"\n");
+    assert_eq!(
+        file_due(&r.board.store, &r.root, "main"),
+        [
+            "⚠ [dreams] was not read, so nothing was filed: symphony.toml: [dreams] every is a \
+          whole number of tasks, 0 for none"
+        ]
+    );
 }
 
 #[test]
