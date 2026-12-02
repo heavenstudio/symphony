@@ -77,9 +77,10 @@
 //!    alone is pushed, no other branch and no tag. A push that fails leaves the landing done here
 //!    and says so, with the command to retry.
 //! 5. **Closed.** The board's `landed` writes `landed SLUG on main at SHA` on the thread and
-//!    closes the task (an approved one stays done). What is slow is then started detached, and the
-//!    land waits for nothing it does: the sweep of the task's finished worktrees
-//!    ([`trigger::trigger`]) and, in a project with generators, the regenerator
+//!    closes the task (an approved one stays done). The dream and the refactor review its close
+//!    makes due are filed, still under the land's lock ([`crate::dreams`]). What is slow is then
+//!    started detached, and the land waits for nothing it does: the sweep of the task's finished
+//!    worktrees ([`trigger::trigger`]) and, in a project with generators, the regenerator
 //!    ([`regenerate::start`]), neither under the land's lock; then, last, the project's
 //!    `[board] on_land` ([`crate::on_land`]), which so finds the regenerator started.
 //!
@@ -2542,7 +2543,7 @@ impl Landing<'_> {
     }
 
     /// What follows a land of the task at `merge`: the open experiment's read where one is due,
-    /// then, each started detached and waited for by nothing, the sweep of its finished
+    /// the dream and the refactor review their counts make due, filed, then, each started detached and waited for by nothing, the sweep of its finished
     /// worktrees, the regenerator where `regenerates`, and the project's `[board] on_land`.
     fn after(&mut self, merge: &str, regenerates: bool) {
         let slug = self.slug;
@@ -2562,6 +2563,14 @@ impl Landing<'_> {
                 Err(why) => self.say(&format!(
                     "⚠ land {slug}: the open experiment was not read: {why}"
                 )),
+            }
+            // A land is what closes the tasks a dream and a refactor review count, so it asks
+            // whether either is due and files it ([`crate::dreams`]), still under the land's lock:
+            // a second land waiting for it reads what this one filed.
+            let main = self.main.clone();
+            let branch = self.settings.default_branch.clone();
+            for line in crate::dreams::file_due(self.store, &main, &branch) {
+                self.say(&format!("land {slug}: {line}"));
             }
         }
         // The task's finished worktrees go by a sweep started detached, as work finishing starts

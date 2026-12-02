@@ -72,8 +72,9 @@ What a task leaves on the board, which both tasks read:
   [applied, or tried](#4-applied-or-tried) allows: a task filed ready, an experiment opened, or
   a card where the thing it decides is said.
 - **Who runs it.** An executor on the `work` skill, its brief
-  [the dream's template](../../../.agents/skills/task-orchestrator/dream-brief.md), on the model
-  `[agents.models]` names for an executor (today `opus`). A role of its own in `[agents.models]`
+  [the dream's template](../../../.agents/skills/task-orchestrator/dream.md) with this
+  repository's words after it ([dream.project.md](../../../.agents/skills/task-orchestrator/dream.project.md)),
+  on the model `[agents.models]` names for an executor (today `opus`). A role of its own in `[agents.models]`
   is a setting to add only if its model should differ.
 - **What it costs.** The analysis tasks run here so far cost $11.03 (`tests/slow-tests-reviewed`,
   1.2 h) and $14.77 (`docs/product-docs-for-users`, 0.6 h, which also filed nine tasks). A dream
@@ -91,7 +92,9 @@ What a task leaves on the board, which both tasks read:
   wrote: its findings ranked by what each costs a reader or a change, the small ones carried out
   as slices of its own branch with their tests, and the larger ones filed as tasks. Its report
   goes under `docs/history/refactor-reviews/`, naming the commit it read to.
-- **Who runs it.** An executor on the `work` skill, as for the dream, its model a setting.
+- **Who runs it.** An executor on the `work` skill, as for the dream, its model a setting, its
+  brief [its template](../../../.agents/skills/task-orchestrator/refactor-review.md) with
+  [this repository's words](../../../.agents/skills/task-orchestrator/refactor-review.project.md).
 - **What it costs.** That review read the whole workspace (about 200,000 lines) and cost $38.88,
   $33.95 of it its executor, in 19.4 hours with eight slices. Its 17 filed refactors cost $173.97
   together, $10.23 each on average, and 5 of the 17 were sent back by review at least once. A
@@ -127,6 +130,7 @@ time, never added to.
 | a cancelled task | no | nothing landed; 2 of the last 50, 19 of the last 400 |
 | a subtask | no | its parent counts once |
 | a task sent back after it closed and landed again | once | as `just tasks stats` counts done per day |
+| a task closed as covered by another landing, or as concluded with no diff | yes, filing nothing itself | an agent's work done, closed by no land: the next land counts it and files what is due |
 
 Which landing is the regenerator's and which a save is one reading, the release cadence's
 ([RELEASES](../RELEASES.md#the-count)), which counts the same agents' landings toward a release
@@ -573,11 +577,12 @@ The smallest thing that answers whether dreams pay: the dream alone, by count, w
 - **Then judged.** After two dreams, their findings, what landed of them, what they cost and what
   moved say whether to build the count into the board's land and add the refactor review.
 
-The orchestrator counts and files dreams from
-[its page](../../../.agents/skills/task-orchestrator/project.md#dreams), with
-[the dream's brief](../../../.agents/skills/task-orchestrator/dream-brief.md) beside it; the
-count in the land and the refactor review are not built, each a card at [then
-judged](#then-judged).
+The orchestrator counted and filed the first two dreams from its page. Since
+**dream-filed-by-the-land** and **refactor-review-added** ([then judged](#then-judged)), the land
+files each dream and refactor review at its count ([TASKS](../TASKS.md#dreams-and-refactor-reviews)),
+from the templates `symphony init` installs beside the orchestrator's skill, and
+[its page](../../../.agents/skills/task-orchestrator/dream-brief.md) keeps staffing them and the
+experiments.
 
 - [x] **dream-first-step** — What comes first. A: dreams alone, counted and filed by the orchestrator from its page with no code, each filing its findings as tasks from its first run. B: the same, but the first two only report: their findings come to you as one card each to read before anything is filed. C: everything at once: the count in the board, the refactor review beside the dream, and experiments. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#6. A smallest first step]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`.

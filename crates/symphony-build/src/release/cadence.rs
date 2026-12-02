@@ -24,9 +24,7 @@
 
 use std::path::Path;
 
-use symphony::commit::pending::BRANCHES as SAVES;
 use symphony::reports::git::landing_slug;
-use symphony_board::land::regenerate::SLUGS as GENERATED;
 use symphony_board::sys::pid_alive;
 
 use super::git::{commit, git, short};
@@ -50,35 +48,10 @@ impl Landing {
 }
 
 /// What brought a landing to the line, told by its slug alone, whether a merge's subject or a
-/// receipt gave it: the one reading of which landings the release cadence counts
-/// (docs/workflow/RELEASES.md, "The count"), which the dream's count follows
-/// (docs/workflow/analysis/dreaming.md, "What counts").
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kind {
-    /// A task agents worked, a red's fix among them: the one the count counts.
-    Worked,
-    /// What the regenerator made of the line (`generated/outputs-at-…`,
-    /// [`symphony_board::land::regenerate::SLUGS`]): a build of what landed before it.
-    Generated,
-    /// A document save delivered as a task of its own (`docs/owner-save-N`,
-    /// [`symphony::commit::pending::BRANCHES`]): the owner's, or an agent's replies and tidies kept
-    /// the same way.
-    Saved,
-}
-
-impl Kind {
-    /// The kind of the landing of `slug`: the regenerator's and a save's by the names they are
-    /// filed under, the board's dispatch's reading too; any other an agent's work.
-    pub(crate) fn of(slug: &str) -> Kind {
-        if slug.starts_with(GENERATED) {
-            Kind::Generated
-        } else if slug.starts_with(SAVES) {
-            Kind::Saved
-        } else {
-            Kind::Worked
-        }
-    }
-}
+/// receipt gave it: the board's one reading of which landings and closes are agents' work
+/// ([`symphony_board::counted::Kind`]), which this cadence counts (docs/workflow/RELEASES.md, "The
+/// count") and the land's count of dreams and refactor reviews follows.
+pub(crate) use symphony_board::counted::Kind;
 
 /// The landings on `tip`'s first-parent line of the default branch `branch` after `base` (the
 /// whole line with none), newest first, in the repository at `root`, by its receipts.
@@ -913,6 +886,12 @@ mod tests {
             slug: "docs/owner-save-7".into(),
         };
         assert_eq!(landing.kind(), Kind::Saved);
+        // The board, which does not link the Symphony, names a save's slugs as the Symphony
+        // delivers them.
+        assert_eq!(
+            symphony_board::counted::SAVES,
+            symphony::commit::pending::BRANCHES
+        );
     }
 
     /// `slug` delivered from `main` as a pull request's squash, its receipt kept with the

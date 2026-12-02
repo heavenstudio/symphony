@@ -75,3 +75,9 @@ refresh = true
 # (docs/workflow/analysis/dreaming.md#tried-an-experiment); the rule's terms are the defaults.
 [experiments]
 on = true
+
+# A dream once 50 counted tasks have closed since the last, and a refactor review once 25 have,
+# each filed by the land that reaches its count (docs/workflow/TASKS.md#dreams-and-refactor-reviews).
+[dreams]
+every = 50
+refactor_every = 25

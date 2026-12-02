@@ -36,6 +36,7 @@ pub(super) struct File {
     pub(super) limits: FileLimits,
     pub(super) stamps: FileStamps,
     pub(super) experiments: FileExperiments,
+    pub(super) dreams: FileDreams,
     /// The delivery workflow, read by the board's reader of the file
     /// ([`symphony_board::workflow::written_from`], `super::workflow::require_supported`), which
     /// reads it as it reads its own rows: kept here as this one reading of the file left it, so the
@@ -74,7 +75,7 @@ impl File {
                 _ => named(&[], key, key.clone()),
             })
             .collect();
-        let tables: [(&str, &[&str], &Unknown); 14] = [
+        let tables: [(&str, &[&str], &Unknown); 15] = [
             ("[project]", &["project"], &self.project.unknown),
             ("[plugins]", &["plugins"], &self.plugins.unknown),
             ("[theme]", &["theme"], &self.theme.unknown),
@@ -101,6 +102,7 @@ impl File {
             ("[limits]", &["limits"], &self.limits.unknown),
             ("[stamps]", &["stamps"], &self.stamps.unknown),
             ("[experiments]", &["experiments"], &self.experiments.unknown),
+            ("[dreams]", &["dreams"], &self.dreams.unknown),
         ];
         for (table, path, unknown) in tables {
             for key in unknown.keys() {
@@ -251,6 +253,20 @@ pub(super) struct FileExperiments {
     pub(super) confidence: Option<toml::Value>,
     pub(super) read_every: Option<toml::Value>,
     pub(super) ceiling: Option<toml::Value>,
+    #[serde(flatten)]
+    pub(super) unknown: Unknown,
+}
+
+/// The `[dreams]` table: the counts at which a land files a dream and a refactor review, which the
+/// board reads itself from the main checkout's committed file at each land
+/// (`symphony_board::dreams::Settings`). Each is known here by name, so a misspelt one is refused
+/// by name and line; [`super::Project::parse`] refuses a value the board would refuse, as it says
+/// it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct FileDreams {
+    pub(super) every: Option<toml::Value>,
+    pub(super) refactor_every: Option<toml::Value>,
     #[serde(flatten)]
     pub(super) unknown: Unknown,
 }

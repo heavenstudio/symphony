@@ -275,7 +275,9 @@ impl Shipped {
                 skill!("chat-doc"),
                 skill!("create-task"),
                 skill!("review-task"),
-                skill!("task-orchestrator"),
+                // The orchestrator's skill, with the templates the land fills when it files a
+                // dream or a refactor review (`symphony_board::dreams`).
+                skill!("task-orchestrator", "dream.md", "refactor-review.md"),
                 skill!("tasks"),
                 skill!("triage"),
                 // The executor's skill: a short page naming the one page of each stage.

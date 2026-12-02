@@ -478,7 +478,7 @@ impl Project {
     /// `text` as the `symphony.toml` of the project at `root`, a table or key the Symphony does not
     /// know refused by name and line, a limit the board cannot read (`[limits]`'s, or `[board]
     /// orchestrator_slots`) refused as the board says it, with its line, and a `[stamps]` catalogue the board would refuse (an empty
-    /// one, a key no stamp has) or an `[experiments]` term it would refuse refused as it says it. The files its entrypoints hold are
+    /// one, a key no stamp has), an `[experiments]` term or a `[dreams]` count it would refuse refused as it says it. The files its entrypoints hold are
     /// [`Project::load`]'s to look at.
     pub fn parse(root: &Path, text: &str) -> Result<Project, String> {
         let mut file = Self::written(text)?;
@@ -502,6 +502,9 @@ impl Project {
         // The board reads `[experiments]` itself when one is opened, and refuses the opening on a
         // value it cannot read; the lint and a load refuse it here.
         symphony_board::experiment::Settings::parse(text)?;
+        // The board reads `[dreams]` itself at each land, and files nothing on a value it cannot
+        // read; the lint and a load refuse it here.
+        symphony_board::dreams::Settings::parse(text)?;
         Ok(project)
     }
 

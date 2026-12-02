@@ -48,9 +48,9 @@ pub const ROLES: [&str; 3] = ["executor", "reviewer", "assessor"];
 /// agent's work, and the loop's own tasks, which would try it on itself.
 pub const LEFT_OUT: [&str; 4] = [
     crate::land::regenerate::SLUGS,
-    crate::land::dispatch::OWNER_SAVES,
-    "dream/",
-    "refactor-review/",
+    crate::counted::SAVES,
+    crate::dreams::DREAM.prefix,
+    crate::dreams::REFACTOR_REVIEW.prefix,
 ];
 /// The line a trial task's brief gains its lines under, the experiment's name after it.
 pub const LINES_HEAD: &str = "**Experiment, trial arm:";
