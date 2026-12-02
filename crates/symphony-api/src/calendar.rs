@@ -10,7 +10,7 @@
 //! plugin, which links `symphony-notice` alone (its `tests/boundary.rs`), and the GitHub exchange.
 
 /// Whether `year` has a 29 February.
-pub fn leap(year: i64) -> bool {
+fn leap(year: i64) -> bool {
     year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 }
 

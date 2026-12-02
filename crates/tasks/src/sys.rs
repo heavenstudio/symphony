@@ -657,19 +657,12 @@ mod tests {
     #[test]
     fn a_local_minute_is_the_one_date_gives() {
         for seconds in [0.0_f64, 1_800_000_000.9, 1_791_362_047.125_689] {
-            let whole = format!("{}", seconds.floor());
-            let bsd = output(Command::of("date").args(["-r", &whole, "+%Y-%m-%d %H:%M"])).unwrap();
-            let date = if bsd.status.success() {
-                bsd
-            } else {
-                output(Command::of("date").args(["-d", &format!("@{whole}"), "+%Y-%m-%d %H:%M"]))
-                    .unwrap()
-            };
-            assert_eq!(
-                local_minute(seconds),
-                String::from_utf8(date.stdout).unwrap().trim(),
-                "{seconds}"
-            );
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "each time floored is a whole second far inside an i64"
+            )]
+            let whole = seconds.floor() as i64;
+            assert_eq!(local_minute(seconds), date_minute(whole), "{seconds}");
         }
     }
 
