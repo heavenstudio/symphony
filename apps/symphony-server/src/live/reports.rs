@@ -14,6 +14,11 @@
 //! day files, beside them: they need no board, so an hour whose board read failed rolls them up all
 //! the same. A day file of runs that cannot be read writes no roll-up of runs, said once as well.
 //!
+//! The tick reads the board under the day files' lock ([`symphony_board::reports::try_hold`]),
+//! which the thread lets go once it has written them: a re-read holds it from its write to the
+//! board to its calls' placing in the files, so a roll-up reads both or neither. The tick never
+//! waits on it: held, the hour is rolled up on a later tick, said once.
+//!
 //! It keeps to its server generation's gate ([`symphony_board::recording`]), as the recorders do:
 //! a reload never has two generations writing a day file. A replacement rolls nothing up before its
 //! hand-off commits and then rolls the hour up, and the generation it replaces writes no file after
@@ -139,6 +144,28 @@ impl Hub {
             );
             return;
         }
+        // The day files' lock, held from the board's read to the last file written, so a re-read's
+        // write to the board and its calls in the files are read together or not at all. Never
+        // waited for: while a re-read holds it, a later tick rolls this hour up.
+        let held = match symphony_board::reports::try_hold(&rollup.folder) {
+            Ok(Some(held)) => Some(held),
+            Ok(None) => {
+                say(
+                    &rollup.said,
+                    Some(
+                        "a re-read is putting its calls in the day files; the roll-up waits".into(),
+                    ),
+                );
+                return;
+            }
+            Err(why) => {
+                say(
+                    &rollup.said,
+                    Some(format!("the day files' lock could not be taken ({why})")),
+                );
+                None
+            }
+        };
         rollup.tried = Some(hour);
         let days = symphony::reports::due(&rollup.folder, now);
         let read = match board {
@@ -164,6 +191,8 @@ impl Hub {
         if read.is_none() && rollup.runs.is_none() {
             return;
         }
+        // Held only for a read whose files the thread writes.
+        let held = held.filter(|_| read.is_some());
         let cards = Arc::clone(&self.branches.lock().recover().0);
         let root = self.root.clone();
         let folder = rollup.folder.clone();
@@ -179,6 +208,7 @@ impl Hub {
                     let rolled = symphony::reports::roll_up(
                         &root, &project, now, &folder, &days, &read, &cards, &gate,
                     );
+                    drop(held);
                     say(
                         &said,
                         match rolled {

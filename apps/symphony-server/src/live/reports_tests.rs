@@ -5,7 +5,8 @@
 //! reach the board leaves both byte for byte, after midnight the day that ended is written once
 //! more, final, and never again, and no tick writes to the board. The tick hands the roll-up to a
 //! thread of its own: an hour that comes while one runs waits for it, and a stop waits on none. A
-//! private server keeps no day files. A failure is said once while it lasts.
+//! private server keeps no day files. A failure is said once while it lasts. A tick while a re-read
+//! holds the day files' lock waits, and a later one in the hour rolls it up.
 
 use super::Hub;
 use super::reports::{Rollup, say};
@@ -349,6 +350,49 @@ fn an_hour_that_comes_while_a_roll_up_runs_waits_for_it_and_then_rolls_up() {
     assert!(
         bytes(&folder, midnight()).is_some(),
         "the hour's roll-up, once the last one ended"
+    );
+}
+
+#[test]
+fn a_tick_while_a_reread_holds_the_day_files_lock_waits_and_a_later_one_rolls_the_hour_up() {
+    let tree = Tree::new();
+    let root = repository(&tree);
+    let folder = tree.path("reports");
+    let fixture = report_board();
+    let clock = Clock(Arc::new(Mutex::new(midnight() + 10.0 * HOUR)));
+    let hub = shared(&root, &folder, &clock);
+    let said = || hub.reports.lock().unwrap().as_ref().unwrap().said();
+    let log = fixture.store.database().queries();
+    let (requests, _) = log.report(now());
+    let reread = symphony_board::reports::hold(&folder).unwrap();
+
+    tick(&hub, Some(&fixture.store));
+    tick(&hub, Some(&fixture.store));
+    assert_eq!(
+        bytes(&folder, midnight()),
+        None,
+        "no roll-up under a re-read"
+    );
+    let (waiting, _) = log.report(now());
+    assert_eq!(waiting.count, requests.count, "nor a read of the board");
+    assert_eq!(
+        said().as_deref(),
+        Some("a re-read is putting its calls in the day files; the roll-up waits")
+    );
+
+    drop(reread);
+    clock.set(midnight() + 10.5 * HOUR);
+    tick(&hub, Some(&fixture.store));
+    assert!(
+        bytes(&folder, midnight()).is_some(),
+        "the hour rolled up once the re-read let go, in the same hour"
+    );
+    assert_eq!(said(), None, "right again");
+    assert!(
+        symphony_board::reports::try_hold(&folder)
+            .unwrap()
+            .is_some(),
+        "the roll-up let the lock go once it had written"
     );
 }
 

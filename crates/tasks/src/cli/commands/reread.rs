@@ -13,10 +13,17 @@
 //! part, of how many, where there are more), and its ledgers then keep where each call counts now,
 //! so a batch the board did not take is read again by the next re-read and none is counted twice.
 //! A write refused stops the run, which says what the parts before it wrote.
+//!
+//! Where the board keeps day files ([`crate::reports::folder`]), each batch's write is made under
+//! their lock ([`crate::reports::hold`]), which waits out a roll-up, and its calls are then put in
+//! them, each in the hour it was made ([`crate::reports::reread`]); a dry run says what it would
+//! put there. Day files that cannot be read or written are said, and their calls are left to the
+//! next roll-up, which counts them in its own hours.
 
 use super::{Context, Stop};
 use crate::Store;
-use crate::usage::reread::{ByHand, Counted, History, Told, Whose, seconds, utc};
+use crate::reports::reread::Placed;
+use crate::usage::reread::{ByHand, Counted, History, Hours, Told, Whose, seconds, utc};
 use crate::usage::transcript::{self, On, Reread, Unread};
 use crate::usage::{Tokens, amount};
 use std::collections::BTreeMap;
@@ -109,6 +116,13 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         !theirs
     });
     let mut told: BTreeMap<String, Told> = BTreeMap::new();
+    // The day files, where the board keeps them: a folder no roll-up made holds none.
+    let days = crate::reports::folder(c.env)
+        .ok()
+        .filter(|folder| folder.is_dir());
+    let mut placed = Placed::default();
+    let mut unplaced: Vec<String> = Vec::new();
+    let mut every = Hours::default();
     let batches: Vec<&[(String, PathBuf)]> = files.chunks(BATCH).collect();
     for (at, batch) in batches.iter().enumerate() {
         let mut held = Vec::new();
@@ -136,9 +150,28 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         let part = (batches.len() > 1).then_some((at + 1, batches.len()));
         let lines = lines(&actor, &key, &handle, &counted.told, by_hand.as_ref(), part);
         let written = if dry {
+            every.with(&counted.hours);
             Ok(())
         } else {
-            store.record_reread(&actor, &handle, &counted, &lines, on.as_deref())
+            // Under the day files' lock, so no roll-up reads the board between this write and the
+            // calls' placing in the files.
+            let lock = days
+                .as_deref()
+                .map(crate::reports::hold)
+                .transpose()
+                .map_err(|why| unplaced.push(why))
+                .ok()
+                .flatten();
+            let written = store.record_reread(&actor, &handle, &counted, &lines, on.as_deref());
+            if let (Ok(()), Some(folder)) = (&written, days.as_deref().filter(|_| lock.is_some())) {
+                match crate::reports::reread::in_folder(folder, c.clock.now(), &counted.hours, true)
+                {
+                    Ok(more) => placed.with(&more),
+                    Err(why) => unplaced.push(why),
+                }
+            }
+            drop(lock);
+            written
         };
         let taken = written.is_ok() && !dry;
         for (one, placed) in held {
@@ -153,11 +186,62 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
         Counted::told_with(&mut told, &counted.told);
     }
     let mut out = said(&key, &handle, &told, &met, by_hand.as_ref());
+    if dry && let Some(folder) = days.as_deref() {
+        match crate::reports::reread::in_folder(folder, c.clock.now(), &every, false) {
+            Ok(would) => placed = would,
+            Err(why) => unplaced.push(why),
+        }
+    }
+    out.push_str(&in_days(&placed, &unplaced, dry));
     if dry {
         out.push_str("\n  a dry run: nothing written, no ledger moved, no line posted");
     }
     c.say(&out);
     Ok(())
+}
+
+/// What the day files took of the calls, as the command says it: those put in their hours, those
+/// taken from the hours that held them before, and those left to the next roll-up (the day files
+/// that could not be read or written among them); nothing where they took and left none.
+fn in_days(placed: &Placed, unplaced: &[String], dry: bool) -> String {
+    let (put, take) = if dry {
+        ("would put", "would take")
+    } else {
+        ("put", "took")
+    };
+    let held = "from the hours and roles that held them before";
+    let mut parts = Vec::new();
+    match (placed.placed.calls > 0, placed.taken.calls > 0) {
+        (true, true) => parts.push(format!(
+            "{put} {} in the hours they were made, taking {} {held}",
+            worth(&placed.placed),
+            worth(&placed.taken)
+        )),
+        (true, false) => parts.push(format!(
+            "{put} {} in the hours they were made",
+            worth(&placed.placed)
+        )),
+        (false, true) => parts.push(format!("{take} {} {held}", worth(&placed.taken))),
+        (false, false) => {}
+    }
+    if placed.left.calls > 0 {
+        parts.push(format!(
+            "{} made in hours no day file holds, left to the next roll-up",
+            worth(&placed.left)
+        ));
+    }
+    let mut out = if parts.is_empty() {
+        String::new()
+    } else {
+        format!("\n  the day files: {}", parts.join("; "))
+    };
+    for why in unplaced {
+        out.push_str(&format!(
+            "\n  the day files could not take a part ({why}): the next roll-up counts its calls in \
+             its own hours"
+        ));
+    }
+    out
 }
 
 /// The stretch given by hand, checked against the threads: refused when it ends before it begins
@@ -320,4 +404,66 @@ fn said(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn calls(n: u64) -> Tokens {
+        Tokens {
+            input: 1000 * n,
+            calls: n,
+            ..Tokens::default()
+        }
+    }
+
+    fn placed(placed: u64, taken: u64, left: u64) -> Placed {
+        Placed {
+            placed: calls(placed),
+            taken: calls(taken),
+            left: calls(left),
+        }
+    }
+
+    #[test]
+    fn the_day_files_line_names_only_what_they_took_and_left() {
+        let none: &[String] = &[];
+        assert_eq!(in_days(&placed(0, 0, 0), none, false), "");
+        assert_eq!(
+            in_days(&placed(2, 1, 0), none, false),
+            "\n  the day files: put 2 calls, 2k tokens in the hours they were made, taking 1 call, \
+             1k tokens from the hours and roles that held them before"
+        );
+        assert_eq!(
+            in_days(&placed(2, 0, 3), none, true),
+            "\n  the day files: would put 2 calls, 2k tokens in the hours they were made; 3 calls, \
+             3k tokens made in hours no day file holds, left to the next roll-up"
+        );
+        assert_eq!(
+            in_days(&placed(0, 1, 2), none, false),
+            "\n  the day files: took 1 call, 1k tokens from the hours and roles that held them \
+             before; 2 calls, 2k tokens made in hours no day file holds, left to the next roll-up"
+        );
+        assert_eq!(
+            in_days(&placed(0, 1, 0), none, true),
+            "\n  the day files: would take 1 call, 1k tokens from the hours and roles that held \
+             them before"
+        );
+    }
+
+    #[test]
+    fn a_part_the_day_files_could_not_take_is_said_alone_or_after_what_they_took() {
+        let why = ["r/2026-12-02.json: EOF".to_string(), "r/.lock: busy".into()];
+        let alone = "\n  the day files could not take a part (r/2026-12-02.json: EOF): the next \
+                     roll-up counts its calls in its own hours\n  the day files could not take a \
+                     part (r/.lock: busy): the next roll-up counts its calls in its own hours";
+        assert_eq!(in_days(&placed(0, 0, 0), &why, false), alone);
+        assert_eq!(
+            in_days(&placed(1, 0, 0), &why[..1], false),
+            "\n  the day files: put 1 call, 1k tokens in the hours they were made\n  the day \
+             files could not take a part (r/2026-12-02.json: EOF): the next roll-up counts its \
+             calls in its own hours"
+        );
+    }
 }

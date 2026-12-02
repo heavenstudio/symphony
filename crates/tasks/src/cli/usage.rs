@@ -1047,8 +1047,10 @@ which it held no task counts on that task instead, in the role it last held
 there, and what the beats counted on no task then moves there; refused where
 it held another task in the stretch, and to anyone but the task's
 orchestrator. Each task it counts on gets a line on its thread saying what, of
-which session and from when. No beat runs it: it reads every transcript of the
-session. A dry run says what it would count and writes nothing.
+which session and from when. Where the board keeps day files, each call goes
+into them in the hour it was made, and each moved one out of the hours and the
+role that held it. No beat runs it: it reads every transcript of the session.
+A dry run says what it would count and writes nothing.
 
 positional arguments:
   session        the session's id, the key its beats were bound by

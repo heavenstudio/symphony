@@ -8,7 +8,10 @@ use serde_json::{Value, json};
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use symphony_api::reports::{ReportDay, TokenSum};
+use symphony_board::ReportRead;
 use symphony_board::cli::Env;
+use symphony_board::reports::{self, HOUR, day_start};
 use symphony_board::usage::reread::utc;
 use symphony_board::usage::transcript::Reread;
 
@@ -314,6 +317,161 @@ fn a_reread_counts_what_no_beat_did_on_the_task_held_then_and_by_hand_a_stretch_
     ]
     .concat());
     assert_eq!(b.tokens("sim/jump"), all);
+}
+
+/// The day file of `NOW`'s day as the roll-up two hours on wrote it: the hour before that holds
+/// `sums`, the others since `NOW` none, and its `usage` is the board's sums then.
+fn rolled_up(folder: &Path, sums: &[TokenSum]) -> ReportDay {
+    let now = NOW + 2.0 * HOUR;
+    let mut day = reports::day("sim", day_start(NOW), now, now, &ReportRead::default());
+    for hour in &mut day.hours {
+        if hour.start >= NOW {
+            hour.tokens = Some(if hour.start == NOW + HOUR {
+                sums.to_vec()
+            } else {
+                Vec::new()
+            });
+        }
+    }
+    day.usage = Some(sums.to_vec());
+    reports::write(folder, &day).unwrap();
+    day
+}
+
+fn opus(role: &str, n: u64, calls: u64) -> TokenSum {
+    TokenSum {
+        role: role.into(),
+        round: 0,
+        model: "claude-opus-5-5".into(),
+        speed: "standard".into(),
+        input: n,
+        cache_write_5m: 0,
+        cache_write_1h: 0,
+        cache_read: 1000 * n,
+        output: 2 * n,
+        calls,
+    }
+}
+
+/// Where the board keeps day files, a re-read puts each call it counted in the hour it was made:
+/// a call it moved out of the hour and the role the roll-up gave it, one no beat counted beside it,
+/// and the newest file's sums moved by both, so the next roll-up's difference counts neither again.
+/// A dry run puts nothing there, and a second re-read nothing more.
+#[test]
+fn a_reread_puts_its_calls_in_the_day_files_each_in_the_hour_it_was_made() {
+    let mut b = Board::new("reread-days");
+    let folder = b.dir.join("reports");
+    b.env.vars.insert(
+        "SYMPHONY_REPORTS".into(),
+        folder.to_string_lossy().into_owned(),
+    );
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    b.at(50.0).ok(&["--as", &h, "release", "sim/jump"]);
+    // An hour on, its own call, counted by its beat on no task, and its workflow's agent's, by none.
+    append(&b.main(), &[assistant("m1", 2, HOUR + 60.0)]);
+    b.at(HOUR + 60.0);
+    b.beat(&b.call(None, None));
+    let agent = b.dir.join("s-1/subagents/workflows/wf_1/agent-w1.jsonl");
+    append(&agent, &[assistant("w1", 8, HOUR + 120.0)]);
+    let rolled = rolled_up(&folder, &[opus("worker", 2, 1)]);
+    let read = || reports::read(&folder, &rolled.day).unwrap().unwrap();
+
+    let by_hand = [
+        "reread",
+        "s-1",
+        "--on",
+        "sim/jump",
+        "--since",
+        &utc(NOW + 50.0),
+    ];
+    let dry = b
+        .at(2.0 * HOUR + 600.0)
+        .ok(&[&by_hand[..], &["--dry-run", "--as", &orch]].concat());
+    assert!(
+        dry.contains(
+            "\n  the day files: would put 2 calls, 10k tokens in the hours they were made, \
+             taking 1 call, 2k tokens from the hours and roles that held them before\n"
+        ),
+        "{dry}"
+    );
+    assert_eq!(read(), rolled, "a dry run writes no day file");
+    let said = b.ok(&[&by_hand[..], &["--as", &orch]].concat());
+    assert!(
+        said.ends_with(
+            "\n  the day files: put 2 calls, 10k tokens in the hours they were made, taking 1 \
+             call, 2k tokens from the hours and roles that held them before"
+        ),
+        "{said}"
+    );
+    let file = read();
+    let hour = |at: f64| (file.hours.iter()).find(|hour| hour.start == at).unwrap();
+    assert_eq!(
+        hour(NOW + HOUR).tokens,
+        Some(vec![opus("executor", 2 + 8, 2)]),
+        "both calls in their hour, as the executor's, the worker's gone"
+    );
+    assert_eq!(hour(NOW).tokens, Some(vec![]));
+    assert_eq!(hour(NOW - HOUR).tokens, None, "an hour unknown stays so");
+    assert_eq!(
+        file.usage,
+        Some(vec![opus("worker", 0, 0), opus("executor", 2 + 8, 2)]),
+        "the sums the next roll-up takes from: the board's own now"
+    );
+    assert_eq!(b.spent_by(&h), worth(2 + 8, 2));
+
+    let again = b
+        .at(2.0 * HOUR + 700.0)
+        .ok(&[&by_hand[..], &["--as", &orch]].concat());
+    assert!(!again.contains("the day files"), "{again}");
+    assert_eq!(read(), file, "a second re-read puts nothing more");
+}
+
+#[test]
+fn a_day_file_the_reread_cannot_read_leaves_its_calls_to_the_next_roll_up_and_the_board_takes_them()
+{
+    let mut b = Board::new("reread-days-unread");
+    let folder = b.dir.join("reports");
+    b.env.vars.insert(
+        "SYMPHONY_REPORTS".into(),
+        folder.to_string_lossy().into_owned(),
+    );
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    let agent = b.dir.join("s-1/subagents/agent-a1.jsonl");
+    append(&agent, &[assistant("a1", 8, 20.0)]);
+    let rolled = rolled_up(&folder, &[]);
+    let path = folder.join(format!("{}.json", rolled.day));
+    std::fs::write(&path, "{").unwrap();
+    let unread = format!(
+        "\n  the day files could not take a part ({}: EOF while parsing an object at line 1 \
+         column 1): the next roll-up counts its calls in its own hours",
+        path.display()
+    );
+
+    let dry = b
+        .at(HOUR)
+        .ok(&["reread", "s-1", "--dry-run", "--as", &orch]);
+    assert!(dry.contains(&unread), "{dry}");
+    let said = b.ok(&["reread", "s-1", "--as", &orch]);
+    assert!(said.ends_with(&unread), "{said}");
+    assert!(!said.contains("the day files: "), "{said}");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "{",
+        "left as it was"
+    );
+    assert_eq!(
+        b.spent_by(&h),
+        worth(8, 1),
+        "the board takes the call all the same"
+    );
 }
 
 #[test]
