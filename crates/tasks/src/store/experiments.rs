@@ -46,8 +46,7 @@ impl Store {
             let Some(found) = self.absent_board(read, None)? else {
                 return Ok(Vec::new());
             };
-            let all = found.last().cloned().unwrap_or(Value::Null);
-            serde_json::from_value(all)
+            Experiment::of_list(found.last().unwrap_or(&Value::Null))
                 .map_err(|e| Failure::Stop(Error::Db(format!("an experiment's record: {e}"))))
         })
     }
@@ -59,8 +58,7 @@ impl Store {
             let Some(found) = self.absent_board(read, None)? else {
                 return Ok(None);
             };
-            let open = found.last().cloned().unwrap_or(Value::Null);
-            serde_json::from_value(open)
+            Experiment::of_optional(found.last().unwrap_or(&Value::Null))
                 .map_err(|e| Failure::Stop(Error::Db(format!("an experiment's record: {e}"))))
         })
     }
@@ -91,7 +89,7 @@ impl Store {
         }
         let vars = json!({
             "name": experiment.name, "from": experiment.from,
-            "doc": serde_json::to_value(experiment).expect("a record is JSON"),
+            "doc": experiment.to_value(),
         });
         let answer: Value = self.retrying(|| {
             self.transact_dispatch(
@@ -122,7 +120,7 @@ impl Store {
     fn write_experiment(&self, before: &Experiment, after: &Experiment) -> Result<bool, Error> {
         let vars = json!({
             "name": before.name, "readings": before.readings.len(),
-            "doc": serde_json::to_value(after).expect("a record is JSON"),
+            "doc": after.to_value(),
         });
         self.retrying(|| {
             self.transact_dispatch(

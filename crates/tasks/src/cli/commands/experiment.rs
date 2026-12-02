@@ -34,7 +34,7 @@ fn project_file(c: &Context) -> PathBuf {
 fn list(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let all = store.experiments()?;
     if c.parsed.flag("json") {
-        let json = serde_json::to_value(&all).expect("records are JSON");
+        let json = serde_json::Value::Array(all.iter().map(Experiment::to_value).collect());
         c.say(&serde_json::to_string_pretty(&json).expect("JSON values serialize"));
         return Ok(());
     }
@@ -56,12 +56,9 @@ fn show(store: &Store, c: &mut Context, name: &str) -> Result<(), Stop> {
         .transpose()?
         .map(|tasks| experiment.read(&tasks, store.now()));
     if c.parsed.flag("json") {
-        let mut json = serde_json::to_value(&experiment).expect("a record is JSON");
+        let mut json = experiment.to_value();
         if let (Some(fields), Some(now)) = (json.as_object_mut(), &now) {
-            fields.insert(
-                "now".into(),
-                serde_json::to_value(now).expect("a reading is JSON"),
-            );
+            fields.insert("now".into(), now.to_value());
         }
         c.say(&serde_json::to_string_pretty(&json).expect("JSON values serialize"));
         return Ok(());

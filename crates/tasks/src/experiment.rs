@@ -20,6 +20,7 @@
 //! Nothing here reads the board, the clock or a file but [`Settings::of`]: the store and the
 //! command line give it what they read.
 
+mod record;
 pub mod rule;
 
 use crate::Task;
