@@ -4552,6 +4552,7 @@ dependencies = [
  "ed25519-dalek",
  "flate2",
  "futures-util",
+ "jiff",
  "libc",
  "notify",
  "serde",

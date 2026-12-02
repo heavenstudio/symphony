@@ -1,6 +1,7 @@
 {
   "grain": "week",
   "days": 28,
+  "zone": "UTC",
   "from": 1797465600.0,
   "to": 1800003600.0,
   "tasks": [

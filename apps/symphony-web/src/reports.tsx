@@ -46,7 +46,6 @@ import {
 import { MONTHS, twoDigits, WEEKDAYS } from "./words";
 
 const HOUR = 3_600;
-const DAY = 86_400;
 
 /** The grain `word` names (`hour`, `day`, `week`); none for another word. Grain::parse's. */
 export function parseGrain(word: string): Grain | null {
@@ -163,6 +162,8 @@ export class Bucket {
 export interface Page {
   grain: Grain;
   days: number;
+  /** The zone its days and weeks were cut in, which its periods are named in. */
+  zone: string;
   from: number;
   to: number;
   buckets: Bucket[];
@@ -212,8 +213,10 @@ export function readReports(value: unknown): Page | null {
   const marks = listed(field(value, "marks"));
   const unread = listed(field(value, "unread"));
   const prices = field(value, "prices") ?? "";
+  const zone = field(value, "zone") ?? "";
   if (
     typeof prices !== "string" ||
+    typeof zone !== "string" ||
     typeof grain !== "string" ||
     parseGrain(grain) === null ||
     typeof days !== "number" ||
@@ -233,6 +236,8 @@ export function readReports(value: unknown): Page | null {
   return {
     grain: grain as Grain,
     days,
+    // A server that names no zone cut every period in UTC.
+    zone: zone === "" ? "UTC" : zone,
     from,
     to,
     buckets: buckets.map((bucket) => new Bucket(bucket)),
@@ -788,24 +793,66 @@ function fixedCharts(page: Page, hidden: string[]): [string, ChartData[]][] {
   ]);
 }
 
-/** The UTC date of `at`: its weekday's name, its day, its month's name and its hour. */
-function date(at: number): [string, number, string, number] {
-  const day = new Date(Math.floor(at / DAY) * DAY * 1000);
-  const hour = Math.floor((((at % DAY) + DAY) % DAY) / HOUR);
-  return [WEEKDAYS[day.getUTCDay()] ?? "", day.getUTCDate(), MONTHS[day.getUTCMonth()] ?? "", hour];
+/**
+ * The zone this browser says its times in, by its IANA name (`America/Sao_Paulo`), which the reads
+ * ask their days and weeks to be cut in; empty where it names none.
+ */
+export function readerZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
 }
 
-/** A period as the readout and the table name it. */
-export function period(grain: Grain, start: number): string {
-  const [weekday, day, month, hour] = date(start);
-  if (grain === "hour") return `${weekday} ${day} ${month}, ${twoDigits(hour)}:00 UTC`;
+/** The query of a window's reads: its grain and days, and the reader's zone where there is one. */
+export function windowQuery(grain: Grain, days: number, zone = readerZone()): string {
+  const named = zone === "" ? "" : `&zone=${encodeURIComponent(zone)}`;
+  return `?grain=${grain}&days=${days}${named}`;
+}
+
+/** Each zone's clock, made once: a zone this browser does not know reads as UTC. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+function clock(zone: string): Intl.DateTimeFormat {
+  let made = clocks.get(zone);
+  if (made === undefined) {
+    const parts = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric" } as const;
+    const options = { ...parts, minute: "numeric", hourCycle: "h23" } as const;
+    try {
+      made = new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone });
+    } catch {
+      made = new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+    }
+    clocks.set(zone, made);
+  }
+  return made;
+}
+
+/**
+ * The date of `at` in `zone`: its weekday's name, its day, its month's name, its hour and minute,
+ * and the seconds from 1970 to it on that zone's clock.
+ */
+function date(at: number, zone: string): [string, number, string, number, number, number] {
+  const part: Record<string, number> = {};
+  for (const { type, value } of clock(zone).formatToParts(at * 1000)) part[type] = Number(value);
+  const [year, month, day] = [part.year ?? 1970, part.month ?? 1, part.day ?? 1];
+  const [hour, minute] = [part.hour ?? 0, part.minute ?? 0];
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const wall = Date.UTC(year, month - 1, day, hour, minute) / 1000;
+  return [WEEKDAYS[weekday] ?? "", day, MONTHS[month - 1] ?? "", hour, minute, wall];
+}
+
+/** A period starting at `start` as the readout and the table name it, in `zone`. */
+export function period(grain: Grain, start: number, zone: string): string {
+  const [weekday, day, month, hour, minute] = date(start, zone);
+  if (grain === "hour")
+    return `${weekday} ${day} ${month}, ${twoDigits(hour)}:${twoDigits(minute)}`;
   return grain === "day" ? `${weekday} ${day} ${month}` : `Week of ${day} ${month}`;
 }
 
 /** A period as the axis labels it: its day, or its hour by the hour (its day at midnight). */
-function tick(grain: Grain, start: number): string {
-  const [, day, month, hour] = date(start);
-  return grain === "hour" && hour !== 0 ? `${twoDigits(hour)}:00` : `${day} ${month}`;
+function tick(grain: Grain, start: number, zone: string): string {
+  const [, day, month, hour, minute] = date(start, zone);
+  return grain === "hour" && hour !== 0
+    ? `${twoDigits(hour)}:${twoDigits(minute)}`
+    : `${day} ${month}`;
 }
 
 /** Half away from zero, as Rust's `round`. */
@@ -836,18 +883,18 @@ export function axis(page: Page): Axis {
     // Hours a round step apart, on the clock's own hours: midnights, noons, every sixth.
     const by = [1, 2, 3, 4, 6, 12, 24, 48].find((step) => count <= 6 * step) ?? 48;
     ticks = spans.flatMap(([start], at): [number, string][] => {
-      const hour = round(start / HOUR);
-      return ((hour % by) + by) % by === 0 ? [[at, tick(page.grain, start)]] : [];
+      const hour = Math.floor(date(start, page.zone)[5] / HOUR);
+      return ((hour % by) + by) % by === 0 ? [[at, tick(page.grain, start, page.zone)]] : [];
     });
   } else {
     // Days and weeks counted back from the last, which is always labelled.
     ticks = [];
     for (let at = count - 1; at >= 0; at -= every) {
-      ticks.unshift([at, tick(page.grain, spans[at]?.[0] ?? 0)]);
+      ticks.unshift([at, tick(page.grain, spans[at]?.[0] ?? 0, page.zone)]);
     }
   }
   return {
-    periods: spans.map(([start]) => period(page.grain, start)),
+    periods: spans.map(([start]) => period(page.grain, start, page.zone)),
     hours: spans.map(([start, end]) => Math.max((end - start) / HOUR, 0)),
     ticks,
     marks,
@@ -1096,8 +1143,8 @@ export function fromFirstRecord(page: Page): Page {
 
 /** What the page says while the roll-up has written no file: when the next one is due. */
 export function firstRollUp(page: Page): string {
-  const [, , , hour] = date(page.to);
-  return `No roll-up yet: the next is due by ${twoDigits(hour)}:00 UTC.`;
+  const [, , , hour, minute] = date(page.to, page.zone);
+  return `No roll-up yet: the next is due by ${twoDigits(hour)}:${twoDigits(minute)}.`;
 }
 
 /** A style that sets custom properties. */
@@ -1182,7 +1229,6 @@ export function ReportsView({
       <header className="reports-head">
         <div>
           <h1>Reports</h1>
-          <p className="reports-unit">Times in UTC</p>
         </div>
         <Controls grain={grain} days={days} onAsk={onAsk} />
       </header>
@@ -1508,7 +1554,7 @@ export function followReports(
   check: ReportsCheck,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const url = `${REPORTS_PATH}?grain=${grain}&days=${days}`;
+  const url = `${REPORTS_PATH}${windowQuery(grain, days)}`;
   return follow(url, readReports, "The reports' answer is not a report", etag, signal, check, wait);
 }
 
@@ -1600,7 +1646,7 @@ export function openReports(
   show: ReportsShow,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const url = `${REPORTS_PATH}?grain=${grain}&days=${days}`;
+  const url = `${REPORTS_PATH}${windowQuery(grain, days)}`;
   const what = "The reports' answer is not a report";
   const part = reportsWindow(grain, days);
   return opened(item, part, url, readReports, what, asKept, signal, show, wait);
@@ -1615,7 +1661,7 @@ export function openLanded(
   show: Show<LandedPage>,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const url = `${REPORTS_LANDED_PATH}?grain=${grain}&days=${days}`;
+  const url = `${REPORTS_LANDED_PATH}${windowQuery(grain, days)}`;
   const what = "The landed tasks' answer is not one";
   const part = landedWindow(grain, days);
   return opened(item, part, url, readLanded, what, (page) => page, signal, show, wait);
