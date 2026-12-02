@@ -15,8 +15,9 @@
 //! the same. A day file of runs that cannot be read writes no roll-up of runs, said once as well.
 //!
 //! The tick reads the board under the day files' lock ([`symphony_board::reports::try_hold`]),
-//! which the thread lets go once it has written them: a re-read holds it from its write to the
-//! board to its calls' placing in the files, so a roll-up reads both or neither. The tick never
+//! which the thread lets go once it has written them: a re-read's part holds it from its read of
+//! the files, before its write to the board, to its last write of one, so a roll-up reads both or
+//! neither. The tick never
 //! waits on it: held, the hour is rolled up on a later tick, said once.
 //!
 //! It keeps to its server generation's gate ([`symphony_board::recording`]), as the recorders do:

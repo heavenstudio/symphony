@@ -619,9 +619,10 @@ as the board's health hours and the agents' day files do): a replacement rolls n
 hand-off commits, and the generation it replaces writes no file once its gate closes, so a reload
 never has two servers writing one day file, nor an older read renamed over a newer one. The tick
 reads the board under the day files' lock (`.lock` in their folder, `reports::try_hold`), which
-the thread lets go once the files are written, and a re-read holds it from its write to the
-board to its last write of a file ([TASKS](../../workflow/TASKS.md#counting-again-by-hand)), so a
-roll-up reads a re-read's calls on the board and in the files, or in neither. The tick never
+the thread lets go once the files are written, and a re-read's part holds it from its read of the
+files, before its write to the board, to its last write of one
+([TASKS](../../workflow/TASKS.md#counting-again-by-hand)), so a roll-up reads a re-read's calls on
+the board and in the files, or in neither. The tick never
 waits on it: while a re-read holds it, a later tick rolls the hour up.
 
 **When.** Each roll-up writes today's file again with what the day held up to then, and
@@ -682,9 +683,9 @@ hours of any span sum to that span's figure (a day, a week, a local day):
   between them, so each token is counted once and in no hour twice. An hour no two roll-ups span
   (the first roll-up's, those of a server that was down) has none: a gap, never a zero. A token
   is counted in the hour its roll-up shared it to, not the minute of its call. A re-read's calls
-  are no gain: the re-read puts each in the hour it was made, takes a moved one out of the hours
-  and the role that held it, and moves the newest file's `usage` by both, so the next difference
-  leaves them out (`crates/tasks/src/reports/reread.rs`;
+  are no gain: the re-read puts each in the hour it was made, takes a moved one made before the
+  last roll-up's read out of the hours and the role that held it, and moves the newest file's
+  `usage` by both, so the next difference leaves them out (`crates/tasks/src/reports/reread.rs`;
   [TASKS](../../workflow/TASKS.md#counting-again-by-hand)). Tokens are kept,
   never dollars: Reports and `just tasks stats` price them at read with the table their build
   embeds ([TASKS](../../workflow/TASKS.md#what-the-tokens-cost)).

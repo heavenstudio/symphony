@@ -20,7 +20,8 @@
 //!
 //! Each call is kept by the hour its transcript gives it too ([`Hours`]): what it adds to the
 //! tokens of the role it counts in now, and, moved, what it takes from the role it was counted in,
-//! which the day files place in their hours ([`crate::reports::reread`]).
+//! by the millisecond it was made, which the day files place in their hours
+//! ([`crate::reports::reread`]).
 
 use super::transcript::{Call, On, Read, Was};
 use super::{Spent, Tokens};
@@ -214,13 +215,18 @@ pub type Moved = (Key, String);
 /// the epoch), its role, model and speed.
 pub type Hour = (i64, String, String, String);
 
-/// What a re-read changed of the tokens by role, model and speed, by the hour each call was made
-/// in: what it `added` to the role a call counts in now (one no beat counted, or one moved), and
-/// what it `taken` from the role a moved call was counted in before.
+/// Where a moved call stands in the day files: the millisecond it was made in (since the epoch),
+/// the role it was counted in, its model and speed. Finer than its hour, as the day files take out
+/// of their hours only a call made before the last roll-up's read ([`crate::reports::reread`]).
+pub type Made = (i64, String, String, String);
+
+/// What a re-read changed of the tokens by role, model and speed: what it `added` to the role a
+/// call counts in now (one no beat counted, or one moved), by the hour each was made in, and what
+/// it `taken` from the role a moved call was counted in before, by the millisecond.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Hours {
     pub added: BTreeMap<Hour, Tokens>,
-    pub taken: BTreeMap<Hour, Tokens>,
+    pub taken: BTreeMap<Made, Tokens>,
 }
 
 impl Hours {
@@ -230,10 +236,25 @@ impl Hours {
             (&mut self.added, &other.added),
             (&mut self.taken, &other.taken),
         ] {
-            for (hour, tokens) in theirs {
-                mine.entry(hour.clone()).or_default().add(tokens);
+            for (key, tokens) in theirs {
+                mine.entry(key.clone()).or_default().add(tokens);
             }
         }
+    }
+
+    /// The millisecond `at` falls in, and the role, model and speed.
+    fn made(at: f64, role: &str, spent: &Spent) -> Made {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a millisecond since the epoch is far inside an i64"
+        )]
+        let ms = (at * 1000.0).floor() as i64;
+        (
+            ms,
+            role.to_string(),
+            spent.model.clone(),
+            spent.speed.clone(),
+        )
     }
 
     fn of(at: f64, role: &str, spent: &Spent) -> Hour {
@@ -366,7 +387,7 @@ impl Counted {
             .or_default()
             .add(&call.spent.tokens);
         (self.hours.taken)
-            .entry(Hours::of(call.at, from, &call.spent))
+            .entry(Hours::made(call.at, from, &call.spent))
             .or_default()
             .add(&call.spent.tokens);
         let told = self.told.entry(hand.slug.clone()).or_default();

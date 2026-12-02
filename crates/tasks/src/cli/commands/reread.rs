@@ -14,15 +14,18 @@
 //! so a batch the board did not take is read again by the next re-read and none is counted twice.
 //! A write refused stops the run, which says what the parts before it wrote.
 //!
-//! Where the board keeps day files ([`crate::reports::folder`]), each batch's write is made under
-//! their lock ([`crate::reports::hold`]), which waits out a roll-up, and its calls are then put in
-//! them, each in the hour it was made ([`crate::reports::reread`]); a dry run says what it would
-//! put there. Day files that cannot be read or written are said, and their calls are left to the
-//! next roll-up, which counts them in its own hours.
+//! Where the board keeps day files ([`crate::reports::folder`]), each batch's calls are placed in
+//! them, each in the hour it was made ([`crate::reports::reread`]), under their lock
+//! ([`crate::reports::hold`]), which waits out a roll-up: the files are read and the calls placed,
+//! the board takes the batch, and the files are written. A batch whose files cannot be read, or
+//! whose lock cannot be taken, is not written to the board either, and the run stops there, as on
+//! a write refused, so nothing is counted twice. Files that cannot be written once the board took
+//! the batch are said: its calls may count twice in their hours. A dry run says what the files
+//! would take.
 
 use super::{Context, Stop};
 use crate::Store;
-use crate::reports::reread::Placed;
+use crate::reports::reread::{Placed, placing};
 use crate::usage::reread::{ByHand, Counted, History, Hours, Told, Whose, seconds, utc};
 use crate::usage::transcript::{self, On, Reread, Unread};
 use crate::usage::{Tokens, amount};
@@ -154,24 +157,33 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
             Ok(())
         } else {
             // Under the day files' lock, so no roll-up reads the board between this write and the
-            // calls' placing in the files.
-            let lock = days
-                .as_deref()
-                .map(crate::reports::hold)
-                .transpose()
-                .map_err(|why| unplaced.push(why))
-                .ok()
-                .flatten();
-            let written = store.record_reread(&actor, &handle, &counted, &lines, on.as_deref());
-            if let (Ok(()), Some(folder)) = (&written, days.as_deref().filter(|_| lock.is_some())) {
-                match crate::reports::reread::in_folder(folder, c.clock.now(), &counted.hours, true)
-                {
-                    Ok(more) => placed.with(&more),
-                    Err(why) => unplaced.push(why),
+            // files'; placed before the board takes the part, which it does not where they cannot.
+            let files = days.as_deref().map(|folder| -> Result<_, String> {
+                let lock = crate::reports::hold(folder)?;
+                Ok((
+                    folder,
+                    lock,
+                    placing(folder, c.clock.now(), &counted.hours)?,
+                ))
+            });
+            match files.transpose() {
+                Err(why) => Err(format!(
+                    "the day files could not take this part ({why}), so the board did not either"
+                )),
+                Ok(files) => {
+                    let written =
+                        (store.record_reread(&actor, &handle, &counted, &lines, on.as_deref()))
+                            .map_err(|error| error.to_string());
+                    if let (Ok(()), Some((folder, _, placing))) = (&written, &files) {
+                        match placing.write(folder) {
+                            Ok(()) => placed.with(&placing.placed),
+                            Err(why) => unplaced.push(why),
+                        }
+                    }
+                    drop(files);
+                    written
                 }
             }
-            drop(lock);
-            written
         };
         let taken = written.is_ok() && !dry;
         for (one, placed) in held {
@@ -187,8 +199,8 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
     }
     let mut out = said(&key, &handle, &told, &met, by_hand.as_ref());
     if dry && let Some(folder) = days.as_deref() {
-        match crate::reports::reread::in_folder(folder, c.clock.now(), &every, false) {
-            Ok(would) => placed = would,
+        match placing(folder, c.clock.now(), &every) {
+            Ok(would) => placed = would.placed,
             Err(why) => unplaced.push(why),
         }
     }
@@ -201,8 +213,9 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
 }
 
 /// What the day files took of the calls, as the command says it: those put in their hours, those
-/// taken from the hours that held them before, and those left to the next roll-up (the day files
-/// that could not be read or written among them); nothing where they took and left none.
+/// taken from the hours that held them before, and those left to the next roll-up; then the files
+/// a dry run could not read, or a run could not write once the board took a part. Nothing where
+/// they took and left none.
 fn in_days(placed: &Placed, unplaced: &[String], dry: bool) -> String {
     let (put, take) = if dry {
         ("would put", "would take")
@@ -236,10 +249,17 @@ fn in_days(placed: &Placed, unplaced: &[String], dry: bool) -> String {
         format!("\n  the day files: {}", parts.join("; "))
     };
     for why in unplaced {
-        out.push_str(&format!(
-            "\n  the day files could not take a part ({why}): the next roll-up counts its calls in \
-             its own hours"
-        ));
+        out.push_str(&if dry {
+            format!(
+                "\n  the day files could not be read ({why}): a run would stop before the board \
+                 takes anything"
+            )
+        } else {
+            format!(
+                "\n  the day files could not be written once the board took a part ({why}): its \
+                 calls may count twice in their hours"
+            )
+        });
     }
     out
 }
@@ -453,17 +473,26 @@ mod tests {
     }
 
     #[test]
-    fn a_part_the_day_files_could_not_take_is_said_alone_or_after_what_they_took() {
-        let why = ["r/2026-12-02.json: EOF".to_string(), "r/.lock: busy".into()];
-        let alone = "\n  the day files could not take a part (r/2026-12-02.json: EOF): the next \
-                     roll-up counts its calls in its own hours\n  the day files could not take a \
-                     part (r/.lock: busy): the next roll-up counts its calls in its own hours";
-        assert_eq!(in_days(&placed(0, 0, 0), &why, false), alone);
+    fn files_a_dry_run_could_not_read_or_a_run_could_not_write_are_said_after_what_they_took() {
+        let why = [
+            "r/2026-12-02.json: EOF".to_string(),
+            "r/2026-12-01.json: denied".into(),
+        ];
         assert_eq!(
-            in_days(&placed(1, 0, 0), &why[..1], false),
-            "\n  the day files: put 1 call, 1k tokens in the hours they were made\n  the day \
-             files could not take a part (r/2026-12-02.json: EOF): the next roll-up counts its \
-             calls in its own hours"
+            in_days(&placed(0, 0, 0), &why[..1], true),
+            "\n  the day files could not be read (r/2026-12-02.json: EOF): a run would stop before \
+             the board takes anything"
+        );
+        let unwritten = "\n  the day files could not be written once the board took a part \
+                         (r/2026-12-02.json: EOF): its calls may count twice in their hours\n  the \
+                         day files could not be written once the board took a part \
+                         (r/2026-12-01.json: denied): its calls may count twice in their hours";
+        assert_eq!(in_days(&placed(0, 0, 0), &why, false), unwritten);
+        assert_eq!(
+            in_days(&placed(1, 0, 0), &why, false),
+            format!(
+                "\n  the day files: put 1 call, 1k tokens in the hours they were made{unwritten}"
+            )
         );
     }
 }

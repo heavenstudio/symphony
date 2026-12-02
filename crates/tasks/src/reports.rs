@@ -565,8 +565,9 @@ pub fn write(folder: &Path, day: &ReportDay) -> Result<(), String> {
 }
 
 /// The day files' lock, in their folder: held by a roll-up from its read of the board to its last
-/// write of a file, and by a re-read from its write to the board to its last write of one
-/// ([`reread`]), so a roll-up reads a re-read's calls on the board and in the files, or in neither.
+/// write of a file, and by a re-read's part from its read of the files, before its write to the
+/// board, to its last write of one ([`reread`]), so a roll-up reads a re-read's calls on the board
+/// and in the files, or in neither.
 pub const LOCK: &str = ".lock";
 
 fn lock_file(folder: &Path) -> Result<std::fs::File, String> {

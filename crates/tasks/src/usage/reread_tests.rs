@@ -260,6 +260,7 @@ fn a_call_counted_before_ledgers_said_where_moves_only_where_no_hold_met_it_unti
 }
 
 /// What a hour of `counted` says: its first second, role and the input of its calls.
+/// Each key's first element (an hour's first second, or a millisecond), its role and its input.
 fn by_hour(hours: &BTreeMap<Hour, Tokens>) -> Vec<(i64, &str, u64)> {
     (hours.iter())
         .map(|((start, role, _, _), tokens)| (*start, role.as_str(), tokens.input))
@@ -267,7 +268,7 @@ fn by_hour(hours: &BTreeMap<Hour, Tokens>) -> Vec<(i64, &str, u64)> {
 }
 
 #[test]
-fn each_call_is_kept_by_the_hour_it_was_made_in_what_it_adds_and_what_a_move_takes() {
+fn what_a_call_adds_is_kept_by_the_hour_it_was_made_in_and_what_a_move_takes_by_its_millisecond() {
     let h = history();
     let hand = ByHand {
         slug: "sim/a".into(),
@@ -283,9 +284,9 @@ fn each_call_is_kept_by_the_hour_it_was_made_in_what_it_adds_and_what_a_move_tak
     place(&AMBER, 5.0, 1, Was::Fresh);
     place(&AMBER, 52.0, 2, Was::Fresh);
     place(&AMBER, 3700.0, 4, Was::Fresh);
-    // Moved from the role each was counted in, in the hour each was made.
+    // Moved from the role each was counted in, made in the hour and the millisecond each was made.
     place(&AMBER, 3601.0, 8, Was::On(on("amber", "", "helper")));
-    place(&AMBER, 53.0, 16, Was::Unrecorded(56.0));
+    place(&AMBER, 53.0004, 16, Was::Unrecorded(56.0));
     // Left where it is: on a task, another handle's, or one a hold may have met.
     place(&AMBER, 54.0, 32, Was::On(on("amber", "sim/b", "reviewer")));
     place(&AMBER, 55.0, 64, Was::On(on("slate", "", "worker")));
@@ -300,7 +301,7 @@ fn each_call_is_kept_by_the_hour_it_was_made_in_what_it_adds_and_what_a_move_tak
     );
     assert_eq!(
         by_hour(&counted.hours.taken),
-        [(0, "worker", 16), (3600, "helper", 8)]
+        [(53_000, "worker", 16), (3_601_000, "helper", 8)]
     );
     let models: Vec<&str> = (counted.hours.added.keys())
         .map(|(_, _, model, _)| model.as_str())
@@ -312,7 +313,7 @@ fn each_call_is_kept_by_the_hour_it_was_made_in_what_it_adds_and_what_a_move_tak
     all.with(&counted.hours);
     assert_eq!(
         by_hour(&all.taken),
-        [(0, "worker", 32), (3600, "helper", 16)]
+        [(53_000, "worker", 32), (3_601_000, "helper", 16)]
     );
     assert_eq!(all.added.len(), 3);
 }

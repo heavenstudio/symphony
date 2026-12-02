@@ -3974,14 +3974,26 @@ says what it would count, writing nothing.
 Where the board keeps [day files](../product/analysis/reports-and-monitoring.md#the-day-files),
 each part's calls go into them, each in the hour its transcript gives it
 (`crates/tasks/src/reports/reread.rs`): a call it counted under the role it counts in now, and
-one it moved taken out of the hours that held it under the role it was counted in, its own hour
-first. The newest file's sums move by both, so the next roll-up's difference counts none of them
-again: each call once, in its own hour. A part's write to the board and its write of the files
-are made under the day files' lock, which a roll-up holds from its read of the board to its
-last write, so a roll-up sees both or neither. A file whose day had ended is written again for
-this alone. A call made in an hour no file holds as known, or in a part whose files could not be
-read or written, is left to the next roll-up, which counts it in its own hours, once all the
-same. The run says what the files took, and a dry run what they would.
+one it moved, made before the last roll-up's read, taken out of the hours that held it under the
+role it was counted in, its own hour first. A moved call made since is in no hour yet: the
+board's loss of its row keeps it out of the next difference. The newest file's sums move by what
+was put in and taken out, so the next roll-up's difference counts none of them again: each call
+once, in its own hour. Under the day files' lock, which a roll-up holds from its read of the
+board to its last write, a part reads the files and places its calls, the board takes the part,
+and the files are written, so a roll-up sees both or neither. A part whose files cannot be read,
+or whose lock cannot be taken, is not written to the board either, and the run stops there, as on
+a write refused. A file whose day had ended is written again for this alone. A call made in an
+hour no file holds as known is left to the next roll-up, which counts it once, in its own hours.
+The run says what the files took, and a dry run what they would.
+
+What remains, as the hours hold sums by role and model and never calls: a moved call made before
+a roll-up's read but counted by a beat after it is taken out of an hour that never held it
+(another session's call of its role and model, where one is there), and the next roll-up counts it
+again in its own span; and a call made in the seconds between an hour's turn and the roll-up's
+read lies in part in the hour before, yet is taken from its own hour first. Each leaves two hours
+off by the call, their sum right. Files that cannot be written once the board took a part, or a
+run stopped between the two, can leave that part's calls counted twice in the hours; the run says
+the first.
 
 The pages draw the same figures, each with the day its prices were read and as an estimate, never
 money spent ([What the tokens cost](#what-the-tokens-cost)):

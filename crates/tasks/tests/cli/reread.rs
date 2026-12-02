@@ -431,8 +431,7 @@ fn a_reread_puts_its_calls_in_the_day_files_each_in_the_hour_it_was_made() {
 }
 
 #[test]
-fn a_day_file_the_reread_cannot_read_leaves_its_calls_to_the_next_roll_up_and_the_board_takes_them()
-{
+fn a_part_whose_day_file_the_reread_cannot_read_is_not_written_to_the_board_either() {
     let mut b = Board::new("reread-days-unread");
     let folder = b.dir.join("reports");
     b.env.vars.insert(
@@ -444,34 +443,75 @@ fn a_day_file_the_reread_cannot_read_leaves_its_calls_to_the_next_roll_up_and_th
     let h = b.ok(&["register", "--kind", "worker"]);
     b.at(10.0).ok(&["--as", &h, "claim", "sim/jump"]);
     b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    let before = b.spent_by(&h);
     let agent = b.dir.join("s-1/subagents/agent-a1.jsonl");
     append(&agent, &[assistant("a1", 8, 20.0)]);
     let rolled = rolled_up(&folder, &[]);
     let path = folder.join(format!("{}.json", rolled.day));
     std::fs::write(&path, "{").unwrap();
-    let unread = format!(
-        "\n  the day files could not take a part ({}: EOF while parsing an object at line 1 \
-         column 1): the next roll-up counts its calls in its own hours",
+    let why = format!(
+        "{}: EOF while parsing an object at line 1 column 1",
         path.display()
     );
 
     let dry = b
         .at(HOUR)
         .ok(&["reread", "s-1", "--dry-run", "--as", &orch]);
-    assert!(dry.contains(&unread), "{dry}");
-    let said = b.ok(&["reread", "s-1", "--as", &orch]);
-    assert!(said.ends_with(&unread), "{said}");
-    assert!(!said.contains("the day files: "), "{said}");
+    assert!(
+        dry.contains(&format!(
+            "\n  the day files could not be read ({why}): a run would stop before the board takes \
+             anything"
+        )),
+        "{dry}"
+    );
+    let refused = b.refused(&["reread", "s-1", "--as", &orch]);
+    assert!(
+        refused.contains(&format!(
+            "the day files could not take this part ({why}), so the board did not either\nwritten \
+             before it stopped"
+        )),
+        "{refused}"
+    );
     assert_eq!(
         std::fs::read_to_string(&path).unwrap(),
         "{",
         "left as it was"
     );
-    assert_eq!(
-        b.spent_by(&h),
-        worth(8, 1),
-        "the board takes the call all the same"
+    assert_eq!(b.spent_by(&h), before, "nothing of the part is counted");
+
+    // Once the file reads, the next run counts the call, its ledger unmoved, and places it.
+    reports::write(&folder, &rolled).unwrap();
+    let said = b.ok(&["reread", "s-1", "--as", &orch]);
+    assert!(
+        said.ends_with("\n  the day files: put 1 call, 8k tokens in the hours they were made"),
+        "{said}"
     );
+    assert_eq!(b.spent_by(&h), worth(8, 1));
+
+    // Files that cannot be written once the board took the part are said; the board keeps it.
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |mode| std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode));
+    append(
+        &b.dir.join("s-1/subagents/agent-a2.jsonl"),
+        &[assistant("a2", 4, 30.0)],
+    );
+    let file = reports::read(&folder, &rolled.day).unwrap();
+    mode(0o555).unwrap();
+    let said = b.run(&["reread", "s-1", "--as", &orch]);
+    mode(0o755).unwrap();
+    assert_eq!(said.code, 0, "{}", said.err);
+    assert!(
+        said.out.contains(&format!(
+            "\n  the day files could not be written once the board took a part ({}",
+            folder.display()
+        )) && said
+            .out
+            .ends_with("): its calls may count twice in their hours\n"),
+        "{}",
+        said.out
+    );
+    assert_eq!(reports::read(&folder, &rolled.day).unwrap(), file);
+    assert_eq!(b.spent_by(&h), worth(8 + 4, 2));
 }
 
 #[test]

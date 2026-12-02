@@ -2,7 +2,7 @@ use super::*;
 use crate::ReportRead;
 use crate::reports::spend::{base, fill, gained};
 use crate::reports::{DAY, HOUR, day, day_start};
-use crate::usage::reread::Hour;
+use crate::usage::reread::{Hour, Made};
 use std::collections::BTreeMap;
 use symphony_api::reports::ReportHour;
 
@@ -29,13 +29,24 @@ fn hour_of(at: f64, role: &str) -> Hour {
     (start, role.into(), "m".into(), "standard".into())
 }
 
+fn made_of(at: f64, role: &str) -> Made {
+    #[expect(clippy::cast_possible_truncation, reason = "a test's millisecond")]
+    let ms = (at * 1000.0).floor() as i64;
+    (ms, role.into(), "m".into(), "standard".into())
+}
+
 /// Hours a re-read made: `added` and `taken`, each a time, a role and a count of calls.
 fn hours(added: &[(f64, &str, u64)], taken: &[(f64, &str, u64)]) -> Hours {
     let mut hours = Hours::default();
-    for (into, list) in [(&mut hours.added, added), (&mut hours.taken, taken)] {
-        for (at, role, n) in list {
-            into.entry(hour_of(*at, role)).or_default().add(&calls(*n));
-        }
+    for (at, role, n) in added {
+        (hours.added.entry(hour_of(*at, role)))
+            .or_default()
+            .add(&calls(*n));
+    }
+    for (at, role, n) in taken {
+        (hours.taken.entry(made_of(*at, role)))
+            .or_default()
+            .add(&calls(*n));
     }
     hours
 }
@@ -95,7 +106,7 @@ fn a_call_is_put_in_its_own_hour_and_one_whose_hour_is_unknown_or_held_by_no_fil
     let mut files = vec![file(
         0.0,
         &[None, Some(vec![sum("worker", 1)]), Some(vec![])],
-        2.0 * HOUR,
+        D + 3.0 * HOUR,
         Some(vec![sum("worker", 9)]),
     )];
     let made = hours(
@@ -174,12 +185,60 @@ fn a_moved_call_is_taken_from_its_own_hour_then_the_hours_after_it_then_those_be
 }
 
 #[test]
+fn a_moved_call_made_at_or_after_the_last_read_is_in_no_hour_and_none_is_taken_for_it() {
+    // Another session's worker calls in every hour; a roll-up read at 02:00:05, so hour 2 holds
+    // what it shared to its first five seconds.
+    let others = |n: u64| Some(vec![sum("worker", n)]);
+    let mut files = vec![file(
+        0.0,
+        &[others(4), others(4), others(1)],
+        D + 2.0 * HOUR + 5.0,
+        Some(vec![sum("worker", 9)]),
+    )];
+    let made = hours(
+        &[(D + 2.0 * HOUR, "executor", 4)],
+        &[
+            (D + 2.0 * HOUR + 4.999, "worker", 1),
+            (D + 2.0 * HOUR + 5.0, "worker", 1),
+            (D + 2.0 * HOUR + 600.0, "worker", 2),
+        ],
+    );
+    let placed = place(&mut files, Some(0), &made);
+    assert_eq!(
+        told(&files),
+        said(&[(0, "worker", 4), (1, "worker", 4), (2, "executor", 4)]),
+        "only the call made before the read is taken, and from its own hour"
+    );
+    assert_eq!(placed.taken.calls, 1);
+    assert_eq!(
+        files[0].usage,
+        Some(vec![sum("worker", 8), sum("executor", 4)]),
+        "the board's loss of the others keeps them out of the next difference"
+    );
+    // No base: the last read of any file; no file: none is taken.
+    let mut files = vec![
+        file(-1.0, &[others(4)], D - DAY + HOUR, None),
+        file(0.0, &[others(4), others(4)], D + 2.0 * HOUR, None),
+    ];
+    let made = hours(
+        &[],
+        &[(D + HOUR, "worker", 1), (D + 2.0 * HOUR, "worker", 1)],
+    );
+    assert_eq!(place(&mut files, None, &made).taken.calls, 1);
+    assert_eq!(
+        told(&files[1..]),
+        said(&[(0, "worker", 4), (1, "worker", 3)])
+    );
+    assert_eq!(place(&mut [], None, &made), Placed::default());
+}
+
+#[test]
 fn a_take_of_a_role_the_base_holds_no_sum_of_leaves_the_base_as_it_is() {
     // A board put back from a copy since: the hours hold the worker's call, the base none of it.
     let mut files = vec![file(
         0.0,
         &[Some(vec![sum("worker", 1), sum("executor", 4)])],
-        HOUR,
+        D + HOUR,
         Some(vec![sum("executor", 4)]),
     )];
     let placed = place(&mut files, Some(0), &hours(&[], &[(D, "worker", 1)]));
@@ -190,11 +249,12 @@ fn a_take_of_a_role_the_base_holds_no_sum_of_leaves_the_base_as_it_is() {
 
 #[test]
 fn a_moved_call_no_hour_holds_is_taken_by_no_file_and_the_base_keeps_it() {
-    // The hours hold two of the role; three were moved: one a beat counted after the last roll-up.
+    // The hours hold two of the role; three made before the last roll-up's read were moved: one
+    // a beat counted after that read.
     let mut files = vec![file(
         0.0,
         &[Some(vec![sum("worker", 2)])],
-        HOUR,
+        D + HOUR,
         Some(vec![sum("worker", 2)]),
     )];
     let made = hours(&[(D, "executor", 3)], &[(D, "worker", 3)]);
@@ -207,7 +267,7 @@ fn a_moved_call_no_hour_holds_is_taken_by_no_file_and_the_base_keeps_it() {
         "what no hour held is the next difference's to leave out"
     );
     // No base: the files' sums alone move.
-    let mut files = vec![file(0.0, &[Some(vec![sum("worker", 2)])], HOUR, None)];
+    let mut files = vec![file(0.0, &[Some(vec![sum("worker", 2)])], D + HOUR, None)];
     place(&mut files, None, &made);
     assert_eq!(
         (told(&files), files[0].usage.clone()),
@@ -306,7 +366,8 @@ impl Sim {
 
 /// The acceptance: a session's calls from 22:00 to midnight, its own counted by its beats as a
 /// worker's while it held no task, and its workflow's agents' by none; a re-read moves its own to
-/// the task as an executor's and adds the agents'. Another session's beats go on meanwhile. Whenever
+/// the task as an executor's and adds the agents'. Another session's beats go on meanwhile, as a
+/// worker's of the same model, which no move may take for the session's own. Whenever
 /// the re-read runs, between the roll-ups that count the beats of its hours, just before or just
 /// after the one that does, or the next day with the day before final, each hour ends holding the
 /// calls made in it, each once, in the role they count in now; and a board put back from a copy
@@ -327,19 +388,19 @@ fn a_reread_on_either_side_of_a_roll_up_leaves_each_hour_its_own_calls_once() {
             .or_default()
             .add(&calls(n));
         if beat {
-            (reread.taken.entry(hour_of(when, "worker")))
+            (reread.taken.entry(made_of(when, "worker")))
                 .or_default()
                 .add(&calls(n));
         }
     }
     let expected = said(&[
         (22, "executor", 5),
-        (22, "reviewer", 7),
+        (22, "worker", 7),
         (23, "executor", 5),
-        (23, "reviewer", 7),
-        (0, "reviewer", 7),
-        (1, "reviewer", 7),
-        (2, "reviewer", 7),
+        (23, "worker", 7),
+        (0, "worker", 7),
+        (1, "worker", 7),
+        (2, "worker", 7),
     ]);
     let times = [
         at(-1.0) + 1800.0,
@@ -349,7 +410,7 @@ fn a_reread_on_either_side_of_a_roll_up_leaves_each_hour_its_own_calls_once() {
     ];
     for when in times {
         let mut sim = Sim::default();
-        sim.beat("reviewer", 1);
+        sim.beat("worker", 1);
         sim.roll_up(at(-2.0));
         let mut done = false;
         for hour in -2..3 {
@@ -363,7 +424,7 @@ fn a_reread_on_either_side_of_a_roll_up_leaves_each_hour_its_own_calls_once() {
                 sim.reread(when, &reread);
                 done = true;
             }
-            sim.beat("reviewer", 7);
+            sim.beat("worker", 7);
             sim.roll_up(start + HOUR);
         }
         let hours = (when - D) / HOUR;
@@ -398,13 +459,14 @@ fn the_files_are_read_placed_and_written_a_final_one_too_and_a_dry_run_writes_no
         &[(D - 600.0, "worker", 1)],
     );
     let now = D + HOUR + 30.0;
-    let dry = in_folder(&folder, now, &made, false).unwrap();
+    let placing = placing(&folder, now, &made).unwrap();
     assert_eq!(
         (read(&yesterday), read(&today)),
-        (yesterday.clone(), today.clone())
+        (yesterday.clone(), today.clone()),
+        "nothing is written until the board has taken the part"
     );
-    let placed = in_folder(&folder, now, &made, true).unwrap();
-    assert_eq!(placed, dry, "a dry run says what the run does");
+    placing.write(&folder).unwrap();
+    let placed = placing.placed;
     assert_eq!(
         (placed.placed.calls, placed.left.calls, placed.taken.calls),
         (1, 2, 1)
@@ -417,10 +479,19 @@ fn the_files_are_read_placed_and_written_a_final_one_too_and_a_dry_run_writes_no
         Some(vec![sum("worker", 4), sum("executor", 1)]),
         "today's is the base, the last read"
     );
-    // A file that does not read is the error, and nothing is written.
+    // A file that does not read is the error; one that cannot be written too, after those before it.
     std::fs::write(folder.join(format!("{}.json", today.day)), "not a day").unwrap();
-    let refused = in_folder(&folder, now, &made, true).unwrap_err();
+    let refused = super::placing(&folder, now, &made).unwrap_err();
     assert!(refused.contains(&today.day), "{refused}");
     assert_eq!(read(&yesterday), final_one);
+    let mut unwritten = today.clone();
+    unwritten.day = "blocked".into();
+    std::fs::create_dir_all(folder.join("blocked.json/in")).unwrap();
+    let partly = Placing {
+        placed: Placed::default(),
+        changed: vec![yesterday.clone(), unwritten],
+    };
+    assert!(partly.write(&folder).is_err());
+    assert_eq!(read(&yesterday), yesterday, "the one before it is written");
     std::fs::remove_dir_all(&folder).unwrap();
 }
