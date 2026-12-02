@@ -459,7 +459,7 @@ fn handle_of(
 /// and a session for Pi), or "".
 pub(super) fn stored_session(terminal: &Object) -> String {
     hc::conversation(&hc::argv(terminal)).unwrap_or_else(|| {
-        if hc::agent(terminal) == Some("codex") {
+        if hc::agent_in(terminal) == Some(super::Agent::Codex) {
             crate::launch::CODEX.into()
         } else {
             String::new()

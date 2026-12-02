@@ -13,6 +13,7 @@ use std::path::Path;
 
 use serde_json::Value as Json;
 use symphony_api::{SettingScope, SettingsSection, StoredChange, StoredSetting};
+use symphony_board::launch::Agent;
 use symphony_board::local::Local;
 use symphony_board::settings::{Change, Entry, Stored, named};
 
@@ -26,10 +27,10 @@ use crate::project::FILE;
 pub struct Board {
     pub entries: Result<Vec<Entry>, String>,
     pub waiting: Vec<pending::Save>,
-    /// The sessions each agent runs, in `symphony_board::launch::defaults::AGENTS`' order
-    /// (`symphony_board::launch::running::by_agent`), or why they cannot be counted; none where the
-    /// board was not asked.
-    pub running: Option<Result<[usize; 3], String>>,
+    /// The sessions each agent runs, in `symphony_board::launch::Agent::ALL`'s order
+    /// (`counts[agent]`, `symphony_board::launch::running::by_agent`), or why they cannot be
+    /// counted; none where the board was not asked.
+    pub running: Option<Result<[usize; Agent::COUNT], String>>,
 }
 
 impl Default for Board {
@@ -61,7 +62,7 @@ impl Board {
     pub fn with(
         root: &Path,
         entries: Result<Vec<Entry>, String>,
-        running: Result<[usize; 3], String>,
+        running: Result<[usize; Agent::COUNT], String>,
     ) -> Board {
         Board {
             entries,
@@ -114,9 +115,9 @@ pub fn local_writes(local: &Local, key: &str) -> bool {
             .position(|known| known == leaf)
             .is_some_and(|at| wrote(local.launch[at].as_deref())),
         ["agents", "models", role] => wrote(local.model_of(role)),
-        ["agents", "launch", "on", agent] => (symphony_board::launch::defaults::AGENTS.iter())
-            .position(|known| known == agent)
-            .is_some_and(|at| local.on[at].is_some()),
+        ["agents", "launch", "on", agent] => {
+            Agent::named(agent).is_some_and(|agent| local.on[agent].is_some())
+        }
         ["limits", leaf] => local.limits.keys().any(|held| held == leaf),
         _ => false,
     }

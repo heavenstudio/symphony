@@ -178,7 +178,7 @@ pub fn presence(store: &Store, live: &[Object]) -> Result<Presence, Error> {
     let mut terminals: BTreeSet<String> = BTreeSet::new();
     terminals.extend(
         (live.iter())
-            .filter(|t| hc::agent(t) == Some("codex"))
+            .filter(|t| hc::agent_in(t) == Some(crate::launch::Agent::Codex))
             .filter_map(address),
     );
     let (mut threads, mut held, mut launched) = Default::default();

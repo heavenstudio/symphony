@@ -10,7 +10,7 @@
 //! hc's word that it works on it, or is done with it, is the receipt.
 
 use super::hc::{self, Hc, Object, text_of};
-use super::{CONFIRM_LOOKS, LaunchError, PROMPT_WAIT, READY_STATES};
+use super::{Agent, CONFIRM_LOOKS, LaunchError, PROMPT_WAIT, READY_STATES};
 use serde_json::Value;
 
 /// A resumed turn can outlast startup confirmation; it has not received the new message yet.
@@ -30,7 +30,7 @@ pub(super) enum Message {
 pub(super) fn first_message(
     hc: &dyn Hc,
     terminal: &str,
-    agent: &str,
+    agent: Agent,
     text: &str,
     resumed_codex: bool,
     look: &mut dyn FnMut(),
@@ -39,7 +39,7 @@ pub(super) fn first_message(
     if !ready(hc, terminal, agent, resumed_codex, look, sleep)? {
         return Ok(Message::Working);
     }
-    if agent == "pi" {
+    if agent == Agent::Pi {
         return Ok(Message::Started);
     }
     let said = hc.json(&["send", terminal, text]).map_err(|problem| {
@@ -76,14 +76,18 @@ pub(super) fn first_message(
 fn ready(
     hc: &dyn Hc,
     terminal: &str,
-    agent: &str,
+    agent: Agent,
     resumed_codex: bool,
     look: &mut dyn FnMut(),
     sleep: &dyn Fn(f64),
 ) -> Result<bool, LaunchError> {
     let mut last = String::from("unknown");
     let (mut moved, mut answered, mut pressed) = (false, false, false);
-    let accepted: &[&str] = if agent == "pi" { &TAKEN } else { &READY_STATES };
+    let accepted: &[&str] = if agent == Agent::Pi {
+        &TAKEN
+    } else {
+        &READY_STATES
+    };
     for _ in 0..CONFIRM_LOOKS {
         sleep(PROMPT_WAIT);
         look();
@@ -116,7 +120,7 @@ fn ready(
             status.clone()
         };
         let settling = std::mem::take(&mut pressed);
-        if agent == "codex"
+        if agent == Agent::Codex
             && !answered
             && let Ok(screen) = hc.read(terminal, 0)
             && let Some(mut keys) = bottom_choice(&screen)
@@ -154,7 +158,7 @@ fn ready(
     if resumed_codex && last == "working" {
         return Ok(false);
     }
-    if agent == "pi" {
+    if agent == Agent::Pi {
         return Err(LaunchError(format!(
             "the agent in terminal {terminal} never went to work on the message it was started \
              with (its last status: {last})"
@@ -323,13 +327,14 @@ mod tests {
         }
     }
 
-    /// The first message of `agent` through `hc`: what came of it, and how many looks it took.
+    /// The first message of `agent` (its name) through `hc`: what came of it, and how many looks it
+    /// took.
     fn started(hc: &Looks, agent: &str) -> (Result<bool, String>, usize) {
         let looks = Cell::new(0);
         let said = first_message(
             hc,
             "t1",
-            agent,
+            Agent::named(agent).expect("an agent's name"),
             "/work s h",
             false,
             &mut || looks.set(looks.get() + 1),

@@ -10,7 +10,8 @@
 use super::{Context, Stop};
 use crate::Store;
 use crate::alarm;
-use crate::launch::defaults::{AGENTS, Chosen, PI, ROLES};
+use crate::launch::Agent;
+use crate::launch::defaults::{Chosen, ROLES};
 use crate::launch::hc::Binary;
 use crate::launch::{Defaults, Machine, running};
 use crate::limits::{self, LOW, MACHINE_AGENTS, Read, SLOTS, TASKS};
@@ -228,9 +229,9 @@ pub fn lines(
     }
     if let Some(defaults) = models.filter(|defaults| defaults.on.iter().any(Option::is_some)) {
         lines.push("AGENTS a launch may start, each by its switch ([agents.launch.on])".into());
-        let own = defaults.default_agent();
-        for (switch, agent) in defaults.on.iter().zip(AGENTS) {
-            let (value, from) = match (agent == own, switch) {
+        let own = defaults.launch_default();
+        for agent in Agent::ALL {
+            let (value, from) = match (agent == own, &defaults.on[agent]) {
                 (true, _) => (
                     "on",
                     defaults
@@ -239,10 +240,10 @@ pub fn lines(
                 ),
                 (false, Some(switch)) => (if switch.on { "on" } else { "off" }, switch.at.said()),
                 // Pi is off until a switch turns it on.
-                (false, None) if agent == PI => ("off", "default".into()),
+                (false, None) if !agent.on_unwritten() => ("off", "default".into()),
                 (false, None) => ("on", "default".into()),
             };
-            lines.push(row(agent, value.into(), from));
+            lines.push(row(agent.name(), value.into(), from));
         }
     }
     // The panes setting is the Symphony's to read, and a row here only when the store holds it.

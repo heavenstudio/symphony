@@ -30,8 +30,9 @@
 //! project file's, is the places disagreeing, which every reader settles alike: the default wins
 //! and the switch does not hold (`Defaults::overruled`).
 
+use crate::launch::Agent;
 use crate::launch::defaults::{
-    AGENT_KEY, AGENTS, ON, ON_TABLES, ROLES, agent, default_off, switch,
+    AGENT_KEY, AGENTS, ON, ON_TABLES, ROLES, default_off, launch_agent, switch,
 };
 use crate::limits;
 use std::collections::BTreeMap;
@@ -143,8 +144,9 @@ pub struct Local {
     pub limits: BTreeMap<&'static str, usize>,
     /// `[agents] panes`, which the board's store alone holds ([`Place::Store`]).
     pub panes: Option<String>,
-    /// `[agents.launch.on]`: each agent's switch it writes, in [`AGENTS`]' order.
-    pub on: [Option<bool>; 3],
+    /// `[agents.launch.on]`: each agent's switch it writes, in [`AGENTS`]' order (`on[agent]`,
+    /// [`Agent`]).
+    pub on: [Option<bool>; Agent::COUNT],
     text: String,
 }
 
@@ -375,7 +377,7 @@ pub fn judge(
                         };
                         match value {
                             Value::String(text) if tables[1] == "launch" && at == 0 => {
-                                match agent(&name, Some(text)) {
+                                match launch_agent(&name, Some(text)) {
                                     Ok(_) => into[at] = Some(text.clone()),
                                     Err(why) => problems.push(format!("{said}: {why}")),
                                 }
@@ -427,14 +429,18 @@ pub fn judge(
     }
     // A file that turns off the default it names does not load; the store's entries are judged
     // one by one, and its write against the default in force (`Store::store_setting`).
-    let own = agent(AGENT_KEY, local.launch[0].as_deref()).ok().flatten();
-    if let Some(own) = own.filter(|_| place == Place::File) {
-        let at = AGENTS.iter().position(|known| *known == own).unwrap_or(0);
-        if local.on[at] == Some(false) {
-            let chosen = named(&["agents", "launch"], Some("default"));
-            let name = named(&ON_TABLES, Some(own));
-            problems.push(format!("{said}: {}", default_off(&name, own, &chosen)));
-        }
+    let own = launch_agent(AGENT_KEY, local.launch[0].as_deref())
+        .ok()
+        .flatten();
+    if let Some(own) = own.filter(|_| place == Place::File)
+        && local.on[own] == Some(false)
+    {
+        let chosen = named(&["agents", "launch"], Some("default"));
+        let name = named(&ON_TABLES, Some(own.name()));
+        problems.push(format!(
+            "{said}: {}",
+            default_off(&name, own.name(), &chosen)
+        ));
     }
     if problems.is_empty() {
         Ok(local)

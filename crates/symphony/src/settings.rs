@@ -44,10 +44,8 @@ use symphony_api::{
     EntryNeed, EntryState, Setting, SettingClass, SettingKind, SettingScope, SettingSource,
     SettingsEntry, SettingsFile, SettingsPage, SettingsSection,
 };
-use symphony_board::launch::Defaults;
-use symphony_board::launch::defaults::{
-    AGENTS, Chosen, ON_TABLES, PI, ROLES, Switch, switch_named,
-};
+use symphony_board::launch::defaults::{AGENTS, Chosen, ON_TABLES, ROLES, Switch, switch_named};
+use symphony_board::launch::{Agent, Defaults};
 use symphony_board::limits::{self, Written};
 use symphony_board::local::{self, Local};
 use symphony_board::settings::Stored;
@@ -401,11 +399,18 @@ pub fn page_with(root: &Path, machine: &Machine, board_held: &Board) -> Settings
                     &defaults,
                     &board,
                     board_held,
-                    "claude",
+                    Agent::Claude,
                     "Claude Code",
                 ),
-                agent(machine, &defaults, &board, board_held, "codex", "Codex"),
-                agent(machine, &defaults, &board, board_held, PI, "Pi"),
+                agent(
+                    machine,
+                    &defaults,
+                    &board,
+                    board_held,
+                    Agent::Codex,
+                    "Codex",
+                ),
+                agent(machine, &defaults, &board, board_held, Agent::Pi, "Pi"),
                 herdr(machine, &file, &project, &stored),
                 described::program(machine, &main, &described::GITHUB),
                 plugins(&file, &project),
@@ -476,20 +481,24 @@ fn agent(
     defaults: &Defaults,
     board: &FileRead,
     board_held: &Board,
-    agent: &str,
+    agent: Agent,
     name: &str,
 ) -> SettingsEntry {
-    let own = defaults.default_agent() == agent;
-    let off = defaults.off(agent);
-    let at = AGENTS.iter().position(|known| *known == agent).unwrap_or(0);
+    let own = defaults.launch_default() == agent;
+    let off = defaults.switched_off(agent);
     let mut switch = Setting {
-        key: switch_named(agent),
+        key: switch_named(agent.name()),
         name: "The board starts it".into(),
         kind: SettingKind::Switch,
         value: if off.is_some() { "off" } else { "on" }.into(),
         choices: Vec::new(),
-        source: switch_source(board, &board_held.stored(), defaults.on[at].as_ref(), agent),
-        scopes: scopes(&ON_TABLES, agent),
+        source: switch_source(
+            board,
+            &board_held.stored(),
+            defaults.on[agent].as_ref(),
+            agent,
+        ),
+        scopes: scopes(&ON_TABLES, agent.name()),
         class: class("agents", "launch"),
     };
     // Its state's reasons, each a sentence: what an On alone already says is said by none.
@@ -503,7 +512,7 @@ fn agent(
         // No control: the store refuses its switch turned off, and the files may write it on.
         switch.scopes.retain(|scope| *scope != SettingScope::Board);
         switch.source = SettingSource {
-            over: defaults.overruled().map(|_| match &defaults.on[at] {
+            over: defaults.overruled().map(|_| match &defaults.on[agent] {
                 Some(written) => format!("off ({}), which does not hold", written.said()),
                 None => "none written".into(),
             }),
@@ -514,7 +523,7 @@ fn agent(
         }
     }
     let running =
-        (board_held.running.as_ref()).map(|counts| counts.as_ref().map(|counts| counts[at]));
+        (board_held.running.as_ref()).map(|counts| counts.as_ref().map(|counts| counts[agent]));
     match running {
         Some(Ok(running)) => why.push(match (running, off.is_some()) {
             (0, _) => "None of its sessions runs now.".to_string(),
@@ -536,9 +545,13 @@ fn agent(
             Some(off.is_none()),
             why.join(" "),
         ),
-        needs: vec![program(machine, agent, "a launch of it here is refused")],
+        needs: vec![program(
+            machine,
+            agent.name(),
+            "a launch of it here is refused",
+        )],
         settings: vec![switch],
-        ..entry(agent, name)
+        ..entry(agent.name(), name)
     }
 }
 
@@ -549,29 +562,29 @@ fn switch_source(
     board: &FileRead,
     stored: &Stored,
     written: Option<&Switch>,
-    agent: &str,
+    agent: Agent,
 ) -> SettingSource {
     let Some(written) = written else {
-        if agent == PI {
+        if !agent.on_unwritten() {
             return default("off, as no switch is written");
         }
         return default("on, as no switch is written");
     };
+    let agent_name = agent.name();
     let mut from = source(&written.at);
     let shown = |on: bool| if on { "on" } else { "off" };
-    let committed = || match board.get(&ON_TABLES, agent) {
+    let committed = || match board.get(&ON_TABLES, agent_name) {
         Some(Value::Boolean(on)) => {
             let at = board
-                .written(&switch_named(agent), &ON_TABLES, agent)
+                .written(&switch_named(agent_name), &ON_TABLES, agent_name)
                 .map(|written| source(&written).said)
                 .unwrap_or_default();
             format!("{} ({at})", shown(*on))
         }
         _ => "none written".into(),
     };
-    let key = symphony_board::launch::defaults::switch_key(agent);
-    let at = AGENTS.iter().position(|known| *known == agent).unwrap_or(0);
-    let in_store = stored.held.on[at].filter(|_| stored.holds(&key));
+    let key = symphony_board::launch::defaults::switch_key(agent_name);
+    let in_store = stored.held.on[agent].filter(|_| stored.holds(&key));
     from.over = match (from.scope, in_store) {
         (Some(SettingScope::Machine), Some(on)) => {
             Some(format!("{} ({})", shown(on), Stored::written(&key).said()))
@@ -767,7 +780,7 @@ fn launch(
         "The agent a launch starts",
         SettingKind::Choice,
         defaults.agent.map(str::to_string),
-        (AGENTS[0], "the board's own"),
+        (Agent::BOARDS.name(), "the board's own"),
     );
     agent.choices = AGENTS.iter().map(|agent| (*agent).to_string()).collect();
     SettingsEntry {

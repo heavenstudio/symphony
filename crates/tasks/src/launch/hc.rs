@@ -8,7 +8,7 @@
 //! `symphony.handle`, beside the Herdr app's `herdr.space` and `herdr.tab`, which place it in a
 //! tab.
 
-use super::LaunchError;
+use super::{Agent, LaunchError};
 use crate::cli::{Env, probes};
 use crate::sys::{self, Command};
 use serde_json::{Map, Value};
@@ -559,10 +559,16 @@ pub fn status(terminal: &Object) -> String {
     word.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-/// `claude`, `codex` or `pi` for an agent's terminal, from what hc calls it or what runs in it;
-/// None for a shell or anything else. Pi runs as `node`, its script `pi` the program's first
-/// argument, so a foreground `node` is Pi's only by its command line ([`super::procs::pi`]).
+/// `claude`, `codex` or `pi` for an agent's terminal: the name of the agent [`agent_in`] finds.
 pub fn agent(terminal: &Object) -> Option<&'static str> {
+    agent_in(terminal).map(Agent::name)
+}
+
+/// The agent of an agent's terminal, from what hc calls it (Claude's `claude-code` too) or what
+/// runs in it; None for a shell or anything else. Pi runs as `node`, its script `pi` the
+/// program's first argument, so a foreground `node` is Pi's only by its command line
+/// ([`super::procs::pi`]).
+pub(crate) fn agent_in(terminal: &Object) -> Option<Agent> {
     let app = match terminal.get("status") {
         Some(Value::Object(status)) => text_of(status, "app"),
         _ => String::new(),
@@ -575,17 +581,15 @@ pub fn agent(terminal: &Object) -> Option<&'static str> {
     let named = [text_of(terminal, "agent"), app, foreground]
         .iter()
         .find_map(|name| match name.as_str() {
-            "claude" | "claude-code" => Some("claude"),
-            "codex" => Some("codex"),
-            "pi" => Some("pi"),
-            _ => None,
+            "claude-code" => Some(Agent::Claude),
+            name => Agent::named(name),
         });
     named.or_else(|| {
         let shown = terminal.get("foreground").and_then(|f| f.get("argv"));
         let line: Vec<String> = (shown.and_then(Value::as_array).into_iter().flatten())
             .map(|word| text(Some(word)))
             .collect();
-        super::procs::pi(&line.join(" ")).then_some("pi")
+        super::procs::pi(&line.join(" ")).then_some(Agent::Pi)
     })
 }
 
@@ -630,13 +634,19 @@ pub fn label(terminal: &Object, key: &str) -> String {
 }
 
 /// The conversation an argv resumes or starts: claude's `--session-id`/`--resume` id, codex's
-/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID` (Pi's script run by
-/// `node` read as Pi).
+/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. Pi's script run by
+/// `node` is read as Pi when it is the word right after `node`, as Pi's `#!/usr/bin/env node`
+/// starts it: `node`, then any word whose last path part is `pi` ([`super::procs::runs`]). Two
+/// lines it reads apart from [`super::procs::pi`], which judges a process by
+/// [`super::procs::pi_script`]: node's own options before the script, Pi's to that one, name no
+/// conversation here; and an option right after `node` whose value's last path part is `pi`
+/// (`node --title=x/pi s.js`), which that one skips as an option, is read here as Pi's script, a
+/// misreading filed as a defect of its own (`fix/pi-conversation-reads-a-node-option`).
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
-    let name = |word: &String| word.rsplit('/').next().unwrap_or(word).to_string();
+    let runs = super::procs::runs;
     let run = match run {
-        [node, script, ..] if name(node) == "node" && name(script) == "pi" => &run[1..],
+        [node, script, ..] if runs(node, "node") && runs(script, Agent::Pi.name()) => &run[1..],
         _ => run,
     };
     let base = run.first().map(|p| p.rsplit('/').next().unwrap_or(p));
@@ -646,12 +656,11 @@ pub fn conversation(argv: &[String]) -> Option<String> {
             .and_then(|at| run.get(at + 1))
             .filter(|id| !id.is_empty() && !id.starts_with('-'))
     };
-    match base? {
-        "claude" => after("--session-id").or_else(|| after("--resume")).cloned(),
-        "codex" => after("resume").map(|id| crate::launch::stored("codex", id)),
-        "pi" => (after("--session-id").or_else(|| after("--session")))
-            .map(|id| crate::launch::stored("pi", id)),
-        _ => None,
+    match Agent::named(base?)? {
+        Agent::Claude => after("--session-id").or_else(|| after("--resume")).cloned(),
+        Agent::Codex => after("resume").map(|id| super::stored(Agent::Codex, id)),
+        Agent::Pi => (after("--session-id").or_else(|| after("--session")))
+            .map(|id| super::stored(Agent::Pi, id)),
     }
 }
 

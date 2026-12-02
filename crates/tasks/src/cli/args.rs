@@ -1139,6 +1139,20 @@ mod tests {
         parse(&strings(args))
     }
 
+    /// `launch --kind` offers each word that starts an agent ([`crate::launch::Agent::kinds`]) and
+    /// no other, so an agent added is offered.
+    #[test]
+    fn launch_offers_each_kind_word_that_starts_an_agent() {
+        let launch = COMMANDS.iter().find(|c| c.name == "launch").unwrap();
+        let kind = launch.opts.iter().find(|o| o.flag == "--kind").unwrap();
+        let offered: BTreeSet<&str> = kind.choices.iter().copied().collect();
+        let starting: BTreeSet<&str> = (crate::launch::Agent::ALL.iter())
+            .flat_map(|agent| agent.kinds().iter().copied())
+            .collect();
+        assert_eq!(offered, starting);
+        assert_eq!(offered.len(), kind.choices.len(), "each offered once");
+    }
+
     fn run(args: &[&str]) -> Parsed {
         match parse_of(args) {
             Outcome::Run(parsed) => parsed,

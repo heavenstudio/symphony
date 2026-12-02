@@ -10,7 +10,7 @@
 //! neither would read stale, then lost, while it works, and hear nothing. A launch asks once its
 //! checkout is made, and a restore once its worktree is there again.
 
-use super::Defaults;
+use super::{Agent, Defaults};
 use crate::builds;
 use std::ffi::OsStr;
 use std::path::Path;
@@ -20,10 +20,11 @@ use std::path::Path;
 pub const PI_EXTENSION: &str = ".pi/extensions/symphony.ts";
 
 /// Why a Pi agent may not start in `checkout`: it holds no [`PI_EXTENSION`], so the board would
-/// neither hear it nor reach it. None for another agent, or a checkout that holds one (the
-/// Symphony's, or the project's own of that name, which init never writes over).
+/// neither hear it nor reach it. None for another agent (`agent` names one, [`Agent::name`]), or a
+/// checkout that holds one (the Symphony's, or the project's own of that name, which init never
+/// writes over).
 pub fn unheard(agent: &str, checkout: &Path) -> Option<String> {
-    (agent == "pi" && !checkout.join(PI_EXTENSION).exists()).then(|| {
+    (Agent::named(agent) == Some(Agent::Pi) && !checkout.join(PI_EXTENSION).exists()).then(|| {
         format!(
             "{} has no {PI_EXTENSION}, the Symphony's Pi extension, which carries a Pi agent's \
              heartbeat and the board's messages: symphony init installs it while symphony.toml \

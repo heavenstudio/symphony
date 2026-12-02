@@ -3,7 +3,7 @@
 //! Python's `re` reads them: `\s` is what `str.isspace` calls space, `\w` a letter, digit or
 //! underscore).
 
-use super::{LaunchError, Processes};
+use super::{Agent, LaunchError, Processes};
 use crate::cli::{Env, probes};
 use crate::sys::Command;
 use std::collections::{HashMap, HashSet};
@@ -400,7 +400,7 @@ pub fn harmless(command: &str) -> bool {
     }
     codex_helper(command)
         || pi(&lower)
-        || first_word_is(&lower, &["claude", "codex"])
+        || first_word_is(&lower, &[Agent::Claude.name(), Agent::Codex.name()])
         || starts(&lower, "mcp").any(|at| {
             before(&lower, at).is_none_or(|c| space(c) || "/@_-".contains(c))
                 && after(&lower, at + 3).is_none_or(|c| space(c) || "-_.".contains(c))
@@ -409,28 +409,49 @@ pub fn harmless(command: &str) -> bool {
 
 /// Pi, the agent: `^(?:\S*/)?pi(?:\s|$)`, or the Node that runs its script, as the script's
 /// `#!/usr/bin/env node` starts it: `^(?:\S*/)?node(?:\s+-\S*)*\s+(?:\S*/)?pi(?:\s|$)`, where no
-/// option before the script is one after which code follows ([`CODE_OPTIONS`]). What Pi's tools
-/// run under it is not Pi, and stays work.
+/// option before the script is one after which code follows ([`CODE_OPTIONS`]): a command
+/// [`pi_script`] reads as Pi's. What Pi's tools run under it is not Pi, and stays work.
 pub fn pi(command: &str) -> bool {
-    if first_word_is(command, &["pi"]) {
-        return true;
+    pi_script(command.split(space)).is_some()
+}
+
+/// The one reading of Pi's command line, `words` its words in order: where the words Pi reads
+/// start, `0` for Pi run itself (its first word `pi`, wherever it is installed), else the place of
+/// its script (`pi`) past the Node that runs it (the first word that is not empty, `node`) and
+/// node's own options, none of them one after which code follows ([`CODE_OPTIONS`]); none for a
+/// line that is not Pi's: what [`pi`] reads. `hc::conversation` reads a Pi line by its own rule,
+/// the word right after `node`, and says where the two differ.
+pub(crate) fn pi_script<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<usize> {
+    let mut words = words.into_iter().enumerate();
+    let (_, first) = words.next()?;
+    if runs(first, Agent::Pi.name()) {
+        return Some(0);
     }
-    let mut words = command.split(space).filter(|word| !word.is_empty());
-    if !words
-        .next()
-        .is_some_and(|program| first_word_is(program, &["node"]))
-    {
-        return false;
+    let mut said = std::iter::once((0, first))
+        .chain(words)
+        .filter(|(_, word)| !word.is_empty());
+    let (_, program) = said.next()?;
+    if !runs(program, "node") {
+        return None;
     }
-    for word in words {
+    for (at, word) in said {
         if CODE_OPTIONS.contains(&word) {
-            return false;
+            return None;
         }
         if !word.starts_with('-') {
-            return first_word_is(word, &["pi"]);
+            return runs(word, Agent::Pi.name()).then_some(at);
         }
     }
-    false
+    None
+}
+
+/// Whether `word`, one word of a command line, runs the program `name` wherever it is installed:
+/// `name` itself, or a path ending `/name`.
+pub(crate) fn runs(word: &str, name: &str) -> bool {
+    word == name
+        || word
+            .strip_suffix(name)
+            .is_some_and(|path| path.ends_with('/'))
 }
 
 /// `^(?:\S*/)?(?:zsh|bash|sh|dash|fish)(?:\s|$)`
@@ -445,7 +466,7 @@ pub fn helper(command: &str) -> bool {
 
 /// Only the first positional word can name exec/e; option values and resume prompts are not jobs.
 fn codex_exec(lower: &str) -> bool {
-    if !first_word_is(lower, &["codex"]) {
+    if !first_word_is(lower, &[Agent::Codex.name()]) {
         return false;
     }
     // ps flattens argv, which can contain a literal unmatched quote. In that case still read the
@@ -546,12 +567,7 @@ fn word(c: char) -> bool {
 /// `^(?:\S*/)?NAME(?:\s|$)` for each of `names`: the first word is the name, or a path ending in it.
 fn first_word_is(command: &str, names: &[&str]) -> bool {
     let first = command.split(space).next().unwrap_or("");
-    names.iter().any(|name| {
-        first == *name
-            || first
-                .strip_suffix(name)
-                .is_some_and(|path| path.ends_with('/'))
-    })
+    names.iter().any(|name| runs(first, name))
 }
 
 /// `(?:^|[\s/])NAME(?:SUFFIX)?(?:\s|$)`.
@@ -582,4 +598,77 @@ fn after(text: &str, at: usize) -> Option<char> {
 /// `(?:\s|$)` at `at`.
 fn ends(text: &str, at: usize) -> bool {
     after(text, at).is_none_or(space)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{pi, pi_script};
+
+    fn place(line: &str) -> Option<usize> {
+        pi_script(line.split(super::space))
+    }
+
+    #[test]
+    fn pis_line_is_read_once_as_where_the_words_it_reads_start() {
+        for (line, expected) in [
+            ("pi --session-id s1", Some(0)),
+            ("/opt/pi/bin/pi", Some(0)),
+            ("node /usr/local/bin/pi --approve", Some(1)),
+            ("node  pi", Some(2)),
+            (" node pi", Some(2)),
+            (
+                "/usr/local/bin/node --no-warnings /x/pi --session-id s1",
+                Some(2),
+            ),
+            ("node --inspect --no-warnings pi", Some(3)),
+            // No Pi: none of these runs its script.
+            ("", None),
+            (" pi", None),
+            ("node", None),
+            ("node --no-warnings", None),
+            ("node -e pi", None),
+            ("node --eval pi", None),
+            ("node -/pi", None),
+            ("node /x/server.js pi", None),
+            ("nodejs /x/pi", None),
+            ("/x/pi-claude-bridge", None),
+            ("my/pi-agent", None),
+        ] {
+            assert_eq!(place(line), expected, "{line:?}");
+            assert_eq!(pi(line), expected.is_some(), "{line:?}");
+        }
+    }
+
+    /// One difference the two readers of Pi's line keep: node's own options before the script are
+    /// Pi's to [`pi`], and name no conversation to `hc::conversation`, which takes the script only
+    /// right after `node`, as Pi's `#!/usr/bin/env node` starts it.
+    #[test]
+    fn a_conversation_is_read_only_with_pis_script_right_after_node() {
+        let argv = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let conversation = |line: &str| crate::launch::hc::conversation(&argv(line));
+        assert_eq!(
+            conversation("node /x/pi --session-id s1").as_deref(),
+            Some("pi:s1")
+        );
+        let optioned = "node --no-warnings /x/pi --session-id s1";
+        assert!(pi(optioned));
+        assert_eq!(conversation(optioned), None);
+    }
+
+    /// The other: the word right after `node` is Pi's script to `hc::conversation` whenever its
+    /// last path part is `pi`, an option's value included, which node runs as an option and [`pi`]
+    /// skips as one. A misreading, kept as it is and filed apart
+    /// (`fix/pi-conversation-reads-a-node-option`).
+    #[test]
+    fn a_conversation_reads_the_word_right_after_node_as_pis_script_an_option_included() {
+        let argv = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let conversation = |line: &str| crate::launch::hc::conversation(&argv(line));
+        for line in [
+            "node --title=x/pi s.js --session X",
+            "node -/pi --session X",
+        ] {
+            assert_eq!(conversation(line).as_deref(), Some("pi:X"), "{line}");
+            assert!(!pi(line), "{line}");
+        }
+    }
 }

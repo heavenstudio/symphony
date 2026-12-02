@@ -5,9 +5,8 @@
 use std::io::Write;
 use std::path::Path;
 
-use symphony_board::launch::defaults::{
-    AGENT_KEY, AGENTS, CLAUDE_MODEL, CLAUDE_SMALLEST, PI, ROLES, agent,
-};
+use symphony_board::launch::Agent;
+use symphony_board::launch::defaults::{AGENT_KEY, CLAUDE_MODEL, CLAUDE_SMALLEST, ROLES, agent};
 use symphony_board::local::Local;
 use toml::de::DeTable;
 
@@ -48,7 +47,7 @@ pub(crate) fn warn(text: &str, file: &Path, local: Option<&Local>, err: &mut dyn
     // the board's own, and one no launch starts, which the load refuses, has no models to judge.
     let (named, names) = match agent(AGENT_KEY, Some(&named)) {
         Ok(Some(agent)) => (agent, names),
-        Ok(None) => (AGENTS[0], None),
+        Ok(None) => (Agent::BOARDS.name(), None),
         Err(_) => return,
     };
     let roles = ROLES
@@ -74,7 +73,7 @@ pub(crate) fn warn(text: &str, file: &Path, local: Option<&Local>, err: &mut dyn
         else {
             continue;
         };
-        let Some(agent) = agent_of(&model).filter(|agent| *agent != named) else {
+        let Some(agent) = agent_of(&model).filter(|agent| agent.name() != named) else {
             continue;
         };
         let line = line.map_or_else(String::new, |line| format!(" (line {line})"));
@@ -91,15 +90,15 @@ pub(crate) fn warn(text: &str, file: &Path, local: Option<&Local>, err: &mut dyn
 
 /// The agent `model` clearly names: Pi's `PROVIDER/ID` (its `claude-bridge/…` ones too, which
 /// would otherwise read as Claude's), Codex's `gpt-…`, Claude's names; none for any other text.
-fn agent_of(model: &str) -> Option<&'static str> {
+fn agent_of(model: &str) -> Option<Agent> {
     if model.contains('/') {
-        Some(PI)
+        Some(Agent::Pi)
     } else if model.starts_with("gpt-") {
-        Some("codex")
+        Some(Agent::Codex)
     } else if model.starts_with("claude-")
         || [CLAUDE_MODEL, CLAUDE_SMALLEST, "opus", "fable"].contains(&model)
     {
-        Some("claude")
+        Some(Agent::Claude)
     } else {
         None
     }

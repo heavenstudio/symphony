@@ -29,6 +29,7 @@
 //! file's Pi switch also turns on what `symphony init` installs for Pi: the extension a Pi agent
 //! starts with only where it is there (`super::off`).
 
+use super::Agent;
 use crate::limits::{self, Written};
 use crate::on_review::MANIFEST;
 use serde::Deserialize;
@@ -43,12 +44,21 @@ pub const ASSESSOR: &str = "assessor";
 /// Claude's smallest model, the assessor's with none written.
 pub const CLAUDE_SMALLEST: &str = "haiku";
 
-/// The agents a launch can start, the first the board's own.
-pub const AGENTS: [&str; 3] = ["codex", "claude", PI];
-/// Pi, the agent whose switch, `[agents.launch.on] pi`, is off when left out
+/// The names of the agents a launch can start, in [`Agent::ALL`]'s order, the first the board's
+/// own: each [`Agent::name`].
+pub const AGENTS: [&str; Agent::COUNT] = {
+    let mut names = [""; Agent::COUNT];
+    let mut at = 0;
+    while at < Agent::COUNT {
+        names[at] = Agent::ALL[at].name();
+        at += 1;
+    }
+    names
+};
+/// Pi's name ([`Agent::Pi`]), the agent whose switch, `[agents.launch.on] pi`, is off when left out
 /// ([`PI_UNWRITTEN`]). In the project file it also turns on what `symphony init` installs for Pi
 /// (`crates/symphony/src/init.rs`).
-pub const PI: &str = "pi";
+pub const PI: &str = Agent::Pi.name();
 /// The board's model for Codex.
 pub const CODEX_MODEL: &str = "gpt-6.1-sol";
 /// The board's model for Claude.
@@ -113,9 +123,9 @@ pub struct Defaults {
     pub effort: Option<String>,
     /// `[agents.models]`: the model each role runs on.
     pub models: Models,
-    /// `[agents.launch.on]`: each agent's switch, in [`AGENTS`]' order; none where nothing writes
-    /// one, which is on, but Pi's, which is off ([`PI_UNWRITTEN`]).
-    pub on: [Option<Switch>; 3],
+    /// `[agents.launch.on]`: each agent's switch, in [`AGENTS`]' order (`on[agent]`, [`Agent`]);
+    /// none where nothing writes one, which is on, but Pi's, which is off ([`PI_UNWRITTEN`]).
+    pub on: [Option<Switch>; Agent::COUNT],
 }
 
 /// Pi's switch where nothing writes one: off, said as where it would be written.
@@ -130,13 +140,13 @@ pub static PI_UNWRITTEN: LazyLock<Switch> = LazyLock::new(|| Switch {
     },
 });
 
-/// The switch of `agent` in force in `on`: the one written, else Pi's [`PI_UNWRITTEN`]; none for
-/// another agent with none written, which is on, and for a word that is no agent's.
-fn in_force<'a>(on: &'a [Option<Switch>; 3], agent: &str) -> Option<&'a Switch> {
-    let at = AGENTS.iter().position(|known| *known == agent)?;
-    on[at]
+/// The switch of `agent` in force in `on`: the one written, else, for the one agent off where
+/// none is ([`Agent::on_unwritten`], Pi), [`PI_UNWRITTEN`]; none for another agent with none
+/// written, which is on.
+fn in_force(on: &[Option<Switch>; Agent::COUNT], agent: Agent) -> Option<&Switch> {
+    on[agent]
         .as_ref()
-        .or_else(|| (agent == PI).then(|| &*PI_UNWRITTEN))
+        .or_else(|| (!agent.on_unwritten()).then(|| &*PI_UNWRITTEN))
 }
 
 /// `[agents.models]`: the model of the project's agent each role runs on; `None` is no model
@@ -175,9 +185,10 @@ impl Models {
 }
 
 /// The smallest model `agent` offers, as the board names it: the assessor's with none written.
-/// None for Codex, whose smallest the board does not name.
+/// None for Codex, whose smallest the board does not name, and a word that is no agent's
+/// ([`Agent::smallest`]).
 pub fn smallest(agent: &str) -> Option<&'static str> {
-    (agent == "claude").then_some(CLAUDE_SMALLEST)
+    Agent::named(agent).and_then(Agent::smallest)
 }
 
 /// Where a role's model comes from ([`Defaults::model_of`]).
@@ -187,7 +198,7 @@ pub enum Chosen {
     Role,
     /// `[agents] launch`'s model: what a board launch starts.
     Launch,
-    /// The board's own model for the agent ([`CODEX_MODEL`], [`CLAUDE_MODEL`]).
+    /// The board's own model for the agent ([`Agent::board_model`]).
     Board,
     /// The smallest the agent offers ([`smallest`]): the assessor's with none written.
     Smallest,
@@ -272,10 +283,19 @@ pub const AGENT_KEY: &str = "[agents] launch default";
 ///
 /// For an agent no launch starts, naming `key`, the setting as its reader names it.
 pub fn agent(key: &str, written: Option<&str>) -> Result<Option<&'static str>, String> {
+    Ok(launch_agent(key, written)?.map(Agent::name))
+}
+
+/// [`agent`], as the agent itself.
+///
+/// # Errors
+///
+/// As [`agent`]'s.
+pub(crate) fn launch_agent(key: &str, written: Option<&str>) -> Result<Option<Agent>, String> {
     let Some(named) = written.filter(|named| !named.trim().is_empty()) else {
         return Ok(None);
     };
-    match AGENTS.into_iter().find(|known| *known == named) {
+    match Agent::named(named) {
         Some(known) => Ok(Some(known)),
         None => Err(format!(
             "{key} {named:?} is not one of {}",
@@ -293,13 +313,13 @@ pub fn agent(key: &str, written: Option<&str>) -> Result<Option<&'static str>, S
 ///
 /// A key that is no agent a launch starts, and a value that is no switch, naming `name`.
 pub fn switch(name: &str, key: &str, value: &Value) -> Result<(usize, bool), String> {
-    let Some(at) = AGENTS.iter().position(|known| *known == key) else {
+    let Some(agent) = Agent::named(key) else {
         return Err(format!(
             "{name} is not an agent a launch starts: it is one of {}",
             AGENTS.join(", ")
         ));
     };
-    Ok((at, on_off(name, value)?))
+    Ok((agent.index(), on_off(name, value)?))
 }
 
 /// `value`, named `name` in a problem, as a switch: whether it is on.
@@ -344,8 +364,8 @@ pub fn written_agent(text: &str) -> Option<&'static str> {
 /// # Errors
 ///
 /// A switch [`switch`] refuses, or an `on` that is no table, naming the file and the line.
-fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 3], String> {
-    let mut on: [Option<Switch>; 3] = Default::default();
+fn switches(path: &str, text: &str) -> Result<[Option<Switch>; Agent::COUNT], String> {
+    let mut on: [Option<Switch>; Agent::COUNT] = Default::default();
     let Ok(file) = toml::from_str::<toml::Table>(text) else {
         return Ok(on);
     };
@@ -376,27 +396,6 @@ fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 3], String> {
         on[agent] = Some(Switch { on: is_on, at });
     }
     Ok(on)
-}
-
-/// The agent a launch's `--kind` names, one of [`AGENTS`]: `claude`, `worker` and `reviewer` are
-/// Claude, `codex` and `pi` themselves; none for a word that names no agent. What a launch makes
-/// of none is its own ([`Defaults::resolve_as`], `super::agent_kind`).
-pub(crate) fn agent_of_kind(kind: &str) -> Option<&'static str> {
-    match kind {
-        "claude" | "worker" | "reviewer" => Some("claude"),
-        "codex" => Some("codex"),
-        PI => Some(PI),
-        _ => None,
-    }
-}
-
-/// The board's own model for `agent`.
-fn board_model(agent: &str) -> &'static str {
-    match agent {
-        "codex" => CODEX_MODEL,
-        PI => PI_MODEL,
-        _ => CLAUDE_MODEL,
-    }
 }
 
 impl Defaults {
@@ -449,11 +448,11 @@ impl Defaults {
 
     /// These with what `held` writes in their place, a switch it writes said to be written `at`.
     fn over_held(mut self, held: &crate::local::Local, at: &dyn Fn(&str) -> Written) -> Defaults {
-        for ((into, written), agent) in self.on.iter_mut().zip(&held.on).zip(AGENTS) {
-            if let Some(on) = written {
-                *into = Some(Switch {
-                    on: *on,
-                    at: at(agent),
+        for agent in Agent::ALL {
+            if let Some(on) = held.on[agent] {
+                self.on[agent] = Some(Switch {
+                    on,
+                    at: at(agent.name()),
                 });
             }
         }
@@ -495,13 +494,13 @@ impl Defaults {
         let manifest: Manifest =
             toml::from_str(text).map_err(|error| format!("{path}: [agents] launch: {error}"))?;
         let launch = manifest.agents.launch;
-        let agent =
-            agent(AGENT_KEY, launch.default.as_deref()).map_err(|why| format!("{path}: {why}"))?;
+        let agent = launch_agent(AGENT_KEY, launch.default.as_deref())
+            .map_err(|why| format!("{path}: {why}"))?;
         let written: ModelsManifest =
             toml::from_str(text).map_err(|error| format!("{path}: [agents.models]: {error}"))?;
         let models = written.agents.models;
         let on = switches(path, text)?;
-        let own = agent.unwrap_or(AGENTS[0]);
+        let own = agent.unwrap_or(Agent::BOARDS);
         if let Some(switch) = in_force(&on, own).filter(|switch| !switch.on) {
             let chosen = match agent {
                 Some(_) => limits::Written {
@@ -516,16 +515,16 @@ impl Defaults {
                     "{path}: {own} is the launch default ({chosen}), which cannot be off, and no \
                      {} is written, which leaves it off: turn it on ({own} = true) or pick \
                      another default",
-                    switch_named(own)
+                    switch_named(own.name())
                 ));
             }
             return Err(format!(
                 "{path}: {}",
-                default_off(&switch.at.named(), own, &chosen)
+                default_off(&switch.at.named(), own.name(), &chosen)
             ));
         }
         Ok(Defaults {
-            agent,
+            agent: agent.map(Agent::name),
             model: given(launch.model),
             effort: given(launch.effort),
             models: Models {
@@ -538,15 +537,26 @@ impl Defaults {
         })
     }
 
-    /// The launch default: the agent written, else the board's own ([`AGENTS`]' first).
+    /// The launch default's name: the agent written, else the board's own ([`AGENTS`]' first).
     pub fn default_agent(&self) -> &'static str {
-        self.agent.unwrap_or(AGENTS[0])
+        self.launch_default().name()
+    }
+
+    /// The launch default: the agent written, else the board's own ([`Agent::BOARDS`]).
+    pub fn launch_default(&self) -> Agent {
+        (self.agent.and_then(Agent::named)).unwrap_or(Agent::BOARDS)
+    }
+
+    /// The switch that turns the agent named `agent` off, where one does
+    /// ([`Defaults::switched_off`]): none for a word that is no agent's.
+    pub fn off(&self, agent: &str) -> Option<&Switch> {
+        self.switched_off(Agent::named(agent)?)
     }
 
     /// The switch that turns `agent` off, where one does: none for an agent on, one no switch is
     /// written for, and the launch default, which wins over its switch ([`Defaults::overruled`]).
-    pub fn off(&self, agent: &str) -> Option<&Switch> {
-        if agent == self.default_agent() {
+    pub fn switched_off(&self, agent: Agent) -> Option<&Switch> {
+        if agent == self.launch_default() {
             return None;
         }
         in_force(&self.on, agent).filter(|switch| !switch.on)
@@ -556,19 +566,19 @@ impl Defaults {
     /// default written over an older switch, in another place): it does not hold, the default
     /// winning, and `tasks limits` and the Settings page say so in these words.
     pub fn overruled(&self) -> Option<String> {
-        let own = self.default_agent();
+        let own = self.launch_default();
         let switch = in_force(&self.on, own).filter(|switch| !switch.on)?;
         if switch.unwritten() {
             return Some(format!(
                 "{own} is off where no {} is written, which does not hold: {own} is the launch \
                  default, which wins",
-                switch_named(own)
+                switch_named(own.name())
             ));
         }
         Some(format!(
             "{} turns off {own} ({}), which does not hold: {own} is the launch default, which \
              wins; pick another default to turn it off",
-            switch_named(own),
+            switch_named(own.name()),
             switch.said()
         ))
     }
@@ -602,8 +612,8 @@ impl Defaults {
         kind: Option<&str>,
         model: Option<&str>,
     ) -> Resolved {
-        let own = self.agent.unwrap_or(AGENTS[0]);
-        let agent = kind.and_then(agent_of_kind).unwrap_or(own);
+        let own = self.launch_default();
+        let agent = kind.and_then(Agent::of_kind).unwrap_or(own);
         let ours = agent == own;
         let role_model = role
             .and_then(|role| self.models.of(role))
@@ -614,18 +624,18 @@ impl Defaults {
             .or_else(|| role_model.filter(|_| ours))
             .or_else(|| {
                 (role == Some(ASSESSOR))
-                    .then(|| smallest(agent).map(str::to_string))
+                    .then(|| agent.smallest().map(str::to_string))
                     .flatten()
             })
             .or_else(|| self.model.clone().filter(|_| ours))
-            .unwrap_or_else(|| board_model(agent).to_string());
+            .unwrap_or_else(|| agent.board_model().to_string());
         let effort = self
             .effort
             .clone()
             .filter(|_| ours)
-            .or_else(|| (agent == "codex").then(|| CODEX_EFFORT.to_string()));
+            .or_else(|| agent.board_effort().map(str::to_string));
         Resolved {
-            agent,
+            agent: agent.name(),
             model,
             effort,
         }
@@ -637,19 +647,20 @@ impl Defaults {
     /// then the board's own; for an orchestrator, none, as whoever starts one chooses. What `just
     /// tasks limits` prints, and an agent starting a subagent passes.
     pub fn model_of(&self, role: &str) -> (&'static str, Option<String>, Chosen) {
-        let agent = self.agent.unwrap_or(AGENTS[0]);
+        let own = self.launch_default();
+        let agent = own.name();
         if let Some(model) = self.models.of(role) {
             return (agent, Some(model.to_string()), Chosen::Role);
         }
         if role == ROLES[0] {
             return (agent, None, Chosen::Starter);
         }
-        if let Some(model) = smallest(agent).filter(|_| role == ASSESSOR) {
+        if let Some(model) = own.smallest().filter(|_| role == ASSESSOR) {
             return (agent, Some(model.to_string()), Chosen::Smallest);
         }
         match &self.model {
             Some(model) => (agent, Some(model.clone()), Chosen::Launch),
-            None => (agent, Some(board_model(agent).to_string()), Chosen::Board),
+            None => (agent, Some(own.board_model().to_string()), Chosen::Board),
         }
     }
 
@@ -674,9 +685,9 @@ impl Defaults {
                 path.display()
             )
         };
-        for agent in AGENTS {
+        for agent in Agent::ALL {
             // Pi off where nothing turns it on is how a project starts, and goes unsaid.
-            if let Some(switch) = defaults.off(agent).filter(|s| !s.unwritten()) {
+            if let Some(switch) = defaults.switched_off(agent).filter(|s| !s.unwritten()) {
                 said.push_str(&format!(
                     "{agent} is turned off ({}): a launch of it is refused\n",
                     switch.said()
@@ -1314,11 +1325,11 @@ default = \"claude\"\n",
             ("", None),
             ("Claude", None),
         ] {
-            assert_eq!(agent_of_kind(kind), agent, "{kind:?}");
+            assert_eq!(Agent::of_kind(kind).map(Agent::name), agent, "{kind:?}");
         }
         // Every agent a launch starts is named by its own word.
         for agent in AGENTS {
-            assert_eq!(agent_of_kind(agent), Some(agent));
+            assert_eq!(Agent::of_kind(agent).map(Agent::name), Some(agent));
         }
     }
 
