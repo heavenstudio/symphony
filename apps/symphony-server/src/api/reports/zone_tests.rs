@@ -301,7 +301,6 @@ async fn the_route_cuts_both_reads_in_the_zone_the_ask_names() {
     );
 }
 
-
 /// The UTC day files from `first` on, `count` of them, every hour of each with tasks done, 1, 2 or
 /// 3 in turn, so an hour summed in the wrong period changes a sum.
 fn every_hour(tree: &Tree, first: f64, count: u32) {
@@ -334,7 +333,10 @@ fn a_day_that_begins_within_a_utc_hour_begins_with_that_hour_and_is_never_empty(
         // midnight, which began before it, and no later one.
         let midnight = zone.start(zone.date(MONDAY + 2.0 * DAY + 12.0 * HOUR));
         let across = hour_of(midnight);
-        assert!(across < midnight, "{name}: its midnight is within a UTC hour");
+        assert!(
+            across < midnight,
+            "{name}: its midnight is within a UTC hour"
+        );
         let read = |grain| {
             page(&folders(&tree), grain, 2, midnight + 600.0, &zone, |_| {
                 Ok(Vec::new())
@@ -344,7 +346,11 @@ fn a_day_that_begins_within_a_utc_hour_begins_with_that_hour_and_is_never_empty(
         let [yesterday, today] = &days.buckets[..] else {
             panic!("{name}: two days");
         };
-        assert_eq!((today.start, today.end), (midnight, across + HOUR), "{name}");
+        assert_eq!(
+            (today.start, today.end),
+            (midnight, across + HOUR),
+            "{name}"
+        );
         // The hour across midnight is today's, whole, and yesterday keeps 24 hours of its 24.
         let hours = read(Grain::Hour);
         let last = hours.buckets.last().unwrap();
@@ -367,11 +373,7 @@ fn a_days_figures_are_those_of_the_hours_under_it_by_the_hour_and_cover_it() {
         let zone = zone(name);
         every_hour(&tree, MONDAY - DAY, 5);
         let now = MONDAY + 3.0 * DAY + 0.25 * HOUR;
-        let read = |grain, days| {
-            page(&folders(&tree), grain, days, now, &zone, |_| {
-                Ok(Vec::new())
-            })
-        };
+        let read = |grain, days| page(&folders(&tree), grain, days, now, &zone, |_| Ok(Vec::new()));
         let (days, hours) = (read(Grain::Day, 3), read(Grain::Hour, 4));
         // The hours of the Hours view under each day, those whose middle the day holds as the
         // page's axis puts them: their sum is the Days view's day, whole or under way, every hour
