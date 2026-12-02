@@ -4,8 +4,9 @@ Two tasks that look back on a count. A *dream* reads the tasks closed since the 
 changes what that record shows should change: a skill's words, a brief's shape, a check, a doc, a
 setting. A *refactor review* reads the code that changed since the last one and refactors it. Each
 change is applied outright or tried in an experiment and then decided. The ask and its words are on
-the thread of the board task `docs/dreaming-and-refactor-cadence`. This page builds nothing: each
-choice is a card at the place it decides, and nothing is filed until the owner answers.
+the thread of the board task `docs/dreaming-and-refactor-cadence`. Of this page the board builds
+the experiment alone, which it keeps and decides by its figures ([tried](#tried-an-experiment));
+every other choice is a card at the place it decides, and nothing is filed until the owner answers.
 
 "Measured" here means this repository's board on 2026-12-01, read only (`just tasks list --all
 --json`, `just tasks show SLUG --json`, `just tasks runs`, `just tasks stats`, and the Reports
@@ -282,8 +283,9 @@ finds, not what it would apply: each names the kind of change and whether it cou
 ## 4. Applied, or tried
 
 The ask names two ways for a change: applied outright, or tried in an experiment and then decided.
-Neither leaves a finding waiting on the owner: what is applied is filed and landed, what is tried
-runs and is decided once, and only a finding against an owner's verdict is a card.
+Neither leaves a finding waiting on the owner: what is applied is filed and landed; a finding
+that needs an experiment opens one, never a card, which runs until its figures decide; and only a
+finding against an owner's verdict is a card.
 
 ### Applied outright
 
@@ -321,48 +323,170 @@ wants executors to mutate puts a card, and applies nothing.
 ### Tried: an experiment
 
 A change that can be given to some tasks and not others, whose effect is not certain, is tried:
-half the counted tasks after it get it, half do not, and the owner decides at the end.
+half the tasks filed after it get it, half do not, and the figures decide. A finding of that kind
+opens an experiment, never a card: when the figures give the stated confidence the better arm is
+kept, when they do not it runs on for more, and past its ceiling it ends with no difference seen.
+Nobody is asked at any step. The board keeps it and decides it
+([TASKS](../TASKS.md#experiments)).
 
-The board already labels a task's side. A task filed with `just tasks create SLUG TITLE --arm
-NAME` carries the arm in its own fields, and `just tasks stats` ends with each arm's tasks, how
-many are done, their median lead and review time and how often review sent them back
-([TASKS](../TASKS.md#where-the-time-goes)). Nobody assigns an arm, and no experiment has been
-run: `just tasks stats --days 30` lists no arm.
+#### An experiment's record
+
+- **Opened** by the task whose finding it tries (a dream's): `just tasks experiment open NAME
+  --from SLUG --measure MEASURE …`, naming what the trial arm changes, the measure it is judged
+  by and the arm kept if the ceiling comes with no answer, all before any task is in it. The
+  record keeps them, the settings in force when it opened, every reading and how it ended.
+- **One open at a time.** A task holds one arm, so a second experiment would split the first's
+  arms again. The next waits.
+- **Off unless set.** `[experiments] on = true` in a project's `symphony.toml`
+  ([PROJECT_FILE](../../operations/PROJECT_FILE.md#experiments)) lets one be opened; this
+  repository sets it, and a consuming project has none until it does.
 
 #### How a task is put in an arm
 
-- **By its slug's hash, when it is filed.** The board names the arm while an experiment is open:
-  the first bit of a hash of the slug, so the split is near half, nobody chooses it and anyone can
-  check it. The arm is written as the label is today and never changes.
-- **Which tasks.** The counted ones of [the trigger](#what-counts), top-level, filed after the
-  experiment opened. A subtask follows its parent.
-- **One experiment at a time.** A task holds one arm, so a second experiment would split the
-  first's arms again. The next waits, or is a card.
-- **Recorded** in the experiment's report, beside the dream's that opened it: what differs, from
-  which commit, and the measure and its value at the start.
+- **By its slug's hash, when it is filed.** While one is open the board writes the arm on each
+  task it takes, in the filing's own write: the first bit of the slug's SHA-256, so the split is
+  near half, nobody chooses it and anyone can check it. `control` gets what every task gets today,
+  `trial` the change. The arm never changes.
+- **Which tasks.** The top-level tasks filed while it is open, but the owner's (a save or a quick
+  task, acknowledged on its one write, which waits on no read first, and a person's held task
+  passed on, the quick task it is), the regenerator's
+  (`generated/`) and the loop's own (`dream/`, `refactor-review/`), which are no agent's work or
+  would try the loop on itself. A subtask takes none of its own: its parent's figures hold its
+  work, and it runs on its top-level task's arm. A cancelled task is in no figure. An arm given by
+  hand (`--arm`) is refused while one is open.
 
 #### What differs between arms
 
-Only what is given to one task and not another:
+Only what is given to one task and not another, and only in the trial arm:
 
-- **The brief.** The orchestrator files an arm's tasks with the template or the lines that arm
-  takes: a brief's shape, a line of instructions for its executor or reviewer, a check it asks for.
-- **A model.** The launch reads the role's model for the task's arm, so one arm's reviewers run on
-  another model. A setting per arm, never a constant.
-- **A stamp's guideline** the assessor reads for that arm's tasks.
+- **A role's model.** The executor's, the reviewer's or the assessor's: `tasks launch` starts the
+  role on the model of the task's arm, and `just tasks limits` names it for an Agent launch. Never
+  the orchestrator's, as one orchestrator serves both arms.
+- **Lines of a brief.** The board adds the trial's lines to the brief of each trial task as it
+  files it, so every agent that reads the task reads them: a brief's shape, a line for its
+  executor or reviewer, a check it asks for.
 
-#### What is measured
+#### What it is judged by
 
-Per task, from the board: review rounds (sent back at least once: 26.5 % of the landed tasks with
-tokens recorded), cost (median $8.35, mean $12.44, among agent-worked landed tasks), lead time
-(median 1.1 h, p90 22.3 h over 14 days), reds of its own recorded runs, and follow-ups its
-reviewer left. `stats` gives the arms' lead, review time and bounces today; cost by arm is not on
-any page yet.
+Each landed task of the experiment gives one figure a measure, read from the board:
+
+| measure | a task's figure | guarded by |
+|---|---|---|
+| `cost` | the log of its cost at the board's prices, its subtasks' with it; a task with none recorded gives none | `sent-back` |
+| `sent-back` | 1 if review sent it back at least once, else 0 | `cost` |
+| `lead` | the log of its time from filing to close | `sent-back` |
+
+Cost and lead are read on a log scale because they spread by a factor (2.3 and 5.3 a standard
+deviation, [below](#how-many-tasks-give-an-answer)): a change halves or doubles them. Each measure
+has a guard that must not worsen, as each can be bought by doing less: cost falls when review is
+skipped, which sends more back; fewer are sent back when tasks are made dearer; a shorter lead by
+less care. A red after landing would guard all three, but no task's record holds one: a release
+red names a range of commits, not a task.
+
+#### How it is decided
+
+By a rule made for looking more than once: the mixture sequential probability ratio test, whose
+chance of ever naming a winner where none is stays under one minus the confidence however many
+times it is read and wherever it stops. A fixed-sample test read at each set point does not: read
+every 25 tasks to 300 at 95 %, it names a false winner about one time in five. The mixture test
+needs no number of reads fixed in advance, as a group-sequential design does, which a board whose
+tasks close unevenly cannot promise, and it is a closed form.
+
+At each read, for each of the two measures, from the arms' figures:
+
+- `n_c` and `n_t` the tasks with a figure in each arm, and the gap `d` between their means;
+- `s²` their pooled variance (for `sent-back`, `p(1 − p)` of the pooled share sent back);
+- `V = 1/n_c + 1/n_t` and `z² = d² / (s² V)`;
+- the rule's figure `Λ = √(V / (V + τ²)) · exp(z² τ² / (2 (V + τ²)))`, with `τ = 0.5`: the
+  changes it is most sensitive to are about half a standard deviation, a factor of 1.5 in cost
+  (0.3 gave the same results);
+- beyond chance when `Λ ≥ 1 / (1 − confidence)`, 20 at 95 %, with at least 10 tasks with a figure
+  in each arm. The lower mean is the better arm.
+
+At 95 % that is a gap of 0.89 standard deviations at 25 tasks an arm, 0.61 at 50 and 0.36 at 150.
+Then, in this order:
+
+1. **The guard read worse in the trial**: control is kept. The guard only vetoes: read worse in
+   control it decides nothing, so only the measure named before the start can keep the trial, and
+   the chance of keeping one where nothing changed stays the measure's.
+2. **The measure read better** in one arm: it is kept.
+3. **The ceiling reached**, the experiment's landed tasks at least `ceiling`: the arm named at
+   opening is kept, the cheaper model or the arm without the lines, and the record says no
+   difference was seen.
+4. **Else it runs on** to the next set point.
+
+A land that closes one of its tasks reads it once its landed tasks reach the next multiple of
+`read_every` since the last reading; `just tasks experiment read` makes a read that is due by hand.
+
+#### The settings, and why these
+
+```toml
+[experiments]
+on = true          # experiments may be opened; nothing written is off
+confidence = 0.95  # the confidence a winner is named at
+read_every = 25    # the experiment's landed tasks between two reads
+ceiling = 300      # its landed tasks past which it ends with no difference seen
+```
+
+Measured on simulated arms with this board's spreads (a log cost of standard deviation 0.84, 26.5
+% sent back), each arm a task in two, read every 25 to 300 at 95 %, 3,000 runs a row:
+
+| what is true | a winner named by 300 | median landed tasks at it | named the wrong way |
+|---|---|---|---|
+| no difference in cost | 1.8 %, each false | | |
+| no difference in sent back | 1.2 %, each false | | |
+| cost halved | 100 % | 75 | never |
+| cost a third less | 90 % | 150 | never |
+| cost a fifth less | 31 % | 200 | never |
+| sent back halved, to 13 % | 48 % | 200 | never |
+| sent back a quarter of today's, 6.5 % | 96 % | 125 | never |
+
+Those rows read the measure alone. Read as the rule reads them, cost guarded by sent back, with
+control kept at the ceiling (simulated as `experiment::rule`'s tests do, 1,000 runs a row, 2,000
+for the first):
+
+| what is true | the trial kept | the guard ended it, control kept |
+|---|---|---|
+| no difference in either | 0.9 %, each false | 0.4 % |
+| cost halved | 100 % | none |
+| cost halved, sent back doubled to 53 % | 75 % | 25 % |
+| cost halved, sent back to 76.5 % | 18.5 % | 81.5 % |
+| cost alike, sent back doubled | 1.1 % | 95 % |
+
+A guard reads a harm only once it is beyond chance, as the measure reads its saving: a halved cost
+is 0.82 standard deviations and read at about 75 tasks, sent back doubled from 26.5 % is 0.54 and
+read later. So the guard stops a harm larger than the saving bought with it, and a smaller one
+only some of the time.
+
+- **95 %** keeps false winners under 2 %; at 90 % they rise to 3 % for an answer to a third less
+  in cost at 125 tasks instead of 150.
+- **25** is about a day of counted tasks at the last fortnight's pace. Reading at every land
+  instead made 2.9 % false winners and no earlier answers.
+- **300** answers a third less in cost nine times in ten: 11 days at 28 counted tasks a day, 75
+  at the last week's 4. A ceiling of 400 answers it 97 % of the time and halving the sent back 65
+  %, for four more days; a fifth less in cost needs more than either.
+
+#### What deciding writes
+
+- **The kept arm becomes what every task gets.** A trial model kept is written at once to the
+  board's store as that role's model (`agents.models.ROLE`,
+  [PROJECT_FILE](../../operations/PROJECT_FILE.md#the-boards-store)), which holds from the next
+  launch and needs no landing. Trial lines kept are a committed change: the board's post asks the
+  orchestrator to file them as a task into the template that carries them. Control kept changes
+  nothing.
+- **A line on the record**: each arm's tasks and mean on both measures, `Λ` for each, which end it
+  came to and what was kept.
+- **A post to `@orchestrator`** on the thread of the task that opened it, saying the same.
+
+The owner reads every experiment and its figures (`just tasks experiment`, `just tasks experiment
+show NAME`, and each arm's lead, review time and bounces in `just tasks stats`), and can end one by
+hand (`just tasks experiment end NAME --why TEXT`), which keeps control. The tasks keep their
+arms, so the comparison stays readable after.
 
 #### How many tasks give an answer
 
-From the record (285 agent-worked landed tasks with cost, 324 landed tasks for rounds), for an
-answer right four times in five, at the usual 5 % chance of a false one:
+Read once, at a fixed count, from the record (285 agent-worked landed tasks with cost, 324 landed
+tasks for rounds), for an answer right four times in five, at the usual 5 % chance of a false one:
 
 | measure | spread here | 50 tasks, 25 an arm, see | to see a smaller change |
 |---|---|---|---|
@@ -373,16 +497,11 @@ answer right four times in five, at the usual 5 % chance of a false one:
 The kinds of task here differ by about that much: the client's tasks (`app/`) cost a median of
 $13.35 and 41 % were sent back, the tests' (`tests/`) $5.21 and 16 %. So 50 sees a change in cost
 as large as that gap, and a change in rounds only if it is larger than that gap. At 28 counted
-tasks a day, 270 is ten days; at the last week's 4 a day, over two months. A change that is cheap
-to undo is better applied and read in the next dreams than held for an answer the count cannot
-give.
-
-#### Who decides, and what deciding writes
-
-At the end the dream of that window posts a card at the place the change is said: each arm's
-figures, the noise band of the table above, and its recommendation. The owner decides. The card's
-verdict is the record; the chosen arm's change is applied as a task, or both are dropped and the
-finding is closed in the next report. The tasks keep their arms, so the comparison stays readable.
+tasks a day, 270 is ten days; at the last week's 4 a day, over two months. The rule above reads
+the same spreads, a price paid for reading more than once: it answers a halving of cost at about
+75 tasks and a third less at about 150, and a fifth less seldom by its ceiling. A change that is
+cheap to undo is better applied and read in the next dreams than held for an answer the count
+cannot give.
 
 #### What cannot be tried
 
@@ -392,7 +511,9 @@ finding is closed in the next report. The tasks keep their arms, so the comparis
 - a check or a red on main, such as the size line: both arms' landings make main together;
 - a setting with one value for the machine: the release cadence, `[limits]`, the orchestrator's
   own model;
-- anything one orchestrator does for every task at once, unless it can read the arm.
+- anything one orchestrator does for every task at once, unless it can read the arm;
+- the loop itself: its trigger, this rule and its settings, and a security rule, which no
+  experiment's arm can change and no trial's lines may ask an agent to skip.
 
 These are applied or carded, and their effect is read before and after, with the week's pace and
 mix beside it, since before and after differ in more than the change.
@@ -447,11 +568,10 @@ The smallest thing that answers whether dreams pay: the dream alone, by count, w
   --all --json` at each pass, and the dream's brief as a template. At 50 it files `dream/DATE`.
 - **The dream as a task.** An executor on the `work` skill reads the window, writes its report
   under `docs/history/dreams/`, and files each finding as a task
-  ([applied outright](#applied-outright)); experiments are
-  `tools/experiments-decided-by-their-figures`'s, and a dream opens none.
+  ([applied outright](#applied-outright)), or opens an experiment where only a trial of it on half
+  the tasks can say whether it pays ([tried](#tried-an-experiment)).
 - **Then judged.** After two dreams, their findings, what landed of them, what they cost and what
-  moved say whether to build the count into the board's land, add the refactor review, and open
-  experiments.
+  moved say whether to build the count into the board's land and add the refactor review.
 
 The orchestrator counts and files dreams from
 [its page](../../../.agents/skills/task-orchestrator/project.md#dreams), with

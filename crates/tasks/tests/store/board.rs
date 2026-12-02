@@ -480,14 +480,25 @@ fn a_rule_is_its_read_and_one_write_that_gives_back_the_task_as_written() {
 }
 
 #[test]
-fn a_new_task_is_one_round_trip_and_a_move_under_another_two() {
+fn a_new_task_is_two_round_trips_a_subtask_one_and_a_move_under_another_two() {
     let f = Fixture::new(Seed::default());
     let orch = f.session("orchestrator");
+    // A top-level task reads the open experiment, which gives it its arm, then is written.
     let (requests, made) = counted(&f, || {
         f.store.create(&NewTask::new("p/a", "A", &orch)).unwrap()
     });
-    assert_eq!((requests, made.slug.as_str()), (1, "p/a"));
+    assert_eq!((requests, made.slug.as_str()), (2, "p/a"));
     assert_eq!(made, f.store.get("p/a").unwrap());
+    // A subtask takes no arm, and is written alone.
+    let (requests, _) = counted(&f, || {
+        f.store
+            .create(&NewTask {
+                parent: Some("p/a".into()),
+                ..NewTask::new("p/a/one", "One", &orch)
+            })
+            .unwrap()
+    });
+    assert_eq!(requests, 1);
     f.task("p/b");
     let (requests, moved) = counted(&f, || {
         f.store.set_parent("p/b", Some("p/a"), &orch).unwrap()

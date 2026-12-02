@@ -111,6 +111,12 @@ impl Fields<'_> {
     ) -> Result<T, Error> {
         self.0.get(name).map_or_else(|| Ok(T::default()), read)
     }
+
+    /// The field `name` as the value it is, none where it is missing: for a field read by field in
+    /// turn, or read with a default of its own.
+    pub(crate) fn value(&self, name: &'static str) -> Option<&Value> {
+        self.0.get(name)
+    }
 }
 
 /// A JSON value read with each struct from an object alone, its open tables' rows as [`Rows`] says.

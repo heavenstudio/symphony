@@ -133,6 +133,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "the preferences the board keeps: list, set KEY VALUE, remove KEY",
             ),
             (
+                "experiment",
+                "experiments: list, show NAME, open NAME, read, end NAME",
+            ),
+            (
                 "people",
                 "people, groups and powers: list, log, add, grant, revoke, map",
             ),
@@ -500,9 +504,9 @@ counts each top-level task done now once, on the day of its last close in
 this machine's time zone, whenever it was made: one approved again after its
 landing sent it back counts once, one cancelled or reopened since counts
 none. The Reports page's Tasks done counts the same tasks, by UTC day.
-Where tasks of the window were filed on an arm (`create --arm`), each arm's
-tasks, how many are done, their median lead and review time, and how often
-review sent the arm's work back.
+Where tasks of the window were filed on an arm (an experiment's, or
+`create --arm`), each arm's tasks, how many are done, their median lead and
+review time, and how often review sent the arm's work back.
 
 options:
   -h, --help  show this help message and exit
@@ -624,6 +628,60 @@ options:
   -h, --help  show this help message and exit
   --as ACTOR  who the change is recorded as made by (set, remove)
   --json      the entries as JSON (list)
+"#,
+    ),
+    (
+        "experiment",
+        r#"usage: just tasks experiment [-h] [--as ACTOR] [--from FROM]
+                             [--measure {cost,sent-back,lead}] [--model MODEL]
+                             [--lines LINES] [--lines-file LINES_FILE]
+                             [--keep-at-ceiling {control,trial}] [--why WHY]
+                             [--json]
+                             [ACTION] [NAME]
+"#,
+        r#"usage: just tasks experiment [-h] [--as ACTOR] [--from FROM]
+                             [--measure {cost,sent-back,lead}] [--model MODEL]
+                             [--lines LINES] [--lines-file LINES_FILE]
+                             [--keep-at-ceiling {control,trial}] [--why WHY]
+                             [--json]
+                             [ACTION] [NAME]
+
+An experiment tries one change on half the top-level tasks filed while it is
+open and keeps the better arm by its figures, with nobody asked. With no
+ACTION it lists every experiment, newest first. `show NAME` prints its record
+and each arm's figures now. `open NAME` opens one, from the task whose
+finding it tries, judged by a measure that must improve while its guard does
+not worsen (cost and lead guarded by sent-back, sent-back by cost); its trial
+arm runs a role on another model, adds lines to its tasks' briefs, or both.
+While it is open the board puts each top-level task it files in an arm by
+the first bit of its slug's SHA-256. `read` makes the read that is due, as a
+land makes it once the experiment's landed tasks reach the next multiple of
+[experiments] read_every: the rule names a winner at [experiments]
+confidence, else it runs on, and at [experiments] ceiling it keeps the arm
+named at opening. A trial model kept is written to the board's store, and
+the orchestrator of the task it was opened from is told. `end NAME` ends one
+by hand, keeping control. Off until symphony.toml sets [experiments] on.
+
+positional arguments:
+  ACTION                show, open, read or end (none: the list)
+  NAME                  the experiment (show, open, end)
+
+options:
+  -h, --help            show this help message and exit
+  --as ACTOR            who opens, reads or ends it
+  --from FROM           the task whose finding it tries (open)
+  --measure {cost,sent-back,lead}
+                        what it is judged by (open)
+  --model MODEL         ROLE=MODEL: the trial runs the executor, reviewer or
+                        assessor on MODEL (open; repeatable)
+  --lines LINES         what a trial task's brief gains (open)
+  --lines-file LINES_FILE
+                        the lines from this file, or stdin for - (open)
+  --keep-at-ceiling {control,trial}
+                        the arm kept when the ceiling comes with no answer
+                        (open; default: control)
+  --why WHY             why it is ended by hand (end)
+  --json                the records as JSON (the list, show)
 "#,
     ),
     (
