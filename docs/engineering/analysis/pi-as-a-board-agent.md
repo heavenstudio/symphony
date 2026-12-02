@@ -362,23 +362,25 @@ The table held. It does not name the bridge's own pointers in Pi's folder
 
 ## What a pi kind would take
 
-The agent's kind is a string, `codex` or `claude`, with no type of its own; each place that tells
-them apart is a match, a `codex:` prefix on the stored conversation, or a two-slot array in the
-order of `AGENTS`. `just tasks launch --kind pi` is refused by its arguments, which name `codex` and
-`claude`; inside, an unknown kind becomes Codex. Pi's switch is there already (`PI`, which the
-project file alone holds), and the first step built the heartbeat and the board messages.
+The agent's kind was a string, `codex` or `claude`, with no type of its own; each place that told
+them apart was a match, a `codex:` prefix on the stored conversation, or a two-slot array in the
+order of `AGENTS`. `just tasks launch --kind pi` was refused by its arguments, which named `codex`
+and `claude`; inside, an unknown kind became Codex. Pi's switch was there (`PI`, which the project
+file alone held), and the first step built the heartbeat and the board messages. The kind is now
+built as the table says, each part with a Pi case beside each Codex and Claude one; an unknown
+kind is refused, never read as Codex ([Pi](../../operations/PI.md#launching-it)).
 
 | part | where | for Pi | size |
 |---|---|---|---|
-| the kind | `crates/tasks/src/launch/defaults.rs` (`AGENTS`, `agent`, `switch`, `[_; 2]`), `launch/mod.rs` (`agent_kind`, `agent_of`), `defaults.rs` (`resolve_as`), `cli/args.rs` (`--kind`), `local.rs`, `launch/running.rs`; `crates/symphony/src/project/file.rs` (`FileSwitches`), `settings.rs`, `project/model_warnings.rs`, `cli/model.rs` | a third name, its switch and its slot in each | small, in many files |
-| the launch | `launch/mod.rs` (`claude_args`, `codex_args`, `prompt_text`, `open`), `launch/defaults.rs` (default models), `launch/off.rs` | `pi --approve --model M --session-id UUID "/skill:work SLUG HANDLE"`, the prompt on the command line | small |
-| the conversation | `launch/mod.rs` (`CODEX`, `resumable`, `agent_of`), `launch/restore.rs`, `launch/hc.rs` (`conversation`), `launch/cleanup.rs`, `launch/reap/closing.rs`, `launch/recover.rs`, `store/launches.rs`, `cli/agents.rs` | a `pi:` prefix (an unprefixed id is Claude's), Claude's path for the id, `--session ID` to restore | medium |
-| Herdr's reading | `launch/hc.rs` (`agent`), `launch/procs.rs` (`harmless`, `named`), `launch/reap.rs`, `launch/close.rs`, `launch/staff.rs` | `pi` from `status.app`, and a process whose name is `node` | small |
+| the kind | `crates/tasks/src/launch/defaults.rs` (`AGENTS`, `agent`, `switch`, `[_; 2]`), `launch/mod.rs` (`agent_kind`, `agent_of`), `defaults.rs` (`resolve_as`), `cli/args.rs` (`--kind`), `local.rs`, `launch/running.rs`; `crates/symphony/src/project/file.rs` (`FileSwitches`), `settings.rs`, `project/model_warnings.rs`, `cli/model.rs` | built: `pi` third in `AGENTS` and each array; its switch off where none is written, read from every place the others' are, and the Settings page's | done |
+| the launch | `launch/mod.rs` (`claude_args`, `codex_args`, `prompt_text`, `open`), `launch/defaults.rs` (default models), `launch/off.rs` | built: `pi --approve --model M --session-id UUID "/skill:work SLUG HANDLE"`, the prompt on the command line, confirmed by hc's `working` or `done`; refused in a checkout without the extension | done |
+| the conversation | `launch/mod.rs` (`CODEX`, `resumable`, `agent_of`), `launch/restore.rs`, `launch/hc.rs` (`conversation`), `launch/cleanup.rs`, `launch/reap/closing.rs`, `launch/recover.rs`, `store/launches.rs`, `cli/agents.rs` | built: a `pi:` prefix (an unprefixed id is Claude's), each reader past it by `launch::bare`, `--session ID` to restore | done |
+| Herdr's reading | `launch/hc.rs` (`agent`), `launch/procs.rs` (`harmless`, `named`), `launch/reap.rs`, `launch/close.rs`, `launch/staff.rs` | built: `pi` from `status.app`, else Node running Pi's script; Pi and the Claude Code its bridge runs no work | done |
 | the heartbeat | `crates/symphony/src/init.rs` (`install_pi`), `crates/symphony/shipped/pi/symphony.ts` | built: the extension, installed by init into the project's `.pi/extensions/` | done |
 | board messages | `crates/tasks/src/store/callbacks.rs` (`validate`, `deliver`), `cli/commands.rs` (detecting the address) | built: the extension's socket, named in `CLAUDE_CODE_MESSAGING_SOCKET`, which `callback` detects as it is; nothing changed in the board | done |
-| tokens and cost | `crates/tasks/src/usage/transcript.rs`, `usage/price.rs` with `prices.toml` | a reader of Pi's lines, and whether to take Pi's cost or the board's prices | medium |
-| the skills | `crates/symphony/shipped/skills/`: `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | Pi's `/skill:` form named; the three descriptions are quoted already | small |
-| tests | `crates/tasks/src/bin/fake-hc.rs`, `tests/launch/` (launch, restore, reap, off), the unit tests in `defaults.rs`, `startup.rs`, `hc.rs`, `bounds.rs` | a Pi case beside each Codex and Claude one | medium |
+| tokens and cost | `crates/tasks/src/usage/transcript.rs`, `usage/price.rs` with `prices.toml` | built: a reader of Pi's session lines (`usage/pi.rs`), the extension naming its file; the board's prices, Pi's cost being 0 through the bridge | done |
+| the skills | `crates/symphony/shipped/skills/`: `tasks` and `task-orchestrator`, which name `--kind codex`, `--kind claude` and the two prompt forms | built: Pi's `/skill:` form and `--kind …|pi` named | done |
+| tests | `crates/tasks/src/bin/fake-hc.rs`, `tests/launch/` (launch, restore, reap, off), the unit tests in `defaults.rs`, `startup.rs`, `hc.rs`, `bounds.rs` | built: a Pi case beside each, the extension's own under Node with no Pi | done |
 
 **What a consuming project installs** is [Pi](../../operations/PI.md#what-a-project-installs)'s:
 Node and a pinned Pi, a model Pi reaches (pi-claude-bridge for Claude, as
@@ -408,7 +410,7 @@ Node and a pinned Pi, a model Pi reaches (pi-claude-bridge for Claude, as
 | board messages | Claude Code's socket | `codex queue`, or a steer | an extension's socket, in the board's envelope (tried) |
 | resumed by | `--session-id`, `--resume` | `resume THREAD` | `--session-id`, `--session` |
 | skills | `.claude/skills/`, linked | `.agents/skills/` | `.agents/skills/`; three shipped ones refused |
-| tokens on the board | read from its transcript | none | none yet; Pi records them |
+| tokens on the board | read from its transcript | none | read from its session file |
 | Herdr and hc | read | read | read |
 
 Through the extension Pi gives a board agent no Claude model it lacks, and it changes how the
@@ -421,5 +423,8 @@ what Claude Code needs hooks and a socket for and Codex does not have.
 
 - oh-my-pi, read from its sources only; its RPC and the Agent Client Protocol are the T3 Code
   evaluation's.
-- A launch: none is built, and both trials started Pi by hand.
-- A restore on a Claude model: the first trial's ran on the stand-in.
+- A launch by the board on a real Pi: it is built and tested against the fake hc only, and both
+  trials started Pi by hand.
+- A restore on a Claude model: the first trial's ran on the stand-in, and the board's restore is
+  tested against the fake hc only.
+- The token reader on a whole real session: its tests read lines made up from the trial's shape.

@@ -10,6 +10,8 @@ mod finished;
 mod hour;
 #[path = "reap_pending.rs"]
 mod pending;
+#[path = "reap_pi.rs"]
+mod pi;
 use codex::sweep_stopped_before_its_kill;
 
 use crate::{Folder, Hooked, World, git};

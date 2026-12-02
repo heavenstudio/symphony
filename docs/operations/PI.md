@@ -1,11 +1,16 @@
 # Pi
 
-[Pi](https://pi.dev) (`@earendil-works/pi-coding-agent`) as an agent on the board, in its first
-step: a person starts Pi on a task by hand, and the board hears it as it hears a Claude Code
-session. Off unless the project turns it on. Why, and the trial it rests on, are in
-[Pi as a board agent](../engineering/analysis/pi-as-a-board-agent.md).
+[Pi](https://pi.dev) (`@earendil-works/pi-coding-agent`) as an agent on the board, beside Claude
+Code and Codex: the board launches it, restores it, closes it when idle and counts its tokens,
+and hears it as it hears a Claude Code session. Off unless the project turns it on. Why, and the
+trial it rests on, are in [Pi as a board agent](../engineering/analysis/pi-as-a-board-agent.md).
 
 ## Turning it on
+
+Pi's switch is `[agents.launch.on] pi`, and Pi is off where no place writes it. The board reads
+it from each place it reads the other agents' switches
+([the switch](PROJECT_FILE.md#agentslaunchon)), but only the project file's makes `symphony init`
+install the extension, and a launch needs that in its checkout:
 
 ```toml
 [agents.launch.on]
@@ -23,8 +28,9 @@ The extension carries two things, each through Pi's public extension API alone:
 - **The heartbeat.** Each tool call goes to `symphony hook tasks-beat` before it runs and after,
   as the Claude Code event that hook reads, keyed by Pi's session id. The first board command that
   names `--as HANDLE` binds the session to that handle, and from then on the session shows
-  `live` on the board while it works. It finds `symphony` the way Claude Code's hooks do
-  (`.target/bin/` in the checkout, then the main checkout's, then `PATH`).
+  `live` on the board while it works. While a tool call runs, the session beats again each
+  minute, so a long test or build reads live however long it takes. It finds `symphony` the way
+  Claude Code's hooks do (`.target/bin/` in the checkout, then the main checkout's, then `PATH`).
 - **The board's messages.** A socket of Pi's process takes the envelope the board writes to
   Claude Code's. A message becomes a user turn at once while Pi is idle, and after the running
   tool calls while it works. The extension sets the socket's path as
@@ -48,32 +54,53 @@ extension nor the skills in `.agents/skills/`.
 
 The skills stay in `.agents/skills/`, where Pi reads them. Herdr and `hc` need nothing.
 
-## Starting Pi on a task
+## Launching it
 
-Pi takes a skill as `/skill:NAME ARGS`, so its prompt for a task is the work skill's with Pi's
-prefix. Register a handle, then start Pi in the checkout the task's work goes in:
+`just tasks launch SLUG --kind pi` starts Pi on a task as it starts the other two, in a terminal
+of its own:
 
 ```sh
-just tasks register --kind worker
-pi --approve "/skill:work SLUG HANDLE"
+pi --approve --model MODEL --session-id UUID "/skill:work SLUG HANDLE"
 ```
 
-The skill claims the task and does the work. The board shows the session `live` while it works,
-delivers its thread's messages, and records each move it makes. The skill also has the session
-register its callback (`just tasks callback --as HANDLE`), which finds the extension's socket.
-In the trial the model skipped that step until it was asked; until it registers, the board's
-messages wait in its inbox. Pi asks for no approval before a tool call, so no allow rule applies
-to it: every command it runs, it runs. `/quit`, or ctrl+d, typed in its terminal ends it, and
-the extension removes its socket.
+- **Its prompt is on its command line.** Pi reads a skill as `/skill:NAME ARGS` there and not
+  when the text is typed into its terminal, so nothing is sent: a reviewer's is
+  `/skill:review-task SLUG HANDLE`. The launch is confirmed once hc sees Pi at work on it (or
+  done with it). `--approve` trusts the checkout for that run alone, so Pi loads the extension
+  and the skills with no question.
+- **Its model** is the one `[agents.models]` names for the role, else `[agents.launch] model`,
+  else the board's own for Pi, `claude-bridge/claude-sonnet-5-5`. A Pi model is `PROVIDER/ID`,
+  and the model warnings read such a name as Pi's. An effort is Pi's `--thinking` level, Claude's
+  `max` being Pi's `xhigh`.
+- **Its conversation** is recorded on the task as `pi:UUID`, the id the launch chose. `just tasks
+  restore` reopens it with `--session UUID`, what it is told on its command line, and the idle
+  sweep, cleanup and the recovery of an unanswered post take it as they take the others'.
+- **Refused** while Pi's switch is off, with the words a launch of another agent turned off
+  gets, where the machine has no `pi` on `PATH`, and in a checkout with no
+  `.pi/extensions/symphony.ts`: without it the board would neither hear Pi nor reach it. A
+  restore is refused the same ways.
 
-## What is not there yet
+Herdr names a terminal's agent `pi` (`hc`'s status), and its foreground process is `node`
+running Pi's script, which the board reads as Pi, so `just tasks agents` and the board's pages
+name the kind. What runs under Pi that is Pi, or the Claude Code its bridge runs, is no work to
+keep an idle terminal open; a test or build Pi runs is.
 
-- **No launch.** `just tasks launch --kind pi` is refused, and neither the staffing pass nor a
-  restore starts Pi. A person starts it.
-- **No restore.** The board records no Pi conversation. `pi --session ID` reopens one by hand, and
-  the reopened session registers its callback again: the board binds a callback to the process
-  that listens.
-- **No tokens.** The board reads Claude Code's transcript and not Pi's session file, so the task
-  shows no tokens and no cost for a Pi session.
-- **No reading in Herdr's terms.** The board knows a terminal's agent as `claude` or `codex`, so
-  an `hc` terminal running Pi is no agent's on its pages.
+The skill has the session register its callback (`just tasks callback --as HANDLE`), which finds
+the extension's socket. In the trial the model skipped that step until it was asked; until it
+registers, the board's messages wait in its inbox. A restored session is told to register it
+again, as the board binds a callback to the process that listens.
+
+Pi asks for no approval before a tool call, so no allow rule applies to it: every command it
+runs, it runs. `/quit`, or ctrl+d, typed in its terminal ends it, and the extension removes its
+socket. A person may still start Pi by hand in the task's checkout:
+`just tasks register --kind worker`, then `pi --approve "/skill:work SLUG HANDLE"`.
+
+## Its tokens
+
+Each beat names Pi's session file as its transcript, and the board counts the model calls in
+it on the session's task, as it counts a Claude Code transcript's: each assistant message, and
+each call Pi makes beside the conversation (a `usage` entry), once, priced from the board's own
+table. Pi's own cost is not read, as Pi prices no model that answers through pi-claude-bridge. The
+bridge's own Claude Code session, under `~/.claude/projects/`, is named by no beat, so nothing is
+counted twice. A branched session file begins with its parent's entries, which the parent's beats
+counted: they are passed over.

@@ -294,10 +294,7 @@ fn pane_of<'panes>(
         .find(|s| s.row.handle == who)
         .and_then(|s| s.row.agent.as_deref());
     let pane = find_pane(panes, Some(record), bound, who)?;
-    let conversation = record
-        .claude_session
-        .strip_prefix(crate::launch::CODEX)
-        .unwrap_or(&record.claude_session);
+    let conversation = crate::launch::bare(&record.claude_session);
     let matches_conversation = |pane: &&Pane| {
         pane.session
             .as_deref()

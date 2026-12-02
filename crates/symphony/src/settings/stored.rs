@@ -29,7 +29,7 @@ pub struct Board {
     /// The sessions each agent runs, in `symphony_board::launch::defaults::AGENTS`' order
     /// (`symphony_board::launch::running::by_agent`), or why they cannot be counted; none where the
     /// board was not asked.
-    pub running: Option<Result<[usize; 2], String>>,
+    pub running: Option<Result<[usize; 3], String>>,
 }
 
 impl Default for Board {
@@ -61,7 +61,7 @@ impl Board {
     pub fn with(
         root: &Path,
         entries: Result<Vec<Entry>, String>,
-        running: Result<[usize; 2], String>,
+        running: Result<[usize; 3], String>,
     ) -> Board {
         Board {
             entries,

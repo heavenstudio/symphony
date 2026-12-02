@@ -45,7 +45,9 @@ use symphony_api::{
     SettingsEntry, SettingsFile, SettingsPage, SettingsSection,
 };
 use symphony_board::launch::Defaults;
-use symphony_board::launch::defaults::{AGENTS, Chosen, ON_TABLES, ROLES, Switch, switch_named};
+use symphony_board::launch::defaults::{
+    AGENTS, Chosen, ON_TABLES, PI, ROLES, Switch, switch_named,
+};
 use symphony_board::limits::{self, Written};
 use symphony_board::local::{self, Local};
 use symphony_board::settings::Stored;
@@ -403,6 +405,7 @@ pub fn page_with(root: &Path, machine: &Machine, board_held: &Board) -> Settings
                     "Claude Code",
                 ),
                 agent(machine, &defaults, &board, board_held, "codex", "Codex"),
+                agent(machine, &defaults, &board, board_held, PI, "Pi"),
                 herdr(machine, &file, &project, &stored),
                 described::program(machine, &main, &described::GITHUB),
                 plugins(&file, &project),
@@ -461,7 +464,7 @@ pub fn page_with(root: &Path, machine: &Machine, board_held: &Board) -> Settings
     }
 }
 
-/// One of the two agents a launch starts: its switch (`[agents.launch.on]`) as the board reads it
+/// One of the agents a launch starts: its switch (`[agents.launch.on]`) as the board reads it
 /// with `defaults`, on or off and where from, whether its program is here and how many of the
 /// board's sessions it runs (`board_held`). The launch default is on whatever a switch says: its
 /// switch is drawn with no control, saying to pick another default first, and one written off in
@@ -539,7 +542,7 @@ fn agent(
 
 /// Where the switch `written` (none: none written) of `agent` in force comes from, as the page
 /// says a source: the local file's over the store's (`stored`), the store's over the committed
-/// one, each with what it stands over; or the default, on.
+/// one, each with what it stands over; or the default, on (Pi's, off).
 fn switch_source(
     board: &FileRead,
     stored: &Stored,
@@ -547,6 +550,9 @@ fn switch_source(
     agent: &str,
 ) -> SettingSource {
     let Some(written) = written else {
+        if agent == PI {
+            return default("off, as no switch is written");
+        }
         return default("on, as no switch is written");
     };
     let mut from = source(&written.at);

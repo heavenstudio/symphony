@@ -270,10 +270,48 @@ fn a_project_that_writes_no_switch_launches_either_agent_as_before() {
 }
 
 #[test]
+fn pi_is_refused_until_its_switch_turns_it_on_and_in_a_checkout_without_its_extension() {
+    let w = World::new();
+    let why = refused(w.try_launch(&w.pi("sim/jump")));
+    assert_eq!(
+        why,
+        "no launch: pi is turned off (its switch [agents.launch.on] pi written nowhere, which \
+         leaves it off): the board starts none while it is, and turning it on is that switch \
+         alone"
+    );
+    assert!(w.calls_of(&["run"]).is_empty(), "no terminal");
+    assert!(!w.wt.join("sim-jump").exists(), "no worktree");
+    // Turned on, but in a checkout with no extension: the board would neither hear it nor reach
+    // it, so it starts nowhere and leaves nothing behind but the worktree a retry takes.
+    fs::write(
+        w.repo.join("symphony.toml"),
+        "[agents.launch.on]\npi = true\n",
+    )
+    .unwrap();
+    let why = refused(w.try_launch(&w.pi("sim/jump")));
+    let worktree = w.wt.join("sim-jump");
+    assert_eq!(
+        why,
+        format!(
+            "no launch: {} has no .pi/extensions/symphony.ts, the Symphony's Pi extension, which \
+             carries a Pi agent's heartbeat and the board's messages: symphony init installs it \
+             while symphony.toml turns Pi on ([agents.launch.on] pi = true), and the checkout \
+             must hold it committed",
+            worktree.display()
+        )
+    );
+    assert!(w.calls_of(&["run"]).is_empty(), "no terminal");
+    assert!(
+        w.store().task_sessions("sim/jump").unwrap().is_empty(),
+        "no record"
+    );
+}
+
+#[test]
 fn the_sessions_each_agent_runs_are_counted_from_the_board_and_a_closed_one_is_not() {
     let w = World::new();
     let count = || symphony_board::launch::running::by_agent(w.store()).unwrap();
-    assert_eq!(count(), [0, 0]);
+    assert_eq!(count(), [0, 0, 0]);
     w.task("sim/fast", None);
     let codex_one = w.try_launch(&codex(&w)).unwrap().row;
     w.try_launch(&Ask {
@@ -281,12 +319,12 @@ fn the_sessions_each_agent_runs_are_counted_from_the_board_and_a_closed_one_is_n
         ..w.ask("sim/fast")
     })
     .unwrap();
-    assert_eq!(count(), [1, 1], "codex, then claude");
+    assert_eq!(count(), [1, 1, 0], "codex, then claude");
     // A pane closed and its closure recorded is no session running.
     use symphony_board::launch::hc::Hc as _;
     w.hc().close(&codex_one.pane).unwrap();
     w.store()
         .close_task_session(&codex_one.slug, &codex_one.handle, "idle", "closed")
         .unwrap();
-    assert_eq!(count(), [0, 1]);
+    assert_eq!(count(), [0, 1, 0]);
 }

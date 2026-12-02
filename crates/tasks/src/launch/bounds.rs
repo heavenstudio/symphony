@@ -258,6 +258,37 @@ mod tests {
     }
 
     #[test]
+    fn under_the_mark_a_record_names_the_conversation_of_no_agent() {
+        let bounds = Bounds {
+            places: Places {
+                checkout: PathBuf::from("/c"),
+                main: None,
+                artifacts: None,
+                git: Vec::new(),
+            },
+            base: None,
+        };
+        // Claude's unprefixed id, a Codex thread and a Pi session alike: the launcher's to record.
+        for conversation in ["0b5e-1d", "codex:0abc", "pi:0b5e-1d", "pi:"] {
+            let launch = NewLaunch {
+                claude_session: conversation.into(),
+                worktree: "/c".into(),
+                ..NewLaunch::default()
+            };
+            assert_eq!(
+                bounds.record(&launch),
+                Err(format!(
+                    "a record written through a recipe an agent runs unasked names no \
+                     conversation, not {conversation}: the board's launcher records one, and a \
+                     Codex thread comes from its agent's own callback; the binary run by itself \
+                     records any"
+                )),
+                "{conversation}"
+            );
+        }
+    }
+
+    #[test]
     fn under_the_mark_the_api_binds_no_agent() {
         assert!(
             may_bind(&env(&[(confine::MARKER, "1")]))

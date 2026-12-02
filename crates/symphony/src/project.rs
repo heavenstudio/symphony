@@ -201,7 +201,7 @@ pub struct Agents {
     pub launch: Launch,
     pub models: Models,
     /// Pi's switch, `[agents.launch.on] pi`, off when left out: whether `symphony init` installs
-    /// Pi's extension (`crate::init`). No launch starts Pi yet.
+    /// Pi's extension (`crate::init`), which a Pi launch is refused without.
     pub pi: bool,
 }
 

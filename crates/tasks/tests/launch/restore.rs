@@ -181,6 +181,71 @@ fn a_codex_conversation_resumes_with_its_thread_without_the_daemon() {
 }
 
 #[test]
+fn a_pi_conversation_reopens_by_its_session_with_what_it_is_told_on_its_command_line() {
+    let w = World::new();
+    w.pi_on();
+    let s = w.try_launch(&w.pi("sim/jump")).unwrap().row;
+    close_terminal(&w, &s);
+    let [again] = <[_; 1]>::try_from(restored(&w, "sim/jump", None).unwrap()).unwrap();
+    assert_eq!(
+        last_program(&w),
+        [
+            "pi",
+            "--approve",
+            "--model",
+            "claude-bridge/claude-sonnet-5-5",
+            "--session",
+            "00000001-0000-4000-8000-000000000000",
+            &told(&s.handle),
+        ]
+    );
+    assert!(w.sent(&again.row.pane).is_empty(), "nothing typed");
+    assert_eq!(again.row.claude_session, s.claude_session);
+    assert_eq!(again.row.closed, None);
+    assert_eq!(w.live(), [again.row.pane.as_str()]);
+}
+
+#[test]
+fn a_pi_restore_is_refused_while_pi_is_off_or_its_worktree_lacks_the_extension() {
+    let w = World::new();
+    w.pi_on();
+    let s = w.try_launch(&w.pi("sim/jump")).unwrap().row;
+    close_terminal(&w, &s);
+    let extension = Path::new(&s.worktree).join(symphony_board::launch::off::PI_EXTENSION);
+    fs::remove_file(&extension).unwrap();
+    let why = refused(restored(&w, "sim/jump", None));
+    assert!(
+        why.ends_with(&format!(
+            "{} has no .pi/extensions/symphony.ts, the Symphony's Pi extension, which carries a Pi \
+             agent's heartbeat and the board's messages: symphony init installs it while \
+             symphony.toml turns Pi on ([agents.launch.on] pi = true), and the checkout must hold \
+             it committed",
+            s.worktree
+        )),
+        "{why}"
+    );
+    assert!(
+        why.contains(&format!("no restore of {}", s.handle)),
+        "{why}"
+    );
+    assert_eq!(w.calls_of(&["run"]).len(), 1, "only the launch's");
+    // Pi turned off again: refused by its switch before its worktree is looked at.
+    fs::write(
+        w.repo.join("symphony.toml"),
+        "[agents.launch.on]\npi = false\n",
+    )
+    .unwrap();
+    let why = refused(restored(&w, "sim/jump", None));
+    assert!(
+        why.contains("pi is turned off (symphony.toml [agents.launch.on] pi, line 2)"),
+        "{why}"
+    );
+    assert_eq!(w.calls_of(&["run"]).len(), 1);
+    let [read] = <[_; 1]>::try_from(w.store().task_sessions("sim/jump").unwrap()).unwrap();
+    assert!(read.closed.is_some(), "the record stays closed");
+}
+
+#[test]
 fn the_restored_terminal_shows_in_its_streams_tab_or_the_one_given() {
     let w = World::new();
     let s = launched(&w).row;

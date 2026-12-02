@@ -140,7 +140,7 @@ pub struct Local {
     /// `[agents] panes`, which the board's store alone holds ([`Place::Store`]).
     pub panes: Option<String>,
     /// `[agents.launch.on]`: each agent's switch it writes, in [`AGENTS`]' order.
-    pub on: [Option<bool>; 2],
+    pub on: [Option<bool>; 3],
     text: String,
 }
 

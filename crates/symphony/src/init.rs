@@ -55,7 +55,7 @@ const SETTINGS: &str = ".claude/settings.json";
 const CODEX_RULES: &str = ".codex/rules/symphony.rules";
 /// Pi's extension, where Pi loads a trusted project's own ([`install_pi`]), and the folders init
 /// makes for it, innermost first, which it removes again when it leaves them empty.
-const PI_EXTENSION: &str = ".pi/extensions/symphony.ts";
+const PI_EXTENSION: &str = symphony_board::launch::off::PI_EXTENSION;
 const PI_FOLDERS: [&str; 2] = [".pi/extensions", ".pi"];
 /// The Symphony's recipes, beside the project's justfile.
 const RECIPES: &str = "symphony.just";

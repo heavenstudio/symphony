@@ -40,8 +40,8 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
 5. Register each agent a handle of its own, `just tasks register --kind worker --parent HANDLE`
    (`--kind reviewer` for a reviewer or an assessor), and give it only its prompt, on the task
    itself, with no work or review subtask: `/work SLUG HANDLE`, `/review-task SLUG HANDLE` or
-   `/assess-task SLUG HANDLE` (Codex: `$` in place of `/`). The skill, the slug and the handle
-   are the whole prompt.
+   `/assess-task SLUG HANDLE` (Codex: `$` for `/`; Pi: `/skill:`). The skill, the slug and the
+   handle are the whole prompt.
    - What is this task's alone goes in its brief or on its thread (`--to @executor`,
      `--to @reviewer`): a task touching the same files, a finding since the brief, the tip to
      review, a file to leave alone.
@@ -56,8 +56,8 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    - A later review round resumes the same reviewer with the new tip, posted `--to @reviewer`;
      resumed, it is still a fresh reviewer for the land. Only one that cannot be resumed is
      replaced.
-6. Choose a supported launch method under project policy: an in-process agent, a headless run,
-   or `just tasks launch SLUG --kind claude|codex` for work that needs a terminal or outlives
+6. Choose a launch method under project policy: an in-process agent, a headless run, or
+   `just tasks launch SLUG --kind claude|codex|pi` for work that needs a terminal or outlives
    your session. Pass the model `just tasks limits` names for the role, and its required
    effort. Never run tests in another agent's terminal.
 7. A full-session worker registers its own callback; an in-process one never binds its

@@ -346,7 +346,10 @@ fn message(line: &[u8]) -> Option<(String, Spent)> {
 
 /// `value` as `kind` reads it: `Some(None)` when it is absent or null, and none at all when it holds
 /// another kind, which passes its line over.
-pub(super) fn or_null<'a, T>(value: &'a Value, kind: fn(&'a Value) -> Option<T>) -> Option<Option<T>> {
+pub(super) fn or_null<'a, T>(
+    value: &'a Value,
+    kind: fn(&'a Value) -> Option<T>,
+) -> Option<Option<T>> {
     if value.is_null() {
         Some(None)
     } else {

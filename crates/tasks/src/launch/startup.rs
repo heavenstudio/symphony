@@ -4,7 +4,10 @@
 //!
 //! hc records a first message only for a template run (`first_message`); the board runs the agent's
 //! own command line, so the receipt is `hc send`'s: never forced (hc refuses a program blocked on a
-//! person), its `started` saying whether the agent went to work on the text.
+//! person), its `started` saying whether the agent went to work on the text. Pi is started with its
+//! first message on its command line, where a skill's `/skill:NAME` is read (typed into its
+//! terminal, the text reaches the model as it is): hc's word that it works on it, or is done with
+//! it, is the receipt.
 
 use super::hc::{self, Hc, Object, text_of};
 use super::{CONFIRM_LOOKS, LaunchError, PROMPT_WAIT, READY_STATES};
@@ -18,7 +21,8 @@ pub(super) enum Message {
 }
 
 /// Give the agent in `terminal` (`claude` or `codex`) its first message, `text`, once it is
-/// [`ready`], and take hc's word that it started working on it: `hc send` answering `started`. A
+/// [`ready`], and take hc's word that it started working on it: `hc send` answering `started`.
+/// Pi (`pi`), started with its message, is sent nothing: [`ready`] is its receipt. A
 /// send hc refuses (a program blocked on a person), or whose turn did not start, or that hc cannot
 /// tell of (a program that reports no status), fails naming the terminal. `look` runs before each
 /// look at the terminal. Only a resumed Codex turn still working at the deadline returns
@@ -34,6 +38,9 @@ pub(super) fn first_message(
 ) -> Result<Message, LaunchError> {
     if !ready(hc, terminal, agent, resumed_codex, look, sleep)? {
         return Ok(Message::Working);
+    }
+    if agent == "pi" {
+        return Ok(Message::Started);
     }
     let said = hc.json(&["send", terminal, text]).map_err(|problem| {
         LaunchError(format!(
@@ -57,7 +64,8 @@ pub(super) fn first_message(
     }
 }
 
-/// Wait until hc calls the agent in `terminal` ready for a message (`idle` or `done`). A look hc
+/// Wait until hc calls the agent in `terminal` ready for a message (`idle` or `done`), or for Pi,
+/// whose first message is on its command line, at work on it or done with it ([`TAKEN`]). A look hc
 /// cannot answer is no evidence; a terminal that ended, or that hc no longer knows, fails at once,
 /// as does an agent blocked on a person (a folder-trust dialog; where hc's word for it is not on
 /// the screen, the refusal also carries the screen's last lines), and one still not ready after
@@ -75,6 +83,7 @@ fn ready(
 ) -> Result<bool, LaunchError> {
     let mut last = String::from("unknown");
     let (mut moved, mut answered, mut pressed) = (false, false, false);
+    let accepted: &[&str] = if agent == "pi" { &TAKEN } else { &READY_STATES };
     for _ in 0..CONFIRM_LOOKS {
         sleep(PROMPT_WAIT);
         look();
@@ -98,7 +107,7 @@ fn ready(
             )));
         }
         let status = hc::status(&found);
-        if READY_STATES.contains(&status.as_str()) {
+        if accepted.contains(&status.as_str()) {
             return Ok(true);
         }
         last = if status.is_empty() {
@@ -145,11 +154,20 @@ fn ready(
     if resumed_codex && last == "working" {
         return Ok(false);
     }
+    if agent == "pi" {
+        return Err(LaunchError(format!(
+            "the agent in terminal {terminal} never went to work on the message it was started \
+             with (its last status: {last})"
+        )));
+    }
     Err(LaunchError(format!(
         "the agent in terminal {terminal} was never ready for its first message (its last status: \
          {last})"
     )))
 }
+
+/// hc's words for a Pi agent that took the message on its command line: at work on it, or done.
+const TAKEN: [&str; 2] = ["working", "done"];
 
 /// What a blocked program asks, as hc's status record says (`msg`), if it says.
 fn asks(terminal: &Object) -> String {
@@ -246,7 +264,116 @@ pub(super) fn hooks_choice(screen: &str) -> Option<Vec<&'static str>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::{Cell, RefCell};
     const SCREEN: &str = include_str!("../../tests/launch/fixtures/codex-hooks.txt");
+
+    /// An hc whose terminal `t1` shows each of `statuses` at a look in turn, the last one after
+    /// them; whose screen is empty; and whose `send` starts a turn, counted.
+    struct Looks {
+        statuses: RefCell<Vec<&'static str>>,
+        sent: Cell<usize>,
+    }
+
+    impl Looks {
+        fn of(statuses: &[&'static str]) -> Looks {
+            Looks {
+                statuses: RefCell::new(statuses.iter().rev().copied().collect()),
+                sent: Cell::new(0),
+            }
+        }
+    }
+
+    impl Hc for Looks {
+        fn run(&self, args: &[&str]) -> Result<String, LaunchError> {
+            match args[0] {
+                "get" => {
+                    let mut statuses = self.statuses.borrow_mut();
+                    let status = if statuses.len() > 1 {
+                        statuses.pop().unwrap()
+                    } else {
+                        statuses[0]
+                    };
+                    Ok(serde_json::json!({"address": "t1", "state": "live",
+                        "status": {"app": "pi", "state": status}})
+                    .to_string())
+                }
+                "read" => Ok(String::new()),
+                "send" => {
+                    self.sent.set(self.sent.get() + 1);
+                    Ok(r#"{"started": true, "status": "idle", "turn": 1}"#.into())
+                }
+                other => panic!("no {other} at a start"),
+            }
+        }
+
+        fn feed(&self, args: &[&str], _input: &str) -> Result<String, LaunchError> {
+            panic!("a start feeds nothing: {args:?}")
+        }
+
+        fn app(&self, args: &[&str]) -> Result<String, LaunchError> {
+            panic!("a start changes no window: {args:?}")
+        }
+
+        fn caller(&self) -> Option<String> {
+            None
+        }
+
+        fn board(&self) -> String {
+            "fixture/tasks".into()
+        }
+    }
+
+    /// The first message of `agent` through `hc`: what came of it, and how many looks it took.
+    fn started(hc: &Looks, agent: &str) -> (Result<bool, String>, usize) {
+        let looks = Cell::new(0);
+        let said = first_message(
+            hc,
+            "t1",
+            agent,
+            "/work s h",
+            false,
+            &mut || looks.set(looks.get() + 1),
+            &|_| {},
+        );
+        let said = said.map(|m| m == Message::Started).map_err(|e| e.0);
+        (said, looks.get())
+    }
+
+    #[test]
+    fn a_pi_start_is_hcs_word_that_it_works_on_its_command_lines_message_or_is_done_with_it() {
+        for (statuses, looks) in [
+            (&["working"][..], 1),
+            (&["done"][..], 1),
+            (&["", "idle", "working"][..], 3),
+        ] {
+            let hc = Looks::of(statuses);
+            assert_eq!(started(&hc, "pi"), (Ok(true), looks), "{statuses:?}");
+            assert_eq!(hc.sent.get(), 0, "its message is on its command line");
+        }
+        let hc = Looks::of(&["idle"]);
+        assert_eq!(
+            started(&hc, "pi"),
+            (
+                Err(
+                    "the agent in terminal t1 never went to work on the message it was started \
+                     with (its last status: idle)"
+                        .into()
+                ),
+                CONFIRM_LOOKS
+            )
+        );
+        assert_eq!(
+            started(&Looks::of(&["blocked"]), "pi").0,
+            Err(
+                "the agent in terminal t1 waits on a person before it took its first message"
+                    .into()
+            )
+        );
+        // Claude's idle is its readiness, and its message is sent; its working is not ready.
+        let hc = Looks::of(&["working", "idle"]);
+        assert_eq!(started(&hc, "claude"), (Ok(true), 2));
+        assert_eq!(hc.sent.get(), 1);
+    }
 
     #[test]
     fn only_the_full_current_hooks_chooser_authorizes_continuing_without_trust() {

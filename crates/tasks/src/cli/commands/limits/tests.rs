@@ -391,7 +391,16 @@ fn each_agents_switch_is_a_row_with_where_it_was_written() {
             "AGENTS a launch may start, each by its switch ([agents.launch.on])",
             "codex                    off     [agents.launch.on] codex, line 5",
             "claude                   on      the launch default",
+            "pi                       off     default",
         ]
+    );
+    // Pi turned on is on where its switch says.
+    let lines = shown("[agents.launch.on]\npi = true\n", None);
+    let words = |line: &String| line.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!(
+        lines.last().map(words).as_deref(),
+        Some("pi on [agents.launch.on] pi, line 2"),
+        "{lines:?}"
     );
 }
 

@@ -126,10 +126,7 @@ fn a_pi_session_file_counts_each_model_call_once_and_reads_only_what_it_gained()
     let warm = json!({"type": "usage", "id": "w1", "parentId": "a2", "timestamp": AT,
         "kind": "cache_warm", "provider": "anthropic", "model": "claude-opus-5-5",
         "usage": usage(0, 0, 9_000, 1)});
-    append(
-        &file,
-        &[assistant("a3", AT, usage(1, 0, 10_000, 40)), warm],
-    );
+    append(&file, &[assistant("a3", AT, usage(1, 0, 10_000, 40)), warm]);
     assert_eq!(
         beat(&ledgers, "pi-1", &file),
         [
@@ -164,7 +161,10 @@ fn a_model_call_splits_its_cache_writes_by_what_the_provider_says_of_the_hour() 
 #[test]
 fn only_an_assistant_message_or_a_usage_entry_with_its_kinds_whole_is_a_call() {
     let id_of = |line: &Value| call(line, None).map(|(id, _)| id);
-    assert_eq!(id_of(&assistant("a1", AT, usage(1, 0, 0, 1))), Some("a1".into()));
+    assert_eq!(
+        id_of(&assistant("a1", AT, usage(1, 0, 0, 1))),
+        Some("a1".into())
+    );
     let mut no_model = assistant("a2", AT, usage(1, 0, 0, 1));
     no_model["message"]["model"] = Value::Null;
     assert_eq!(
@@ -248,7 +248,10 @@ fn a_file_is_branched_only_by_a_session_header_naming_its_parent() {
     other["type"] = json!("message");
     assert_eq!(at(&[other]), None);
     // A Claude Code transcript's first line, and a file there is none of.
-    assert_eq!(at(&[json!({"type": "user", "parentSession": "x", "timestamp": AT})]), None);
+    assert_eq!(
+        at(&[json!({"type": "user", "parentSession": "x", "timestamp": AT})]),
+        None
+    );
     assert_eq!(forked_at(&folder.path("none.jsonl")), None);
     let empty = folder.path("empty.jsonl");
     fs::write(&empty, "").unwrap();

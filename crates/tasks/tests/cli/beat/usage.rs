@@ -219,7 +219,9 @@ fn a_pi_sessions_beats_give_its_session_files_tokens_priced_at_the_boards_prices
     let h = ok(&env, &["register", "--kind", "worker"]);
     ok(&env, &["--as", &h, "create", "sim/jump", "Jump"]);
     ok(&env, &["--as", &h, "claim", "sim/jump"]);
-    let file = dir.join("sessions").join("2026-12-01T20-27-56-600Z_pi-1.jsonl");
+    let file = dir
+        .join("sessions")
+        .join("2026-12-01T20-27-56-600Z_pi-1.jsonl");
     let header = json!({"type": "session", "version": 3, "id": "pi-1",
         "timestamp": "2026-12-01T20:27:56.600Z", "cwd": "/somewhere"});
     append(&file, &[header.to_string(), pi_assistant("e1", 1)]);
@@ -233,9 +235,17 @@ fn a_pi_sessions_beats_give_its_session_files_tokens_priced_at_the_boards_prices
     beat(&env, &at(bash(&command).session("pi-1").call("c1").0));
     assert_eq!(total(&env), worth(1, 1));
     append(&file, &[pi_assistant("e2", 2)]);
-    beat(&env, &at(json!({"hook_event_name": "PreToolUse", "session_id": "pi-1",
-        "cwd": "/somewhere"})));
-    beat(&env, &at(bash(&command).session("pi-1").call("c1").ended().0));
+    beat(
+        &env,
+        &at(
+            json!({"hook_event_name": "PreToolUse", "session_id": "pi-1",
+        "cwd": "/somewhere"}),
+        ),
+    );
+    beat(
+        &env,
+        &at(bash(&command).session("pi-1").call("c1").ended().0),
+    );
     assert_eq!(total(&env), worth(3, 2), "each entry once");
     let prices = Prices::embedded();
     let tokens = serde_json::from_value::<Tokens>(worth(3, 2)).unwrap();

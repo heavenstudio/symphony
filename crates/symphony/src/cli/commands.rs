@@ -80,7 +80,7 @@ const PLAIN: [(&str, &str, &str); 5] = [
         "usage: symphony model ROLE MODEL [--agent AGENT] [--assessor MODEL] [--local]",
         "ROLE is orchestrator, executor, reviewer, assessor, or all (all four roles).\n\
          MODEL is any string; use -- before a value beginning with a dash.\n\
-         With all, --agent codex|claude also sets the launch agent and fallback\n\
+         With all, --agent codex|claude|pi also sets the launch agent and fallback\n\
          model; --assessor MODEL overrides the assessor. For example:\n\
            model all fable --agent claude --assessor haiku\n\
          Recognizable cross-agent model names warn on stderr, without refusing.\n\

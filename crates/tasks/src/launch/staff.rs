@@ -704,14 +704,9 @@ fn reuse(
         handle: handle.clone(),
         role: role.into(),
         pane: pane.into(),
-        claude_session: format!(
-            "{}{}",
-            if kind == "codex" {
-                crate::launch::CODEX
-            } else {
-                ""
-            },
-            agent.session_id.as_deref().unwrap_or_default()
+        claude_session: crate::launch::stored(
+            kind,
+            agent.session_id.as_deref().unwrap_or_default(),
         ),
         worktree: agent.worktree.clone(),
         branch: agent.branch.clone(),

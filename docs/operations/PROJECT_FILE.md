@@ -143,7 +143,7 @@ key the Symphony does not know, a value of the wrong type (a number where a text
 its row below refuses, and a required value left out (an entrypoint's `url` or `folder`) are each
 named on stderr, exit 1; a file that loads is exit 0. It judges no model or recipe against a list:
 either is any text, so a model nobody has heard of passes. Unlike the lint it reads no document and asks no
-build which plugins it holds. A role or launch fallback model recognizable as the other agent's warns on
+build which plugins it holds. A role or launch fallback model recognizable as another agent's warns on
 stderr with its key and line, without changing the check's exit code.
 
 [The local settings file](#the-local-settings-file) is judged with it: a setting it may not hold,
@@ -364,7 +364,7 @@ limits` prints what holds and where it came from.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
-| `default` | `"codex"` | the agent a launch starts: `"codex"` or `"claude"`, a blank one the default, any other refused |
+| `default` | `"codex"` | the agent a launch starts: `"codex"`, `"claude"` or `"pi"` (only where its switch turns it on), a blank one the default, any other refused |
 | `on` | below | the table `[agents.launch.on]` |
 | `model` | the board's own for that agent | its model |
 | `effort` | the board's own for that agent | its effort |
@@ -378,12 +378,12 @@ when left out.
 | --- | --- | --- |
 | `codex` | `true` | whether a launch, the staffing pass and a restore may start Codex: `true` or `false`, any other refused |
 | `claude` | `true` | whether they may start Claude Code: `true` or `false`, any other refused |
-| `pi` | `false` | whether `symphony init` installs [Pi's extension](PI.md): `true` or `false`, any other refused |
+| `pi` | `false` | whether they may start [Pi](PI.md), and whether `symphony init` installs its extension: `true` or `false`, any other refused |
 
-No launch starts Pi yet, so Pi's switch turns on what `symphony init` installs and nothing else.
-`init` reads it from the committed project file alone, since what it installs is committed: the
-local file and the board's store refuse it as no agent a launch starts, and the Settings page
-does not show it.
+Pi's switch is read from each place the others' are, and the Settings page shows it, but `init`
+reads it from the committed project file alone, since what it installs is committed, and a Pi
+launch or restore is refused in a checkout without that extension. A project file that names Pi
+its launch default turns it on itself.
 
 An agent turned off starts nowhere: `just tasks launch` naming it, the staffing pass and a restore
 of a closed pane of it (a reviewer's resume among them) are each refused, naming the agent and
@@ -412,15 +412,17 @@ codex = false
 ## `[agents.models]`
 
 `just symphony-cli model ROLE MODEL` sets one role's model in the main checkout's file;
-`all` sets all four. With `all`, `--agent codex|claude` also sets `[agents.launch] default` and its
-fallback `model`; `--assessor MODEL` sets a separate assessor model. For example,
+`all` sets all four. With `all`, `--agent codex|claude|pi` also sets `[agents.launch] default` and
+its fallback `model` (Pi only where the file turns it on); `--assessor MODEL` sets a separate
+assessor model. For example,
 `just symphony-cli model all fable --agent claude --assessor haiku` switches to Claude on Fable
 for the orchestrator, executor and reviewer, and Haiku for the assessor, in one edit.
 
 The command preserves comments and order, adds missing keys, accepts any string as the model
 and refuses unknown roles and agents. The model command and settings check warn on stderr for a
-role or launch fallback model recognizable as the other agent's: `gpt-` names Codex; `claude-`, `fable`, `opus`,
-`sonnet` and `haiku` name Claude. The warning names the key and line and never refuses the file;
+role or launch fallback model recognizable as another agent's: `PROVIDER/ID` names Pi (its
+`claude-bridge/…` ones too); `gpt-` names Codex; `claude-`, `fable`, `opus`, `sonnet` and `haiku`
+name Claude. The warning names the key and line and never refuses the file;
 unrecognized model text is accepted without warning. Checking and landing follow the project's
 settings-only policy. `just tasks limits` prints the launch agent, resulting models and their
 sources. A resumed agent keeps the model it started on.

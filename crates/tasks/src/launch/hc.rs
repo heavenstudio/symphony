@@ -559,8 +559,9 @@ pub fn status(terminal: &Object) -> String {
     word.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-/// `claude` or `codex` for an agent's terminal, from what hc calls it or what runs in it; None for
-/// a shell or anything else.
+/// `claude`, `codex` or `pi` for an agent's terminal, from what hc calls it or what runs in it; None
+/// for a shell or anything else. Pi runs as `node`, its script `pi` the program's first argument,
+/// so a foreground `node` is Pi's only by its command line ([`super::procs::pi`]).
 pub fn agent(terminal: &Object) -> Option<&'static str> {
     let app = match terminal.get("status") {
         Some(Value::Object(status)) => text_of(status, "app"),
@@ -571,13 +572,21 @@ pub fn agent(terminal: &Object) -> Option<&'static str> {
         .and_then(|f| f.get("name"))
         .map(|n| text(Some(n)))
         .unwrap_or_default();
-    [text_of(terminal, "agent"), app, foreground]
+    let named = [text_of(terminal, "agent"), app, foreground]
         .iter()
         .find_map(|name| match name.as_str() {
             "claude" | "claude-code" => Some("claude"),
             "codex" => Some("codex"),
+            "pi" => Some("pi"),
             _ => None,
-        })
+        });
+    named.or_else(|| {
+        let shown = terminal.get("foreground").and_then(|f| f.get("argv"));
+        let line: Vec<String> = (shown.and_then(Value::as_array).into_iter().flatten())
+            .map(|word| text(Some(word)))
+            .collect();
+        super::procs::pi(&line.join(" ")).then_some("pi")
+    })
 }
 
 /// The argv of the terminal's foreground program (`hc get`), else of the program it started.
@@ -621,9 +630,15 @@ pub fn label(terminal: &Object, key: &str) -> String {
 }
 
 /// The conversation an argv resumes or starts: claude's `--session-id`/`--resume` id, codex's
-/// `resume ID` as `codex:ID`.
+/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID` (Pi's script run by
+/// `node` read as Pi).
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
+    let name = |word: &String| word.rsplit('/').next().unwrap_or(word).to_string();
+    let run = match run {
+        [node, script, ..] if name(node) == "node" && name(script) == "pi" => &run[1..],
+        _ => run,
+    };
     let base = run.first().map(|p| p.rsplit('/').next().unwrap_or(p));
     let after = |flag: &str| {
         run.iter()
@@ -634,6 +649,8 @@ pub fn conversation(argv: &[String]) -> Option<String> {
     match base? {
         "claude" => after("--session-id").or_else(|| after("--resume")).cloned(),
         "codex" => after("resume").map(|id| format!("{}{id}", crate::launch::CODEX)),
+        "pi" => (after("--session-id").or_else(|| after("--session")))
+            .map(|id| format!("{}{id}", crate::launch::PI)),
         _ => None,
     }
 }
@@ -687,6 +704,32 @@ mod tests {
         );
     }
 
+    /// hc names Pi's terminal `pi`; with no word of hc's, its foreground `node` is Pi's only by
+    /// the script it runs.
+    #[test]
+    fn pi_is_read_from_hcs_word_or_from_the_script_its_node_runs() {
+        let detailed = object(json!({
+            "status": {"app": "pi", "state": "done"},
+            "foreground": {"name": "node", "argv": ["node", "/usr/local/bin/pi", "--approve"]},
+        }));
+        assert_eq!(agent(&detailed), Some("pi"));
+        assert_eq!(status(&detailed), "done");
+        let listed = object(json!({"agent": "pi", "status": "working"}));
+        assert_eq!(agent(&listed), Some("pi"));
+        let unnamed = object(json!({
+            "foreground": {"name": "node", "argv": ["node", "/opt/bin/pi", "--session", "s1"]},
+        }));
+        assert_eq!(agent(&unnamed), Some("pi"));
+        for other in [
+            json!({"foreground": {"name": "node", "argv": ["node", "/srv/server.js"]}}),
+            json!({"foreground": {"name": "node"}}),
+            json!({"foreground": {"name": "node", "argv": "pi"}}),
+            json!({"status": {"app": "pip"}}),
+        ] {
+            assert_eq!(agent(&object(other.clone())), None, "{other}");
+        }
+    }
+
     #[test]
     fn the_argv_and_pid_prefer_the_foreground_program() {
         let t = object(json!({
@@ -715,6 +758,18 @@ mod tests {
                 Some("codex:th1"),
             ),
             ("codex --no-daemon -m m prompt", None),
+            (
+                "env TASKS_SESSION=a pi --approve --model m --session-id p1 /skill:work a/b a",
+                Some("pi:p1"),
+            ),
+            (
+                "node /usr/local/bin/pi --approve --session p2 restored",
+                Some("pi:p2"),
+            ),
+            ("/opt/bin/pi --session-id p3", Some("pi:p3")),
+            ("pi --approve /skill:work a/b a", None),
+            ("pi --session --approve", None),
+            ("node /srv/server.js --session-id p4", None),
             ("claude --resume --model x", None),
             ("zsh -l", None),
             ("env", None),

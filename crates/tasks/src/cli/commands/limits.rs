@@ -10,7 +10,7 @@
 use super::{Context, Stop};
 use crate::Store;
 use crate::alarm;
-use crate::launch::defaults::{AGENTS, Chosen, ROLES};
+use crate::launch::defaults::{AGENTS, Chosen, PI, ROLES};
 use crate::launch::hc::Binary;
 use crate::launch::{Defaults, Machine, running};
 use crate::limits::{self, LOW, MACHINE_AGENTS, Read, SLOTS, TASKS};
@@ -227,6 +227,8 @@ pub fn lines(
                         .unwrap_or_else(|| "the launch default".into()),
                 ),
                 (false, Some(switch)) => (if switch.on { "on" } else { "off" }, switch.at.said()),
+                // Pi is off until a switch turns it on.
+                (false, None) if agent == PI => ("off", "default".into()),
                 (false, None) => ("on", "default".into()),
             };
             lines.push(row(agent, value.into(), from));

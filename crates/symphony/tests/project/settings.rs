@@ -1317,7 +1317,7 @@ fn each_agent_says_how_many_of_its_sessions_run_and_that_they_keep_running_when_
     let tree = Tree::new();
     tree.write("symphony.toml", PROJECT);
     let mut board = holding(&[("agents.launch.on.codex", json!(false))]);
-    board.running = Some(Ok([2, 0]));
+    board.running = Some(Ok([2, 0, 0]));
     let page = page_with(&tree.root, &bare(), &board);
     assert!(
         state_of(&page, "codex")
@@ -1329,7 +1329,7 @@ fn each_agent_says_how_many_of_its_sessions_run_and_that_they_keep_running_when_
             .2
             .ends_with(" None of its sessions runs now.")
     );
-    board.running = Some(Ok([1, 1]));
+    board.running = Some(Ok([1, 1, 0]));
     let page = page_with(&tree.root, &bare(), &board);
     assert!(
         state_of(&page, "codex")
@@ -1341,12 +1341,23 @@ fn each_agent_says_how_many_of_its_sessions_run_and_that_they_keep_running_when_
             .2
             .ends_with(" One of its sessions runs now.")
     );
-    board.running = Some(Ok([0, 3]));
+    board.running = Some(Ok([0, 3, 0]));
     let page = page_with(&tree.root, &bare(), &board);
     assert!(
         state_of(&page, "claude")
             .2
             .ends_with(" 3 of its sessions run now.")
+    );
+    // Pi, off where nothing turns it on, keeps the sessions it runs as an agent turned off does.
+    board.running = Some(Ok([0, 0, 1]));
+    let page = page_with(&tree.root, &bare(), &board);
+    let (_, on, said) = state_of(&page, "pi");
+    assert_eq!(on, Some(false));
+    assert!(
+        said.starts_with(
+            "Turned off (its switch [agents.launch.on] pi written nowhere, which leaves it off)."
+        ) && said.ends_with(" One of its sessions runs now, and keeps running."),
+        "{said}"
     );
     board.running = Some(Err("connection refused".into()));
     let page = page_with(&tree.root, &bare(), &board);
