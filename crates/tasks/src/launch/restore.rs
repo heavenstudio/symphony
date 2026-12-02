@@ -12,8 +12,9 @@
 use super::attempts::Local;
 use super::hc::{self, Hc, text_of};
 use super::{
-    GONE, LaunchError, Machine, Start, Started, agent_of, branch_exists, claude_args, cleanup,
-    codex_args, git, gone, live_executor_in, pi_args, prompt_text, skill, start_confirmed, stream,
+    Agent, GONE, LaunchError, Machine, Start, Started, agent_of, branch_exists, claude_args,
+    cleanup, codex_args, git, gone, live_executor_in, pi_args, prompt_text, skill, start_confirmed,
+    stream,
 };
 use crate::rows::TaskSessionRow;
 use crate::stages;
@@ -282,7 +283,7 @@ fn restore_one(
         }
     }
     // A Pi agent the board could not hear is not started again: its record stays closed.
-    if let Some(why) = super::off::unheard(agent, Path::new(&worktree)) {
+    if let Some(why) = super::off::unheard(agent.name(), Path::new(&worktree)) {
         return Err(Error::Refused(format!(
             "no restore of {}: {why}",
             session.handle
@@ -301,14 +302,14 @@ fn restore_one(
     let text = told(&task)?;
     let text = text.as_str();
     let args = match agent {
-        "codex" => {
+        Agent::Codex => {
             let mut args = codex_args(&session.model, None, &session.handle, machine);
             args.extend(["resume".into(), conversation.into()]);
             args
         }
         // Its message goes on its command line too ([`pi_args`]).
-        "pi" => pi_args(&session.model, None, ["--session", conversation], text),
-        _ => claude_args(
+        Agent::Pi => pi_args(&session.model, None, ["--session", conversation], text),
+        Agent::Claude => claude_args(
             &session.model,
             None,
             &session.handle,
@@ -355,7 +356,7 @@ fn restore_one(
                 .filter(|t| !t.is_empty())
                 .unwrap_or(stream(&session.role)),
             agent,
-            resumed_codex: agent == "codex",
+            resumed_codex: agent == Agent::Codex,
             args,
             text,
         },

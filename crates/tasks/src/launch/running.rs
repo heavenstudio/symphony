@@ -43,10 +43,11 @@ pub fn running(store: &Store, env: &Env, hc: &dyn Hc) -> Result<usize, Error> {
     Ok(counted(&view.agents, &hc.live()?))
 }
 
-/// How many of the board's sessions each agent runs now, in [`super::defaults::AGENTS`]' order:
-/// each session that holds (live, stale or awaiting a sweep) and has an open launch record, counted
-/// once, as the agent its newest such record names. From the board alone: no terminal is asked.
-pub fn by_agent(store: &Store) -> Result<[usize; 3], Error> {
+/// How many of the board's sessions each agent runs now, in [`super::Agent::ALL`]'s order
+/// (`counts[agent]`): each session that holds (live, stale or awaiting a sweep) and has an open
+/// launch record, counted once, as the agent its newest such record names. From the board alone: no
+/// terminal is asked.
+pub fn by_agent(store: &Store) -> Result<[usize; super::Agent::COUNT], Error> {
     let holding: std::collections::HashSet<String> = (store.sessions()?.into_iter())
         .filter(|s| s.health.holds())
         .map(|s| s.row.handle)
@@ -57,9 +58,9 @@ pub fn by_agent(store: &Store) -> Result<[usize; 3], Error> {
             agent.insert(record.handle, super::agent_of(&record.claude_session));
         }
     }
-    let mut counts = [0; 3];
-    for (count, name) in counts.iter_mut().zip(super::defaults::AGENTS) {
-        *count = agent.values().filter(|of| **of == name).count();
+    let mut counts = [0; super::Agent::COUNT];
+    for of in agent.into_values() {
+        counts[of] += 1;
     }
     Ok(counts)
 }

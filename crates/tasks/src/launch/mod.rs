@@ -48,6 +48,7 @@
 //! Every hc call goes through [`hc::Hc`], whose binaries are `$HC_BIN` (default `hc`) and
 //! `$HERDR_APP_BIN` (default `herdr-app`); the tests (`tests/launch/`) point both at `fake-hc`.
 
+pub mod agent;
 pub mod attempts;
 mod bounds;
 mod checkout;
@@ -71,6 +72,7 @@ pub mod staff;
 mod startup;
 mod uuid;
 
+pub use agent::Agent;
 pub use bounds::{Bounds, may_bind, own_thread};
 pub use cleanup::{Closure, NOT_LANDED, approved, cleanup, cleanup_as, finish, landed};
 pub use close::close;
@@ -176,10 +178,10 @@ impl Machine {
 
     /// Why `agent` may not start here now ([`off::refusing`]), under the settings in force read
     /// as a launch reads them, refused with why where they cannot be read.
-    pub(crate) fn refusing(&self, store: &Store, agent: &str) -> Result<Option<String>, Error> {
+    pub(crate) fn refusing(&self, store: &Store, agent: Agent) -> Result<Option<String>, Error> {
         let defaults =
             Defaults::configured_with(&self.root, &store.stored()).map_err(Error::Refused)?;
-        Ok(off::refusing(&defaults, self.path.as_deref(), agent))
+        Ok(off::refusing(&defaults, self.path.as_deref(), agent.name()))
     }
 
     /// The Herdr app space the board's terminals show in: the main checkout's folder name.
@@ -456,21 +458,21 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
             checkout::make(m, &path, &use_branch, detach, &base, &mut checkout_made)?;
         }
         // A Pi agent the board could not hear starts nowhere: its made checkout goes with it.
-        if let Some(why) = off::unheard(agent, &path) {
+        if let Some(why) = off::unheard(agent.name(), &path) {
             return Err(Error::Refused(format!("no launch: {why}")));
         }
         let tab = ask.tab.clone().filter(|t| !t.is_empty());
         let conversation = (m.new_id)();
         let text = prompt_text(slug, &handle, &ask.prompt, agent, role);
         let args = match agent {
-            "codex" => codex_args(&ask.model, ask.effort.as_deref(), &handle, m),
-            "pi" => pi_args(
+            Agent::Codex => codex_args(&ask.model, ask.effort.as_deref(), &handle, m),
+            Agent::Pi => pi_args(
                 &ask.model,
                 ask.effort.as_deref(),
                 ["--session-id", &conversation],
                 &text,
             ),
-            _ => claude_args(
+            Agent::Claude => claude_args(
                 &ask.model,
                 ask.effort.as_deref(),
                 &handle,
@@ -498,9 +500,9 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
         )?;
         local.running(
             &admitted,
-            (agent != "codex").then_some(conversation.as_str()),
+            (agent != Agent::Codex).then_some(conversation.as_str()),
         )?;
-        let claude_session = if agent == "codex" {
+        let claude_session = if agent == Agent::Codex {
             // The thread is known once the agent registers its callback (`just tasks callback`).
             CODEX.to_string()
         } else {
@@ -585,14 +587,14 @@ pub(super) fn prompt_text(
     slug: &str,
     handle: &str,
     prompt: &str,
-    agent: &str,
+    agent: Agent,
     role: &str,
 ) -> String {
     let skill = skill(role);
     let work = match agent {
-        "codex" => format!("${skill}"),
-        "pi" => format!("/skill:{skill}"),
-        _ => format!("/{skill}"),
+        Agent::Codex => format!("${skill}"),
+        Agent::Pi => format!("/skill:{skill}"),
+        Agent::Claude => format!("/{skill}"),
     };
     match prompt.trim() {
         "" => format!("{work} {slug} {handle}"),
@@ -601,58 +603,45 @@ pub(super) fn prompt_text(
 }
 
 /// What starts a Codex agent's conversation in a launch record, and its callback's address, before
-/// its thread (`codex:ID`); alone, a Codex agent whose thread is not known yet, as it is from its
-/// launch until it registers its callback.
-pub(crate) const CODEX: &str = "codex:";
-
-/// What starts a Pi agent's conversation in a launch record, before its session id (`pi:ID`). The
-/// launcher chooses the id (`--session-id`), so a record names it from the start.
-pub(crate) const PI: &str = "pi:";
+/// its thread (`codex:ID`, [`Agent::prefix`]); alone, a Codex agent whose thread is not known yet,
+/// as it is from its launch until it registers its callback.
+pub(crate) const CODEX: &str = Agent::Codex.prefix();
 
 /// Whether a launch record's `conversation` is one an agent can be found or resumed by: any but
 /// none, and but a Codex agent's whose thread was never recorded (or a bare `pi:`, which no launch
-/// records).
+/// records, as the launcher chooses a Pi agent's session id): any with an id past its prefix.
 pub(crate) fn resumable(conversation: &str) -> bool {
-    !conversation.is_empty() && conversation != CODEX && conversation != PI
+    !bare(conversation).is_empty()
 }
 
-/// The agent whose conversation a record names: Codex's ids are kept as `codex:ID`, Pi's as
-/// `pi:ID`, and an unprefixed id is Claude's.
-pub(super) fn agent_of(conversation: &str) -> &'static str {
-    if conversation.starts_with(CODEX) {
-        "codex"
-    } else if conversation.starts_with(PI) {
-        "pi"
-    } else {
-        "claude"
-    }
+/// The agent whose conversation a record names, by its prefix ([`Agent::prefix`]): Codex's ids
+/// are kept as `codex:ID`, Pi's as `pi:ID`, and an unprefixed id is Claude's.
+pub(super) fn agent_of(conversation: &str) -> Agent {
+    let prefixed = Agent::ALL
+        .into_iter()
+        .find(|agent| !agent.prefix().is_empty() && conversation.starts_with(agent.prefix()));
+    prefixed.unwrap_or(Agent::Claude)
 }
 
 /// The agent's own id of a record's conversation, past its agent's prefix (`codex:`, `pi:`): the
 /// thread Codex names, the session id Pi's and Claude's beats are keyed by.
 pub(crate) fn bare(conversation: &str) -> &str {
-    (conversation.strip_prefix(CODEX))
-        .or_else(|| conversation.strip_prefix(PI))
-        .unwrap_or(conversation)
+    let prefix = agent_of(conversation).prefix();
+    conversation.strip_prefix(prefix).unwrap_or(conversation)
 }
 
 /// `id`, the conversation of an agent of `agent`'s kind, as a record stores it ([`agent_of`]).
-pub(crate) fn stored(agent: &str, id: &str) -> String {
-    match agent {
-        "codex" => format!("{CODEX}{id}"),
-        "pi" => format!("{PI}{id}"),
-        _ => id.to_string(),
-    }
+pub(crate) fn stored(agent: Agent, id: &str) -> String {
+    format!("{}{id}", agent.prefix())
 }
 
-/// The agent `ask` starts: the one its kind names ([`defaults::agent_of_kind`]), Codex, the
-/// board's own, where it names none. A kind that names no agent is refused, never read as
-/// another's.
-fn agent_kind(ask: &Ask) -> Result<&'static str, Error> {
+/// The agent `ask` starts: the one its kind names ([`Agent::of_kind`]), Codex, the board's own,
+/// where it names none. A kind that names no agent is refused, never read as another's.
+fn agent_kind(ask: &Ask) -> Result<Agent, Error> {
     let Some(kind) = ask.kind.as_deref() else {
-        return Ok("codex");
+        return Ok(Agent::BOARDS);
     };
-    defaults::agent_of_kind(kind).ok_or_else(|| {
+    Agent::of_kind(kind).ok_or_else(|| {
         Error::Refused(format!(
             "no launch: the kind {} is no agent a launch starts: it is one of {}, or worker or \
              reviewer (Claude)",
@@ -741,7 +730,7 @@ struct Start<'launch> {
     cwd: &'launch str,
     handle: &'launch str,
     stream: &'launch str,
-    agent: &'static str,
+    agent: Agent,
     resumed_codex: bool,
     args: Vec<String>,
     text: &'launch str,
@@ -757,11 +746,12 @@ fn open(
     let place = place(hc, &m.project(), start.stream)?;
     let mut argv = vec!["env".to_string(), format!("TASKS_SESSION={}", start.handle)];
     argv.extend(m.board_env.iter().map(|(k, v)| format!("{k}={v}")));
-    if start.agent == "codex" {
+    if start.agent == Agent::Codex {
         // Its shell sees what `codex_args` sets, and the terminal, known only once it runs.
         argv.extend(hc::IN_ITS_TERMINAL.map(String::from));
     }
-    argv.push(start.agent.into());
+    // Its program is its name.
+    argv.push(start.agent.name().into());
     argv.extend(start.args.iter().cloned());
     let labels = [
         format!("herdr.space={}", place.space),
@@ -946,7 +936,7 @@ fn checked_out_in(root: &Path, branch: &str) -> Result<Option<String>, LaunchErr
 
 #[cfg(test)]
 mod tests {
-    use super::{CODEX, PI, agent_of, bare, resumable, stored};
+    use super::{Agent, CODEX, agent_of, bare, resumable, stored};
 
     /// A record's conversation is one to resume by unless it is none or a Codex agent's whose
     /// thread was never recorded; a Codex thread and a Claude session both are.
@@ -960,10 +950,10 @@ mod tests {
         // a conversation of its own.
         assert!(resumable("codex"));
         assert!(resumable("codex: "));
-        assert_eq!(agent_of(CODEX), "codex");
-        assert_eq!(agent_of("codex:0abc-12"), "codex");
-        assert_eq!(agent_of("codex"), "claude");
-        assert_eq!(agent_of(""), "claude");
+        assert_eq!(agent_of(CODEX), Agent::Codex);
+        assert_eq!(agent_of("codex:0abc-12"), Agent::Codex);
+        assert_eq!(agent_of("codex"), Agent::Claude);
+        assert_eq!(agent_of(""), Agent::Claude);
     }
 
     /// A Pi agent's conversation is `pi:` and its session id, which a launch records from the
@@ -971,20 +961,24 @@ mod tests {
     #[test]
     fn a_pi_conversation_is_its_prefix_and_session_id_and_an_unprefixed_one_stays_claudes() {
         assert!(resumable("pi:0b5e-55"));
-        assert!(!resumable(PI));
+        assert!(!resumable(Agent::Pi.prefix()));
         assert!(resumable("pi"));
-        assert_eq!(agent_of("pi:0b5e-55"), "pi");
-        assert_eq!(agent_of(PI), "pi");
-        assert_eq!(agent_of("pi"), "claude");
-        assert_eq!(agent_of("pilot-3f2a"), "claude");
+        assert_eq!(agent_of("pi:0b5e-55"), Agent::Pi);
+        assert_eq!(agent_of(Agent::Pi.prefix()), Agent::Pi);
+        assert_eq!(agent_of("pi"), Agent::Claude);
+        assert_eq!(agent_of("pilot-3f2a"), Agent::Claude);
         assert_eq!(bare("pi:0b5e-55"), "0b5e-55");
         assert_eq!(bare("codex:0abc-12"), "0abc-12");
         assert_eq!(bare("3f2a-claude"), "3f2a-claude");
         assert_eq!(bare("pi"), "pi");
-        for (agent, id) in [("pi", "0b5e-55"), ("codex", "0abc-12"), ("claude", "3f2a")] {
+        for (agent, id) in [
+            (Agent::Pi, "0b5e-55"),
+            (Agent::Codex, "0abc-12"),
+            (Agent::Claude, "3f2a"),
+        ] {
             let kept = stored(agent, id);
             assert_eq!((agent_of(&kept), bare(&kept)), (agent, id));
         }
-        assert_eq!(stored("codex", ""), CODEX);
+        assert_eq!(stored(Agent::Codex, ""), CODEX);
     }
 }

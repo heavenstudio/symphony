@@ -13,7 +13,8 @@
 use super::postgres::stored_settings as pg;
 use super::statement::Statement;
 use super::{Error, Failure, Store, refused};
-use crate::launch::defaults::{self, AGENT_KEY, AGENTS, ON_TABLES};
+use crate::launch::Agent;
+use crate::launch::defaults::{self, AGENT_KEY, ON_TABLES};
 use crate::schema;
 use crate::settings::{Entry, SAID, Stored, judged, kept, named, path};
 use serde_json::{Value, json};
@@ -201,7 +202,7 @@ fn off_refused(key: &str, after: &Value, entries: &[Entry], project_file: &Path)
             };
             (own, at.said())
         }
-        (None, None) => (AGENTS[0], "the board's own".to_string()),
+        (None, None) => (Agent::BOARDS.name(), "the board's own".to_string()),
     };
     (agent == own).then(|| {
         format!(

@@ -6,7 +6,7 @@
 //! too, and an idle agent turned off is given no new work, though it keeps what it has.
 
 use super::hc::{self, Binary, Hc, text_of};
-use super::{Ask, Defaults, Machine, Resolved, launch, prompt_text};
+use super::{Agent, Ask, Defaults, Machine, Resolved, launch, prompt_text};
 use crate::cli::{Env, agents, probes};
 use crate::health::{EXECUTING, FINISHED};
 use crate::sys::FileLock;
@@ -535,8 +535,9 @@ fn idle_for<'a>(
         !used.contains(&a.handle)
             && a.state == "idle"
             && a.pane.is_some()
-            && (a.agent.as_deref())
-                .is_some_and(|agent| agent != super::defaults::PI && defaults.off(agent).is_none())
+            && (a.agent.as_deref()).is_some_and(|agent| {
+                Agent::named(agent) != Some(Agent::Pi) && defaults.off(agent).is_none()
+            })
             && a.kind
                 == if role == "reviewer" {
                     "reviewer"
@@ -596,7 +597,7 @@ fn job_for<'a>(
     if job.role == "reviewer"
         && let Some(record) = super::restore::reviewer_to_resume(store, hc, &job.task.slug)?
     {
-        let agent = super::agent_of(&record.claude_session);
+        let agent = super::agent_of(&record.claude_session).name();
         return Ok((Some((record.handle, agent)), None));
     }
     Ok((None, idle_for(agents, used, job)))
@@ -666,9 +667,10 @@ fn dispatch(
     }
     launch(store, hc, machine, &ask).map(|s| {
         let row = &s.row;
+        // The agent it started, as its record names it: the task's recorded reviewer resumed on its
+        // own agent, or the one `launching` named. Its prompt's `/` or `$` says which.
+        let agent = super::agent_of(&row.claude_session);
         if s.resumed {
-            // The task's recorded reviewer, on its own agent: its prompt's `/` or `$` says which.
-            let agent = super::agent_of(&row.claude_session);
             return format!(
                 "resumed {} as {role}: pane {}, worktree {}, prompt {}",
                 row.handle,
@@ -683,7 +685,7 @@ fn dispatch(
             launching.said(),
             row.pane,
             row.worktree,
-            prompt_text(&task.slug, &row.handle, "", launching.agent, role),
+            prompt_text(&task.slug, &row.handle, "", agent, role),
         )
     })
 }
@@ -720,7 +722,12 @@ fn reuse(
     } else {
         store.reserve(&task.slug, handle, crate::health::RESERVE_SECONDS)?;
     }
-    let kind = agent.agent.as_deref().unwrap_or("codex");
+    // The agent hc names in its terminal, the board's own where it names none; a word that is no
+    // agent's name is read as Claude's, whose prompt and record carry no prefix.
+    let kind = match agent.agent.as_deref() {
+        None => Agent::BOARDS,
+        Some(word) => Agent::named(word).unwrap_or(Agent::Claude),
+    };
     let prompt = prompt_text(&task.slug, handle, "", kind, role);
     // Record before prompting: once the prompt is sent, a timeout must never free this job for a duplicate.
     let recorded = store.record_launch(&NewLaunch {
