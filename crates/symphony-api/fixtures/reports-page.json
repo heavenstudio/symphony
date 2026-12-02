@@ -1,6 +1,7 @@
 {
   "grain": "day",
   "days": 2,
+  "zone": "UTC",
   "from": 1799884800.0,
   "to": 1800003600.0,
   "buckets": [

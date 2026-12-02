@@ -44,6 +44,9 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 flate2 = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The reader's zone the Reports page cuts its days and weeks in (`src/api/reports.rs`), its rules
+# read from the system's zoneinfo: the version gix-date links already, no zone data bundled.
+jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-zoneinfo"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 sha2.workspace = true
 tower-http = { version = "0.6", default-features = false, features = ["compression-gzip"] }

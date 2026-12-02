@@ -1,5 +1,5 @@
 //! The Reports page's read ([`symphony_api::report_page`]): the project's day files for a window,
-//! summed a period at a time. It reads three folders of `symphony/` in the project's git common dir
+//! summed a period at a time, its days and weeks the reader's ([`Zone`]). It reads three folders of `symphony/` in the project's git common dir
 //! ([`Folders`]) and, for the marks of a change of the project's settings or the instructions its
 //! agents work under, one `git log` of the default branch; never the board, so a board slow or down
 //! leaves it as it is. Each source's part of a period is none when no file holds an hour of it:
@@ -33,6 +33,9 @@ use symphony_api::reports::{
     ByStatus, DecisionCounts, GitCounts, Landed, PlacedHours, ReportDay, Spent, Spread, TokenSum,
 };
 use symphony_api::{HealthHour, report_file, run_day};
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use symphony_board::reports::spend;
 use symphony_board::usage::Prices;
 
@@ -41,7 +44,6 @@ pub(crate) use kept::{Answer, Kept};
 
 const HOUR: f64 = 3_600.0;
 const DAY: f64 = 86_400.0;
-const WEEK: f64 = 7.0 * DAY;
 
 /// Where the project's day files are, each folder or why it has none.
 #[derive(Clone, Debug)]
@@ -72,23 +74,28 @@ impl Folders {
     }
 }
 
-/// The answer of a window of `days` by `grain` of the project `hub` serves, at the time its
-/// records are read at ([`crate::live::Hub::recorded_now`]): its day
+/// The answer of a window of `days` by `grain` in the reader's `zone` of the project `hub` serves,
+/// at the time its records are read at ([`crate::live::Hub::recorded_now`]): its day
 /// files, from the folders found at the first read ([`crate::live::Hub::report_folders`]), and
 /// the marks from its default branch; the one the hub kept while none of them moved
 /// ([`Kept::answer`]).
-pub(crate) fn answer(hub: &crate::live::Hub, grain: Grain, days: u32) -> Answer {
+pub(crate) fn answer(hub: &crate::live::Hub, grain: Grain, days: u32, zone: &Zone) -> Answer {
     let folders = hub.report_folders.get_or_init(|| Folders::of(&hub.root));
     hub.reports_kept
-        .answer(folders, &hub.root, grain, days, hub.recorded_now())
+        .answer(folders, &hub.root, grain, days, zone, hub.recorded_now())
 }
 
-/// The Landed tasks tab's answer of a window of `days` by `grain` ([`landed_page`]), read from the
-/// roll-up's day files on each ask: the route's validator spares the page the bytes of one that has
+/// The Landed tasks tab's answer of a window of `days` by `grain` in `zone` ([`landed_page`]), read
+/// from the roll-up's day files on each ask: the route's validator spares the page the bytes of one that has
 /// not moved.
-pub(crate) fn landed_answer(hub: &crate::live::Hub, grain: Grain, days: u32) -> LandedPage {
+pub(crate) fn landed_answer(
+    hub: &crate::live::Hub,
+    grain: Grain,
+    days: u32,
+    zone: &Zone,
+) -> LandedPage {
     let folders = hub.report_folders.get_or_init(|| Folders::of(&hub.root));
-    landed_page(&folders.reports, grain, days, hub.recorded_now())
+    landed_page(&folders.reports, grain, days, hub.recorded_now(), zone)
 }
 
 /// The marks of `branch`, the default branch of the project at `root`, since `since`, oldest
@@ -132,39 +139,116 @@ fn hour_of(at: f64) -> f64 {
     (at / HOUR).floor() * HOUR
 }
 
-/// The start of the UTC day `at` falls in.
+/// The start of the UTC day `at` falls in: the day files are UTC days.
 fn day_of(at: f64) -> f64 {
     (at / DAY).floor() * DAY
 }
 
-/// The start of the week `at` falls in, from Monday 00:00 UTC (the epoch's first day was a
-/// Thursday).
-fn week_of(at: f64) -> f64 {
-    let day = (at / DAY).floor();
-    (day - (day + 3.0).rem_euclid(7.0)) * DAY
+/// The zone a window's days and weeks are cut in: the reader's, by the IANA name its browser gives
+/// (`America/Sao_Paulo`), its rules read from the system's zoneinfo, so a day of a change of clocks
+/// is its 23 or 25 hours; UTC where the ask names none, or a name the system does not know, which
+/// the answer then names ([`ReportsPage::zone`]).
+#[derive(Clone, Debug)]
+pub(crate) struct Zone {
+    name: String,
+    rules: TimeZone,
 }
 
-/// The periods of a window of `days` by `grain` at `now`, oldest first, each as its start and end:
-/// whole hours, UTC days or weeks back from the one `now` is in, the last cut at the end of the
-/// hour `now` is in. By the week, `days` holds as many whole weeks as fit in it, one at least.
-pub(crate) fn periods(grain: Grain, days: u32, now: f64) -> Vec<(f64, f64)> {
-    let to = hour_of(now) + HOUR;
-    let (first, length, count) = match grain {
-        Grain::Hour => {
-            let count = days * 24;
-            (to - f64::from(count) * HOUR, HOUR, count)
+impl Zone {
+    pub(crate) fn utc() -> Zone {
+        Zone {
+            name: "UTC".to_string(),
+            rules: TimeZone::UTC,
         }
-        Grain::Day => (day_of(now) - f64::from(days - 1) * DAY, DAY, days),
+    }
+
+    /// The zone `name` names; UTC for none, a blank one, one that is no zone's name (at most 64 of
+    /// ASCII letters, digits and `/_+-`, never from `/`) or one the system does not know.
+    pub(crate) fn named(name: Option<&str>) -> Zone {
+        let plausible = |name: &str| {
+            (1..=64).contains(&name.len())
+                && !name.starts_with('/')
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"/_+-".contains(&b))
+        };
+        if let Some(name) = name.filter(|name| plausible(name))
+            && let Ok(rules) = TimeZone::get(name)
+        {
+            return Zone {
+                name: name.to_string(),
+                rules,
+            };
+        }
+        Zone::utc()
+    }
+
+    /// Its name, as the ask gave it.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The reader's date at `at`.
+    fn date(&self, at: f64) -> Date {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a time of the window is whole seconds far inside an i64"
+        )]
+        let second = at.floor() as i64;
+        Timestamp::from_second(second)
+            .unwrap_or(Timestamp::UNIX_EPOCH)
+            .to_zoned(self.rules.clone())
+            .date()
+    }
+
+    /// The first second of the reader's day `date`: its midnight, or the first second after a
+    /// change of clocks that skips it.
+    fn start(&self, date: Date) -> f64 {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "seconds since the epoch fit an f64 exactly"
+        )]
+        date.to_zoned(self.rules.clone())
+            .map_or(0.0, |midnight| midnight.timestamp().as_second() as f64)
+    }
+}
+
+/// The bounds of the periods of a window of `days` by `grain` at `now`, oldest first, each period
+/// from one bound to the next: whole hours back to the end of the hour `now` is in; or the
+/// reader's days or weeks (from Monday) in `zone` back from the one `now` is in, the last bound
+/// that one's own end, after `now`. By the week, `days` holds as many whole weeks as fit in it,
+/// one at least.
+pub(crate) fn bounds(grain: Grain, days: u32, now: f64, zone: &Zone) -> Vec<f64> {
+    let to = hour_of(now) + HOUR;
+    let today = zone.date(now);
+    let dates = |first: Date, step: i64, count: u32| -> Vec<f64> {
+        (0..=i64::from(count))
+            .filter_map(|n| first.checked_add(Span::new().days(n * step)).ok())
+            .map(|date| zone.start(date))
+            .collect()
+    };
+    let back = |date: Date, days: i64| date.checked_sub(Span::new().days(days)).unwrap_or(date);
+    match grain {
+        Grain::Hour => (0..=days * 24)
+            .rev()
+            .map(|n| to - f64::from(n) * HOUR)
+            .collect(),
+        Grain::Day => dates(back(today, i64::from(days) - 1), 1, days),
         Grain::Week => {
             let count = (days / 7).max(1);
-            (week_of(now) - f64::from(count - 1) * WEEK, WEEK, count)
+            let monday = back(today, i64::from(today.weekday().to_monday_zero_offset()));
+            dates(back(monday, 7 * (i64::from(count) - 1)), 7, count)
         }
-    };
-    (0..count)
-        .map(|n| {
-            let start = first + f64::from(n) * length;
-            (start, (start + length).min(to))
-        })
+    }
+}
+
+/// The periods of a window of `days` by `grain` at `now` in `zone` ([`bounds`]), oldest first, each
+/// as its start and end, the last cut at the end of the hour `now` is in.
+pub(crate) fn periods(grain: Grain, days: u32, now: f64, zone: &Zone) -> Vec<(f64, f64)> {
+    let to = hour_of(now) + HOUR;
+    bounds(grain, days, now, zone)
+        .windows(2)
+        .map(|two| (two[0], two[1].min(to)))
         .collect()
 }
 
@@ -196,16 +280,18 @@ fn day_files(folders: &Folders, name: &str) -> [Option<PathBuf>; 3] {
     ]
 }
 
-/// The page of a window of `days` by `grain`, read at `now` from `folders`; `marks` the settings
-/// changes since a time, or why they could not be read.
+/// The page of a window of `days` by `grain` in `zone`, read at `now` from `folders`; `marks` the
+/// settings changes since a time, or why they could not be read.
 pub(crate) fn page(
     folders: &Folders,
     grain: Grain,
     days: u32,
     now: f64,
+    zone: &Zone,
     marks: impl FnOnce(f64) -> Result<Vec<ReportMark>, String>,
 ) -> ReportsPage {
-    let spans = periods(grain, days, now);
+    let bounds = bounds(grain, days, now, zone);
+    let spans = periods(grain, days, now, zone);
     let from = spans.first().map_or(now, |span| span.0);
     let to = spans.last().map_or(now, |span| span.1);
     let mut sums: Vec<Sums> = spans.iter().map(|_| Sums::default()).collect();
@@ -217,6 +303,13 @@ pub(crate) fn page(
     let place = |at: f64| {
         let after = spans.partition_point(|span| span.0 <= at);
         (after > 0 && at < spans[after - 1].1).then(|| after - 1)
+    };
+    // What the roll-up keeps of a whole UTC day stands in the reader's period that holds most of
+    // it, the one its midday falls in, that period taken whole while it is under way: a figure of a
+    // day never moves from one period to another as the hours pass.
+    let place_day = |start: f64| {
+        let after = bounds.partition_point(|bound| *bound <= start + DAY / 2.0);
+        (after > 0 && after < bounds.len()).then(|| after - 1)
     };
     for (name, folder) in [
         ("reports", &folders.reports),
@@ -239,7 +332,7 @@ pub(crate) fn page(
                 }
             }
             if grain != Grain::Hour
-                && let Some(at) = place(report.start)
+                && let Some(at) = place_day(report.start)
             {
                 sums[at].day(&report);
             }
@@ -319,6 +412,7 @@ pub(crate) fn page(
     ReportsPage {
         grain,
         days,
+        zone: zone.name().to_string(),
         from,
         to,
         prices: prices.read.clone(),
@@ -346,18 +440,20 @@ fn wire(spend: &symphony_board::usage::Spend, prices: &Prices) -> Spend {
     }
 }
 
-/// The Landed tasks tab's answer of a window of `days` by `grain` at `now`, from the roll-up's day
-/// files in `folder` alone ([`LandedPage`]): every top-level task landed in the window, each once at
-/// its last landing in it, priced at the table this build embeds, with the window's figures, by
-/// kind and by reviews ([`spend`]). Its day files are read by [`page`]'s reader, newest day first,
-/// within the same bounds; one it cannot read is named in [`LandedPage::unread`].
+/// The Landed tasks tab's answer of a window of `days` by `grain` in `zone` at `now`, from the
+/// roll-up's day files in `folder` alone ([`LandedPage`]): every top-level task landed in the
+/// window, each once at its last landing in it, priced at the table this build embeds, with the
+/// window's figures, by kind and by reviews ([`spend`]). Its day files are read by [`page`]'s
+/// reader, newest day first, within the same bounds; one it cannot read is named in
+/// [`LandedPage::unread`].
 pub(crate) fn landed_page(
     folder: &Result<PathBuf, String>,
     grain: Grain,
     days: u32,
     now: f64,
+    zone: &Zone,
 ) -> LandedPage {
-    let spans = periods(grain, days, now);
+    let spans = periods(grain, days, now, zone);
     let from = spans.first().map_or(now, |span| span.0);
     let to = spans.last().map_or(now, |span| span.1);
     let mut unread = Vec::new();
@@ -379,6 +475,7 @@ pub(crate) fn landed_page(
     LandedPage {
         grain,
         days,
+        zone: zone.name().to_string(),
         from,
         to,
         tasks: (costs.tasks.iter())
@@ -974,3 +1071,7 @@ fn agents(lines: &[AgentHour]) -> Option<BucketAgents> {
 #[cfg(test)]
 #[path = "reports/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "reports/zone_tests.rs"]
+mod zone_tests;

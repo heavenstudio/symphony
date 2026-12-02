@@ -165,7 +165,7 @@ export function gap(chart: ChartData, at: number): boolean {
 export interface Axis {
   /**
    * Each period as the readout and the table name it: `Mon 9 Nov`, `Week of 9 Nov`,
-   * `Mon 9 Nov, 14:00 UTC`.
+   * `Mon 9 Nov, 14:00`.
    */
   periods: string[];
   /** The hours of each period, for the readout's coverage. */

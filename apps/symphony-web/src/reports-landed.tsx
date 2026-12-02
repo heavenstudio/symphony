@@ -133,6 +133,7 @@ export function readLanded(value: unknown): LandedPage | null {
   const unread = list(value, "unread");
   const kindsFrom = field(value, "kinds_from") ?? null;
   const prices = field(value, "prices") ?? "";
+  const zone = field(value, "zone") ?? "";
   const rows = tasks?.map(readRow) ?? null;
   if (
     !["hour", "day", "week"].includes(grain as string) ||
@@ -154,13 +155,15 @@ export function readLanded(value: unknown): LandedPage | null {
     unread === null ||
     !unread.every(isText) ||
     !isMaybe(kindsFrom, isMoney) ||
-    !isText(prices)
+    !isText(prices) ||
+    !isText(zone)
   ) {
     return null;
   }
   return {
     grain: grain as Grain,
     days: days as number,
+    zone,
     from: from as number,
     to: to as number,
     tasks: rows as LandedRow[],

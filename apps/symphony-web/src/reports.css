@@ -39,7 +39,6 @@
   font-size: var(--fs-2xl);
   line-height: 1.2;
 }
-.reports-unit,
 .reports-spend {
   margin: 4px 0 0;
   color: var(--muted-foreground);

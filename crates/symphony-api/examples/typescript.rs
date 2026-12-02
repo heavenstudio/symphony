@@ -2834,6 +2834,7 @@ fn reports() -> api::ReportsPage {
     api::ReportsPage {
         grain: api::Grain::Day,
         days: 1,
+        zone: "UTC".into(),
         from: MONDAY,
         to: MONDAY + 86_400.0,
         buckets: vec![report_bucket(MONDAY)],
@@ -3076,6 +3077,7 @@ fn landed_page() -> api::report_page::LandedPage {
     LandedPage {
         grain: api::Grain::Day,
         days: 1,
+        zone: "UTC".into(),
         from: MONDAY,
         to: MONDAY + 86_400.0,
         tasks: vec![

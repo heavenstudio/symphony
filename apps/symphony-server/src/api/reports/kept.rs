@@ -23,7 +23,7 @@
 //! what it was before, and the next read finds it moved. An answer whose marks could not be read
 //! is not kept, nor one whose branch tip could not be read: the next read asks git again.
 
-use super::{Folders, Grain, ReportMark, day_files, days_read, first, page, periods};
+use super::{Folders, Grain, ReportMark, Zone, day_files, days_read, first, page, periods};
 use crate::api::validated::checksum;
 use axum::body::Bytes;
 use std::os::unix::fs::MetadataExt as _;
@@ -34,7 +34,7 @@ use symphony_api::run_day;
 use symphony_board::lock::Recovered as _;
 
 /// The windows a hub keeps the answers of, the one read longest ago going first: a page asks for
-/// one at a time, of the few its controls offer, while `days` is the asker's to name.
+/// one at a time, of the few its controls offer, while `days` and the zone are the asker's to name.
 const WINDOWS: usize = 8;
 
 /// An answer as it is sent: the page's JSON and the validator of those bytes
@@ -67,6 +67,8 @@ struct Seen {
 struct Window {
     grain: Grain,
     days: u32,
+    /// The name of the zone its days and weeks are cut in.
+    zone: String,
     /// Held while this window is read, so its readers share one read without holding up a kept
     /// answer of another window.
     answer: Mutex<Option<(Seen, Answer)>>,
@@ -133,18 +135,19 @@ impl Kept {
         self.gits.load(Ordering::Relaxed)
     }
 
-    /// The answer of a window of `days` by `grain` at `now`, from `folders` and the default branch
-    /// of the project at `root`: the kept one where what it was read from is what is there now,
-    /// else read, and kept in its place.
+    /// The answer of a window of `days` by `grain` in `zone` at `now`, from `folders` and the
+    /// default branch of the project at `root`: the kept one where what it was read from is what is
+    /// there now, else read, and kept in its place.
     pub(crate) fn answer(
         &self,
         folders: &Folders,
         root: &Path,
         grain: Grain,
         days: u32,
+        zone: &Zone,
         now: f64,
     ) -> Answer {
-        self.answer_with_tip(folders, root, grain, days, now, symphony::gates::tip)
+        self.answer_with_tip(folders, root, (grain, days, zone), now, symphony::gates::tip)
     }
 
     /// Read the branch tip separately from git's marks read, so a missing observation can be
@@ -153,17 +156,16 @@ impl Kept {
         &self,
         folders: &Folders,
         root: &Path,
-        grain: Grain,
-        days: u32,
+        (grain, days, zone): (Grain, u32, &Zone),
         now: f64,
         tip: impl FnOnce(&Path, &str) -> Option<String>,
     ) -> Answer {
         let branch = symphony::project::Project::of(root).default_branch.clone();
-        let spans = periods(grain, days, now);
+        let spans = periods(grain, days, now, zone);
         let from = spans.first().map_or(now, |span| span.0);
         let to = spans.last().map_or(now, |span| span.1);
         let seen = Seen::now(folders, tip(root, &branch), from, to);
-        let window = self.window(grain, days);
+        let window = self.window(grain, days, zone.name());
         let mut kept = lock(&window.answer);
         if let Some((before, answer)) = kept.as_ref()
             && *before == seen
@@ -173,7 +175,7 @@ impl Kept {
         *kept = None;
         let mut failed = false;
         self.passes.fetch_add(1, Ordering::Relaxed);
-        let page = page(folders, grain, days, now, |since| {
+        let page = page(folders, grain, days, now, zone, |since| {
             self.marks(root, &branch, seen.tip.as_deref(), since)
                 .inspect_err(|_| failed = true)
         });
@@ -190,11 +192,11 @@ impl Kept {
 
     /// Find this window and mark it as the most recently asked for, making room for a new one
     /// when needed. Its answer has its own lock, which stays alive for any readers after eviction.
-    fn window(&self, grain: Grain, days: u32) -> Arc<Window> {
+    fn window(&self, grain: Grain, days: u32, zone: &str) -> Arc<Window> {
         let mut windows = lock(&self.windows);
         let window = match windows
             .iter()
-            .position(|window| window.grain == grain && window.days == days)
+            .position(|window| window.grain == grain && window.days == days && window.zone == zone)
         {
             Some(at) => windows.remove(at),
             None => {
@@ -204,6 +206,7 @@ impl Kept {
                 Arc::new(Window {
                     grain,
                     days,
+                    zone: zone.to_string(),
                     answer: Mutex::default(),
                 })
             }

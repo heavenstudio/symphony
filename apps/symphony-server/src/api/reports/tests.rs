@@ -1,10 +1,11 @@
-//! The Reports page's read over fixture day files in a scratch folder: whole UTC periods back from
-//! the clock, the last cut at the end of its hour; each source's part of a period missing where no
-//! file holds an hour of it; the roll-up's hours, the agents' hour lines (two writers in one hour
-//! taken together) and the health lines summed a period at a time; the asked grain and days
-//! bounded; a file too large, a link, a FIFO or one that does not read named and left out; and the
-//! route, refused before any hub for a bad ask, answering the hub's folders at its clock, `304` for
-//! a body the client holds, from the answer the hub kept (`kept_tests.rs`).
+//! The Reports page's read over fixture day files in a scratch folder, in UTC (the reader's zone is
+//! `zone_tests.rs`): whole periods back from the clock, the last cut at the end of its hour; each
+//! source's part of a period missing where no file holds an hour of it; the roll-up's hours, the
+//! agents' hour lines (two writers in one hour taken together) and the health lines summed a period
+//! at a time; the asked grain and days bounded; a file too large, a link, a FIFO or one that does
+//! not read named and left out; and the route, refused before any hub for a bad ask, answering the
+//! hub's folders at its clock, `304` for a body the client holds, from the answer the hub kept
+//! (`kept_tests.rs`).
 
 use super::*;
 use crate::testing::Tree;
@@ -14,6 +15,8 @@ use symphony_api::{HourRequests, HourSlowest, HourWrites};
 
 /// Monday 2026-11-09, 00:00 UTC.
 pub(super) const MONDAY: f64 = 1_794_182_400.0;
+
+const WEEK: f64 = 7.0 * DAY;
 
 /// Wednesday 10:30 of that week.
 pub(super) fn wednesday() -> f64 {
@@ -251,15 +254,15 @@ fn role(role: &str, peak: u64, mean: f64) -> RoleLevel {
 fn a_window_is_whole_periods_back_from_now_its_last_cut_at_the_end_of_the_current_hour() {
     let now = wednesday();
     let end = MONDAY + 2.0 * DAY + 11.0 * HOUR;
-    let hours = periods(Grain::Hour, 2, now);
+    let hours = periods(Grain::Hour, 2, now, &Zone::utc());
     assert_eq!(hours.len(), 48);
     assert_eq!(hours[0], (end - 48.0 * HOUR, end - 47.0 * HOUR));
     assert_eq!(hours.last(), Some(&(end - HOUR, end)));
-    let days = periods(Grain::Day, 14, now);
+    let days = periods(Grain::Day, 14, now, &Zone::utc());
     assert_eq!(days.len(), 14);
     assert_eq!(days[0], (MONDAY - 11.0 * DAY, MONDAY - 10.0 * DAY));
     assert_eq!(days.last(), Some(&(MONDAY + 2.0 * DAY, end)));
-    let weeks = periods(Grain::Week, 84, now);
+    let weeks = periods(Grain::Week, 84, now, &Zone::utc());
     assert_eq!(weeks.len(), 12);
     assert_eq!(weeks[0], (MONDAY - 11.0 * WEEK, MONDAY - 10.0 * WEEK));
     assert_eq!(weeks.last(), Some(&(MONDAY, end)));
@@ -267,14 +270,15 @@ fn a_window_is_whole_periods_back_from_now_its_last_cut_at_the_end_of_the_curren
         assert!(periods.windows(2).all(|two| two[0].1 == two[1].0));
     }
     // By the week, as many whole weeks as fit, one at least: 90 days is twelve.
-    assert_eq!(periods(Grain::Week, 3, now), [(MONDAY, end)]);
-    assert_eq!(periods(Grain::Week, 90, now).len(), 12);
+    assert_eq!(periods(Grain::Week, 3, now, &Zone::utc()), [(MONDAY, end)]);
+    assert_eq!(periods(Grain::Week, 90, now, &Zone::utc()).len(), 12);
     // A clock on the hour is in the hour it begins.
     assert_eq!(
-        periods(Grain::Hour, 1, MONDAY).last(),
+        periods(Grain::Hour, 1, MONDAY, &Zone::utc()).last(),
         Some(&(MONDAY, MONDAY + HOUR))
     );
     // Sunday's last minutes are the week before's; Monday 00:00 begins one.
+    let week_of = |at: f64| periods(Grain::Week, 7, at, &Zone::utc())[0].0;
     assert_eq!(week_of(MONDAY - 60.0), MONDAY - WEEK);
     assert_eq!(week_of(MONDAY), MONDAY);
     assert_eq!(week_of(MONDAY + 6.9 * DAY), MONDAY);
@@ -336,7 +340,7 @@ fn days_sum_their_hours_and_a_day_no_file_holds_is_missing_never_zero() {
     let tree = Tree::new();
     week(&tree);
     let mut asked_from = None;
-    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), |since| {
+    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), |since| {
         asked_from = Some(since);
         Ok(vec![
             ReportMark {
@@ -474,7 +478,7 @@ fn days_sum_their_hours_and_a_day_no_file_holds_is_missing_never_zero() {
 fn two_writers_of_one_hour_are_taken_together_as_the_agents_doc_reads_an_hour() {
     let tree = Tree::new();
     week(&tree);
-    let page = page(&folders(&tree), Grain::Hour, 3, wednesday(), none);
+    let page = page(&folders(&tree), Grain::Hour, 3, wednesday(), &Zone::utc(), none);
     assert_eq!(page.buckets.len(), 72);
     let at = |start: f64| {
         page.buckets
@@ -529,7 +533,7 @@ fn two_writers_of_one_hour_are_taken_together_as_the_agents_doc_reads_an_hour() 
 fn a_week_sums_its_days_and_weighs_their_lead_times_by_their_closes() {
     let tree = Tree::new();
     week(&tree);
-    let page = page(&folders(&tree), Grain::Week, 7, wednesday(), none);
+    let page = page(&folders(&tree), Grain::Week, 7, wednesday(), &Zone::utc(), none);
     let [week] = page.buckets.as_slice() else {
         panic!("{:?}", page.buckets);
     };
@@ -593,7 +597,7 @@ fn the_tasks_done_sum_the_hours_that_count_them_and_a_period_none_counts_has_non
         vec![hour(MONDAY + 2.0 * DAY + 9.0 * HOUR, 3, 0)],
         |_| {},
     );
-    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), none);
+    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none);
     assert_eq!(
         done_by_period(&page),
         [Some((7, None)), Some((4, None)), Some((3, Some(3)))],
@@ -634,6 +638,7 @@ fn a_week_that_spans_the_first_file_counting_the_tasks_done_has_none() {
         Grain::Week,
         14,
         wednesday() + 7.0 * DAY,
+        &Zone::utc(),
         none,
     );
     assert_eq!(
@@ -711,7 +716,7 @@ fn a_period_sums_its_hours_by_phase_and_by_state_and_one_none_records_has_none()
         vec![hour(MONDAY + DAY + 9.0 * HOUR, 1, 0)],
         |_| {},
     );
-    let days = page(&folders(&tree), Grain::Day, 3, wednesday(), none);
+    let days = page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none);
     let monday = days.buckets[0].workflow.as_ref().unwrap();
     assert_eq!(
         monday.phases,
@@ -736,7 +741,7 @@ fn a_period_sums_its_hours_by_phase_and_by_state_and_one_none_records_has_none()
     );
     let text = serde_json::to_string(&days.buckets[1]).unwrap();
     assert!(!text.contains("workflow"), "{text}");
-    let by_hour = page(&folders(&tree), Grain::Hour, 1, MONDAY + 11.5 * HOUR, none);
+    let by_hour = page(&folders(&tree), Grain::Hour, 1, MONDAY + 11.5 * HOUR, &Zone::utc(), none);
     let ten = (by_hour.buckets.iter())
         .find(|bucket| bucket.start == MONDAY + 10.0 * HOUR)
         .unwrap();
@@ -750,7 +755,7 @@ fn a_period_sums_its_hours_by_phase_and_by_state_and_one_none_records_has_none()
 #[test]
 fn with_no_file_yet_every_period_is_missing_and_the_first_roll_up_is_none() {
     let tree = Tree::new();
-    let page = page(&folders(&tree), Grain::Day, 14, wednesday(), none);
+    let page = page(&folders(&tree), Grain::Day, 14, wednesday(), &Zone::utc(), none);
     assert_eq!(page.buckets.len(), 14);
     assert!(page.buckets.iter().all(|bucket| *bucket
         == ReportBucket {
@@ -774,7 +779,7 @@ fn with_no_file_yet_every_period_is_missing_and_the_first_roll_up_is_none() {
     assert!(page.buckets.iter().all(|b| b.flow.is_none()));
     assert!(page.buckets[0].agents.is_some());
     // Marks that cannot be read are said too.
-    let page = super::page(&folders(&tree), Grain::Day, 3, wednesday(), |_| {
+    let page = super::page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), |_| {
         Err("git log of main failed: no such branch".into())
     });
     assert_eq!(
@@ -784,7 +789,7 @@ fn with_no_file_yet_every_period_is_missing_and_the_first_roll_up_is_none() {
 }
 
 fn page_of(folders: &Folders, grain: Grain, days: u32) -> ReportsPage {
-    page(folders, grain, days, wednesday(), none)
+    page(folders, grain, days, wednesday(), &Zone::utc(), none)
 }
 
 #[test]
@@ -910,7 +915,7 @@ async fn the_route_refuses_a_bad_ask_first_and_answers_the_hubs_folders_at_its_c
     let page: ReportsPage = serde_json::from_slice(&body).unwrap();
     assert_eq!(
         page,
-        super::page(&folders(&tree), Grain::Day, 3, wednesday(), none),
+        super::page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none),
         "the scratch repository changed no settings file in the window"
     );
     // The same hour, no file changed: the client's body is still current.
@@ -933,7 +938,7 @@ async fn the_route_refuses_a_bad_ask_first_and_answers_the_hubs_folders_at_its_c
     let landed: LandedPage = serde_json::from_slice(&body).unwrap();
     assert_eq!(
         landed,
-        landed_page(&folders(&tree).reports, Grain::Day, 3, wednesday())
+        landed_page(&folders(&tree).reports, Grain::Day, 3, wednesday(), &Zone::utc())
     );
     assert_eq!(landed.tasks.len(), 2);
     let tag = tag.expect("a JSON read names its body");
@@ -989,7 +994,7 @@ fn a_period_sums_its_hours_tokens_by_role_and_prices_them_and_an_hour_with_none_
         })
     };
     let now = MONDAY + 12.5 * HOUR;
-    let by_hour = page(&folders(&tree), Grain::Hour, 1, now, none);
+    let by_hour = page(&folders(&tree), Grain::Hour, 1, now, &Zone::utc(), none);
     assert_eq!(by_hour.prices, Prices::embedded().read);
     let hours: Vec<_> = (by_hour.buckets.iter())
         .filter(|bucket| bucket.start >= MONDAY + 9.0 * HOUR)
@@ -1011,7 +1016,7 @@ fn a_period_sums_its_hours_tokens_by_role_and_prices_them_and_an_hour_with_none_
         ],
         "executor first; the model with no price named, in no dollar; none gained is known"
     );
-    let by_day = page(&folders(&tree), Grain::Day, 1, now, none);
+    let by_day = page(&folders(&tree), Grain::Day, 1, now, &Zone::utc(), none);
     assert_eq!(
         said(&by_day.buckets[0].spend),
         Some(vec![
@@ -1085,7 +1090,7 @@ fn landings(tree: &Tree) {
 fn a_period_counts_the_tasks_landed_in_it_once_each_at_their_last_landing() {
     let tree = Tree::new();
     landings(&tree);
-    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), none);
+    let page = page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none);
     let landed: Vec<Option<BucketLanded>> =
         page.buckets.iter().map(|bucket| bucket.landed).collect();
     assert_eq!(
@@ -1112,7 +1117,7 @@ fn a_period_counts_the_tasks_landed_in_it_once_each_at_their_last_landing() {
         ]
     );
     // A window that holds only Wednesday sees its landing alone.
-    let today = super::page(&folders(&tree), Grain::Day, 1, wednesday(), none);
+    let today = super::page(&folders(&tree), Grain::Day, 1, wednesday(), &Zone::utc(), none);
     assert_eq!(today.buckets[0].landed.map(|landed| landed.tasks), Some(1));
 }
 
@@ -1131,7 +1136,7 @@ fn a_period_counts_its_priced_landings_whose_lines_were_not_read() {
             landed("a/none", MONDAY + 2.0 * HOUR, vec![]),
         ];
     });
-    let page = page(&folders(&tree), Grain::Day, 1, MONDAY + 12.0 * HOUR, none);
+    let page = page(&folders(&tree), Grain::Day, 1, MONDAY + 12.0 * HOUR, &Zone::utc(), none);
     assert_eq!(
         page.buckets[0].landed,
         Some(BucketLanded {
@@ -1149,7 +1154,7 @@ fn a_period_counts_its_priced_landings_whose_lines_were_not_read() {
 fn the_landed_tab_prices_each_task_once_at_its_last_landing_with_its_figures_and_groups() {
     let tree = Tree::new();
     landings(&tree);
-    let page = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday());
+    let page = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday(), &Zone::utc());
     assert_eq!((page.grain, page.days), (Grain::Day, 3));
     // As the page's window: to the end of the clock's hour.
     assert_eq!(
@@ -1185,7 +1190,7 @@ fn the_landed_tab_prices_each_task_once_at_its_last_landing_with_its_figures_and
     );
     assert_eq!(page.without, 1);
     // The tab and the periods read the same landings: each task once, at its last landing.
-    let periods = super::page(&folders(&tree), Grain::Day, 3, wednesday(), none);
+    let periods = super::page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none);
     let landed: u32 = (periods.buckets.iter())
         .filter_map(|bucket| bucket.landed.map(|landed| landed.tasks))
         .sum();
@@ -1220,7 +1225,7 @@ fn the_landed_tab_prices_each_task_once_at_its_last_landing_with_its_figures_and
     assert_eq!(page.prices, Prices::embedded().read);
     assert!(page.unread.is_empty(), "{:?}", page.unread);
     // Wednesday alone: a/again, of no landing before it.
-    let today = landed_page(&Ok(tree.path("reports")), Grain::Day, 1, wednesday());
+    let today = landed_page(&Ok(tree.path("reports")), Grain::Day, 1, wednesday(), &Zone::utc());
     assert_eq!(today.tasks.len(), 1);
     assert_eq!(today.kinds_from, Some(MONDAY + 2.0 * DAY + HOUR));
 }
@@ -1229,18 +1234,18 @@ fn the_landed_tab_prices_each_task_once_at_its_last_landing_with_its_figures_and
 fn a_landed_tab_with_no_landing_no_folder_or_a_file_that_does_not_read_says_so() {
     let tree = Tree::new();
     report(&tree, MONDAY, vec![hour(MONDAY, 0, 0)], |_| {});
-    let empty = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday());
+    let empty = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday(), &Zone::utc());
     assert!(empty.tasks.is_empty());
     assert_eq!((empty.without, empty.figures.tasks), (0, 0));
     assert_eq!((empty.figures.median, empty.kinds_from), (None, None));
     assert!(empty.kinds.is_empty() && empty.reviews.is_empty() && empty.unread.is_empty());
-    let no_folder = landed_page(&Err("no common dir".into()), Grain::Week, 28, wednesday());
+    let no_folder = landed_page(&Err("no common dir".into()), Grain::Week, 28, wednesday(), &Zone::utc());
     assert_eq!(no_folder.unread, ["reports: no common dir"]);
     let path = tree
         .path("reports")
         .join(report_file(&run_day(MONDAY + 2.0 * DAY)));
     std::fs::write(&path, "{not json").unwrap();
-    let broken = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday());
+    let broken = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday(), &Zone::utc());
     assert_eq!(broken.unread.len(), 1);
     assert!(
         broken.unread[0].starts_with(&path.display().to_string()),
@@ -1248,11 +1253,11 @@ fn a_landed_tab_with_no_landing_no_folder_or_a_file_that_does_not_read_says_so()
         broken.unread
     );
     // Named as the periods' read names it, by the one reader of the two.
-    let periods = page(&folders(&tree), Grain::Day, 3, wednesday(), none);
+    let periods = page(&folders(&tree), Grain::Day, 3, wednesday(), &Zone::utc(), none);
     assert_eq!(periods.unread, broken.unread);
     std::fs::remove_file(&path).unwrap();
     std::fs::create_dir(&path).unwrap();
-    let folder = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday());
+    let folder = landed_page(&Ok(tree.path("reports")), Grain::Day, 3, wednesday(), &Zone::utc());
     assert_eq!(
         folder.unread,
         [format!("{}: not a regular file", path.display())]

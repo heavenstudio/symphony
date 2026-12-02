@@ -430,9 +430,10 @@ async fn off_board(
                 query(request, "days").as_deref(),
             )
             .map_err(bad)?;
+            let zone = reports::Zone::named(query(request, "zone").as_deref());
             let hub = shared.hub()?;
             let read = crate::spawn::blocking(move || {
-                let answer = reports::answer(&hub, grain, days);
+                let answer = reports::answer(&hub, grain, days, &zone);
                 let mut response =
                     ([(header::CONTENT_TYPE, "application/json")], answer.body).into_response();
                 response
@@ -449,9 +450,11 @@ async fn off_board(
                 query(request, "days").as_deref(),
             )
             .map_err(bad)?;
+            let zone = reports::Zone::named(query(request, "zone").as_deref());
             let hub = shared.hub()?;
-            let read =
-                crate::spawn::blocking(move || Ok(Json(reports::landed_answer(&hub, grain, days))));
+            let read = crate::spawn::blocking(move || {
+                Ok(Json(reports::landed_answer(&hub, grain, days, &zone)))
+            });
             answered(read.await, "the landed tasks could not be read: ")
         }
         // A run's log is a file beside the project's day files: the board is never read.

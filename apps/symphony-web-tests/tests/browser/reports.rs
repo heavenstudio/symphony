@@ -95,6 +95,22 @@ fn nothing_recorded(page: &Value) -> Value {
     empty
 }
 
+/// The zone the browser of these tests is in, never the machine's: the page asks for its days in
+/// it, so each read's target names it.
+const ZONE: &str = "UTC";
+
+/// `chrome` put in `zone` (an IANA name), as a reader there: the zone its pages say times in.
+pub(super) fn in_zone(chrome: &mut Chrome, zone: &str) {
+    chrome.call("Emulation.setTimezoneOverride", json!({"timezoneId": zone}));
+}
+
+/// A browser in [`ZONE`]; none where the machine has no Chrome.
+fn browser() -> Option<Chrome> {
+    let mut chrome = chrome()?;
+    in_zone(&mut chrome, ZONE);
+    Some(chrome)
+}
+
 fn served(page: &Value) -> Site {
     let site = site();
     site.set_json(symphony_api::REPORTS_PATH, page);
@@ -141,7 +157,7 @@ fn shown(chrome: &mut Chrome) -> Value {
 #[test]
 fn the_reports_page_fits_a_phone_and_a_tap_shows_a_period_s_every_value_on_every_chart() {
     let site = served(&fortnight());
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport_scaled(390, 844, 3, true);
     open(&mut chrome, &site, "[data-ready=reports] .chart-plot");
     assert_eq!(texts(&mut chrome, ".app-pages a.active"), ["Reports"]);
@@ -233,7 +249,7 @@ fn the_reports_page_fits_a_phone_and_a_tap_shows_a_period_s_every_value_on_every
 #[test]
 fn on_a_wide_screen_the_charts_are_two_columns_and_dark_takes_its_own_colours() {
     let site = served(&fortnight());
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1440, 900, false);
     open(&mut chrome, &site, "[data-ready=reports] .chart-plot");
     assert_eq!(
@@ -298,7 +314,7 @@ fn what(n: u32) -> &'static str {
 #[test]
 fn on_a_phone_a_window_s_many_changes_fold_and_the_first_chart_shows_on_the_first_screen() {
     let site = served(&changed_often());
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport_scaled(390, 844, 3, true);
     open(&mut chrome, &site, "[data-ready=reports] .chart-plot");
     // The first chart's place on the page against the screen's height.
@@ -444,11 +460,8 @@ fn the_window_and_the_series_hidden_are_kept_and_hiding_a_large_series_rescales_
     let mut hours = crowded();
     hours["grain"] = json!("hour");
     hours["days"] = json!(1);
-    site.set_json(
-        &format!("{}?grain=hour&days=1", symphony_api::REPORTS_PATH),
-        &hours,
-    );
-    let Some(mut chrome) = chrome() else { return };
+    site.set_json(&hours_read(), &hours);
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1440, 900, false);
     open(
         &mut chrome,
@@ -457,7 +470,7 @@ fn the_window_and_the_series_hidden_are_kept_and_hiding_a_large_series_rescales_
     );
     assert_eq!(
         asked(&site),
-        ["grain=hour&days=1"],
+        ["grain=hour&days=1&zone=UTC"],
         "nothing chosen: the last 24 hours"
     );
     assert_eq!(
@@ -473,7 +486,10 @@ fn the_window_and_the_series_hidden_are_kept_and_hiding_a_large_series_rescales_
         "Days drew the fortnight: {:?}",
         asked(&site)
     );
-    assert_eq!(asked(&site), ["grain=hour&days=1", "grain=day&days=14"]);
+    assert_eq!(
+        asked(&site),
+        ["grain=hour&days=1&zone=UTC", "grain=day&days=14&zone=UTC"]
+    );
     let before = open_work(&mut chrome);
     assert_eq!(
         before,
@@ -500,7 +516,7 @@ fn the_window_and_the_series_hidden_are_kept_and_hiding_a_large_series_rescales_
     );
     assert_eq!(
         asked(&site).last().map(String::as_str),
-        Some("grain=day&days=14"),
+        Some("grain=day&days=14&zone=UTC"),
         "{:?}",
         asked(&site)
     );
@@ -526,14 +542,14 @@ fn with_no_roll_up_yet_the_reports_page_says_when_the_first_comes() {
     let mut empty = nothing_recorded(&fortnight());
     empty["first"] = Value::Null;
     let site = served(&empty);
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport_scaled(390, 844, 3, true);
     open(&mut chrome, &site, "[data-ready=reports] .reports-empty");
     let said = chrome.eval("document.querySelector('.reports-empty').innerText");
     assert!(
         said.as_str()
             .unwrap()
-            .contains("the next is due by 09:00 UTC"),
+            .contains("the next is due by 09:00."),
         "{said}"
     );
     assert_eq!(
@@ -558,7 +574,7 @@ fn as_hours(page: &Value) -> Value {
 
 /// The target of the last 24 hours' read.
 fn hours_read() -> String {
-    format!("{}?grain=hour&days=1", symphony_api::REPORTS_PATH)
+    format!("{}?grain=hour&days=1&zone={ZONE}", symphony_api::REPORTS_PATH)
 }
 
 /// [`fortnight`] served as the last 24 hours ([`as_hours`]) and as Days' fortnight.
@@ -632,7 +648,7 @@ fn still() -> String {
 /// figure's link once the page is drawn. Says where the chart is once the page around it has drawn,
 /// and a moment later.
 fn arrive(site: &Site, width: u32, height: u32, in_place: bool) -> Option<[Value; 2]> {
-    let mut chrome = chrome()?;
+    let mut chrome = browser()?;
     chrome.viewport_scaled(width, height, if width < 600 { 3 } else { 1 }, width < 600);
     let way = if in_place { "in place" } else { "opened" };
     if in_place {
@@ -706,7 +722,7 @@ fn a_chart_s_address_lands_it_below_the_header_opened_fresh_or_followed_from_its
 fn a_reader_who_scrolls_away_from_a_landed_chart_is_left_there_as_the_hour_slides_and_a_new_window_draws()
  {
     let site = both_windows();
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1280, 900, false);
     chrome.open(&site.url(&format!("/reports#{ADDRESSED}")));
     assert!(
@@ -788,7 +804,7 @@ fn a_chart_s_address_lands_nothing_once_the_reader_chose_a_window_before_any_cha
                 "nothing recorded",
             )
         };
-        let Some(mut chrome) = chrome() else { return };
+        let Some(mut chrome) = browser() else { return };
         chrome.viewport(1280, 900, false);
         chrome.open(&site.url(&format!("/reports#{ADDRESSED}")));
         assert!(
@@ -878,7 +894,7 @@ fn come_back(chrome: &mut Chrome, site: &Site) {
 fn a_return_visit_draws_the_kept_window_before_its_read_answers_and_an_unchanged_one_costs_no_body()
 {
     let site = both_windows();
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1440, 900, false);
     let saved = first_visit(&mut chrome, &site);
     let reads = symphony_api::REPORTS_PATH;
@@ -975,7 +991,7 @@ fn a_return_visit_draws_the_kept_window_before_its_read_answers_and_an_unchanged
 #[test]
 fn a_failed_read_leaves_the_kept_window_drawn_and_said_stale_until_a_retry_answers() {
     let site = both_windows();
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1440, 900, false);
     let saved = first_visit(&mut chrome, &site);
     let reads = symphony_api::REPORTS_PATH;
@@ -1042,7 +1058,7 @@ const THE_END: &str = r#"(() => {
 #[test]
 fn on_a_phone_the_kept_copy_s_notice_leaves_the_page_s_end_clear_and_the_toasts_above_it() {
     let site = both_windows();
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport_scaled(390, 844, 3, true);
     let saved = first_visit(&mut chrome, &site);
     site.hold_route(symphony_api::REPORTS_PATH, true);
@@ -1069,7 +1085,7 @@ fn on_a_phone_the_kept_copy_s_notice_leaves_the_page_s_end_clear_and_the_toasts_
 
 /// The target of a window of `days` by the day's read.
 fn days_read(days: u32) -> String {
-    format!("{}?grain=day&days={days}", symphony_api::REPORTS_PATH)
+    format!("{}?grain=day&days={days}&zone={ZONE}", symphony_api::REPORTS_PATH)
 }
 
 /// The part of the reports' item this device keeps Days' fortnight in.
@@ -1098,7 +1114,7 @@ fn choose(chrome: &mut Chrome, button: &str) {
 fn a_kept_window_chosen_again_draws_from_the_device_and_is_not_said_unreachable_for_the_window_left()
  {
     let site = both_windows();
-    let Some(mut chrome) = chrome() else { return };
+    let Some(mut chrome) = browser() else { return };
     chrome.viewport(1440, 900, false);
     first_visit(&mut chrome, &site);
     // Days: its fortnight, drawn from the server and kept.
@@ -1157,5 +1173,93 @@ fn a_kept_window_chosen_again_draws_from_the_device_and_is_not_said_unreachable_
             .collect::<Vec<_>>(),
         [(true, 304)],
         "one check, naming the kept copy's tag, answered with no body: {checks:#?}"
+    );
+}
+
+/// The owner's evening (the owner's inbox, wrong-tz-for-reports): a reader three hours behind UTC
+/// at 22:46 on Tuesday 1 December, 01:46 UTC on the 2nd. The page asks for its days in the
+/// browser's zone and names the periods of the answer cut there on that zone's clock: nothing is
+/// Wednesday's, the last hour is 22:00 and today, by the day, is Tuesday.
+#[test]
+fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() {
+    const READER: &str = "America/Sao_Paulo";
+    // Tuesday 1 December 2026, 00:00 in São Paulo (03:00 UTC), and the end of the clock's hour,
+    // 02:00 UTC on the 2nd.
+    const TUESDAY: f64 = 1_796_094_000.0;
+    const TO: f64 = TUESDAY + 23.0 * 3600.0;
+    let fixture: Value =
+        serde_json::from_str(&common::fixture("reports-page.json")).expect("the reports fixture");
+    // A window of `count` periods, each `length` long but the last, cut at `TO`, as the server
+    // answers it cut in the reader's zone.
+    let window = |grain: &str, days: u32, starts: Vec<f64>| -> Value {
+        let mut page = fixture.clone();
+        let ends: Vec<f64> = starts.iter().skip(1).copied().chain([TO]).collect();
+        let buckets: Vec<Value> = (starts.iter().zip(ends))
+            .map(|(start, end)| {
+                let mut bucket = fixture["buckets"][0].clone();
+                bucket["start"] = json!(start);
+                bucket["end"] = json!(end);
+                bucket
+            })
+            .collect();
+        page["grain"] = json!(grain);
+        page["days"] = json!(days);
+        page["zone"] = json!(READER);
+        page["from"] = json!(starts[0]);
+        page["to"] = json!(TO);
+        page["first"] = json!(starts[0]);
+        page["buckets"] = json!(buckets);
+        page["marks"] = json!([]);
+        page
+    };
+    let site = served(&fortnight());
+    let asked_in = |query: &str| format!("{}?{query}&zone=America%2FSao_Paulo", symphony_api::REPORTS_PATH);
+    let hours = (0..24_u32).map(|n| TO - f64::from(24 - n) * 3600.0).collect();
+    site.set_json(&asked_in("grain=hour&days=1"), &window("hour", 1, hours));
+    let days = (0..14_u32).map(|n| TUESDAY - f64::from(13 - n) * DAY).collect();
+    site.set_json(&asked_in("grain=day&days=14"), &window("day", 14, days));
+    let Some(mut chrome) = chrome() else { return };
+    in_zone(&mut chrome, READER);
+    chrome.viewport(1440, 900, false);
+    let drawn = "[data-ready=reports][aria-busy=false] .chart-plot";
+    open(&mut chrome, &site, drawn);
+    assert_eq!(asked(&site), ["grain=hour&days=1&zone=America%2FSao_Paulo"]);
+    let first_chart = "document.querySelector('.chart')";
+    let readout = format!("{first_chart}.querySelector('.chart-when strong').textContent");
+    let ticks = format!("[...{first_chart}.querySelectorAll('.chart-x span')].map(s => s.textContent)");
+    assert_eq!(chrome.eval(&readout), json!("Tue 1 Dec, 22:00"), "the last hour, on the reader's clock");
+    let labels = chrome.eval(&ticks);
+    assert!(
+        labels.as_array().unwrap().contains(&json!("1 Dec")) && !labels.to_string().contains("2 Dec"),
+        "the reader's midnight is 1 Dec's, and no hour is 2 Dec's: {labels}"
+    );
+    choose(&mut chrome, "[data-grain=day]");
+    assert!(
+        chrome.wait_for(
+            "document.querySelector('.reports[aria-busy=false] [data-grain=day][aria-pressed=true]') !== null",
+            SHOWN
+        ),
+        "Days drew: {:?}",
+        asked(&site)
+    );
+    assert_eq!(
+        asked(&site).last().map(String::as_str),
+        Some("grain=day&days=14&zone=America%2FSao_Paulo")
+    );
+    assert_eq!(chrome.eval(&readout), json!("Tue 1 Dec"), "today is the reader's Tuesday");
+    assert_eq!(
+        chrome.eval(&format!("{ticks}.at(-1)")),
+        json!("1 Dec"),
+        "the last day labelled is the reader's"
+    );
+    assert_eq!(
+        chrome.eval("document.querySelector('.reports').innerText.includes('2 Dec')"),
+        json!(false),
+        "nothing on the page is dated Wednesday 2 December"
+    );
+    assert_eq!(
+        chrome.eval("document.querySelector('.reports').innerText.includes('UTC')"),
+        json!(false),
+        "the page names no zone"
     );
 }

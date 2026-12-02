@@ -45,8 +45,9 @@ same one.
 | **Weeks** | 4 or 12 weeks | 12 weeks |
 
 A first visit opens on the last 24 hours by the hour. After that the page opens on the grain and
-the window this device last chose, for this project. A window ends with the hour it is read in,
-and a week starts on a Monday. Every time on the page is in UTC.
+the window this device last chose, for this project. A window ends with the hour it is read in.
+Its days are the reader's own, from midnight where the browser is, a week starts on their Monday,
+and every time on the page is on their clock.
 
 ### The figures
 
@@ -88,8 +89,7 @@ says *kept by the day*.
 
 Only tasks are counted, never their subtasks. Each chart has its title, its legend, the period
 picked said in words, its plot with the unit on its axis, and **Show the table**: what it counts
-is said here, never on the page. The head says *Times in UTC* beside the grain and the window
-chosen.
+is said here, never on the page.
 
 ### Tokens and cost
 
@@ -172,7 +172,7 @@ page reads its window again every five minutes, and at once when another window 
 | --- | --- |
 | Loading, first visit | grey lines that stand in for four figures and two charts, which a screen reader reads as *Loading the reports…*, or *Loading the landed tasks…* on **Landed tasks** |
 | Loading, a later visit | at once, the window as this device last kept it, with *Shown from this device, saved 14:32. Checking for changes…* until the server has answered |
-| Nothing recorded yet | *No roll-up yet: the next is due by 11:00 UTC.*, the four figures at **–** and no chart |
+| Nothing recorded yet | *No roll-up yet: the next is due by 11:00.*, the four figures at **–** and no chart |
 | A file could not be read | **N files not read: their hours show as gaps**, which opens to name each file and why |
 | The read fails | **The reports could not be read.**, or **The landed tasks could not be read.**, why, and that it is trying again; what was shown stays |
 | No task landed in the window | on **Landed tasks**: *No top-level task landed in the window.*, or how many landed with no tokens recorded, the four figures at **–** and no chart |
@@ -194,8 +194,9 @@ only the newest three are listed, so the first chart stays on the first screen.
   on it the page shows what the shared server recorded, or *No roll-up yet*.
 - A task approved, sent back by its landing and approved again counts once in **Tasks done**, at
   its last close.
-- The days of **Tasks done** are UTC days, so a count by the day can differ from one made by the
-  machine's own days.
+- A day the clocks change on is one day of its 23 or 25 hours. **Lead time** and the review
+  verdicts are kept by the UTC day: each UTC day's stand under the reader's day that holds most of
+  it, so a reader far from UTC sees a few hours of them under the day beside.
 - An hour's tokens are what the board's count gained between two hourly sums: an hour no two sums
   span has none, and is a gap.
 - A session with two roles counts in both in **Agents at work**; the line counts it once.
