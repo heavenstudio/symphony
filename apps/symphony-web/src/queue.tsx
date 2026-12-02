@@ -266,12 +266,11 @@ function lanes(lines: Line[]): Map<number, number> {
   for (const { from, to } of lines.filter((line) => line.outside)) {
     ends.set(from, Math.max(ends.get(from) ?? 0, to));
   }
-  const roots = [...ends.keys()].sort((a, b) => b - a);
+  const roots = [...ends].sort(([a], [b]) => b - a);
   const lane = new Map<number, number>();
-  for (const root of roots) {
-    const end = ends.get(root) ?? root;
-    const inside = roots.filter((other) => other > root && other < end);
-    lane.set(root, 1 + Math.max(0, ...inside.map((other) => lane.get(other) ?? 0)));
+  for (const [root, end] of roots) {
+    const inside = roots.filter(([other]) => other > root && other < end);
+    lane.set(root, 1 + Math.max(0, ...inside.map(([other]) => lane.get(other) ?? 0)));
   }
   return lane;
 }
