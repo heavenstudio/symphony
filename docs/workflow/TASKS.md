@@ -3898,7 +3898,8 @@ each amount in three figures at most (`950`, `12.3k`, `7.8M`), rounded down, and
 below them ([What the tokens cost](#what-the-tokens-cost)); a task with none prints no lines.
 Where some of its calls have no reader (a Codex session launched on it or a subtask, whose calls
 no beat reads), the tokens and the cost are a floor and say so: `Tokens: at least 71.6k …`,
-`Cost: at least $0.08, …`, and `--json`'s `tokens` carries `"floor": true`.
+`Cost: at least $0.08, …`, `--json`'s `tokens` carries `"floor": true`, and the task page's
+total reads `≥ $0.08`, its words `At least`.
 `--json` carries them as `tokens`: `total`, `by_role` (`[{"role", "tokens", "cost"}]`),
 `by_round` (`[{"round", "tokens", "cost"}]`) and the `rows` themselves (`handle`, `slug`,
 `role`, `model`, `speed`, `round`, `tokens`, `cost`, `first`, `last`), with the `cost` of the

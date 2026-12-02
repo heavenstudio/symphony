@@ -979,13 +979,8 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let spent = store.spent_on(&slugs)?;
     let prices = crate::usage::Prices::embedded();
     let mut tally = crate::usage::Tally::at(&spent, prices);
+    tally.floor = store.unread_on(&slugs)?;
     let launched = store.task_sessions(&slug)?;
-    let mut under = Vec::new();
-    for child in &children {
-        under.extend(store.task_sessions(&child.slug)?);
-    }
-    let conversations = launched.iter().chain(&under);
-    tally.floor = crate::usage::unread(conversations.map(|s| s.claude_session.as_str()));
     // How many messages are held for people, never what they say (crate::held).
     let held_messages = store.held_count(&slug)?;
     // Whose it is: the person at the machine's on a board with nobody named, which neither the

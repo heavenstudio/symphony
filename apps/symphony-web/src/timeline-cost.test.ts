@@ -10,6 +10,7 @@ import {
   readTaskTokens,
   roundsOf,
   tookTokens,
+  totalFigure,
   totalWords,
 } from "./timeline-cost";
 import type { AgentCost, AgentTokens, Stage, TaskTokens, TokenRow } from "./wire";
@@ -361,6 +362,7 @@ describe("the total's words", () => {
       ],
       by_round: [],
       rows: ROWS,
+      floor: false,
     };
     expect(totalWords(total)).toBe(
       "$80.02, estimated at API list prices read 2026-11-16, not money spent: " +
@@ -370,6 +372,26 @@ describe("the total's words", () => {
     );
   });
 
+  it("says a total some of whose calls have no reader as a floor, and reads a server's that says none", () => {
+    expect(TOKENS.floor).toBe(false);
+    const { floor: _, ...older } = CASES.samples.taskTokens as Record<string, unknown>;
+    expect(readTaskTokens(older)?.floor).toBe(false);
+    const whole = CASES.samples.taskTokens as Record<string, unknown>;
+    const floor = readTaskTokens({ ...whole, floor: true }) as TaskTokens;
+    expect(floor.floor).toBe(true);
+    expect(totalFigure(TOKENS)).toBe("$3.00+");
+    expect(totalFigure(floor)).toBe("≥ $3.00+");
+    expect(totalWords(floor)).toBe(
+      "At least $3.00, estimated at API list prices read 2026-11-16, not money spent: " +
+        "executor $2.00+ · reviewer $1.00 " +
+        "(input $0.02 · cache write $0.60 · cache read $0.90 · output $1.48); " +
+        "at least 187k tokens in 8 calls; no price for gpt-x 93.8k tokens: in no figure",
+    );
+    const unpriced = { ...floor, cost: cost(0, ["gpt-x"]) };
+    expect(totalFigure(unpriced)).toBe("unpriced");
+    expect(totalWords(unpriced)).toContain("; at least 187k tokens in 8 calls");
+  });
+
   it("says a total none of whose models has a price, and one with no role", () => {
     const unpriced: TaskTokens = {
       total: tokens(4, 4000),
@@ -377,6 +399,7 @@ describe("the total's words", () => {
       by_role: [],
       by_round: [],
       rows: [],
+      floor: false,
     };
     expect(costFigure(unpriced.cost)).toBe("unpriced");
     expect(totalWords(unpriced)).toBe(

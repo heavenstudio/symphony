@@ -162,6 +162,15 @@ fn a_stretch_by_hand_takes_only_what_was_made_in_it_while_no_task_was_held() {
     assert_eq!(key, &p4("sim/a", "executor", 2));
     assert_eq!((sum.tokens.input, sum.first, sum.last), (4, 53.0, 53.0));
     assert!(counted.counted_nothing_else(&["sim/a"]));
+    // A stretch over a time the task itself was held: what a beat counted on it then stays.
+    let over = ByHand { since: 5.0, ..hand };
+    let mut counted = Counted::default();
+    counted.counted(&h, Some(&over), &call(20.0, 1));
+    counted.counted(&h, Some(&over), &call(7.0, 2));
+    assert_eq!(
+        counted.moved.values().map(|s| s.tokens.input).sum::<u64>(),
+        2
+    );
 }
 
 fn p4(slug: &str, role: &str, round: i64) -> Key {
@@ -239,6 +248,7 @@ fn a_time_is_read_as_rfc_3339_writes_it_or_as_seconds() {
         ("2026-12-01T13:12:36.250Z", 1_796_130_756.25),
         ("1970-01-01T00:00:00Z", 0.0),
         ("2000-02-29T00:00:00Z", 951_782_400.0),
+        ("2026-04-30T00:00:00Z", 1_777_507_200.0),
         ("1969-12-31T23:59:59Z", -1.0),
         ("1796130756.5", 1_796_130_756.5),
         (" 12 ", 12.0),
@@ -256,6 +266,10 @@ fn a_time_is_read_as_rfc_3339_writes_it_or_as_seconds() {
         "2026-12-01T13:12:36+24:00",
         "2026-13-01T13:12:36Z",
         "2026-02-29T13:12:36Z",
+        "2026-04-31T13:12:36Z",
+        "2026-12-01T13:12-36Z",
+        "2026-12-01T13-12:36Z",
+        "2026-12-01T13:12:36+03-00",
         "2026-12-32T13:12:36Z",
         "2026-12-01T24:00:00Z",
         "2026-12-01T13:60:00Z",

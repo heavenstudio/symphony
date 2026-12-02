@@ -10,6 +10,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use symphony_board::cli::Env;
 use symphony_board::usage::reread::utc;
+use symphony_board::usage::transcript::Reread;
 
 /// An assistant line of message `id` made `t` seconds after `NOW`, worth `n` as the beat's tests
 /// count it: `n` uncached, `1000 n` read from the cache, `2 n` out.
@@ -334,20 +335,50 @@ fn a_session_of_more_transcripts_than_one_write_takes_is_written_in_batches_and_
     let agents = 70;
     for n in 0..agents {
         let id = format!("w{n:03}");
-        append(&run.join(format!("agent-{id}.jsonl")), &[assistant(&id, 1, 30.0)]);
+        append(
+            &run.join(format!("agent-{id}.jsonl")),
+            &[assistant(&id, 1, 30.0)],
+        );
     }
     fs::write(b.dir.join("usage/w000.json"), "not a ledger").unwrap();
+    // A beat holds another's ledger meanwhile: passed over, for the next re-read.
+    let usage = b.dir.join("usage");
+    let w001 = run.join("agent-w001.jsonl");
+    let beating = Reread::open(&usage, "w001", &w001, false).unwrap();
     let said = b.at(100.0).ok(&["reread", "s-1", "--as", &orch]);
-    let counted: u64 = agents - 1;
-    assert!(said.starts_with(&format!("read {agents} transcripts of {h}'s session s-1")), "{said}");
     assert!(
-        said.contains(&format!("\n  sim/jump: {counted} calls, ")),
+        said.contains("\n  1 transcript whose ledger a beat held: re-read it again"),
+        "{said}"
+    );
+    drop(beating);
+    let next = b.at(110.0).ok(&["reread", "s-1", "--as", &orch]);
+    assert!(next.contains("\n  sim/jump: 1 call, "), "{next}");
+    // Every agent's call but the one whose ledger does not read, over the two re-reads.
+    let counted: u64 = agents - 1;
+    let read = agents - 1;
+    assert!(
+        said.starts_with(&format!("read {read} transcripts of {h}'s session s-1")),
+        "{said}"
+    );
+    assert!(
+        said.contains(&format!("\n  sim/jump: {} calls, ", counted - 1)),
         "every agent's call once, the main one's beat's kept: {said}"
     );
-    assert!(said.ends_with("\n  1 transcript whose ledger does not read: what it held is lost"), "{said}");
+    assert!(
+        said.contains("\n  1 transcript whose ledger does not read: what it held is lost"),
+        "{said}"
+    );
     assert_eq!(b.tokens("sim/jump"), worth(1 + counted, 1 + counted));
     let lines = b.thread("sim/jump");
     let told: Vec<&String> = lines.iter().filter(|l| l.contains("re-read")).collect();
-    assert_eq!(told.len(), 1, "one line for the whole re-read: {told:?}");
-    assert!(told[0].contains(&format!(": {counted} calls, ")), "{told:?}");
+    assert_eq!(
+        told.len(),
+        2,
+        "one line for each re-read, whatever its batches: {told:?}"
+    );
+    assert!(
+        told[0].contains(&format!(": {} calls, ", counted - 1)),
+        "{told:?}"
+    );
+    assert!(told[1].contains(": 1 call, "), "{told:?}");
 }

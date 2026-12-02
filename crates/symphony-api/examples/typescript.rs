@@ -2901,6 +2901,7 @@ fn task_tokens() -> api::TaskTokens {
             token_row("executor", 1, executor.clone()),
             token_row("reviewer", 2, reviewer),
         ],
+        floor: false,
     }
 }
 

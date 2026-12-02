@@ -104,6 +104,17 @@ impl Store {
         Ok(by)
     }
 
+    /// Whether some of the calls made on `slugs` have no reader: a session launched on one of them
+    /// is a Codex agent's, whose calls no beat reads ([`crate::usage::unread`]). One read however
+    /// many are asked.
+    pub fn unread_on(&self, slugs: &[&str]) -> Result<bool, Error> {
+        if slugs.is_empty() {
+            return Ok(false);
+        }
+        let vars = json!({"slugs": slugs, "unread": crate::usage::UNREAD});
+        self.retrying(|| self.read_together(Statement::from(pg::unread_on()), vars.clone()))
+    }
+
     /// The handle the key `key` (a Claude Code session's or agent's id) was bound to: one still on
     /// the board, else the last that left; none when no session was bound to it.
     pub fn handle_of_key(&self, key: &str) -> Result<Option<String>, Error> {

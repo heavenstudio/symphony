@@ -54,6 +54,14 @@ pub(in crate::store) fn handle_of_key() -> Pg<'static> {
     )
 }
 
+/// Whether a session launched on any of `slugs` is one whose calls no beat reads: its agent
+/// conversation begins `v ->> 'unread'` (a Codex agent's, [`crate::usage::unread`]).
+pub(in crate::store) fn unread_on() -> Pg<'static> {
+    Pg::read(
+        "to_jsonb(EXISTS (SELECT 1 FROM task_session l WHERE l.slug IN (SELECT jsonb_array_elements_text(v -> 'slugs')) AND starts_with(l.claude_session, v ->> 'unread')))",
+    )
+}
+
 /// What a re-read of `handle`'s session reads of the board: the handle's kind, and each task the
 /// threads name it on (and `on`), with its priority and its system and verdict lines.
 pub(in crate::store) fn reread_history() -> Pg<'static> {

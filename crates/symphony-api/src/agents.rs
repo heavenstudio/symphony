@@ -122,6 +122,9 @@ pub struct TaskTokens {
     /// made for; none from a server that sends none.
     #[serde(default)]
     pub rows: Vec<TokenRow>,
+    /// Some of its calls have no reader (a Codex session's): every figure is a floor, said as one.
+    #[serde(default)]
+    pub floor: bool,
 }
 
 /// What one session's model calls took on one task, in one role, on one model at one speed, in

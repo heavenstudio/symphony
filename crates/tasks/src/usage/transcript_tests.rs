@@ -973,3 +973,35 @@ fn what_a_reread_by_hand_moved_is_not_counted_again_by_the_next() {
     let fourth = Reread::open(&ledgers, "s-1", &other, true).unwrap();
     assert_eq!(fourth.counted.len(), 1);
 }
+
+#[test]
+fn a_transcript_written_again_shorter_is_reread_from_its_start_and_a_ledger_that_does_not_read_is_said()
+ {
+    let s = Session::new("shorter");
+    let ledgers = s.ledgers();
+    let transcript = s.main();
+    append(
+        &transcript,
+        &format!(
+            "{}\n{}\n",
+            assistant("m1", 1, 0, 0, 0, 1),
+            assistant("m2", 2, 0, 0, 0, 2)
+        ),
+    );
+    beat(&ledgers, "s-1", &transcript, true);
+    let by_hand = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    by_hand.close(true);
+    // Written again from nothing, shorter than where the ledger stopped.
+    fs::write(&transcript, format!("{}\n", assistant("m3", 4, 0, 0, 0, 4))).unwrap();
+    let again = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    let fresh: Vec<u64> = again.fresh.iter().map(|c| c.spent.tokens.input).collect();
+    assert_eq!((fresh, again.counted.len()), (vec![4], 0));
+    drop(again);
+    // A ledger that is no file is no ledger a re-read can trust.
+    let named = ledgers.join("w9.json");
+    fs::create_dir_all(&named).unwrap();
+    assert!(matches!(
+        Reread::open(&ledgers, "w9", &transcript, false),
+        Err(Unread::Ledger)
+    ));
+}

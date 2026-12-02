@@ -156,11 +156,14 @@ pub struct Tally {
     pub floor: bool,
 }
 
+/// What begins the agent conversation of a launched session whose calls no beat reads: a Codex
+/// agent's (`codex:THREAD`, [`crate::launch::CODEX`]) runs no Claude Code hook and has no reader.
+pub const UNREAD: &str = crate::launch::CODEX;
+
 /// Whether some of the calls of the sessions whose agent conversations are `conversations` (their
-/// launch records') have no reader: a Codex agent's (`codex:THREAD`) runs no Claude Code hook, so
-/// no beat reads its calls.
+/// launch records') have no reader ([`UNREAD`]); [`crate::Store::unread_on`] asks the board.
 pub fn unread<'a>(mut conversations: impl Iterator<Item = &'a str>) -> bool {
-    conversations.any(|conversation| conversation.starts_with(crate::launch::CODEX))
+    conversations.any(|conversation| conversation.starts_with(UNREAD))
 }
 
 /// The roles a tally lists first, in this order.

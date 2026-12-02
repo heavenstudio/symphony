@@ -40,7 +40,7 @@ import { whenShown } from "./feed";
 import type { Shown as Answer } from "./parts";
 import { Failure, said } from "./request";
 import STYLE from "./timeline.css?inline";
-import { carried, costFigure, readTaskTokens, tookTokens, totalWords } from "./timeline-cost";
+import { carried, readTaskTokens, tookTokens, totalFigure, totalWords } from "./timeline-cost";
 import { BAND_SHARE } from "./timeline-cut";
 import { address, addressAt, endpointLane, historyWords, messagesOf } from "./timeline-history";
 import {
@@ -1049,7 +1049,7 @@ export function TimelineDrawn({
                 onFocus={() => at.say(words)}
                 onBlur={() => at.blur()}
               >
-                {costFigure(spent.cost)}
+                {totalFigure(spent)}
               </span>
               <span className="tl-rest tl-wide">{rest}</span>
             </span>
