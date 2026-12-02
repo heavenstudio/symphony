@@ -12,6 +12,7 @@ use crate::orchestration;
 use crate::rows::SessionRow;
 use crate::sys::Boottime;
 use crate::usage::Spent;
+use crate::usage::transcript::On;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -367,17 +368,47 @@ impl Store {
         boot: Option<&Boottime>,
         spent: &[Spent],
     ) -> Result<Option<String>, Error> {
+        Ok(self
+            .agent_beat_for(agent, None, beat, place, boot, spent)?
+            .map(|(handle, _)| handle))
+    }
+
+    /// [`Store::agent_beat_spending`] for subagent key `agent` of the Claude Code session whose key
+    /// is `session`: a subagent no session was ever bound to (a workflow's agent, a helper that runs
+    /// no board command) beats for the handle bound to its session, which its calls keep live and
+    /// its tokens count on, on the task and role that handle works now. One bound by its own board
+    /// command beats for its own handle alone, and one bound to a handle that left for none. The
+    /// answer is the handle, and, where it counted `spent`, where: the handle, the task (empty for
+    /// none) and the role, which the key's ledger keeps ([`crate::usage::transcript::On`]).
+    pub fn agent_beat_for(
+        &self,
+        agent: &str,
+        session: Option<&str>,
+        beat: &Beat,
+        place: Option<(&str, &str)>,
+        boot: Option<&Boottime>,
+        spent: &[Spent],
+    ) -> Result<Option<(String, Option<On>)>, Error> {
         let place = place.map(|(worktree, branch)| json!({"worktree": worktree, "branch": branch}));
+        let session = session.filter(|session| !session.is_empty() && *session != agent);
         let mut vars = json!({
-            "agent": agent, "now": (self.clock)(), "busy_for": beat.busy_for, "call": beat.call,
-            "ended": beat.ended, "place": place, "boot": boot,
+            "agent": agent, "session": session, "now": (self.clock)(), "busy_for": beat.busy_for,
+            "call": beat.call, "ended": beat.ended, "place": place, "boot": boot,
         });
         let spends = !spent.is_empty();
         if spends {
             super::spending::vars(&mut vars, spent);
         }
         let pg = pg::beat(spends);
-        self.retrying(|| self.transact(Statement::from(pg.clone()), vars.clone()))
+        let answer: Option<Value> =
+            self.retrying(|| self.transact(Statement::from(pg.clone()), vars.clone()))?;
+        Ok(answer.and_then(|answer| match answer {
+            Value::String(handle) => Some((handle, None)),
+            counted => {
+                let on: On = serde_json::from_value(counted).ok()?;
+                Some((on.handle.clone(), Some(on)))
+            }
+        }))
     }
 
     /// Take an existing handle back (a re-armed monitor), keeping every role it holds.
@@ -509,6 +540,20 @@ impl Store {
             .into_iter()
             .map(|b| (b.handle, b.binding))
             .collect_map())
+    }
+
+    /// Key -> the handle whose session it is bound to, sessions that left too: a key stays the
+    /// handle it was bound to once that handle leaves. A key a bind moved to another session, or
+    /// one barred, no longer names the one it left: the board keeps the binding each session has.
+    pub fn bound_keys(&self) -> Result<BTreeMap<String, String>, Error> {
+        #[derive(Deserialize)]
+        struct Bound {
+            handle: String,
+            agent: String,
+        }
+        let bound: Vec<Bound> =
+            self.retrying(|| self.read_together(Statement::from(pg::bound_keys()), json!({})))?;
+        Ok(bound.into_iter().map(|b| (b.agent, b.handle)).collect_map())
     }
 }
 

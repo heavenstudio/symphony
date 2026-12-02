@@ -3809,7 +3809,13 @@ The heartbeat records what agents' model calls take (`crates/tasks/src/usage.rs`
 table, schema 19). Each beat of the hook ([Sessions](#sessions)) reads what the session's own
 transcript gained since its last beat: a subagent's `SESSION/subagents/agent-ID.jsonl` (the
 event's `agent_transcript_path`, else beside its `transcript_path`), never its parent's; a full
-session's `transcript_path`. The kinds a price tells apart are kept apart: `input` (Claude Code's
+session's `transcript_path`. A workflow's agent beats with no path of its own, and its transcript
+is in its run's folder, `SESSION/subagents/workflows/wf_RUN/agent-ID.jsonl`: its first beat lists
+the session's runs (one entry each) and looks for it in each, and its ledger keeps where it is, so
+a later beat looks at that one path; a workflow of a thousand agents costs each of them one
+listing, once. Its transcript begins with its own prompt, never its parent's history, so each
+message id in it is its own call, and its cache reads are its own calls' (a fork's are told from
+its parent's as below). The kinds a price tells apart are kept apart: `input` (Claude Code's
 `input_tokens`, the uncached remainder), `cache_write_5m` and `cache_write_1h` (the cache writes
 by lifetime, `cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`; what the
 split leaves, or all of it with none, is the five-minute kind), `cache_read` and `output`, with
@@ -3829,15 +3835,21 @@ session file's entries older than its header are its parent's, and passed over
 ([Pi](../operations/PI.md#its-tokens)).
 
 The board adds what a beat read in the beat's own one transaction to the row of the handle bound
-to the key, the task and role it works then, the model, the speed and the round. The task is
+to the key, the task and role it works then, the model, the speed and the round. A subagent's key
+no session was ever bound to (a workflow's agent, a helper that runs no board command) beats for
+the handle bound to its session's key (the event's `session_id`): its calls count there and keep
+that handle live, so a session waiting on its workflow is not taken for lost. A subagent bound by
+its own board command beats for its own handle alone. The task is
 the one the agents API shows it working: an open task it executes before one it reviews before
 one reserved for it, then by priority and slug; orchestrating is no task's work, so a session
 working none spends on no task (slug `""`, round 0) in its kind (`worker`, `orchestrator`). The
 round is 1 and the moves into review the task's thread holds then (`HANDLE moved it FROM →
 review`): the first round is the work up to the first review, and the review of round *n*'s work
-and the fixes after it are round *n + 1*. A beat with nobody bound to its key (a subagent before
-its first board command) leaves what it read waiting, and the first beat after a board command
-binds it hands it on: a subagent's work before it named its handle is that handle's.
+and the fixes after it are round *n + 1*. A beat with nobody bound to its key or its session's (a subagent
+of a session with a monitor, before its first board command) leaves what it read waiting, and the
+first beat after a board command binds it hands it on: a subagent's work before it named its
+handle is that handle's. A handle that goes quiet (lost) and beats again loses none of its
+session's calls: its key stays bound, and each beat counts on the task it holds then.
 
 What a key read is kept in its ledger, `symphony/tasks/usage/KEY.json` in the git common dir
 (`TASKS_USAGE` names another folder; a board `TASKS_SERVER` names reads no transcript without
@@ -3849,7 +3861,8 @@ meanwhile reads nothing, and the next one reads what it left. A ledger that does
 starts again at the transcript's end, so what cannot be read is lost, never counted twice; the
 ledger is replaced whole (written beside it, then renamed). A ledger is removed only once nothing
 wrote to it for 7 days and the transcript it names is gone, so a session resumed after a week
-reads on from where it stopped; one that does not parse is kept. Reading fails quietly: a
+reads on from where it stopped; one that does not parse is kept. A new key's first beat prunes
+the folder at most once an hour (`pruned.at`'s time), however many keys a workflow starts. Reading fails quietly: a
 transcript or ledger that cannot be read hands nothing, and the beat goes on.
 
 What is not recorded:
@@ -3859,16 +3872,22 @@ What is not recorded:
 - **A session with a monitor** (an orchestrator in a terminal the board launched) is never bound
   to its key, so its beats record nothing.
 - **The last answer.** The beat runs at a tool call, so the reply after a session's last tool
-  call is never read: replayed through the beats they would have had, a subagent's run of 242
+  call is read by no beat ([a re-read](#counting-again-by-hand) reads it): replayed through the beats they would have had, a subagent's run of 242
   calls (46.7 MB of transcript) left the board 241 calls and 99.8 % of the transcript's tokens,
   and one of 2,705 calls (75.1 MB) 2,704 and 99.95 %, the last reply's being the rest; a parent
   and its four forks, short-lived, bound to one handle, 189 of 194 calls and 96.6 %.
 - A beat run through `just tasks beat` (its event one an agent wrote, not the hook's) reads no
   transcript.
+- **A call made while the session held no task** counts on none, though it was a task's work:
+  a session the board took for lost, and whose task was handed on, works on with nothing held
+  until it claims it again.
 - **A beat that timed out after its write**, the other way round, is recorded twice: when its
   board call outlasts the beat's 2 s wait (a loaded machine) after the server committed it, the
   beat keeps what it read as not taken, and the next beat hands it again. A transaction retried
   on a conflict is safe, as the conflict aborted it.
+- **A re-read killed after a part's write**, before its ledgers kept where that part's calls
+  went, counts that part again at the next run: the board took it, and the ledgers still say
+  what they said before.
 
 `just tasks show SLUG` sums the task's rows, its subtasks' with them, under its stages line:
 
@@ -3880,6 +3899,10 @@ What is not recorded:
 
 each amount in three figures at most (`950`, `12.3k`, `7.8M`), rounded down, and their cost
 below them ([What the tokens cost](#what-the-tokens-cost)); a task with none prints no lines.
+Where some of its calls have no reader (a Codex session launched on it or a subtask, whose calls
+no beat reads), the tokens and the cost are a floor and say so: `Tokens: at least 71.6k …`,
+`Cost: at least $0.08, …`, `--json`'s `tokens` carries `"floor": true`, and the task page's
+total reads `≥ $0.08`, its words `At least`.
 `--json` carries them as `tokens`: `total`, `by_role` (`[{"role", "tokens", "cost"}]`),
 `by_round` (`[{"round", "tokens", "cost"}]`) and the `rows` themselves (`handle`, `slug`,
 `role`, `model`, `speed`, `round`, `tokens`, `cost`, `first`, `last`), with the `cost` of the
@@ -3890,6 +3913,48 @@ total beside it; each `tokens` is `{"input", "cache_write_5m", "cache_write_1h",
 51.5k, round 2 20.1k), $0.08 estimated at API list prices read 2026-11-16`), each amount with
 its unit, so no number in it reads as a commit. A copy of the board carries the rows
 (`Dump.usages`).
+
+### Counting again by hand
+
+`just tasks reread SESSION --as HANDLE` counts once what no beat counted of a Claude Code session
+(`crates/tasks/src/cli/commands/reread.rs`, `crates/tasks/src/usage/reread.rs`): each of its
+transcripts, its own, its subagents' and its workflows' agents', read from where its ledger
+stopped to its end, each call on the task the session's handle held when it was made, as the
+threads' claim, hand-over, join, release, reservation and closing lines say (a task created for a
+session reserves it, and its line says so; an executor's role before a reviewer's, before a
+reservation, then priority and slug), in that task's round then; a call made while it held none
+counts on no task. SESSION is the id its beats were bound by, and its own transcript is the one
+its ledger names: only a session the board's beats read is re-read, and nothing outside its
+folder. A subagent bound to another handle is left to it, though that handle left. Each
+transcript's ledger is held while it is read, 64 transcripts to a transaction, and
+once the board has taken what they gave, each ledger moves to its end and keeps where each call
+counts now, so nothing is counted twice, by a beat after it or by a second re-read; a ledger a
+beat holds meanwhile is passed over and said, for the next re-read. It is never run by a beat: on
+a session of 1,700 transcripts and 3.6 GB it reads about 10 s of CPU, and once more only what was
+written since.
+
+A ledger says where its beats counted what they read: span by span of its transcript, the
+handle, the task (or none) and the role each beat's answer named
+(`crates/tasks/src/usage/transcript/record.rs`). With `--on SLUG --since WHEN` (and
+`--until WHEN`, else now), the calls of that stretch count on SLUG, in the role the handle last
+worked there, else its kind: those no beat counted, where the threads say it held no task then,
+and those its ledger says the beats counted on the handle with no task, which move from that
+row, whatever the threads say of their time. A call a beat counted on a task, or on another
+handle, stays where it is, and one a run by hand passed over is moved by the next. A ledger
+kept before ledgers said where holds no such record for what it read then: a call from it moves
+only where its key is bound to the handle and the threads
+say the handle held nothing, no reservation either, from the call until the ledger's last
+write, when every beat that could have counted it counted it on no task; any other is left
+where it is, and said. The board keeps the binding each session has now, not one a bind moved
+away. The run is refused where the handle held another task in the stretch, a reservation
+included, to anyone but SLUG's orchestrator, and where the handle's tokens on no task hold less,
+in a role, than it moves from there. It is the orchestrator's word that the session did that
+task's work while the board held it on none, as when a session was taken for lost and the task
+handed on while its work went on. Each transaction's write puts a line by the actor on each task
+it counted on: what it counted, of which session, from when, and its part of how many; a write
+refused stops the run, which says what the parts before it wrote. `--dry-run` reads all of it and
+says what it would count, writing nothing. What it adds counts in the hour it was written on
+Reports.
 
 The pages draw the same figures, each with the day its prices were read and as an estimate, never
 money spent ([What the tokens cost](#what-the-tokens-cost)):

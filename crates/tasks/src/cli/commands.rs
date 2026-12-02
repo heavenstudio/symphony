@@ -30,6 +30,7 @@ mod list;
 mod owner_approve;
 mod panes;
 mod people;
+mod reread;
 mod runs;
 mod settings;
 mod stamps;
@@ -219,6 +220,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         "needs" => stamps::needs(store, c)?,
         "gate" => gate::gate(store, c)?,
         "owner-ok" => owner_approve::owner_ok(store, c)?,
+        "reread" => reread::reread(store, c)?,
         "create" => create(store, c)?,
         "priority" => {
             // This command's input errors use exit 2, including a task the board does not hold;
@@ -976,7 +978,9 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
         .collect();
     let spent = store.spent_on(&slugs)?;
     let prices = crate::usage::Prices::embedded();
-    let tally = crate::usage::Tally::at(&spent, prices);
+    let mut tally = crate::usage::Tally::at(&spent, prices);
+    tally.floor = store.unread_on(&slugs)?;
+    let launched = store.task_sessions(&slug)?;
     // How many messages are held for people, never what they say (crate::held).
     let held_messages = store.held_count(&slug)?;
     // Whose it is: the person at the machine's on a board with nobody named, which neither the
@@ -1109,7 +1113,6 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
             ));
         }
     }
-    let launched = store.task_sessions(&slug)?;
     if !launched.is_empty() {
         c.say("  Sessions:");
         for s in &launched {

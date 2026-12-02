@@ -90,6 +90,7 @@ mod red;
 mod reports;
 mod reserve;
 mod resume;
+mod role_lines;
 mod roles;
 mod round_trip;
 mod schema;

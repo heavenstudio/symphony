@@ -295,6 +295,40 @@ fn the_agents_views_hc_probe_runs_without_the_starters_session() {
 }
 
 #[test]
+fn a_tasks_tokens_are_a_floor_where_a_codex_session_worked_on_it_or_a_subtask() {
+    use symphony_board::{NewLaunch, NewTask};
+    let f = Fixture::empty();
+    let (orch, exe) = (f.session("orchestrator"), f.session("worker"));
+    f.task_with(NewTask::new("sim/jump", "Jump", &orch));
+    f.task_with(NewTask {
+        parent: Some("sim/jump".into()),
+        ..NewTask::new("sim/jump/fix", "Fix", &orch)
+    });
+    f.task_with(NewTask::new("sim/quiet", "Quiet", &orch));
+    let launch = |slug: &str, conversation: &str| {
+        (f.store)
+            .record_launch(&NewLaunch {
+                claude_session: conversation.into(),
+                ..NewLaunch::new(slug, &exe, "executor")
+            })
+            .unwrap();
+    };
+    launch("sim/quiet", "0abc-claude");
+    assert!(!super::tokens(&f.store, "sim/jump").unwrap().floor);
+    launch("sim/jump/fix", "codex:0abc-def");
+    assert!(
+        super::tokens(&f.store, "sim/jump").unwrap().floor,
+        "its subtask's Codex session"
+    );
+    assert!(super::tokens(&f.store, "sim/jump/fix").unwrap().floor);
+    assert!(
+        !super::tokens(&f.store, "sim/quiet").unwrap().floor,
+        "a Claude session is read"
+    );
+    assert!(!f.store.unread_on(&[]).unwrap());
+}
+
+#[test]
 fn a_tasks_tokens_are_its_and_its_subtasks_tally_and_one_with_none_has_none() {
     use symphony_board::NewTask;
     use symphony_board::usage::{Prices, Spent, Tally, Tokens};

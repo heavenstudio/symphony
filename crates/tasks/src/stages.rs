@@ -56,6 +56,8 @@ pub const CLAIMED: &str = " claimed it";
 pub const HANDED: &str = ", handed over from ";
 /// Between the session and the role on a release's line.
 pub const RELEASED: &str = " released ";
+/// After the session on a reservation's line (`plum reserved it`).
+pub const RESERVED: &str = " reserved it";
 /// Between the session and the role it took on a join's line (`plum joined as reviewer`).
 pub const JOINED: &str = " joined as ";
 /// What a release of every role names in place of one.

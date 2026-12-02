@@ -10,10 +10,13 @@
 //! round is the work between two moves to review ([`crate::Store::agent_beat_spending`]).
 //! `tasks show` sums a task's rows by role and by round ([`Tally::of`]), the agents API a
 //! session's ([`crate::Store::spent_by`]), and a land names them in its closing line ([`said`]);
-//! each beside its cost, estimated at the API list prices of the price table ([`price`]).
+//! each beside its cost, estimated at the API list prices of the price table ([`price`]), as a
+//! floor where some of a task's calls have no reader ([`unread`]). What no beat read is counted
+//! once by hand ([`reread`]).
 
 mod pi;
 pub mod price;
+pub mod reread;
 pub mod transcript;
 
 use crate::json_object::object;
@@ -149,6 +152,18 @@ pub struct Tally {
     pub rounds: Vec<(i64, Spend)>,
     /// The day the table's prices were read ([`Prices::read`]).
     pub prices: String,
+    /// Some of the task's calls have no reader ([`unread`]): its figures are a floor, said as one.
+    pub floor: bool,
+}
+
+/// What begins the agent conversation of a launched session whose calls no beat reads: a Codex
+/// agent's (`codex:THREAD`, [`crate::launch::CODEX`]) runs no Claude Code hook and has no reader.
+pub const UNREAD: &str = crate::launch::CODEX;
+
+/// Whether some of the calls of the sessions whose agent conversations are `conversations` (their
+/// launch records') have no reader ([`UNREAD`]); [`crate::Store::unread_on`] asks the board.
+pub fn unread<'a>(mut conversations: impl Iterator<Item = &'a str>) -> bool {
+    conversations.any(|conversation| conversation.starts_with(UNREAD))
 }
 
 /// The roles a tally lists first, in this order.
@@ -182,6 +197,7 @@ impl Tally {
                 .collect(),
             rounds: rounds.into_iter().collect(),
             prices: prices.read.clone(),
+            floor: false,
         }
     }
 
@@ -229,23 +245,28 @@ impl Tally {
                 ])
             })
             .collect();
-        object(vec![
+        let mut fields = vec![
             ("total", self.total.tokens.json()),
             ("cost", cost(&self.total.cost)),
             ("by_role", Value::Array(roles)),
             ("by_round", Value::Array(rounds)),
             ("rows", Value::Array(rows)),
-        ])
+        ];
+        if self.floor {
+            fields.push(("floor", Value::Bool(true)));
+        }
+        object(fields)
     }
 
     /// The lines `tasks show` prints: the tokens, then their estimated cost, each all told, by role
-    /// and by round; none when nothing was recorded.
+    /// and by round, `at least` where they are a floor; none when nothing was recorded.
     pub fn lines(&self) -> Vec<String> {
         if self.is_empty() {
             return Vec::new();
         }
         let t = &self.total.tokens;
         let c = &self.total.cost;
+        let least = if self.floor { "at least " } else { "" };
         let cost = if c.total() == 0 && !c.unpriced.is_empty() {
             format!(
                 "Cost: unpriced: the API list prices read {} have none for {}",
@@ -254,8 +275,8 @@ impl Tally {
             )
         } else {
             let mut cost = format!(
-                "Cost: {}, estimated at API list prices read {} (input {} · cache write {} · \
-                 cache read {} · output {})",
+                "Cost: {least}{}, estimated at API list prices read {} (input {} · cache write {} \
+                 · cache read {} · output {})",
                 price::dollars(c.total()),
                 self.prices,
                 price::dollars(c.input),
@@ -273,7 +294,7 @@ impl Tally {
         };
         vec![
             format!(
-                "Tokens: {} in {} (input {} · cache write {} · cache read {} · output {})",
+                "Tokens: {least}{} in {} (input {} · cache write {} · cache read {} · output {})",
                 amount(t.total()),
                 calls(t.calls),
                 amount(t.input),
@@ -603,6 +624,38 @@ mod tests {
                 "last"
             ]
         );
+    }
+
+    #[test]
+    fn a_floor_says_its_tokens_and_cost_as_at_least_and_its_json_says_so() {
+        let rows = [UsageRow {
+            handle: "a".into(),
+            slug: "sim/a".into(),
+            role: "executor".into(),
+            model: "claude-opus-5-5".into(),
+            speed: "standard".into(),
+            round: 1,
+            input: 1,
+            cache_read: 1000,
+            output: 2,
+            calls: 1,
+            ..UsageRow::default()
+        }];
+        let prices = Prices::embedded();
+        let mut tally = Tally::at(&rows, prices);
+        assert!(tally.lines()[0].starts_with("Tokens: 1k in 1 call ("));
+        assert!(tally.json(&rows, prices).get("floor").is_none());
+        tally.floor = true;
+        let lines = tally.lines();
+        assert!(
+            lines[0].starts_with("Tokens: at least 1k in 1 call ("),
+            "{lines:?}"
+        );
+        assert!(lines[3].starts_with("Cost: at least $"), "{lines:?}");
+        assert_eq!(tally.json(&rows, prices)["floor"], true);
+        assert!(unread(["", "s-1", "codex:t1"].into_iter()));
+        assert!(!unread(["", "s-1", "pi-1"].into_iter()));
+        assert!(!unread(std::iter::empty()));
     }
 
     #[test]

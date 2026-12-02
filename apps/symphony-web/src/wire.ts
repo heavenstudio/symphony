@@ -1899,6 +1899,11 @@ export type TaskTokens = {
    * made for; none from a server that sends none.
    */
   rows: Array<TokenRow>;
+  /**
+   * Some of its calls have no reader (a Codex session's): every figure is a floor, said as one.
+   * Written only where it is one, as `tasks show --json` writes it.
+   */
+  floor?: boolean;
 };
 
 export type RoleTokens = { role: string; tokens: AgentTokens; cost: AgentCost };

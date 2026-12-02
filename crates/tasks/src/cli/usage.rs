@@ -95,6 +95,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "beat",
                 "a hook: beat for the subagent making a Claude Code tool call",
             ),
+            (
+                "reread",
+                "count a Claude session's calls no beat counted, once, by hand",
+            ),
         ],
     ),
     (
@@ -1023,6 +1027,41 @@ options:
   --tip TIP      the tip the owner approved, resolved to the whole commit in
                  the main checkout; the task's branch's tip
   --words WORDS  what the owner said, as said
+"#,
+    ),
+    (
+        "reread",
+        r#"usage: just tasks reread [-h] [--as ACTOR] [--on ON] [--since SINCE]
+                         [--until UNTIL] [--dry-run]
+                         session
+"#,
+        r#"usage: just tasks reread [-h] [--as ACTOR] [--on ON] [--since SINCE]
+                         [--until UNTIL] [--dry-run]
+                         session
+
+Count once, by hand, a Claude Code session's calls that no beat handed the
+board: each of its transcripts (its own, its subagents', a workflow's agents')
+read from where its ledger stopped, each call on the task the session's handle
+held when it was made, as the threads say. With --on and --since, a stretch in
+which it held no task counts on that task instead, in the role it last held
+there, and what the beats counted on no task then moves there; refused where
+it held another task in the stretch, and to anyone but the task's
+orchestrator. Each task it counts on gets a line on its thread saying what, of
+which session and from when. No beat runs it: it reads every transcript of the
+session. A dry run says what it would count and writes nothing.
+
+positional arguments:
+  session        the session's id, the key its beats were bound by
+
+options:
+  -h, --help     show this help message and exit
+  --as ACTOR
+  --on ON        the task a stretch in which the session held no task counts
+                 on
+  --since SINCE  when that stretch began: 2026-12-01T13:12:36Z (an offset in
+                 place of Z is read), or seconds since the epoch
+  --until UNTIL  when it ended; left out, now
+  --dry-run      read it all and say what it would count, writing nothing
 "#,
     ),
     (

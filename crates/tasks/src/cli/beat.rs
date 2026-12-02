@@ -13,7 +13,7 @@ use crate::git::common_dir;
 use crate::server::FOLDER;
 use crate::sys::Boottime;
 use crate::usage::Spent;
-use crate::usage::transcript::{self, Ledger};
+use crate::usage::transcript::{self, Ledger, On};
 use crate::{Beat, Error, Store};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -220,7 +220,9 @@ fn truthy(value: Option<&Value>) -> bool {
 /// Only with `bind` does a board command in the call bind its key: not for a beat run through `just
 /// tasks`, whose event an agent wrote, not its own tool call ([`crate::launch::may_bind`]).
 /// `spent`, the tokens the session's model calls took since its last beat, is added to the handle
-/// bound to the key in the beat's one transaction ([`Store::agent_beat_spending`]).
+/// bound to the key in the beat's one transaction ([`Store::agent_beat_for`]). A subagent's key no
+/// session was ever bound to (a workflow's agent, a helper that runs no board command) beats for the
+/// handle bound to its `session_id`, which its calls count on and keep live.
 /// What came of it ([`Beaten`]); none for an event with no key.
 pub fn beat_event(
     store: &Store,
@@ -232,11 +234,13 @@ pub fn beat_event(
     let Some((agent, by_agent)) = key_of(event) else {
         return Ok(None);
     };
-    let full = |bound: Option<String>| {
+    let full = |bound: Option<(String, Option<On>)>| {
+        let (handle, counted) = bound.unzip();
         Some(Beaten {
             key: agent.to_string(),
             full: !by_agent,
-            handle: bound,
+            handle,
+            counted: counted.flatten(),
         })
     };
     // A subagent's checkout is where its own calls run, which its session (registered where its
@@ -252,14 +256,19 @@ pub fn beat_event(
         .map(|(top, branch)| (top.to_str().unwrap_or_default(), branch.as_str()))
         .filter(|(top, _)| !top.is_empty());
     let boot = boot.filter(|_| by_agent);
+    // A subagent bound to nobody beats for its session's handle ([`Store::agent_beat_for`]).
+    let session = by_agent
+        .then(|| event.get("session_id").and_then(Value::as_str))
+        .flatten();
     let empty = Map::new();
     let tool = event
         .get("tool_input")
         .and_then(Value::as_object)
         .unwrap_or(&empty);
     if event.get("tool_name").and_then(Value::as_str) != Some("Bash") {
-        return Ok(full(store.agent_beat_spending(
+        return Ok(full(store.agent_beat_for(
             agent,
+            session,
             &Beat::default(),
             place,
             boot,
@@ -294,9 +303,9 @@ pub fn beat_event(
             ended: false,
         }
     };
-    Ok(full(
-        store.agent_beat_spending(agent, &beat, place, boot, spent)?,
-    ))
+    Ok(full(store.agent_beat_for(
+        agent, session, &beat, place, boot, spent,
+    )?))
 }
 
 /// What one beat came to.
@@ -309,6 +318,9 @@ pub struct Beaten {
     /// The handle bound to the key, which the beat beat for and gave the tokens to; none when
     /// nobody is.
     pub handle: Option<String>,
+    /// Where it counted the tokens it was given: none when it was given none or counted them
+    /// nowhere.
+    pub counted: Option<On>,
 }
 
 /// The key `event` beats by, and whether it is a subagent's: its `agent_id`, else its `session_id`.
@@ -491,15 +503,9 @@ pub fn run(input: &mut dyn std::io::Read, env: &Env, program: Option<&Path>) -> 
             .and_then(|(((key, _), path), folder)| Ledger::open(&folder, key, &path));
         let spent = ledger.as_ref().map_or(&[][..], Ledger::spent);
         let beaten = beat_event(&store, event, boot.as_ref(), bind, spent);
-        let recorded = matches!(
-            &beaten,
-            Ok(Some(Beaten {
-                handle: Some(_),
-                ..
-            }))
-        );
         if let Some(ledger) = ledger {
-            ledger.close(recorded);
+            let counted = beaten.as_ref().ok().and_then(|beaten| beaten.as_ref());
+            ledger.close(counted.and_then(|beaten| beaten.counted.clone()));
         }
         let beaten = beaten.ok()??;
         let folder = keys_folder(env, &cwd);

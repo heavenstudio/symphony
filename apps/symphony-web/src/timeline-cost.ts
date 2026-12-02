@@ -51,7 +51,8 @@ function isRow(value: unknown): value is TokenRow {
   );
 }
 
-/** A task's tokens as the wire writes them, or none; a server that sends no rows sends none. */
+/** A task's tokens as the wire writes them, or none; a server that sends no rows sends none, and
+ * one that sends no floor says the whole. */
 export function readTaskTokens(value: unknown): TaskTokens | null {
   const roles = field(value, "by_role");
   const rows = field(value, "rows") ?? [];
@@ -65,7 +66,7 @@ export function readTaskTokens(value: unknown): TaskTokens | null {
   ) {
     return null;
   }
-  return { ...(value as TaskTokens), rows };
+  return { ...(value as TaskTokens), rows, floor: field(value, "floor") === true };
 }
 
 /** Whether any model call was recorded: a task with none shows no cost anywhere. */
@@ -78,13 +79,21 @@ export function costFigure(cost: AgentCost): string {
   return figure(cost.dollars, cost.unpriced.length > 0);
 }
 
+/** The total's figure: its cost's, `≥` before it where some of its calls have no reader (`floor`),
+ * as `tasks show` says `at least`. */
+export function totalFigure(tokens: TaskTokens): string {
+  const said = costFigure(tokens.cost);
+  return tokens.floor && said !== "unpriced" ? `≥ ${said}` : said;
+}
+
 /**
  * What the total says of itself when it is pointed at, tapped or focused: that it is an estimate
  * and of what day's prices, its split by role and by kind, the tokens and the calls, and the
- * models no price was found for.
+ * models no price was found for; `At least` where it is a floor.
  */
 export function totalWords(tokens: TaskTokens): string {
   const { total: all, cost } = tokens;
+  const least = tokens.floor ? "at least " : "";
   const roles = tokens.by_role.map((role) => `${role.role} ${costFigure(role.cost)}`).join(" · ");
   const kinds =
     `input ${dollars(cost.input)} · cache write ` +
@@ -92,13 +101,13 @@ export function totalWords(tokens: TaskTokens): string {
     `${dollars(cost.cache_read)} · output ${dollars(cost.output)}`;
   const priced = cost.dollars > 0 || cost.unpriced.length === 0;
   const first = priced
-    ? `${dollars(cost.dollars)}, ${estimate(cost.prices)}`
+    ? `${tokens.floor ? "At least " : ""}${dollars(cost.dollars)}, ${estimate(cost.prices)}`
     : `Unpriced: the API list prices read ${cost.prices} have none for these models`;
   return (
     first +
     (roles === "" ? "" : `: ${roles}`) +
     (priced ? ` (${kinds})` : "") +
-    `; ${amount(total(all))} tokens in ${calls(all.calls)}` +
+    `; ${least}${amount(total(all))} tokens in ${calls(all.calls)}` +
     (cost.unpriced.length > 0 ? `; no price for ${unpricedSaid(cost)}: in no figure` : "")
   );
 }

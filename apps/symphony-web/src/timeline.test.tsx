@@ -542,6 +542,17 @@ describe("the timeline's cost", () => {
     expect(count(drawn, 'tabindex="0"')).toBe(2);
   });
 
+  it("says a total some of whose calls have no reader as a floor, its words with it", () => {
+    const floor = { ...tokens(), floor: true };
+    const words = totalWords(floor);
+    expect(words.startsWith("At least $3.00, estimated")).toBe(true);
+    const drawn = renderToStaticMarkup(drawnWith(floor));
+    expect(drawn).toContain(`title="${words}" aria-label="${words}">≥ $3.00+</span>`);
+    expect(drawn).toContain(`<p class="tl-note tl-cost-said" aria-hidden="true">${words}</p>`);
+    // Each stretch's figure is what its rows hold, as without one.
+    expect(drawn).toContain('<span class="tl-took">1 h 52 m $2.00+</span>');
+  });
+
   it("says its words as the detail while it has the focus, which leave with it", () => {
     const at = spiedStops();
     const [cost] = elements(drawnWith(tokens(), at), (one) => one.props.className === "tl-cost");

@@ -3,13 +3,31 @@
 
 use super::postgres::spending as pg;
 use super::statement::Statement;
-use super::{Error, Store};
+use super::{Error, REFUSED, Store};
 use crate::health::FINISHED;
 use crate::rows::UsageRow;
-use crate::stages::{ARROW, MOVED};
+use crate::stages::{ARROW, Line, MOVED};
+use crate::usage::reread::{Counted, Key, Sum};
 use crate::usage::{Prices, Spend, Spent};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+
+/// What a re-read reads of the board for a handle ([`Store::reread_history`]): its kind, and each
+/// task the threads name it on, with the task's priority and its thread's system and verdict lines.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RereadHistory {
+    pub kind: String,
+    pub tasks: Vec<(String, i64, Vec<Line>)>,
+}
+
+/// One row of a re-read's write, as its statement reads it.
+fn row((slug, role, round, model, speed): &Key, sum: &Sum) -> Value {
+    let t = &sum.tokens;
+    json!({"slug": slug, "role": role, "round": round, "model": model, "speed": speed,
+           "input": t.input, "cache_write_5m": t.cache_write_5m, "cache_write_1h": t.cache_write_1h,
+           "cache_read": t.cache_read, "output": t.output, "calls": t.calls,
+           "first": sum.first, "last": sum.last})
+}
 
 /// [`pg::SPEND`]'s variables, beside the beat's own.
 pub(super) fn vars(vars: &mut Value, spent: &[Spent]) {
@@ -84,5 +102,106 @@ impl Store {
                 .add(&row.spend(prices));
         }
         Ok(by)
+    }
+
+    /// Whether some of the calls made on `slugs` have no reader: a session launched on one of them
+    /// is a Codex agent's, whose calls no beat reads ([`crate::usage::unread`]). One read however
+    /// many are asked.
+    pub fn unread_on(&self, slugs: &[&str]) -> Result<bool, Error> {
+        if slugs.is_empty() {
+            return Ok(false);
+        }
+        let vars = json!({"slugs": slugs, "unread": crate::usage::UNREAD});
+        self.retrying(|| self.read_together(Statement::from(pg::unread_on()), vars.clone()))
+    }
+
+    /// The handle the key `key` (a Claude Code session's or agent's id) was bound to: one still on
+    /// the board, else the last that left; none when no session was bound to it.
+    pub fn handle_of_key(&self, key: &str) -> Result<Option<String>, Error> {
+        self.retrying(|| {
+            self.read_together(Statement::from(pg::handle_of_key()), json!({"agent": key}))
+        })
+    }
+
+    /// What a re-read of `handle`'s session needs of the board ([`RereadHistory`]): every task the
+    /// threads name it on, and `on`, given by hand, whether they do or not.
+    pub fn reread_history(&self, handle: &str, on: Option<&str>) -> Result<RereadHistory, Error> {
+        let answer: Value = self.retrying(|| {
+            self.read_together(
+                Statement::from(pg::reread_history()),
+                json!({"handle": handle, "on": on}),
+            )
+        })?;
+        let unread = || Error::Db("the re-read's history is not in the board's shape".into());
+        let mut history = RereadHistory {
+            kind: answer["kind"].as_str().unwrap_or("worker").to_string(),
+            tasks: Vec::new(),
+        };
+        for task in answer["tasks"].as_array().ok_or_else(unread)? {
+            let lines = (task["lines"].as_array().ok_or_else(unread)?.iter())
+                .map(super::report_lines::line_of)
+                .collect::<Option<Vec<Line>>>()
+                .ok_or_else(unread)?;
+            history.tasks.push((
+                task["slug"].as_str().ok_or_else(unread)?.to_string(),
+                task["priority"].as_i64().unwrap_or(2),
+                lines,
+            ));
+        }
+        Ok(history)
+    }
+
+    /// A re-read of `handle`'s session written by `actor` in one transaction: each row's gain added,
+    /// what the beats counted on the handle with no task (each in the role it was counted in)
+    /// moved to the stretch given by hand, and each of `lines` (a task and its words) put on that
+    /// task's thread by `actor`.
+    /// Refused, writing nothing, where the handle's tokens on no task hold less than moves, and,
+    /// given by hand (`on`), to an actor who does not orchestrate that task.
+    pub fn record_reread(
+        &self,
+        actor: &str,
+        handle: &str,
+        counted: &Counted,
+        lines: &[(String, String)],
+        on: Option<&str>,
+    ) -> Result<(), Error> {
+        let rows = |sums: &BTreeMap<Key, Sum>| -> Vec<Value> {
+            sums.iter().map(|(key, sum)| row(key, sum)).collect()
+        };
+        let moved: Vec<Value> = (counted.moved.iter())
+            .map(|((key, from), sum)| {
+                let mut row = row(key, sum);
+                row["from"] = json!(from);
+                row
+            })
+            .collect();
+        let lines: Vec<Value> = (lines.iter())
+            .map(|(slug, text)| json!({"slug": slug, "text": text}))
+            .collect();
+        let vars = self.acting(
+            actor,
+            (self.clock)(),
+            json!({
+                "handle": handle, "on": on, "add": rows(&counted.add),
+                "moved": moved, "lines": lines,
+                "not_orchestrating": format!(
+                    "{REFUSED}{actor} does not orchestrate {}: a stretch is counted on a task by \
+                     hand by its orchestrator", on.unwrap_or_default()
+                ),
+                "short": format!(
+                    "{REFUSED}{handle}'s tokens on no task hold less than the beats' calls this \
+                     moves: nothing was written"
+                ),
+            }),
+        );
+        let pg = pg::reread();
+        let posts = !lines.is_empty();
+        self.retrying(|| {
+            self.transact::<Value>(
+                Statement::from(pg.clone()).posting_when(posts),
+                vars.clone(),
+            )
+        })
+        .map(|_| ())
     }
 }

@@ -94,6 +94,7 @@ pub use report_lines::{ReportPlace, ReportRead, ReportTask};
 pub use search::{SearchHit, SearchSource};
 pub(crate) use sessions::could_be_handle;
 pub use sessions::{Beat, Binding, KINDS, NewSession, Pick};
+pub use spending::RereadHistory;
 pub use stage_lines::StageRecord;
 pub use stamp::TaskStamp;
 pub use thread_window::{THREAD_WINDOW_LIMIT, ThreadWindow};
@@ -605,7 +606,7 @@ impl Store {
                 since,
                 expires,
             });
-            change.say = Say::system(format!("{handle} reserved it"));
+            change.say = Say::system(format!("{handle}{}", crate::stages::RESERVED));
             Ok(change)
         })
     }

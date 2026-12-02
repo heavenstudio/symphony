@@ -126,3 +126,46 @@ fn plain_text_and_malformed_events_supply_no_roles() {
     assert!(got.spans.is_empty());
     assert!(!got.closed);
 }
+
+#[test]
+fn a_reservation_is_given_by_its_own_line_or_by_a_creation_for_an_assignee() {
+    let reserved = |text: &str| reserves(&system(1, text)).map(str::to_string);
+    assert_eq!(reserved("plum reserved it").as_deref(), Some("plum"));
+    assert_eq!(
+        reserved("created by jade for plum").as_deref(),
+        Some("plum")
+    );
+    // A creator whose name has words in it, and " for " among them, names the last.
+    assert_eq!(
+        reserved("created by a for b for plum").as_deref(),
+        Some("plum")
+    );
+    for none in [
+        "created by jade",
+        "created by jade for two words",
+        "created by jade for ",
+        "a b reserved it",
+        " reserved it",
+        "plum claimed it",
+    ] {
+        assert_eq!(reserved(none), None, "{none}");
+    }
+    assert_eq!(
+        reserves(&line(1, 1.0, "message", "created by jade for plum")),
+        None,
+        "only a system line"
+    );
+    let spans = reservations(&[
+        system(1, "created by jade for plum"),
+        system(2, "plum claimed it"),
+    ]);
+    assert_eq!(
+        (
+            spans.len(),
+            spans[0].by.as_str(),
+            spans[0].from,
+            spans[0].to
+        ),
+        (1, "plum", 1.0, Some(2.0))
+    );
+}

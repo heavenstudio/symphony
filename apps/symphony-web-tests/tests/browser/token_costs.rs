@@ -1,8 +1,9 @@
 //! The tokens and their estimated cost on the pages: a task's cost follows its time on its
 //! timeline, the total after the task's and each stage stretch's after its own, with nothing at
 //! the page's foot; the board asks the cost of the cards it drew in one read apart from its
-//! listings, once they are drawn, and shows each card's figure before its time. With a folder
-//! named, the four views' pictures, wide and on a phone, light and dark.
+//! listings, once they are drawn, and shows each card's figure before its time; a task some of
+//! whose calls have no reader says its total as a floor. With a folder named, the four views'
+//! pictures, wide and on a phone, light and dark.
 use super::{SHOWN, binaries, chrome, common, look_parity, site, site::Site, texts};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -431,6 +432,57 @@ fn a_tasks_cost_follows_its_time_on_its_timeline_and_nothing_is_at_the_pages_foo
     }
 }
 
+/// The design's task's stand-in, some of whose calls no beat reads (a Codex session's): its
+/// tokens a floor.
+fn floored_site() -> Site {
+    let site = worked_site();
+    let mut tokens = worked_tokens();
+    tokens["floor"] = json!(true);
+    site.set_json(TASK_TOKENS_PATH, &tokens);
+    site
+}
+
+#[test]
+fn a_tasks_cost_some_of_whose_calls_have_no_reader_is_said_as_a_floor() {
+    for width in [1440, 390] {
+        let site = floored_site();
+        let Some(mut page) = chrome() else {
+            panic!("Chrome is required for the tokens' acceptance")
+        };
+        page.viewport(width, 900, width < 400);
+        page.open(&site.url(PAGE));
+        assert!(
+            page.wait_for(
+                "document.querySelector('.tl-drawn .tl-cost')?.textContent === '≥ $80.02'",
+                SHOWN
+            ),
+            "{width}: {:?}",
+            page.eval("document.getElementById('timeline')?.innerText")
+        );
+        let first = page.eval("document.querySelector('.tl-totals').innerText");
+        let lines = if width >= 900 {
+            "1 d 3 h in all ≥ $80.02 · 6 review rounds · 4 bounces · machine 10 m, queued 1 m"
+        } else {
+            "1 d 3 h in all ≥ $80.02\n6 review rounds · 4 bounces · machine 10 m"
+        };
+        assert_eq!(first, json!(lines), "{width}");
+        assert_eq!(
+            page.eval("document.querySelector('.tl-cost').title"),
+            json!(
+                "At least $80.02, estimated at API list prices read 2026-11-16, not money spent: \
+                 executor $62.42 · reviewer $17.27 · reserved $0.32 (input $0.01 · cache write \
+                 $24.15 · cache read $40.67 · output $15.19); at least 207M tokens in 884 calls"
+            ),
+            "{width}"
+        );
+        // Each stretch says what its rows hold, as without a floor.
+        let rows = texts(&mut page, ".tl-list .tl-row:not(.tl-sub) .tl-took");
+        let mut expected = vec!["6 h 59 m"];
+        expected.extend(STRETCHES);
+        assert_eq!(rows, expected, "{width}: the stage rows");
+    }
+}
+
 #[test]
 fn a_task_with_no_tokens_draws_no_cost_anywhere_on_desktop_and_phone() {
     for width in [1440, 390] {
@@ -853,6 +905,27 @@ fn pictures_of_the_tokens_when_a_folder_is_named() {
             "document.querySelector('.tl-cost').focus({preventScroll: true})",
         ],
     );
+    // The same task some of whose calls no beat reads: its total a floor, and its words.
+    let floored = floored_site();
+    for (name, steps) in [
+        (
+            "task-floor",
+            &["--wait-for", ".tl-cost", "--eval", timeline][..],
+        ),
+        (
+            "task-floor-words",
+            &[
+                "--wait-for",
+                ".tl-cost",
+                "--eval",
+                timeline,
+                "--eval",
+                "document.querySelector('.tl-cost').focus({preventScroll: true})",
+            ],
+        ),
+    ] {
+        self::shoot(&symphony, &browser, &floored, &out, name, PAGE, steps);
+    }
     shoot(
         "board",
         "/tasks",
