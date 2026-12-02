@@ -199,8 +199,134 @@ const INTERPRETERS: [&str; 7] = ["node", "bun", "deno", "python", "python3", "ru
 /// An interpreter's options after which what follows is code to run, not a script.
 const CODE_OPTIONS: [&str; 6] = ["-c", "-e", "--eval", "-p", "--print", "-m"];
 
+/// Node's options that take a value, as the pinned Node's `node --help` marks them (`=...`), each
+/// alias on its line: written `--require=VALUE` an option is one word, written apart its value is
+/// the next word, never the script. The code options among them are [`CODE_OPTIONS`]; one marked
+/// `[=...]` (`--inspect`, `--inspect-brk`, `--inspect-wait`, `--force-fips`) takes a value only
+/// after `=`. The help lists `--experimental-default-config-file` on `--config-file=...`'s line,
+/// but it takes none (it reads `node.config.json` where node starts), so it is not here. A V8
+/// option `--help` does not list takes its value after `=`.
+const NODE_VALUE_OPTIONS: [&str; 85] = [
+    "--allow-fs-read",
+    "--allow-fs-write",
+    "--bench-isolation",
+    "--bench-name-pattern",
+    "--bench-reporter",
+    "--bench-reporter-destination",
+    "--bench-samples",
+    "--bench-warmup",
+    "--build-sea",
+    "--build-snapshot-config",
+    "-C",
+    "--conditions",
+    "--experimental-config-file",
+    "--config-file",
+    "--cpu-prof-dir",
+    "--cpu-prof-interval",
+    "--cpu-prof-name",
+    "--diagnostic-dir",
+    "--disable-proto",
+    "--disable-warning",
+    "--dns-result-order",
+    "--env-file",
+    "--env-file-if-exists",
+    "--loader",
+    "--experimental-loader",
+    "--experimental-package-map",
+    "--experimental-sea-config",
+    "--experimental-test-tag-filter",
+    "--heap-prof-dir",
+    "--heap-prof-interval",
+    "--heap-prof-name",
+    "--heapsnapshot-near-heap-limit",
+    "--heapsnapshot-signal",
+    "--icu-data-dir",
+    "--import",
+    "--input-type",
+    "--debug-port",
+    "--inspect-port",
+    "--inspect-publish-uid",
+    "--localstorage-file",
+    "--max-http-header-size",
+    "--max-old-space-size-percentage",
+    "--network-family-autoselection-attempt-timeout",
+    "--openssl-config",
+    "--process-timeout",
+    "--redirect-warnings",
+    "--report-directory",
+    "--report-dir",
+    "--report-filename",
+    "--report-signal",
+    "-r",
+    "--require",
+    "--run",
+    "--secure-heap",
+    "--secure-heap-min",
+    "--snapshot-blob",
+    "--test-concurrency",
+    "--test-coverage-branches",
+    "--test-coverage-exclude",
+    "--test-coverage-functions",
+    "--test-coverage-include",
+    "--test-coverage-lines",
+    "--test-global-setup",
+    "--experimental-test-isolation",
+    "--test-isolation",
+    "--test-name-pattern",
+    "--test-random-seed",
+    "--test-reporter",
+    "--test-reporter-destination",
+    "--test-rerun-failures",
+    "--test-shard",
+    "--test-skip-pattern",
+    "--test-timeout",
+    "--title",
+    "--tls-cipher-list",
+    "--tls-keylog",
+    "--trace-event-categories",
+    "--trace-event-file-pattern",
+    "--trace-require-module",
+    "--unhandled-rejections",
+    "--use-largepages",
+    "--v8-pool-size",
+    "--vfs-load",
+    "--watch-kill-signal",
+    "--watch-path",
+];
+
+/// The script an interpreter's line runs, `words` its words in order, the first its program: the
+/// place and the word of the first argument past the interpreter's own options, as the interpreter
+/// reads them. An option is a word starting `-` (`--title=x/pi` one word); one of node's that takes
+/// its value apart ([`NODE_VALUE_OPTIONS`], on a `node` line alone) takes the next word with it;
+/// after `--` the next word is the script whatever it is; and `-` (stdin) and an empty word (an
+/// empty argv word, which `ps` shows as a doubled space) are the script as any other is. None
+/// where a code option comes first ([`CODE_OPTIONS`]) or the line ends before a script. The one
+/// walk [`pi_script`] and [`language_server`] read an interpreter's line by.
+fn script<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<(usize, &'a str)> {
+    let mut words = words.into_iter().enumerate();
+    let (_, program) = words.next()?;
+    let values: &[&str] = if runs(program, "node") {
+        &NODE_VALUE_OPTIONS
+    } else {
+        &[]
+    };
+    while let Some((at, word)) = words.next() {
+        match word {
+            code if CODE_OPTIONS.contains(&code) => return None,
+            "--" => return words.next(),
+            value if values.contains(&value) => {
+                words.next()?;
+            }
+            option if option.starts_with('-') && option != "-" => {}
+            script => return Some((at, script)),
+        }
+    }
+    None
+}
+
 /// Whether `command` runs a language server ([`LANGUAGE_SERVERS`], [`LANGUAGE_SERVER_ENDINGS`]): its
-/// program, or the script an interpreter of [`INTERPRETERS`] runs, has one's name, wherever it is.
+/// program, or the script an interpreter of [`INTERPRETERS`] runs ([`script`]), has one's name,
+/// wherever it is.
 pub fn language_server(command: &str) -> bool {
     let named = |path: &str| {
         let name = path.rsplit('/').next().unwrap_or(path);
@@ -208,25 +334,10 @@ pub fn language_server(command: &str) -> bool {
             || (LANGUAGE_SERVER_ENDINGS.iter())
                 .any(|end| name.len() > end.len() && name.ends_with(end))
     };
-    let mut words = command.split(space).filter(|w| !w.is_empty());
-    let Some(program) = words.next() else {
-        return false;
-    };
-    if named(program) {
-        return true;
-    }
-    if !first_word_is(program, &INTERPRETERS) {
-        return false;
-    }
-    for word in words {
-        if CODE_OPTIONS.contains(&word) {
-            return false;
-        }
-        if !word.starts_with('-') {
-            return named(word);
-        }
-    }
-    false
+    let program = command.split(space).next().unwrap_or("");
+    named(program)
+        || (first_word_is(program, &INTERPRETERS)
+            && script(command.split(space)).is_some_and(|(_, script)| named(script)))
 }
 
 /// A board command in the forms [`board`] does not read: `just tasks` quoted, as the shell an agent
@@ -407,41 +518,31 @@ pub fn harmless(command: &str) -> bool {
         })
 }
 
-/// Pi, the agent: `^(?:\S*/)?pi(?:\s|$)`, or the Node that runs its script, as the script's
-/// `#!/usr/bin/env node` starts it: `^(?:\S*/)?node(?:\s+-\S*)*\s+(?:\S*/)?pi(?:\s|$)`, where no
-/// option before the script is one after which code follows ([`CODE_OPTIONS`]): a command
-/// [`pi_script`] reads as Pi's. What Pi's tools run under it is not Pi, and stays work.
+/// Pi, the agent: its program `pi`, or the Node that runs its script, as the script's
+/// `#!/usr/bin/env node` starts it, read past node's own options as node reads them: a command
+/// [`pi_script`] reads as Pi's, its words split at each space (`ps` joins argv with one, so an
+/// empty argv word is an empty word here). What Pi's tools run under it is not Pi, and stays work.
 pub fn pi(command: &str) -> bool {
     pi_script(command.split(space)).is_some()
 }
 
 /// The one reading of Pi's command line, `words` its words in order: where the words Pi reads
 /// start, `0` for Pi run itself (its first word `pi`, wherever it is installed), else the place of
-/// its script (`pi`) past the Node that runs it (the first word that is not empty, `node`) and
-/// node's own options, none of them one after which code follows ([`CODE_OPTIONS`]); none for a
-/// line that is not Pi's: what [`pi`] reads, and where `hc::conversation` reads a Pi line from.
+/// its script (`pi`) where the Node that runs it (the first word, `node`) finds its script past its
+/// own options ([`script`]); none for a line that is not Pi's, an empty first word or one whose
+/// script is not `pi` (an option's value, `-`, an empty word) among them: what [`pi`] reads, and
+/// where `hc::conversation` reads a Pi line from.
 pub(crate) fn pi_script<'a>(words: impl IntoIterator<Item = &'a str>) -> Option<usize> {
-    let mut words = words.into_iter().enumerate();
-    let (_, first) = words.next()?;
+    let mut words = words.into_iter().peekable();
+    let first = *words.peek()?;
     if runs(first, Agent::Pi.name()) {
         return Some(0);
     }
-    let mut said = std::iter::once((0, first))
-        .chain(words)
-        .filter(|(_, word)| !word.is_empty());
-    let (_, program) = said.next()?;
-    if !runs(program, "node") {
+    if !runs(first, "node") {
         return None;
     }
-    for (at, word) in said {
-        if CODE_OPTIONS.contains(&word) {
-            return None;
-        }
-        if !word.starts_with('-') {
-            return runs(word, Agent::Pi.name()).then_some(at);
-        }
-    }
-    None
+    let (at, script) = script(words)?;
+    runs(script, Agent::Pi.name()).then_some(at)
 }
 
 /// Whether `word`, one word of a command line, runs the program `name` wherever it is installed:
@@ -601,7 +702,7 @@ fn ends(text: &str, at: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{pi, pi_script};
+    use super::{NODE_VALUE_OPTIONS, pi, pi_script};
 
     fn place(line: &str) -> Option<usize> {
         pi_script(line.split(super::space))
@@ -613,13 +714,23 @@ mod tests {
             ("pi --session-id s1", Some(0)),
             ("/opt/pi/bin/pi", Some(0)),
             ("node /usr/local/bin/pi --approve", Some(1)),
-            ("node  pi", Some(2)),
-            (" node pi", Some(2)),
+            ("node pi ", Some(1)),
             (
                 "/usr/local/bin/node --no-warnings /x/pi --session-id s1",
                 Some(2),
             ),
             ("node --inspect --no-warnings pi", Some(3)),
+            // An option that takes its value only after `=` takes none apart.
+            ("node --inspect=9229 /x/pi", Some(2)),
+            ("node --force-fips /x/pi", Some(2)),
+            // Listed on `--config-file=...`'s line, it takes no value.
+            ("node --experimental-default-config-file /x/pi", Some(2)),
+            // An option written with its value is one word.
+            ("node --require=./hook.js /x/pi", Some(2)),
+            ("node --conditions=dev -r ./hook.js /x/pi", Some(4)),
+            // `--` ends node's options: the next word is the script.
+            ("node -- /x/pi --session s", Some(2)),
+            ("node --no-warnings -- pi", Some(3)),
             // No Pi: none of these runs its script.
             ("", None),
             (" pi", None),
@@ -627,20 +738,63 @@ mod tests {
             ("node --no-warnings", None),
             ("node -e pi", None),
             ("node --eval pi", None),
+            ("node -p pi", None),
+            ("node --print pi", None),
+            ("node -c pi", None),
             ("node -/pi", None),
             ("node /x/server.js pi", None),
             ("nodejs /x/pi", None),
             ("/x/pi-claude-bridge", None),
             ("my/pi-agent", None),
+            // An option's value is no script, written with it or apart.
+            ("node --title=x/pi s.js", None),
+            ("node --require=/x/pi s.js", None),
+            ("node --require", None),
+            ("node -r", None),
+            // `-` is node's script read from stdin, and `--` makes the next word the script.
+            ("node - pi", None),
+            ("node -- -x pi", None),
+            ("node --", None),
+            // An empty argv word (`ps` shows it as a doubled space) is node's script, as `-` is;
+            // an empty first word is no program.
+            ("node  pi", None),
+            ("node --no-warnings  /x/pi", None),
+            (" node pi", None),
         ] {
             assert_eq!(place(line), expected, "{line:?}");
             assert_eq!(pi(line), expected.is_some(), "{line:?}");
         }
     }
 
+    /// Each option node takes a value after, both ways round: its value before Pi's script is no
+    /// script, and Pi's script as its value is no Pi.
+    #[test]
+    fn each_option_node_takes_a_value_after_takes_the_next_word() {
+        for option in NODE_VALUE_OPTIONS {
+            let before = format!("node {option} ./hook.js /x/pi --session s1");
+            assert_eq!(place(&before), Some(3), "{before:?}");
+            let inside = format!("node {option} /x/pi server.js --session s1");
+            assert_eq!(place(&inside), None, "{inside:?}");
+            let joined = format!("node {option}=/x/pi /x/pi");
+            assert_eq!(place(&joined), Some(2), "{joined:?}");
+        }
+    }
+
+    /// Node's own `--help` names each option it takes a value after once, a code option none of
+    /// them: no option is read both ways.
+    #[test]
+    fn the_options_taking_a_value_are_each_named_once_and_none_runs_code() {
+        let mut seen = std::collections::HashSet::new();
+        for option in NODE_VALUE_OPTIONS {
+            assert!(seen.insert(option), "{option} twice");
+            assert!(option.starts_with('-') && !option.contains('='), "{option}");
+            assert!(!super::CODE_OPTIONS.contains(&option), "{option}");
+        }
+    }
+
     /// `hc::conversation` reads a Pi line from where [`pi_script`] places its script, so it names a
     /// Pi conversation only on a line [`pi`] calls Pi's: node's own options before the script
-    /// included, an option whose value ends `/pi` never the script.
+    /// included, an option's value never the script.
     #[test]
     fn a_conversation_is_read_from_pis_script_wherever_pi_finds_it() {
         let argv = |line: &str| line.split(' ').map(str::to_string).collect::<Vec<_>>();
@@ -652,11 +806,13 @@ mod tests {
                 "/usr/bin/node --inspect --no-warnings pi --session s2",
                 Some("pi:s2"),
             ),
-            // An empty word is no word to either: the script is still found in its place.
-            ("node  /x/pi --session s3", Some("pi:s3")),
-            // An option of node's that takes its value as the next word (`--require MODULE`) is
-            // one neither reader knows: both read that value as Pi's script.
-            ("node --require /x/pi s.js --session X", Some("pi:X")),
+            // An option's value apart is skipped, and the script after it found.
+            ("node --require ./hook.js /x/pi --session X", Some("pi:X")),
+            (
+                "node -C dev --import=./i.mjs /x/pi --session Y",
+                Some("pi:Y"),
+            ),
+            ("node -- /x/pi --session Z", Some("pi:Z")),
         ] {
             assert_eq!(conversation(line).as_deref(), expected, "{line}");
             assert!(pi(line), "{line}");
@@ -666,6 +822,11 @@ mod tests {
             "node -/pi --session X",
             "node -e pi --session X",
             "node --no-warnings /x/server.js pi --session X",
+            // Pi's script as an option's value is no script.
+            "node --require /x/pi s.js --session X",
+            // An empty argv word is node's script: Pi is its argument, and runs nowhere.
+            "node  /x/pi --session s3",
+            "node - /x/pi --session s3",
         ] {
             assert_eq!(conversation(line), None, "{line}");
             assert!(!pi(line), "{line}");

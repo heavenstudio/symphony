@@ -637,7 +637,8 @@ pub fn label(terminal: &Object, key: &str) -> String {
 /// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. A Pi line is read
 /// from Pi's script on, as [`super::procs::pi`] judges a process Pi's
 /// ([`super::procs::pi_script`]): `pi` itself, or the Node that runs its script past node's own
-/// options, so an option whose value ends `/pi` (`node --title=x/pi s.js`) is no script.
+/// options as node reads them, so an option's value ending `/pi` (`node --title=x/pi s.js`, `node
+/// --require /x/pi s.js`) is no script, and an empty argv word before it is node's script instead.
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
     let run = match super::procs::pi_script(run.iter().map(String::as_str)) {

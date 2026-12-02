@@ -117,8 +117,9 @@ impl Switch {
 /// The project's `[agents] launch` and `[agents.models]`: each `None` leaves the board's own.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Defaults {
-    /// One of [`AGENTS`].
-    pub agent: Option<&'static str>,
+    /// The agent `[agents] launch default` names: an [`Agent`], so a word that is no agent's is
+    /// refused where it is read ([`launch_agent`]) and never held for a launch to read as another.
+    pub agent: Option<Agent>,
     pub model: Option<String>,
     pub effort: Option<String>,
     /// `[agents.models]`: the model each role runs on.
@@ -456,7 +457,7 @@ impl Defaults {
                 });
             }
         }
-        let mut named = self.agent.map(String::from);
+        let mut named = self.agent.map(|agent| agent.name().to_string());
         let models = &mut self.models;
         held.over(
             [&mut named, &mut self.model, &mut self.effort],
@@ -467,8 +468,11 @@ impl Defaults {
                 &mut models.assessor,
             ],
         );
-        // The agent written there is one [`agent`] takes, as its reader checked.
-        self.agent = agent(AGENT_KEY, named.as_deref()).ok().flatten();
+        // The agent written there is one [`launch_agent`] takes, as its reader checked: one it
+        // refuses is never read, and the layer under it holds, as a refused file or entry's does.
+        if let Ok(agent) = launch_agent(AGENT_KEY, named.as_deref()) {
+            self.agent = agent;
+        }
         for value in [
             &mut self.model,
             &mut self.effort,
@@ -524,7 +528,7 @@ impl Defaults {
             ));
         }
         Ok(Defaults {
-            agent: agent.map(Agent::name),
+            agent,
             model: given(launch.model),
             effort: given(launch.effort),
             models: Models {
@@ -542,9 +546,10 @@ impl Defaults {
         self.launch_default().name()
     }
 
-    /// The launch default: the agent written, else the board's own ([`Agent::BOARDS`]).
+    /// The launch default: the agent written, else the board's own ([`Agent::BOARDS`]), which only
+    /// none written leaves.
     pub fn launch_default(&self) -> Agent {
-        (self.agent.and_then(Agent::named)).unwrap_or(Agent::BOARDS)
+        self.agent.unwrap_or(Agent::BOARDS)
     }
 
     /// The switch that turns the agent named `agent` off, where one does
@@ -586,7 +591,11 @@ impl Defaults {
     /// `[agents] launch`'s `default`, `model` and `effort` as these hold them, in
     /// [`crate::local::LAUNCH`]'s order: what `tasks limits` says a stored one stands over.
     pub(crate) fn launch(&self) -> [Option<&str>; 3] {
-        [self.agent, self.model.as_deref(), self.effort.as_deref()]
+        [
+            self.agent.map(Agent::name),
+            self.model.as_deref(),
+            self.effort.as_deref(),
+        ]
     }
 
     /// Whether the project names any of the three.
@@ -727,7 +736,7 @@ mod tests {
             (
                 "[agents]\npanes = \"hc\"\nlaunch = { default = \"claude\", model = \"opus\" }\n",
                 Defaults {
-                    agent: Some("claude"),
+                    agent: Some(Agent::Claude),
                     model: Some("opus".into()),
                     effort: None,
                     models: Models::default(),
@@ -737,7 +746,7 @@ mod tests {
             (
                 "[agents.launch]\ndefault = \"codex\"\neffort = \"high\"\nother = 1\n",
                 Defaults {
-                    agent: Some("codex"),
+                    agent: Some(Agent::Codex),
                     model: None,
                     effort: Some("high".into()),
                     models: Models::default(),
@@ -833,7 +842,7 @@ mod tests {
     #[test]
     fn the_projects_agent_model_and_effort_win_over_the_boards_and_flags_over_both() {
         let claude = Defaults {
-            agent: Some("claude"),
+            agent: Some(Agent::Claude),
             model: Some("opus".into()),
             effort: Some("high".into()),
             ..Defaults::default()
@@ -1287,7 +1296,7 @@ default = \"claude\"\n",
         }
         // A default another place writes over a project that turns no Pi on: the default wins.
         let mut layered = parsed("");
-        layered.agent = Some(PI);
+        layered.agent = Some(Agent::Pi);
         assert_eq!(layered.off(PI), None);
         assert_eq!(
             layered.overruled().as_deref(),
@@ -1419,7 +1428,7 @@ default = \"claude\"\n",
             )
         );
         // The other agent turned off holds.
-        defaults.agent = Some("claude");
+        defaults.agent = Some(Agent::Claude);
         assert_eq!(defaults.overruled(), None);
         assert_eq!(
             defaults.off("codex").map(Switch::said).as_deref(),
@@ -1478,6 +1487,50 @@ default = \"claude\"\n",
             )
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A word that is no agent's never becomes another agent: each reader refuses it, and one put
+    /// in a place by hand, past its reader, is left out, the layer under it holding, as a refused
+    /// file or entry is; a blank one is none written, the board's own.
+    #[test]
+    fn a_launch_default_no_reader_takes_leaves_the_layer_under_it() {
+        let held = |word: &str| {
+            let mut held = crate::local::Local::default();
+            held.launch[0] = Some(word.into());
+            held
+        };
+        let stored = |word: &str| crate::settings::Stored {
+            held: held(word),
+            keys: vec!["agents.launch.default".into()],
+            problems: Vec::new(),
+        };
+        let claude = parsed("[agents.launch]\ndefault = \"claude\"\n");
+        for word in ["cluade", "Claude", " pi"] {
+            for over in [
+                claude.clone().over(&held(word)),
+                claude.clone().over_stored(&stored(word)),
+            ] {
+                assert_eq!(over.agent, Some(Agent::Claude), "{word:?}");
+                assert_eq!(over.launch_default(), Agent::Claude, "{word:?}");
+            }
+            let none = Defaults::default().over(&held(word));
+            assert_eq!(none.agent, None, "{word:?}");
+        }
+        for (word, agent) in [("pi", Some(Agent::Pi)), ("", None), (" ", None)] {
+            assert_eq!(claude.clone().over(&held(word)).agent, agent, "{word:?}");
+            assert_eq!(claude.clone().over_stored(&stored(word)).agent, agent);
+        }
+        // The launch default is the agent held, the board's own only where none is.
+        for agent in Agent::ALL {
+            let held = Defaults {
+                agent: Some(agent),
+                ..Defaults::default()
+            };
+            assert_eq!(held.launch_default(), agent);
+            assert_eq!(held.default_agent(), agent.name());
+            assert_eq!(held.launch()[0], Some(agent.name()));
+        }
+        assert_eq!(Defaults::default().launch_default(), Agent::BOARDS);
     }
 
     #[test]

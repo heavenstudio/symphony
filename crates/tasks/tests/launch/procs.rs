@@ -225,6 +225,8 @@ fn pi_and_the_node_running_its_script_are_the_agent_and_nothing_else_node_runs_i
         "node /usr/local/bin/pi --approve",
         "/usr/local/bin/node --no-warnings /Users/me/.npm/bin/pi --session-id s1",
         "node\t/x/pi",
+        "node --require ./hook.js /x/pi --session-id s1",
+        "node --import=./i.mjs -- /x/pi",
     ] {
         assert!(pi(yes), "{yes:?}");
         assert!(harmless(yes), "{yes:?}");
@@ -241,8 +243,14 @@ fn pi_and_the_node_running_its_script_are_the_agent_and_nothing_else_node_runs_i
         "my/pi-agent",
         " pi",
         "cargo test pi",
+        // Pi's script as an option's value, or an argument of node's script read from stdin (an
+        // empty argv word, or `-`), is no Pi, and stays work.
+        "node --require /x/pi server.js",
+        "node  /x/pi",
+        "node - /x/pi",
     ] {
         assert!(!pi(no), "{no:?}");
+        assert!(!harmless(no), "{no:?}");
     }
     assert_eq!(
         busy_reason(&all(&["node /usr/local/bin/pi --approve", "cargo test"])),

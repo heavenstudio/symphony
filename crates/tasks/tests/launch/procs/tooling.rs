@@ -38,6 +38,10 @@ fn a_language_server_is_named_by_its_program_or_the_script_its_interpreter_runs(
         "python3 /opt/jdtls/bin/jdtls",
         "bun /x/vscode-json-language-server --stdio",
         "dotnet /x/csharp-ls",
+        // Node's options that take a value apart take the next word, and the script follows.
+        "node --require /x/register.js /x/typescript-language-server --stdio",
+        "node -r ./hook.js --max-old-space-size=3072 /x/typescript/lib/tsserver.js",
+        "node -- /x/bin/pyright-langserver --stdio",
     ] {
         assert!(language_server(yes), "{yes:?}");
     }
@@ -61,6 +65,12 @@ fn a_language_server_is_named_by_its_program_or_the_script_its_interpreter_runs(
         "clangd-format",
         "/usr/bin/clang -c x.c",
         "make lsp",
+        // An option's value is no script, and an empty argv word or `-` is the script.
+        "node --require /x/gopls server.js",
+        "node --title /x/tsserver.js server.js",
+        "node  /x/typescript-language-server --stdio",
+        "node - /x/gopls",
+        " gopls",
     ] {
         assert!(!language_server(no), "{no:?}");
     }

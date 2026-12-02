@@ -66,7 +66,7 @@ mod tests {
 
     fn off(agent: usize, at: &str, line: Option<usize>) -> Defaults {
         let mut defaults = Defaults {
-            agent: Some("claude"),
+            agent: Some(Agent::Claude),
             ..Defaults::default()
         };
         defaults.on[agent] = Some(Switch {
