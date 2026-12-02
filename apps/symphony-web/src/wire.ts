@@ -503,6 +503,10 @@ export type LandedPage = {
    */
   days: number;
   /**
+   * The zone its days and weeks are cut in, as [`ReportsPage::zone`].
+   */
+  zone: string;
+  /**
    * The first second of its first period and where it ends, as [`ReportsPage`]'s.
    */
   from: number;
