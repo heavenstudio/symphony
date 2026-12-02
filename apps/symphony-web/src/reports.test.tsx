@@ -232,6 +232,9 @@ function inZone(zone: string | undefined) {
   });
 }
 
+/** The wire's own sample of the Landed tasks, as an object a copy can be made of. */
+const landedWire = () => CASES.samples.landed as Record<string, unknown>;
+
 /** The zone these tests' reader is in unless one says another. */
 const READER = "America/Sao_Paulo";
 
@@ -1592,7 +1595,7 @@ describe("a window opened", () => {
   });
 
   it("says a Landed tasks' answer it cannot read is none, and draws the copy kept first", async () => {
-    stored({ value: { ...CASES.samples.landed, zone: READER }, etag: "l1", saved: 7 });
+    stored({ value: { ...landedWire(), zone: READER }, etag: "l1", saved: 7 });
     const asked = server();
     const told: unknown[] = [];
     const page = new AbortController();
@@ -1622,7 +1625,7 @@ describe("a window opened", () => {
 
   it("reads whole the Landed tasks kept cut in another zone, one from a server naming none too", async () => {
     for (const zone of ["Asia/Tokyo", "UTC", ""]) {
-      stored({ value: { ...CASES.samples.landed, zone }, etag: "l1", saved: 7 });
+      stored({ value: { ...landedWire(), zone }, etag: "l1", saved: 7 });
       const asked = server();
       const told: unknown[] = [];
       const page = new AbortController();
@@ -1642,7 +1645,7 @@ describe("a window opened", () => {
       );
       await asking(asked, 1);
       expect(asked[0]?.named).toBeNull();
-      asked[0]?.answer(reply(200, { ...CASES.samples.landed, zone: READER }, "l2"));
+      asked[0]?.answer(reply(200, { ...landedWire(), zone: READER }, "l2"));
       await done;
       expect(told).toEqual([["answered", 3]]);
     }
