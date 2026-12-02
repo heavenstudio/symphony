@@ -192,7 +192,7 @@ fn read(store: &Store, c: &mut Context) -> Result<(), Stop> {
                      every {}",
                     open.name,
                     store.landed_in(&open.name)?,
-                    open.readings.last().map_or(0, |reading| reading.landed),
+                    open.last_read(),
                     open.settings.read_every
                 ),
             };

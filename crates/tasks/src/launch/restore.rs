@@ -289,22 +289,6 @@ fn restore_one(
         )));
     }
     let conversation = super::bare(&session.claude_session);
-    let args = match agent {
-        "codex" => {
-            let mut args = codex_args(&session.model, None, &session.handle, machine);
-            args.extend(["resume".into(), conversation.into()]);
-            args
-        }
-        // Its message goes on its command line too, once `told` says it ([`pi_args`]).
-        "pi" => Vec::new(),
-        _ => claude_args(
-            &session.model,
-            None,
-            &session.handle,
-            &machine.mode,
-            ["--resume", &session.claude_session],
-        ),
-    };
     if !store.renew_session(&session.handle, hold)? {
         return Err(Error::Refused(format!(
             "another close or a restore of {} took its session over, so the restore starts no \
@@ -316,10 +300,21 @@ fn restore_one(
     let task = store.get(slug)?;
     let text = told(&task)?;
     let text = text.as_str();
-    let args = if agent == "pi" {
-        pi_args(&session.model, None, ["--session", conversation], text)
-    } else {
-        args
+    let args = match agent {
+        "codex" => {
+            let mut args = codex_args(&session.model, None, &session.handle, machine);
+            args.extend(["resume".into(), conversation.into()]);
+            args
+        }
+        // Its message goes on its command line too ([`pi_args`]).
+        "pi" => pi_args(&session.model, None, ["--session", conversation], text),
+        _ => claude_args(
+            &session.model,
+            None,
+            &session.handle,
+            &machine.mode,
+            ["--resume", &session.claude_session],
+        ),
     };
     // A closed task takes no attempt: its session comes back to be asked, outside the history.
     let attempt = match closed(&task) {

@@ -40,7 +40,7 @@ pub fn refusing(defaults: &Defaults, path: Option<&OsStr>, agent: &str) -> Optio
     let mut why = Vec::new();
     if let Some(switch) = defaults.off(agent) {
         // Pi, off where no switch is written, was never on to be turned on again.
-        let never = std::ptr::eq(switch, &*super::defaults::PI_UNWRITTEN);
+        let never = switch.unwritten();
         let again = if never { "" } else { " again" };
         why.push(format!(
             "{agent} is turned off ({}): the board starts none while it is, and turning it \

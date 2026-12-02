@@ -96,6 +96,12 @@ impl Switch {
             said
         }
     }
+
+    /// Whether it is Pi's switch where none is written ([`PI_UNWRITTEN`]), which is that one
+    /// switch itself: off, though nobody turned it off.
+    pub(crate) fn unwritten(&self) -> bool {
+        std::ptr::eq(self, &*PI_UNWRITTEN)
+    }
 }
 
 /// The project's `[agents] launch` and `[agents.models]`: each `None` leaves the board's own.
@@ -372,6 +378,18 @@ fn switches(path: &str, text: &str) -> Result<[Option<Switch>; 3], String> {
     Ok(on)
 }
 
+/// The agent a launch's `--kind` names, one of [`AGENTS`]: `claude`, `worker` and `reviewer` are
+/// Claude, `codex` and `pi` themselves; none for a word that names no agent. What a launch makes
+/// of none is its own ([`Defaults::resolve_as`], `super::agent_kind`).
+pub(crate) fn agent_of_kind(kind: &str) -> Option<&'static str> {
+    match kind {
+        "claude" | "worker" | "reviewer" => Some("claude"),
+        "codex" => Some("codex"),
+        PI => Some(PI),
+        _ => None,
+    }
+}
+
 /// The board's own model for `agent`.
 fn board_model(agent: &str) -> &'static str {
     match agent {
@@ -493,7 +511,7 @@ impl Defaults {
                 .said(),
                 None => "the board's own".into(),
             };
-            if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+            if switch.unwritten() {
                 return Err(format!(
                     "{path}: {own} is the launch default ({chosen}), which cannot be off, and no \
                      {} is written, which leaves it off: turn it on ({own} = true) or pick \
@@ -540,7 +558,7 @@ impl Defaults {
     pub fn overruled(&self) -> Option<String> {
         let own = self.default_agent();
         let switch = in_force(&self.on, own).filter(|switch| !switch.on)?;
-        if std::ptr::eq(switch, &*PI_UNWRITTEN) {
+        if switch.unwritten() {
             return Some(format!(
                 "{own} is off where no {} is written, which does not hold: {own} is the launch \
                  default, which wins",
@@ -585,12 +603,7 @@ impl Defaults {
         model: Option<&str>,
     ) -> Resolved {
         let own = self.agent.unwrap_or(AGENTS[0]);
-        let agent = match kind {
-            Some("claude" | "worker" | "reviewer") => "claude",
-            Some("codex") => "codex",
-            Some(PI) => PI,
-            _ => own,
-        };
+        let agent = kind.and_then(agent_of_kind).unwrap_or(own);
         let ours = agent == own;
         let role_model = role
             .and_then(|role| self.models.of(role))
@@ -663,10 +676,7 @@ impl Defaults {
         };
         for agent in AGENTS {
             // Pi off where nothing turns it on is how a project starts, and goes unsaid.
-            if let Some(switch) = defaults
-                .off(agent)
-                .filter(|s| !std::ptr::eq(*s, &*PI_UNWRITTEN))
-            {
+            if let Some(switch) = defaults.off(agent).filter(|s| !s.unwritten()) {
                 said.push_str(&format!(
                     "{agent} is turned off ({}): a launch of it is refused\n",
                     switch.said()
@@ -1275,6 +1285,41 @@ default = \"claude\"\n",
                  the launch default, which wins"
             )
         );
+    }
+
+    #[test]
+    fn only_pis_switch_written_nowhere_is_unwritten_and_a_copy_of_it_is_not() {
+        assert!(PI_UNWRITTEN.unwritten());
+        assert!(parsed("").off(PI).is_some_and(Switch::unwritten));
+        // The same words written somewhere are a switch someone wrote.
+        let copy = Switch {
+            on: PI_UNWRITTEN.on,
+            at: PI_UNWRITTEN.at.clone(),
+        };
+        assert!(!copy.unwritten());
+        let written = parsed("[agents.launch.on]\npi = false\n");
+        assert!(!written.off(PI).unwrap().unwritten());
+    }
+
+    #[test]
+    fn a_kind_names_its_agent_and_a_word_that_is_none_names_none() {
+        for (kind, agent) in [
+            ("claude", Some("claude")),
+            ("worker", Some("claude")),
+            ("reviewer", Some("claude")),
+            ("codex", Some("codex")),
+            ("pi", Some(PI)),
+            ("gemini", None),
+            ("orchestrator", None),
+            ("", None),
+            ("Claude", None),
+        ] {
+            assert_eq!(agent_of_kind(kind), agent, "{kind:?}");
+        }
+        // Every agent a launch starts is named by its own word.
+        for agent in AGENTS {
+            assert_eq!(agent_of_kind(agent), Some(agent));
+        }
     }
 
     #[test]
