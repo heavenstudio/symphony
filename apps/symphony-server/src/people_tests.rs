@@ -898,6 +898,49 @@ async fn one_who_may_direct_agents_files_a_quick_task_as_before() {
     assert!(store.held_tasks().unwrap().is_empty());
 }
 
+/// A task held for people wakes the notices as its write answers, so those who may pass it on are
+/// told with no tick to wait for, and so does its pass, which ends what they were told; a task
+/// filed outright, a pass refused and a pass of one passed on already wake nothing
+/// (`crate::write`).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_task_and_its_pass_wake_the_notices_and_no_other_filing_does() {
+    let served = Served::signing_in(&[("ana", &[Power::Speak])]);
+    let hub = served.shared.api.get().unwrap();
+    let task = |request: &str, title: &str| {
+        let page = "/docs/README.md";
+        serde_json::json!({"request": request.repeat(32), "title": title, "page": page}).to_string()
+    };
+    let asked = async |client: &str, route: &str, body: &str| {
+        let (status, body) = served.asked(client, "POST", route, body).await;
+        (status, body, hub.notice_wakes())
+    };
+    assert_eq!(hub.notice_wakes(), 0);
+    let held = task("a", "Phone header");
+    assert_eq!(
+        asked(LAPTOP, "/api/quick-task", &held).await,
+        (StatusCode::OK, r#"{"held":1}"#.into(), 1),
+        "held: those who may pass it on are told"
+    );
+    let outright = task("b", "Lamp");
+    assert_eq!(
+        asked(HERE, "/api/quick-task", &outright).await,
+        (StatusCode::OK, r#"{"slug":"inbox/lamp"}"#.into(), 1),
+        "filed outright: nothing is held"
+    );
+    let route = symphony_api::HELD_TASK_PASS_ROUTE;
+    let pass = serde_json::json!({"id": 1}).to_string();
+    let (status, _, wakes) = asked(LAPTOP, route, &pass).await;
+    assert_eq!(
+        (status, wakes),
+        (StatusCode::FORBIDDEN, 1),
+        "her pass is refused"
+    );
+    let (status, body, wakes) = asked(HERE, route, &pass).await;
+    assert_eq!((status, wakes), (StatusCode::OK, 2), "passed on: {body}");
+    let (status, _, wakes) = asked(HERE, route, &pass).await;
+    assert_eq!((status, wakes), (StatusCode::BAD_REQUEST, 2), "passed once");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_person_at_the_machine_writes_any_profile_and_a_refusal_writes_nothing() {
     let served = Served::new(&[("ana", &[Power::Speak])]);
