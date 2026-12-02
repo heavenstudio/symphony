@@ -38,8 +38,8 @@
 //! read at each read of the settings. The second additive step on schema 28 is the index of
 //! `session` by `handle` (`session_handle`), where a session is read by its handle rather than by
 //! its id. The third marks a person's line ([`PERSON_LINES`]), the fourth keeps a board's people
-//! ([`PEOPLE`]), the fifth which group a thing belongs to ([`OWNERSHIP`]) and the sixth the words
-//! held for people ([`HELD`]).
+//! ([`PEOPLE`]), the fifth which group a thing belongs to ([`OWNERSHIP`]), the sixth the words
+//! held for people ([`HELD`]) and the seventh the board's experiments ([`EXPERIMENTS`]).
 //!
 //! `writer` holds a program that opens the board to write, the schema it was built at and when it
 //! was last seen (`store/writers.rs`), from schema 18: builds of other schemas write it, and a line
@@ -131,6 +131,7 @@ pub const ADDED: &[Addition] = &[
     PEOPLE,
     OWNERSHIP,
     HELD,
+    EXPERIMENTS,
 ];
 
 /// The step that marks a person's line ([`crate::rows::MessageRow::person`]): the nullable column
@@ -192,6 +193,19 @@ pub const HELD: Addition = Addition {
           on the thread for each reads as any line, and it holds nobody's words, refusing a \
           person without direct agents as every build before it did; no rule on a table there \
           before reads it",
+};
+
+/// The step that keeps the board's experiments ([`crate::experiment`]): the table `experiments`, a
+/// row an experiment's record whole in its `doc`, keyed by its name, and the row keyed `["open"]` naming the
+/// open one.
+pub const EXPERIMENTS: Addition = Addition {
+    postgres: "CREATE TABLE IF NOT EXISTS experiments (id jsonb PRIMARY KEY, \
+               doc jsonb NOT NULL CHECK (jsonb_typeof(doc) = 'object'));",
+    tables: &["experiments"],
+    why: "the table experiments, the board's experiments and the row naming the open one \
+          (crate::experiment): a build without it never reads or writes the table, so it opens \
+          and reads none and files every task on no arm but the one --arm names, as every build \
+          before it did, and no rule on a table there before reads it",
 };
 
 /// The number of [`PEOPLE`] among [`ADDED`], counted from 1: 0 once a breaking step made its tables

@@ -2513,11 +2513,29 @@ impl Landing<'_> {
         Ok(line)
     }
 
-    /// What follows a land of the task at `merge`, each started detached and waited for by
-    /// nothing: the sweep of its finished worktrees, the regenerator where `regenerates`, and the
-    /// project's `[board] on_land`.
+    /// What follows a land of the task at `merge`: the open experiment's read where one is due,
+    /// then, each started detached and waited for by nothing, the sweep of its finished
+    /// worktrees, the regenerator where `regenerates`, and the project's `[board] on_land`.
     fn after(&mut self, merge: &str, regenerates: bool) {
         let slug = self.slug;
+        // A land is what moves an experiment's count of landed tasks, so it makes the read a set
+        // point makes due ([`crate::experiment`]): what it read, and at an end what it kept, is
+        // said here, and to the orchestrator of the task it came from. A read that fails leaves
+        // it for the next land, or `tasks experiment read`.
+        if self.task {
+            let project_file = self.main.join(crate::project::FILE);
+            match self.store.read_experiment(self.actor, &project_file) {
+                Ok(Some(read)) => {
+                    for line in &read.said {
+                        self.say(&format!("land {slug}: {line}"));
+                    }
+                }
+                Ok(None) => {}
+                Err(why) => self.say(&format!(
+                    "⚠ land {slug}: the open experiment was not read: {why}"
+                )),
+            }
+        }
         // The task's finished worktrees go by a sweep started detached, as work finishing starts
         // one ([`trigger`]): it may walk and remove whole trees, which neither the land nor its
         // lock waits for.

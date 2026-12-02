@@ -70,3 +70,8 @@ sweep_disposable = ["apps/symphony-web/node_modules/", "apps/symphony-web/.insta
 [releases]
 every_landings = 20
 refresh = true
+
+# The board's experiments, decided by their figures with nobody asked
+# (docs/workflow/analysis/dreaming.md#tried-an-experiment); the rule's terms are the defaults.
+[experiments]
+on = true

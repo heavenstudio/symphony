@@ -5,7 +5,7 @@
 //! committed value that one stands over. What an agent reads before it starts a subagent, and what tells a
 //! project its edit was taken. Where any place writes an agent's switch (`[agents.launch.on]`), each
 //! agent is a row, on or off and where from, the launch default saying when a switch that would turn
-//! it off does not hold.
+//! it off does not hold. An open experiment's trial models close it ([`crate::experiment`]).
 
 use super::{Context, Stop};
 use crate::Store;
@@ -57,6 +57,17 @@ pub(super) fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         &stored,
     ) {
         c.say(&line);
+    }
+    // An open experiment runs a role of its trial tasks on another model, which a launch on one
+    // of them takes ([`crate::experiment::launched`]).
+    if let Ok(Some(open)) = store.open_experiment() {
+        for (role, model) in &open.trial.models {
+            c.say(&format!(
+                "EXPERIMENT {}: a trial task's {role} runs on {model} while it is open (just \
+                 tasks experiment show {})",
+                open.name, open.name
+            ));
+        }
     }
     Ok(())
 }

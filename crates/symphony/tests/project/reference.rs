@@ -24,7 +24,7 @@ const SOURCES: [&str; 3] = [
 /// The hosted board's settings, which the board reads and judges itself.
 const EXTERNAL: &str = "crates/tasks/src/pg/external.rs";
 
-const TABLES: [(&str, &str, &str); 24] = [
+const TABLES: [(&str, &str, &str); 25] = [
     (
         "crates/symphony-api/src/workflow.rs",
         "Definition",
@@ -68,6 +68,7 @@ const TABLES: [(&str, &str, &str); 24] = [
     (FILE, "FileReleases", "[releases]"),
     (FILE, "FileLimits", "[limits]"),
     (FILE, "FileStamps", "[stamps]"),
+    (FILE, "FileExperiments", "[experiments]"),
     ("crates/tasks/src/stamps.rs", "Written", "[stamps.NAME]"),
 ];
 

@@ -889,3 +889,72 @@ fn a_job_that_would_start_an_agent_turned_off_or_missing_is_refused_and_a_ping_n
         None
     );
 }
+
+#[test]
+fn a_subtask_staffed_under_a_trial_task_runs_on_the_trials_model_and_one_under_control_does_not() {
+    use crate::experiment::{CONTROL, Experiment, Measure, Settings, TRIAL, Trial, arm_of};
+    let f = reviewing();
+    let store = &f.store;
+    store
+        .create(&NewTask::new("dream/night-1", "A dream", FILER))
+        .unwrap();
+    let experiment = Experiment {
+        name: "executor-sonnet".into(),
+        opened: store.now(),
+        by: FILER.into(),
+        from: "dream/night-1".into(),
+        measure: Measure::Cost,
+        guard: Measure::Cost.guard(),
+        trial: Trial::of(&["executor=sonnet".into()], "").unwrap(),
+        keep_at_ceiling: CONTROL.into(),
+        settings: Settings {
+            on: true,
+            ..Settings::default()
+        },
+        readings: Vec::new(),
+        ended: None,
+    };
+    store.open_new_experiment(&experiment).unwrap();
+    let open = store.open_experiment().unwrap();
+    // A parent of each arm, and a slice under each, staffed on their own.
+    let parent = |arm: &str| {
+        (0..)
+            .map(|i| format!("work/sliced-{i}"))
+            .find(|slug| arm_of(slug) == arm)
+            .unwrap()
+    };
+    let mut written = Defaults::default();
+    written.models.set("executor", "opus");
+    for (arm, model) in [(TRIAL, "sonnet"), (CONTROL, "opus")] {
+        let slug = parent(arm);
+        store.create(&NewTask::new(&slug, "Sliced", FILER)).unwrap();
+        let slice = format!("{slug}/slice");
+        store
+            .create(&NewTask {
+                parent: Some(slug.clone()),
+                ..NewTask::new(&slice, "A slice", FILER)
+            })
+            .unwrap();
+        let board = store.board().unwrap();
+        let find = |slug: &str| board.tasks.iter().find(|t| t.slug == slug).unwrap();
+        assert_eq!(
+            find(&slice).arm(),
+            None,
+            "a subtask takes no arm of its own"
+        );
+        for staffed in [&slug, &slice] {
+            let launched = launching(&written, open.as_ref(), find(staffed), &board);
+            assert_eq!(launched.models.of("executor"), Some(model), "{staffed}");
+            assert_eq!(
+                launched.resolve_as(Some("executor"), None, None).model,
+                model,
+                "{staffed}"
+            );
+        }
+    }
+    // With none open, every task takes the models written.
+    let board = store.board().unwrap();
+    let slice = format!("{}/slice", parent(TRIAL));
+    let task = board.tasks.iter().find(|t| t.slug == slice).unwrap();
+    assert_eq!(launching(&written, None, task, &board), written);
+}

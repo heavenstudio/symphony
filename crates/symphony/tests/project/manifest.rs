@@ -7,6 +7,7 @@ use symphony::lint::project_problems;
 use symphony::project::{Entrypoint, FILE, PANES, Project, slug};
 
 use super::Tree;
+mod experiments;
 mod limits;
 mod machine_work;
 mod retired;

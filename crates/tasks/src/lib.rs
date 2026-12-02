@@ -61,6 +61,7 @@ pub mod confine;
 pub mod covering;
 pub mod db;
 pub mod execution;
+pub mod experiment;
 pub mod folders;
 pub mod gates;
 pub mod git;
@@ -117,14 +118,14 @@ pub use schema::{Access, Schema};
 pub use store::recovery;
 pub use store::{
     ASK_KINDS, Ask, AssessmentReceipt, AssessmentState, BEFORE_WORK, Beat, Binding, Board, CARRIED,
-    CONCLUDED, COVERED, Callback, ChatSeat, ConcludedLine, CoveredLine, Database, Error, Filed,
-    Given, HandOff, Held, KINDS, LANDS_FROM, LATE_SECONDS, Landed, Message, NewAsk, NewLaunch,
-    NewSession, NewTask, On, Opening, PIPELINE, PULLABLE, Pick, Presence, Program, ROLES, Raw,
-    RawRows, ReportPlace, ReportRead, ReportTask, Role, STATUSES, SearchHit, SearchSource, Session,
-    StageRecord, Standing, Store, THREAD_WINDOW_LIMIT, Task, TaskStamp, ThreadWindow,
-    UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY, WRITERS_RECENT, WRITERS_SINCE,
-    Writer, approved, can_transition, concluded_by, concluded_line, covered_by, covered_line,
-    landing, leases_past, reviewer_verdict,
+    CONCLUDED, COVERED, Callback, ChatSeat, ConcludedLine, CoveredLine, Database, Error,
+    ExperimentRead, Filed, Given, HandOff, Held, KINDS, LANDS_FROM, LATE_SECONDS, Landed, Message,
+    NewAsk, NewLaunch, NewSession, NewTask, On, Opening, PIPELINE, PULLABLE, Pick, Presence,
+    Program, ROLES, Raw, RawRows, ReportPlace, ReportRead, ReportTask, Role, STATUSES, SearchHit,
+    SearchSource, Session, StageRecord, Standing, Store, THREAD_WINDOW_LIMIT, Task, TaskStamp,
+    ThreadWindow, UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY, WRITERS_RECENT,
+    WRITERS_SINCE, Writer, approved, can_transition, concluded_by, concluded_line, covered_by,
+    covered_line, landing, leases_past, reviewer_verdict,
 };
 
 /// The board schema this build reads and writes: the one server serves no project whose

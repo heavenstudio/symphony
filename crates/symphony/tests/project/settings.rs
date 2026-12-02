@@ -101,6 +101,9 @@ fn a_project_with_no_file_shows_every_default_and_says_none_is_written() {
         "The Symphony's four: tests, review, pictures, owner."
     );
     assert_eq!(stamps.source.said, "default: no [stamps] written");
+    let experiments = setting(&page, "experiments", "[experiments]");
+    assert_eq!(experiments.value, "Off: no experiment is opened.");
+    assert_eq!(experiments.class, SettingClass::Reviewed);
     // Its state is its program's to say, and this machine has none.
     let github = entry(&page, "github");
     let state = github.state.as_ref().unwrap();
@@ -785,6 +788,32 @@ fn github_absent_failing_or_answering_what_does_not_read_is_said_and_the_page_st
 }
 
 #[test]
+fn the_experiments_say_the_rules_terms_when_on_and_why_they_cannot_be_read() {
+    let tree = Tree::new();
+    tree.write(
+        "symphony.toml",
+        "[experiments]\non = true\nconfidence = 0.9\nread_every = 20\n",
+    );
+    let on = page(&tree.root, &bare());
+    let experiments = setting(&on, "experiments", "[experiments]");
+    assert_eq!(
+        experiments.value,
+        "On: a winner named at 90 %, read every 20 landed tasks, no difference seen at 300."
+    );
+    assert_eq!(
+        experiments.source.said,
+        "symphony.toml [experiments], line 1"
+    );
+    tree.write("symphony.toml", "[experiments]\nceiling = 0\n");
+    let unread = page(&tree.root, &bare());
+    assert_eq!(
+        setting(&unread, "experiments", "[experiments]").value,
+        "Cannot be read: symphony.toml: [experiments] ceiling is a whole number of tasks, at least \
+         1."
+    );
+}
+
+#[test]
 fn plugins_and_documents_say_what_the_project_selects_and_serves() {
     let tree = Tree::new();
     tree.write(
@@ -865,7 +894,8 @@ fn top(heading: &str) -> (&str, Option<&str>) {
 #[test]
 fn every_key_of_the_reference_has_the_class_the_local_file_s_lists_give_it() {
     // What the reference says is never read from a local file, as holding a command or deciding
-    // what lands: the expectation, written out, against the reader's own lists.
+    // what lands or what an experiment keeps: the expectation, written out, against the reader's
+    // own lists.
     let tables = [
         "plugins",
         "verdicts",
@@ -875,6 +905,7 @@ fn every_key_of_the_reference_has_the_class_the_local_file_s_lists_give_it() {
         "workflow",
         "workflow_mappings",
         "workflow_authorities",
+        "experiments",
     ];
     let keys = [
         ("project", "cargo"),
@@ -912,7 +943,7 @@ fn every_key_of_the_reference_has_the_class_the_local_file_s_lists_give_it() {
         );
     }
     // Each of the workflow's three tables is listed with its keys, and each is reviewed.
-    for table in &tables[5..] {
+    for table in &tables[5..8] {
         assert!(
             reviewed.iter().any(|(listed, _)| listed == table),
             "{table}"

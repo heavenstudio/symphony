@@ -818,7 +818,7 @@ fn stats_gives_each_arms_tasks_done_lead_review_and_bounces() {
     let said = later.ok("", &["stats", "--days", "1"]);
     assert!(
         said.ends_with(&format!(
-            "\nArms (the tasks filed with --arm; lead and review are the medians of the done):
+            "\nArms (the tasks filed on an arm; lead and review are the medians of the done):
   control      tasks 2 · done 2 · lead 9.0 h · review 5.0 h · bounces 1
   later        tasks 1 · done 0 · lead - · review - · bounces 0
   no-review    tasks 2 · done 1 · lead 3.0 h · review 1.0 h · bounces 2

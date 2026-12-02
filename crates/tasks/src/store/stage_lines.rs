@@ -23,6 +23,8 @@ pub struct StageRecord {
     pub executing: bool,
     /// The arm it was filed on ([`crate::arm`]).
     pub arm: Option<String>,
+    /// The experiment the board gave it its arm under ([`crate::experiment::MARK`]).
+    pub experiment: Option<String>,
     /// Its `system` and `verdict` messages, a verdict cut to the word that names it.
     pub lines: Vec<Line>,
 }
@@ -82,6 +84,7 @@ impl Store {
             created: f64,
             updated: f64,
             arm: Option<Value>,
+            experiment: Option<Value>,
         }
         #[derive(Deserialize)]
         struct LineRow {
@@ -109,6 +112,7 @@ impl Store {
                 arm: (task.arm.as_ref().and_then(Value::as_str))
                     .filter(|arm| crate::arm::named(arm).is_ok())
                     .map(str::to_string),
+                experiment: (task.experiment.as_ref().and_then(Value::as_str)).map(str::to_string),
                 slug: task.slug,
                 status: task.status,
                 created: task.created,
