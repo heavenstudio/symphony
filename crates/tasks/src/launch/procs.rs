@@ -390,8 +390,8 @@ fn codex_helper(command: &str) -> bool {
 
 /// `^(?:\S*/)?(?:claude|codex)(?:\s|$)|(?:^|[\s/@_-])mcp(?:[-_.\s]|$)`, ignoring case, but never a
 /// `codex exec` job; or one of Codex's helpers by its exact path ([`CODEX_REPL`], and
-/// [`CODEX_CUA_NODE`] running [`CODEX_CUA_REPL`]) or release layout ([`CODEX_CODE_MODE_HOST`]):
-/// the agent and its helper servers.
+/// [`CODEX_CUA_NODE`] running [`CODEX_CUA_REPL`]) or release layout ([`CODEX_CODE_MODE_HOST`]);
+/// or Pi itself ([`pi`]): the agent and its helper servers.
 pub fn harmless(command: &str) -> bool {
     let lower = command.to_ascii_lowercase();
     // Codex exec jobs are work even when their parent agent is idle.
@@ -399,11 +399,38 @@ pub fn harmless(command: &str) -> bool {
         return false;
     }
     codex_helper(command)
+        || pi(&lower)
         || first_word_is(&lower, &["claude", "codex"])
         || starts(&lower, "mcp").any(|at| {
             before(&lower, at).is_none_or(|c| space(c) || "/@_-".contains(c))
                 && after(&lower, at + 3).is_none_or(|c| space(c) || "-_.".contains(c))
         })
+}
+
+/// Pi, the agent: `^(?:\S*/)?pi(?:\s|$)`, or the Node that runs its script, as the script's
+/// `#!/usr/bin/env node` starts it: `^(?:\S*/)?node(?:\s+-\S*)*\s+(?:\S*/)?pi(?:\s|$)`, where no
+/// option before the script is one after which code follows ([`CODE_OPTIONS`]). What Pi's tools
+/// run under it is not Pi, and stays work.
+pub fn pi(command: &str) -> bool {
+    if first_word_is(command, &["pi"]) {
+        return true;
+    }
+    let mut words = command.split(space).filter(|word| !word.is_empty());
+    if !words
+        .next()
+        .is_some_and(|program| first_word_is(program, &["node"]))
+    {
+        return false;
+    }
+    for word in words {
+        if CODE_OPTIONS.contains(&word) {
+            return false;
+        }
+        if !word.starts_with('-') {
+            return first_word_is(word, &["pi"]);
+        }
+    }
+    false
 }
 
 /// `^(?:\S*/)?(?:zsh|bash|sh|dash|fish)(?:\s|$)`

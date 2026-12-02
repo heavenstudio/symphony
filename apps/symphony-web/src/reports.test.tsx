@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../crates/symphony-api/fixtures/reports-page.json";
 import { type ChartData, gap, Readout, seriesKey } from "./chart";
 import {
@@ -39,6 +39,7 @@ import {
   toggle,
   viewHref,
   viewOf,
+  windowQuery,
   windowSpend,
   workflowSection,
 } from "./reports";
@@ -222,7 +223,21 @@ const view = (shown: Page | null, error: string | null = null) =>
 const firsts = (drawn: [string, ChartData[]][], id: string) =>
   find(drawn, id).series.map((data) => (data.values[0] ?? Number.NaN) + 0);
 
-afterEach(() => vi.unstubAllGlobals());
+/** This browser said to be in `zone`, or in none: a test sets the reader's zone, never the clock. */
+function inZone(zone: string | undefined) {
+  const options = new Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+    ...options,
+    timeZone: zone as string,
+  });
+}
+
+beforeEach(() => inZone("America/Sao_Paulo"));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("the grains", () => {
   it.each(CASES.grains)("read %j as crates/symphony-api does", (word, grain, days, longest) => {
@@ -285,6 +300,7 @@ describe("the answer", () => {
     expect(read({ grain: "week", days: 84, from: 1, to: 2 })).toEqual({
       grain: "week",
       days: 84,
+      zone: "UTC",
       from: 1,
       to: 2,
       buckets: [],
@@ -585,12 +601,75 @@ describe("the workflow's charts", () => {
 });
 
 describe("the axis", () => {
-  it("names a period by its UTC day, week or hour", () => {
-    expect(period("day", MONDAY)).toBe("Mon 9 Nov");
-    expect(period("week", MONDAY)).toBe("Week of 9 Nov");
-    expect(period("hour", MONDAY + 14 * HOUR)).toBe("Mon 9 Nov, 14:00 UTC");
-    expect(period("day", MONDAY - DAY)).toBe("Sun 8 Nov");
-    expect(period("day", MONDAY + 23 * DAY)).toBe("Wed 2 Dec");
+  it("names a period by its day, week or hour in the zone its answer was cut in", () => {
+    expect(period("day", MONDAY, "UTC")).toBe("Mon 9 Nov");
+    expect(period("week", MONDAY, "UTC")).toBe("Week of 9 Nov");
+    expect(period("hour", MONDAY + 14 * HOUR, "UTC")).toBe("Mon 9 Nov, 14:00");
+    expect(period("day", MONDAY - DAY, "UTC")).toBe("Sun 8 Nov");
+    expect(period("day", MONDAY + 23 * DAY, "UTC")).toBe("Wed 2 Dec");
+    // The owner's evening: São Paulo's Tuesday began at 03:00 UTC, Tokyo's Wednesday at 15:00
+    // UTC the day before; one second before either midnight is the day before.
+    const saoPaulo = MONDAY + 22 * DAY + 3 * HOUR;
+    expect(period("day", saoPaulo, "America/Sao_Paulo")).toBe("Tue 1 Dec");
+    expect(period("day", saoPaulo - 1, "America/Sao_Paulo")).toBe("Mon 30 Nov");
+    const tokyo = MONDAY + 23 * DAY - 9 * HOUR;
+    expect(period("day", tokyo, "Asia/Tokyo")).toBe("Wed 2 Dec");
+    expect(period("day", tokyo - 1, "Asia/Tokyo")).toBe("Tue 1 Dec");
+    // An hour on the reader's clock, a half-hour zone's on its half hour.
+    expect(period("hour", MONDAY + 14 * HOUR, "America/Sao_Paulo")).toBe("Mon 9 Nov, 11:00");
+    expect(period("hour", MONDAY + 14 * HOUR, "Asia/Kolkata")).toBe("Mon 9 Nov, 19:30");
+    // New York's day of the clocks going back, from its midnight, and its week from Monday.
+    const november = MONDAY - 8 * DAY + 4 * HOUR;
+    expect(period("day", november, "America/New_York")).toBe("Sun 1 Nov");
+    expect(period("day", november + 25 * HOUR - 1, "America/New_York")).toBe("Sun 1 Nov");
+    expect(period("week", november - 6 * DAY, "America/New_York")).toBe("Week of 26 Oct");
+    // A zone this browser does not know is UTC.
+    expect(period("hour", MONDAY + 14 * HOUR, "Mars/Olympus_Mons")).toBe("Mon 9 Nov, 14:00");
+  });
+
+  it("names the periods of an answer by the zone it was cut in, its last one the reader's today", () => {
+    // At 22:46 on Tuesday 1 December in São Paulo, 01:46 UTC on the 2nd: nothing is Wednesday's.
+    const midnight = MONDAY + 22 * DAY + 3 * HOUR;
+    const to = MONDAY + 23 * DAY + 2 * HOUR;
+    const evening = read({
+      ...wire(),
+      days: 2,
+      zone: "America/Sao_Paulo",
+      from: midnight - DAY,
+      to,
+      buckets: [bucket(midnight - DAY, midnight), bucket(midnight, to)],
+    });
+    const shown = axis(evening);
+    expect(shown.periods).toEqual(["Mon 30 Nov", "Tue 1 Dec"]);
+    expect(shown.ticks.map(([, label]) => label)).toEqual(["30 Nov", "1 Dec"]);
+    expect(shown.hours).toEqual([24, 23]);
+    // The same minute in Tokyo, where it is Wednesday.
+    const tokyo = MONDAY + 23 * DAY - 9 * HOUR;
+    const morning = read({
+      ...wire(),
+      days: 2,
+      zone: "Asia/Tokyo",
+      from: tokyo - DAY,
+      to,
+      buckets: [bucket(tokyo - DAY, tokyo), bucket(tokyo, to)],
+    });
+    expect(axis(morning).periods).toEqual(["Tue 1 Dec", "Wed 2 Dec"]);
+    // New York's day of 25 hours is one period of them.
+    const november = MONDAY - 8 * DAY + 4 * HOUR;
+    const fall = read({
+      ...wire(),
+      zone: "America/New_York",
+      from: november - DAY,
+      buckets: [
+        bucket(november - DAY, november),
+        bucket(november, november + 25 * HOUR),
+        bucket(november + 25 * HOUR, november + 49 * HOUR),
+      ],
+    });
+    expect(axis(fall).periods).toEqual(["Sat 31 Oct", "Sun 1 Nov", "Mon 2 Nov"]);
+    expect(axis(fall).hours).toEqual([24, 25, 24]);
+    // A server that named no zone cut its periods in UTC, and they are named so.
+    expect(read(wire()).zone).toBe("UTC");
   });
 
   it("labels at most six periods and places each change, saying what it changed", () => {
@@ -645,11 +724,12 @@ describe("the axis", () => {
   });
 
   it("labels the clock's round hours by the hour", () => {
-    const hours = (count: number, first: number) =>
+    const hours = (count: number, first: number, zone = "UTC") =>
       axis(
         read({
           ...wire(),
           grain: "hour",
+          zone,
           buckets: Array.from({ length: count }, (_, n) =>
             bucket(first + n * HOUR, first + (n + 1) * HOUR),
           ),
@@ -664,6 +744,24 @@ describe("the axis", () => {
       "13 10 Nov",
       "17 04:00",
       "21 08:00",
+    ]);
+    // On the reader's clock: São Paulo's round hours, its day at its midnight; Kolkata's hours
+    // on its half hour, its day at the first of them.
+    expect(hours(24, MONDAY + 11 * HOUR, "America/Sao_Paulo")).toEqual([
+      "0 08:00",
+      "4 12:00",
+      "8 16:00",
+      "12 20:00",
+      "16 10 Nov",
+      "20 04:00",
+    ]);
+    expect(hours(24, MONDAY + 11 * HOUR, "Asia/Kolkata")).toEqual([
+      "0 16:30",
+      "4 20:30",
+      "8 10 Nov",
+      "12 04:30",
+      "16 08:30",
+      "20 12:30",
     ]);
     expect(hours(400, MONDAY)).toEqual([
       "0 9 Nov",
@@ -814,7 +912,8 @@ describe("the page's view", () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('data-ready="loading"');
     expect(html).toContain('<p class="status-text" role="status">Loading the reports…</p>');
-    expect(html).toContain('<p class="reports-unit">Times in UTC</p>');
+    // Its times are the reader's own, and it names no zone.
+    expect(html).not.toContain("UTC");
     expect(html).toContain('aria-pressed="true" data-grain="day"');
     expect(html).toContain('aria-pressed="false" data-days="7"');
     expect(html.match(/class="ghost-chart"/g)).toHaveLength(2);
@@ -921,7 +1020,6 @@ describe("the page's view", () => {
       error: "The server could not be reached",
       onAsk: () => {},
     });
-    expect(childrenOf(drawn, "reports-unit")).toBe("Times in UTC");
     expect(childrenOf(drawn, "reports-error")).toBe(
       "The reports could not be read. The server could not be reached; check the connection. Trying again…",
     );
@@ -996,11 +1094,16 @@ describe("the page's view", () => {
     const empty = { ...unrecorded(wire()), first: null };
     let html = view(read(empty));
     expect(html).toContain('<section class="reports-empty" aria-label="No roll-up yet">');
-    expect(html).toContain("<p>No roll-up yet: the next is due by 11:00 UTC.</p>");
+    expect(html).toContain("<p>No roll-up yet: the next is due by 11:00.</p>");
     expect(html).not.toContain("chart-slot");
     expect(firstRollUp(read({ ...empty, to: MONDAY + 9 * HOUR + 59 }))).toBe(
-      "No roll-up yet: the next is due by 09:00 UTC.",
+      "No roll-up yet: the next is due by 09:00.",
     );
+    // On the reader's clock, in the zone the answer was cut in: 06:00 in São Paulo, 14:30 in
+    // Kolkata.
+    const due = (zone: string) => firstRollUp(read({ ...empty, zone, to: MONDAY + 9 * HOUR }));
+    expect(due("America/Sao_Paulo")).toBe("No roll-up yet: the next is due by 06:00.");
+    expect(due("Asia/Kolkata")).toBe("No roll-up yet: the next is due by 14:30.");
     // The agents recorded before the first roll-up still draw.
     (empty.buckets[0] as Wire).agents = mondayAgents();
     html = view(
@@ -1060,7 +1163,7 @@ describe("the window and the series hidden", () => {
     localStorage.setItem("reports-days", "28");
     const html = renderToStaticMarkup(<ReportsPage />);
     expect(html).toMatch(/^<main class="reports-page"><div class="reports" data-ready="loading"/);
-    expect(html).toContain('<p class="reports-unit">Times in UTC</p>');
+    expect(html).not.toContain("UTC");
     expect(html).toContain('aria-pressed="true" data-grain="week"');
     expect(html).toContain('data-view="time"');
   });
@@ -1163,6 +1266,13 @@ describe("the tabs", () => {
 });
 
 describe("the reports' read", () => {
+  it("asks for its days in the reader's zone, and in none where the browser names none", () => {
+    expect(windowQuery("day", 14)).toBe("?grain=day&days=14&zone=America%2FSao_Paulo");
+    expect(windowQuery("hour", 1, "Etc/GMT+3")).toBe("?grain=hour&days=1&zone=Etc%2FGMT%2B3");
+    inZone(undefined);
+    expect(windowQuery("week", 84)).toBe("?grain=week&days=84");
+  });
+
   /** A read of the window whose waits are recorded, the last ending it, and what it was told. */
   const follow = (grain: Grain, days: number, waits: number, page = new AbortController()) => {
     const asked = server();
@@ -1193,7 +1303,7 @@ describe("the reports' read", () => {
   it("asks for the window at once and again on its timer, naming the copy shown", async () => {
     const { asked, told, waited, tags, done } = follow("day", 14, 6);
     await asking(asked, 1);
-    expect(asked[0]?.url).toBe("/api/reports?grain=day&days=14");
+    expect(asked[0]?.url).toBe("/api/reports?grain=day&days=14&zone=America%2FSao_Paulo");
     asked[0]?.answer(reply(200, { ...wire(), days: 14 }, "r1"));
     await asking(asked, 2);
     asked[1]?.answer(new Response(null, { status: 304 }));
@@ -1287,7 +1397,7 @@ describe("a window opened", () => {
     // The kept copy is told while the one request made is still unanswered.
     expect(told).toEqual([["kept", 14, 3, 7]]);
     expect(store.read).toHaveBeenCalledWith(CACHE_FORMAT, "", "reports:", "day:14");
-    expect(asked[0]?.url).toBe("/api/reports?grain=day&days=14");
+    expect(asked[0]?.url).toBe("/api/reports?grain=day&days=14&zone=America%2FSao_Paulo");
     expect(asked[0]?.named).toBe("r1");
     // Unchanged: no body, the copy shown is current, and nothing is kept again.
     asked[0]?.answer(new Response(null, { status: 304 }));
@@ -1407,7 +1517,7 @@ describe("a window opened", () => {
     );
     await asking(asked, 1);
     expect(store.read).toHaveBeenCalledWith(CACHE_FORMAT, "", "reports:@tree/", "landed:day:14");
-    expect(asked[0]?.url).toBe("/api/reports/landed?grain=day&days=14");
+    expect(asked[0]?.url).toBe("/api/reports/landed?grain=day&days=14&zone=America%2FSao_Paulo");
     asked[0]?.answer(reply(200, CASES.samples.landed, "l1"));
     await done;
     expect(told).toEqual([["answered", 3]]);

@@ -45,6 +45,7 @@ fn shown_as_described(page: &SettingsPage, tree: &Tree) {
         [
             "claude",
             "codex",
+            "pi",
             "herdr",
             "github",
             "plugins",
@@ -124,11 +125,11 @@ fn a_plugin_the_project_does_not_select_adds_no_entry() {
     let page = read(&tree);
     assert_eq!(
         ids(&page),
-        ["claude", "codex", "herdr", "github", "plugins"]
+        ["claude", "codex", "pi", "herdr", "github", "plugins"]
     );
     let none = Tree::new();
     assert_eq!(
         ids(&read(&none)),
-        ["claude", "codex", "herdr", "github", "plugins"]
+        ["claude", "codex", "pi", "herdr", "github", "plugins"]
     );
 }

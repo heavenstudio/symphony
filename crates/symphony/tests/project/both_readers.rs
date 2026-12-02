@@ -138,7 +138,8 @@ fn the_launch_agent_is_one_a_launch_starts_to_both_and_a_blank_one_none() {
             assert_eq!(loaded.unwrap().agents.launch.default.as_deref(), taken);
             assert_eq!(board, Ok(taken));
         } else {
-            let refusal = format!("[agents] launch default {agent:?} is not one of codex, claude");
+            let refusal =
+                format!("[agents] launch default {agent:?} is not one of codex, claude, pi");
             assert_eq!(said(&loaded.unwrap_err()), refusal);
             let file = tree.path(FILE).display().to_string();
             assert_eq!(board, Err(format!("{file}: {refusal}")));

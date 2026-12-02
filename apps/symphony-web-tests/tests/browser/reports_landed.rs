@@ -10,7 +10,7 @@ use super::{READY, SHOWN, chrome, chrome::Chrome, common, site, site::Site, text
 use serde_json::{Value, json};
 
 /// The page's first window, which the Landed tasks answer as, so the page rests on it.
-const WINDOW: &str = "grain=hour&days=1";
+const WINDOW: &str = "grain=hour&days=1&zone=UTC";
 /// The tab's four charts, by their ids, in the page's order.
 const CHARTS: [&str; 4] = ["dearest", "kinds", "rounds", "spread"];
 /// The kinds a task is given, and none, in the order the tasks take them in turn.
@@ -239,6 +239,7 @@ fn layout(chrome: &mut Chrome) -> Value {
 fn the_landed_tasks_tab_draws_four_figures_and_four_charts_wide_and_on_a_phone() {
     let site = served(&landed());
     let Some(mut chrome) = chrome() else { return };
+    super::reports::in_zone(&mut chrome, "UTC");
     chrome.call(
         "Page.addScriptToEvaluateOnNewDocument",
         json!({ "source": ERRORS_KEPT }),
@@ -313,6 +314,7 @@ fn the_landed_tasks_tab_draws_four_figures_and_four_charts_wide_and_on_a_phone()
 fn the_tab_is_its_address_reloaded_reached_by_its_link_and_left_by_back() {
     let site = served(&landed());
     let Some(mut chrome) = chrome() else { return };
+    super::reports::in_zone(&mut chrome, "UTC");
     chrome.viewport(1440, 900, false);
     chrome.open(&site.url("/reports"));
     assert!(
@@ -366,6 +368,7 @@ fn the_tab_is_its_address_reloaded_reached_by_its_link_and_left_by_back() {
 fn a_window_with_no_task_landed_says_so_in_place_of_the_charts() {
     let site = served(&none_landed(&landed()));
     let Some(mut chrome) = chrome() else { return };
+    super::reports::in_zone(&mut chrome, "UTC");
     chrome.viewport_scaled(390, 844, 3, true);
     open_landed(&mut chrome, &site);
     assert_eq!(

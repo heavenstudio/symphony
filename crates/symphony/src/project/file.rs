@@ -271,8 +271,8 @@ pub(super) struct FileLaunch {
 /// (`symphony_board::launch::Defaults`), each known here by the agent's name so another is refused
 /// by name and line. Their values are any the file writes, as the limits' are: one that is no
 /// switch, or one turning off the launch default, [`super::Project::parse`] refuses as the board
-/// says it. Pi's, off when left out, is read here too: it turns on what `symphony init` installs
-/// for Pi ([`super::Agents::pi`]), and no launch starts Pi yet.
+/// says it. Pi's, off when left out, also turns on what `symphony init` installs for Pi
+/// ([`super::Agents::pi`]), which a Pi launch needs in its checkout.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct FileSwitches {

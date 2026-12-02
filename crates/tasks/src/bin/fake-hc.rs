@@ -15,13 +15,16 @@
 //! An agent `run` starts (its program, past `env` and its settings and the board's Codex wrapper,
 //! is `claude` or `codex`) waits at its prompt, `idle`, as hc runs one with no template: no
 //! `first_message`; its foreground is the program as it runs, the wrapper's `-c` given the
-//! terminal's address. `send` gives it its next message as hc does: refused while it is `blocked`
-//! (unless `--force`), else it goes `working` and the answer says `started` (null for a program
-//! that reports no status), `status` (its word when the text went in) and `turn`.
+//! terminal's address. Pi (`pi`), whose first message is on its command line, is at work on it
+//! from the start, `working` on turn 1, its foreground `node` running its script, as Node runs it.
+//! `send` gives it its next message as hc does: refused while it is `blocked` (unless `--force`),
+//! else it goes `working` and the answer says `started` (null for a program that reports no
+//! status), `status` (its word when the text went in) and `turn`.
 //! `FAKE_HC_SILENT=N` leaves the first N agents saying nothing, `FAKE_HC_BUSY=N` `working` before
 //! any message, `FAKE_HC_BLOCKED=N` `blocked` on Claude's folder-trust dialog (its status `msg` the
 //! question; with `FAKE_HC_BLOCKED_SCREEN=FILE`, on a dialog showing FILE that hc names only
-//! `dialog open`), and `FAKE_HC_DEAF=N` never starting a turn on what is sent (`started` false);
+//! `dialog open`; a Pi agent on its trust question), and `FAKE_HC_DEAF=N` never starting a turn on
+//! what is sent (`started` false; a Pi agent idle, never at work on its command line's message);
 //! `FAKE_HC_EXIT=N` ends the first N at once.
 //! `FAKE_HC_START_SCREEN=FILE` makes a codex start show FILE as its hooks chooser, silent until a
 //! `keys` press confirms a choice (`FAKE_HC_START_SELECTED` picks the highlighted one,
@@ -226,9 +229,14 @@ fn program(argv: &[String]) -> &[String] {
 }
 
 /// The program's own argv, as hc lists its foreground once it runs: through the wrapper, its shell
-/// handed it the terminal's address and became it.
+/// handed it the terminal's address and became it; Pi, Node running its script.
 fn foreground(argv: &[String], address: &str) -> Vec<String> {
     match started(argv) {
+        (run, _) if run.first().is_some_and(|p| base(p) == "pi") => {
+            let mut own = vec!["node".to_string(), "/usr/local/bin/pi".into()];
+            own.extend(run[1..].iter().cloned());
+            own
+        }
         (run, true) if !run.is_empty() => {
             let set = format!("shell_environment_policy.set.HC_TERMINAL_ID=\"{address}\"");
             let mut own = vec![run[0].clone(), "-c".into(), set];
@@ -439,7 +447,7 @@ fn start(argv: &[String], state: &mut Map<String, Value>) -> Answer {
         Some(other) => other.to_string(),
         None => "zsh".into(),
     };
-    let is_agent = agent == "claude-code" || agent == "codex";
+    let is_agent = ["claude-code", "codex", "pi"].contains(&agent.as_str());
     // As hc: the terminal it is started from (`HC_TERMINAL_ID`) is its parent, unless named or none.
     let parent = if options.iter().any(|a| a == "--no-parent") {
         None
@@ -474,6 +482,9 @@ fn start(argv: &[String], state: &mut Map<String, Value>) -> Answer {
             t["status"] = json!("blocked");
             t["status_msg"] = json!("dialog open");
             t["screen"] = json!(std::fs::read_to_string(&dialog).unwrap_or_default());
+        } else if agent == "pi" && knob(state, "FAKE_HC_BLOCKED") {
+            t["status"] = json!("blocked");
+            t["status_msg"] = json!("Trust project folder?");
         } else if knob(state, "FAKE_HC_BLOCKED") {
             t["status"] = json!("blocked");
             t["status_msg"] = json!(TRUST_QUESTION);
@@ -482,6 +493,11 @@ fn start(argv: &[String], state: &mut Map<String, Value>) -> Answer {
                  2. No, exit\n\nEnter to confirm · Esc to cancel",
                 flag(options, "--cwd").unwrap_or("/")
             ));
+        } else if agent == "pi" && knob(state, "FAKE_HC_DEAF") {
+            t["status"] = json!("idle");
+        } else if agent == "pi" {
+            t["status"] = json!("working");
+            t["turn"] = json!(1);
         } else {
             t["status"] = json!("idle");
             if knob(state, "FAKE_HC_DEAF") {
@@ -606,7 +622,8 @@ fn app(argv: &[String], state: &mut Map<String, Value>) -> Answer {
                 return Answer::Window(format!("no terminal \"{id}\""));
             };
             let agent = found["agent"].as_str().unwrap_or("");
-            if command == "agent.focus" && !(agent.contains("claude") || agent.contains("codex")) {
+            let agent_runs = agent.contains("claude") || agent.contains("codex") || agent == "pi";
+            if command == "agent.focus" && !agent_runs {
                 return Answer::Window(format!("terminal \"{id}\" runs no agent"));
             }
             let address = found["address"].clone();

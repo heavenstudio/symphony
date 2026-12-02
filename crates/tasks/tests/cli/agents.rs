@@ -1129,6 +1129,39 @@ fn the_agent_kind_comes_from_the_pane() {
 }
 
 #[test]
+fn a_pi_agent_is_named_pi_and_found_by_the_conversation_its_record_and_its_terminal_name() {
+    let c = Case::new();
+    let handle = c.worker();
+    c.f.store
+        .record_launch(&NewLaunch {
+            claude_session: "pi:0b5e".into(),
+            worktree: "/wt/sim-jump".into(),
+            branch: "sim/jump".into(),
+            pane: "t5".into(),
+            model: "claude-bridge/claude-sonnet-5-5".into(),
+            ..NewLaunch::new("sim/jump", &handle, "executor")
+        })
+        .unwrap();
+    // Herdr's word for it, and its foreground Node running Pi's script.
+    c.pane(
+        &handle,
+        "t5",
+        "working",
+        json!({"agent": "pi", "argv": ["node", "/opt/homebrew/bin/pi", "--approve",
+            "--session-id", "0b5e", "/skill:work sim/jump x"]}),
+    );
+    let a = c.agent(&handle);
+    assert_eq!(
+        (
+            a.agent.as_deref(),
+            a.session_id.as_deref(),
+            a.pane.as_deref()
+        ),
+        (Some("pi"), Some("0b5e"), Some("t5"))
+    );
+}
+
+#[test]
 fn a_pane_that_is_not_ours_is_not_matched() {
     let c = Case::new();
     let handle = c.worker();

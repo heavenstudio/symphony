@@ -248,8 +248,6 @@ struct ReviewTarget {
     tip: String,
 }
 
-/// Land-request tasks record their target in the opening line, rather than in their own slug.
-/// Other tasks use the executor's recorded branch, then their slug when never launched.
 /// `defaults` as the pass launches `task` under `open`, the open experiment: the trial's model for
 /// each role it changes where `task`, or the top-level task it is a slice of, found on `board`, is
 /// a trial task of it ([`crate::experiment::launched`]).
@@ -267,6 +265,8 @@ fn launching(
     )
 }
 
+/// Land-request tasks record their target in the opening line, rather than in their own slug.
+/// Other tasks use the executor's recorded branch, then their slug when never launched.
 fn review_target(store: &Store, task: &Task, machine: &Machine) -> Result<ReviewTarget, Error> {
     let recorded = task
         .body
@@ -508,7 +508,10 @@ fn pass_inner(
 /// for a review one detached, holding no role on the task and a fresh reviewer of it ([`fresh`],
 /// `held` its [`Store::ever_held`]), as the board takes the role and the verdict from no other; for
 /// work one detached for an instruction, else on the task's branch. Never one whose agent is
-/// turned off (the job's `defaults`, [`Defaults::off`]).
+/// turned off (the job's `defaults`, [`Defaults::off`]), nor a Pi agent: a job is typed into an
+/// idle agent's terminal by `hc send`, which hands it to Pi wrapped as another terminal's message
+/// (`<hc from=…>`), so Pi would not run the skill: the job goes to a launch instead, which gives a
+/// Pi agent its skill on its command line.
 fn idle_for<'a>(
     agents: &'a [agents::Agent],
     used: &HashSet<String>,
@@ -532,7 +535,8 @@ fn idle_for<'a>(
         !used.contains(&a.handle)
             && a.state == "idle"
             && a.pane.is_some()
-            && (a.agent.as_deref()).is_some_and(|agent| defaults.off(agent).is_none())
+            && (a.agent.as_deref())
+                .is_some_and(|agent| agent != super::defaults::PI && defaults.off(agent).is_none())
             && a.kind
                 == if role == "reviewer" {
                     "reviewer"
@@ -724,14 +728,9 @@ fn reuse(
         handle: handle.clone(),
         role: role.into(),
         pane: pane.into(),
-        claude_session: format!(
-            "{}{}",
-            if kind == "codex" {
-                crate::launch::CODEX
-            } else {
-                ""
-            },
-            agent.session_id.as_deref().unwrap_or_default()
+        claude_session: crate::launch::stored(
+            kind,
+            agent.session_id.as_deref().unwrap_or_default(),
         ),
         worktree: agent.worktree.clone(),
         branch: agent.branch.clone(),

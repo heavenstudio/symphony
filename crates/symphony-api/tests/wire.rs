@@ -403,7 +403,10 @@ fn the_reports_page_reads_and_writes_back_as_the_same_json_its_gaps_none() {
     let (written, fixture) = round_trip::<ReportsPage>("reports-page.json");
     assert_eq!(written, fixture);
     let page: ReportsPage = serde_json::from_str(&self::fixture("reports-page.json")).unwrap();
-    assert_eq!((page.grain, page.days), (Grain::Day, 2));
+    assert_eq!(
+        (page.grain, page.days, page.zone.as_str()),
+        (Grain::Day, 2, "UTC")
+    );
     assert_eq!(page.buckets[0].end, page.buckets[1].start);
     assert_eq!(page.buckets.last().map(|b| b.end), Some(page.to));
     let gap = &page.buckets[1];
@@ -457,6 +460,8 @@ fn the_reports_page_reads_and_writes_back_as_the_same_json_its_gaps_none() {
         (0, None, 0)
     );
     assert_eq!(empty.prices, "");
+    // A server that cut every period in UTC names no zone.
+    assert_eq!(empty.zone, "");
     for (word, grain) in [
         ("hour", Grain::Hour),
         ("day", Grain::Day),
@@ -484,7 +489,10 @@ fn the_landed_tasks_read_round_trips_and_an_empty_one_reads_with_nothing() {
     let (written, fixture) = round_trip::<LandedPage>("reports-landed.json");
     assert_eq!(written, fixture);
     let page: LandedPage = serde_json::from_str(&self::fixture("reports-landed.json")).unwrap();
-    assert_eq!(page.grain, symphony_api::Grain::Week);
+    assert_eq!(
+        (page.grain, page.zone.as_str()),
+        (symphony_api::Grain::Week, "UTC")
+    );
     let [charts, guide] = &page.tasks[..] else {
         panic!("two rows: {:?}", page.tasks)
     };
@@ -508,7 +516,10 @@ fn the_landed_tasks_read_round_trips_and_an_empty_one_reads_with_nothing() {
         (empty.without, empty.figures.tasks, empty.figures.median),
         (0, 0, None)
     );
-    assert_eq!((empty.kinds_from, empty.prices.as_str()), (None, ""));
+    assert_eq!(
+        (empty.kinds_from, empty.prices.as_str(), empty.zone.as_str()),
+        (None, "", "")
+    );
 }
 #[test]
 fn a_route_is_a_document_page_under_an_entrypoint_unless_the_symphony_answers_it() {

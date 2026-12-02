@@ -124,7 +124,9 @@ fn switching_agent_fills_missing_tables_and_keys_in_all_table_forms() {
         "agents.launch.default = 'codex'\n",
         "[agents]\nlaunch.default = 'codex'\n",
     ] {
-        for agent in AGENTS {
+        // Pi, which a project file names its default only where it turns Pi on, is the next
+        // tests' own.
+        for agent in AGENTS.into_iter().filter(|agent| *agent != "pi") {
             let edit = Edit {
                 agent: Some(agent),
                 assessor: Some("small-model"),
@@ -369,6 +371,50 @@ fn a_failed_edit_leaves_the_main_file_whole_and_missing_files_are_not_created() 
             .unwrap_err()
             .contains("no git checkout")
     );
+}
+
+#[test]
+fn pi_is_made_the_launch_agent_only_where_the_project_file_turns_it_on() {
+    let tree = Tree::new();
+    let (main, _) = repository(&tree.root);
+    let file = main.join("symphony.toml");
+    std::fs::write(&file, MODELS).unwrap();
+    let edit = Edit {
+        agent: Some("pi"),
+        ..roles("all", "claude-bridge/claude-opus-5-5")
+    };
+    let refused = super::change(&main, &edit, &BTreeMap::new(), &mut Vec::new()).unwrap_err();
+    assert_eq!(
+        refused,
+        format!(
+            "{}: pi is the launch default ([agents] launch default, line 3), which cannot be off, \
+             and no [agents.launch.on] pi is written, which leaves it off: turn it on (pi = true) \
+             or pick another default",
+            file.display()
+        )
+    );
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        MODELS,
+        "nothing written"
+    );
+    let on = MODELS.replace("model = 'base' }", "model = 'base', on = { pi = true } }");
+    std::fs::write(&file, &on).unwrap();
+    let mut warned = Vec::new();
+    super::change(&main, &edit, &BTreeMap::new(), &mut warned).unwrap();
+    assert_eq!(
+        String::from_utf8(warned).unwrap(),
+        "",
+        "its models are Pi's"
+    );
+    let defaults = defaults(&std::fs::read_to_string(&file).unwrap());
+    assert_eq!(defaults.agent, Some("pi"));
+    for role in ROLES {
+        assert_eq!(
+            defaults.resolve_as(Some(role), None, None).model,
+            "claude-bridge/claude-opus-5-5"
+        );
+    }
 }
 
 #[test]

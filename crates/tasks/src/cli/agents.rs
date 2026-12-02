@@ -15,7 +15,7 @@
 //!     "tasks": [{"slug", "role", "status"}],     # every task it holds a role on, bar orchestrating
 //!     "following",                    # how many open tasks it orchestrates
 //!     "worktree", "branch",           # where it really works (its task session, else its pane)
-//!     "agent", "session_id", "pane",  # claude|codex, its conversation id, its hc terminal
+//!     "agent", "session_id", "pane",  # claude|codex|pi, its conversation id, its hc terminal
 //!     "state", "state_detail",
 //!     "health",                       # the board's, except that a run in progress reads live
 //!     "last_tool_call",               # when a tool call of its agent last beat (null before one)
@@ -70,7 +70,7 @@ pub type Answer<T> = Result<T, String>;
 pub struct Pane {
     /// Its hc address (`t7`).
     pub id: String,
-    /// `claude` or `codex`.
+    /// `claude`, `codex` or `pi`.
     pub agent: Option<String>,
     /// hc's status word: `working`, `blocked`, `idle`, `done`, `error`.
     pub status: Option<String>,
@@ -550,19 +550,15 @@ pub fn describe_board_observed(
             (state, None)
         };
         let nonempty = |text: Option<&str>| text.filter(|t| !t.is_empty()).map(str::to_string);
-        let session_id = nonempty(row.record.map(|r| {
-            r.claude_session
-                .strip_prefix(crate::launch::CODEX)
-                .unwrap_or(&r.claude_session)
-        }))
-        .or_else(|| nonempty(row.pane.and_then(|p| p.session.as_deref())))
-        .or_else(|| nonempty(bound(handle)))
-        .or_else(|| {
-            callbacks
-                .get(handle)
-                .and_then(|callback| callback.address.strip_prefix(crate::launch::CODEX))
-                .map(str::to_string)
-        });
+        let session_id = nonempty(row.record.map(|r| crate::launch::bare(&r.claude_session)))
+            .or_else(|| nonempty(row.pane.and_then(|p| p.session.as_deref())))
+            .or_else(|| nonempty(bound(handle)))
+            .or_else(|| {
+                callbacks
+                    .get(handle)
+                    .and_then(|callback| callback.address.strip_prefix(crate::launch::CODEX))
+                    .map(str::to_string)
+            });
         let pane = row.pane.map(|p| p.id.clone());
         agents.push(Agent {
             handle: handle.into(),

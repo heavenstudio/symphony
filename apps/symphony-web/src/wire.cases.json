@@ -3974,6 +3974,7 @@
     "reports": {
       "grain": "day",
       "days": 1,
+      "zone": "UTC",
       "from": 1794182400.0,
       "to": 1794268800.0,
       "buckets": [
@@ -4156,6 +4157,7 @@
     "emptyReports": {
       "grain": "day",
       "days": 0,
+      "zone": "",
       "from": 0.0,
       "to": 0.0,
       "buckets": [],
@@ -4167,6 +4169,7 @@
     "landed": {
       "grain": "day",
       "days": 1,
+      "zone": "UTC",
       "from": 1794182400.0,
       "to": 1794268800.0,
       "tasks": [
@@ -4242,6 +4245,7 @@
     "emptyLanded": {
       "grain": "day",
       "days": 0,
+      "zone": "",
       "from": 0.0,
       "to": 0.0,
       "tasks": [],

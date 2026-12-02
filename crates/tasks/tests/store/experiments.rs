@@ -1,19 +1,23 @@
 //! The board's experiments (`symphony_board::experiment`, `Store::open_new_experiment`,
 //! `Store::read_experiment`, `Store::end_experiment`): one open at a time, from a task on the
 //! board; each top-level task filed while it is open put in an arm by its slug, a trial task's
-//! brief gaining the trial's lines; a read due at each set point, which names a winner by the
-//! figures, runs on, or ends at the ceiling, writes what it kept and tells the orchestrator once,
-//! with nobody asked.
+//! brief gaining the trial's lines, in the filing's one round trip, as on a board with none open
+//! or without the step; a read due at each set point, which names a winner by the figures, runs
+//! on, or ends at the ceiling, writes what it kept and tells the orchestrator once, with nobody
+//! asked.
 
-use crate::common::{Fixture, HOST, NOW, Seed, database, refused};
+use crate::common::{Fixture, HOST, NOW, Seed, database, held_flow, refused};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use symphony_board::experiment::{
-    CONTROL, End, Experiment, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of,
+    CONTROL, End, Experiment, LINES_HEAD, Measure, Settings, TRIAL, Trial, arm_of, briefed,
 };
 use symphony_board::held::AskedTask;
+use symphony_board::live::Live;
 use symphony_board::people::Power;
 use symphony_board::schema::{ADDED, EXPERIMENTS};
+use symphony_board::workflow::Host;
 use symphony_board::{NewTask, Opening, Schema, Store};
 
 /// The task a dream's finding came from, which every experiment here is opened from.
@@ -131,6 +135,21 @@ impl Board {
             .map(|m| m.text)
             .collect()
     }
+}
+
+/// `call`'s answer and the requests it sent `store`'s database.
+fn counted<T>(store: &Store, call: impl FnOnce() -> T) -> (usize, T) {
+    let before = store.database().requests();
+    let given = call();
+    (store.database().requests() - before, given)
+}
+
+/// The first `work/PREFIX-N` slug whose SHA-256 begins with the byte `first`.
+fn slug_at(prefix: &str, first: u8) -> String {
+    (0..)
+        .map(|n| format!("work/{prefix}-{n}"))
+        .find(|slug| Sha256::digest(slug.as_bytes())[0] == first)
+        .unwrap()
 }
 
 /// Lead hours that differ a little from one task to the next, the same way in either arm.
@@ -308,6 +327,163 @@ fn a_task_filed_while_one_is_open_takes_the_arm_its_slug_gives_and_a_trial_brief
         .create_in_arm(&NewTask::new("work/hand-after", "After", &b.orch), "faster")
         .unwrap();
     assert_eq!(by_hand.arm(), Some("faster"));
+}
+
+#[test]
+fn a_filing_is_one_round_trip_with_an_experiment_open_or_none_and_its_arm_is_its_slugs() {
+    let b = board();
+    let store = &b.f.store;
+    let filed = |slug: &str, body: &str| {
+        let new = NewTask {
+            body: body.into(),
+            ..NewTask::new(slug, "Filed", &b.orch)
+        };
+        counted(store, || store.create(&new).unwrap())
+    };
+    let (requests, before) = filed("work/none-open", "Do it.");
+    assert_eq!(
+        (requests, before.arm(), before.body.as_str()),
+        (1, None, "Do it.")
+    );
+    let open = b.experiment("plainer-briefs", Measure::Lead, &[], "Write it plainly.");
+    b.open(&open);
+    // The arm is the first bit of the slug's hash, as `arm_of` reads it, at each edge of the bit:
+    // a first byte of 0x7f is the last control's and 0x80 the first trial's.
+    for first in [0x00, 0x7f, 0x80, 0xff] {
+        let slug = slug_at("edge", first);
+        let (requests, task) = filed(&slug, "Do it.");
+        let arm = if first < 0x80 { CONTROL } else { TRIAL };
+        assert_eq!(arm_of(&slug), arm, "{slug}");
+        assert_eq!(
+            (requests, task.arm(), task.experiment()),
+            (1, Some(arm), Some("plainer-briefs")),
+            "{slug}"
+        );
+        let brief = match arm {
+            TRIAL => briefed("Do it.", &open),
+            _ => "Do it.".into(),
+        };
+        assert_eq!(task.body, brief, "{slug}");
+    }
+    for i in 0..48 {
+        let slug = format!("tools/arm-{i}");
+        let (requests, task) = filed(&slug, "");
+        assert_eq!((requests, task.arm()), (1, Some(arm_of(&slug))), "{slug}");
+    }
+    // A trial brief is the body as filed, up to its trailing whitespace whatever it is, then the
+    // lines: as `briefed` makes it, the body sent once.
+    let mut trials = (0..)
+        .map(|n| format!("work/brief-{n}"))
+        .filter(|s| arm_of(s) == TRIAL);
+    for body in [
+        "Do the thing.",
+        "",
+        " \n\t ",
+        "Do it.\n\n",
+        "Do it.\r\n",
+        "  Indented, kept.  ",
+        "Ünïcödé, 😀 and 漢字\n",
+        "Ends in an ideographic space\u{3000}\u{a0}\u{2003}",
+        "\u{3000}",
+        "100 % of it, %s and $board$ and 'quoted'",
+    ] {
+        let slug = trials.next().unwrap();
+        let (requests, task) = filed(&slug, body);
+        assert_eq!(
+            (requests, task.body.as_str()),
+            (1, briefed(body, &open).as_str()),
+            "{body:?}"
+        );
+        assert_eq!(store.get(&slug).unwrap(), task, "as written");
+    }
+    let control = (0..)
+        .map(|n| format!("work/kept-{n}"))
+        .find(|s| arm_of(s) == CONTROL)
+        .unwrap();
+    let (requests, task) = filed(&control, "As filed.\n");
+    assert_eq!((requests, task.body.as_str()), (1, "As filed.\n"));
+    // A subtask, a slug left out and an owner's task take none, in the one round trip they took.
+    let (requests, sub) = counted(store, || {
+        store
+            .create(&NewTask {
+                parent: Some(control.clone()),
+                ..NewTask::new(&format!("{control}/part"), "Part", &b.orch)
+            })
+            .unwrap()
+    });
+    assert_eq!((requests, sub.arm()), (1, None));
+    let (requests, dream) = filed("dream/night-9", "A dream.");
+    assert_eq!(
+        (requests, dream.arm(), dream.body.as_str()),
+        (1, None, "A dream.")
+    );
+    let (requests, owner) = counted(store, || {
+        store
+            .persist_owner_task(&NewTask::new("work/owner-9", "Asked", "owner"), "r-9")
+            .unwrap()
+    });
+    assert_eq!((requests, owner.arm()), (1, None));
+    // An arm by hand is refused in the same round trip, nothing filed.
+    let (requests, why) = counted(store, || {
+        refused(store.create_in_arm(&NewTask::new("work/hand-9", "Hand", &b.orch), "faster"))
+    });
+    assert_eq!(requests, 1, "{why}");
+    assert!(store.get("work/hand-9").is_err());
+    // A trial that changes only a model leaves a trial brief as filed.
+    store
+        .end_experiment("plainer-briefs", &b.orch, "enough")
+        .unwrap();
+    let (requests, after) = filed("work/ended", "Do it.");
+    assert_eq!((requests, after.arm()), (1, None));
+    let model = b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], "");
+    b.open(&model);
+    let trial = slug_at("model", 0x80);
+    let (requests, task) = filed(&trial, "Do it.\n");
+    assert_eq!(
+        (requests, task.arm(), task.body.as_str()),
+        (1, Some(TRIAL), "Do it.\n")
+    );
+}
+
+#[test]
+fn under_a_custom_workflow_a_filing_takes_its_arm_where_it_is_filed_again_at_the_initial_pair() {
+    // Active before the first task, which it would hold at a pair it does not declare.
+    let f = Fixture::new(Seed::default());
+    let (orch, worker) = (f.session("orchestrator"), f.session("worker"));
+    f.store
+        .activate_workflow(&held_flow(), &Host::local())
+        .unwrap();
+    f.task(FROM);
+    let b = Board { f, orch, worker };
+    let store = &b.f.store;
+    let open = b.experiment("plainer-briefs", Measure::Lead, &[], "Write it plainly.");
+    b.open(&open);
+    for first in [0x7f, 0x80] {
+        let slug = slug_at("flow", first);
+        let new = NewTask {
+            body: "Do it.".into(),
+            ..NewTask::new(&slug, "Flow", &b.orch)
+        };
+        let task = store.create(&new).unwrap();
+        let brief = match arm_of(&slug) {
+            TRIAL => briefed("Do it.", &open),
+            _ => "Do it.".into(),
+        };
+        assert_eq!(
+            (task.arm(), task.experiment(), task.body.as_str()),
+            (Some(arm_of(&slug)), Some("plainer-briefs"), brief.as_str()),
+            "{slug}"
+        );
+        assert!(
+            store.workflow_position(&slug).unwrap().is_some(),
+            "{slug} placed at the workflow's initial pair"
+        );
+    }
+    assert_eq!(
+        refused(store.create_in_arm(&NewTask::new("work/flow-hand", "Hand", &b.orch), "faster")),
+        "the experiment plainer-briefs is open, so the board gives each task its arm: --arm is \
+         refused while it is"
+    );
 }
 
 #[test]
@@ -539,10 +715,52 @@ fn a_board_without_the_step_has_no_experiment_and_refuses_one() {
         assert_eq!(store.open_experiment().unwrap(), None);
         assert_eq!(store.read_experiment(&orch, Path::new("")).unwrap(), None);
     }
-    let filed = writer
-        .create(&NewTask::new("work/plain", "Plain", &orch))
-        .unwrap();
-    assert_eq!((filed.arm(), filed.experiment()), (None, None));
+    // Filed in one round trip, by the build before the step and by this one, which may not move
+    // the board (a project's live board before its `just tasks migrate`, its repository
+    // committing no board source): the open experiment is read only where its table is, and an
+    // arm by hand is taken, as no experiment can be open there.
+    let common = std::env::temp_dir().join(format!(
+        "experiments-{}-{}",
+        std::process::id(),
+        db.database()
+    ));
+    std::fs::create_dir_all(&common).unwrap();
+    let live = Live {
+        project: "fixture".into(),
+        common: common.clone(),
+    };
+    let this = open(&Opening::write().live(Some(live)));
+    for (store, which) in [(&writer, "before"), (&this, "this")] {
+        let (requests, filed) = counted(store, || {
+            store
+                .create(&NewTask::new(
+                    &format!("work/plain-{which}"),
+                    "Plain",
+                    &orch,
+                ))
+                .unwrap()
+        });
+        assert_eq!(
+            (requests, filed.arm(), filed.experiment()),
+            (1, None, None),
+            "{which}"
+        );
+        let (requests, by_hand) = counted(store, || {
+            store
+                .create_in_arm(
+                    &NewTask::new(&format!("work/by-hand-{which}"), "By hand", &orch),
+                    "faster",
+                )
+                .unwrap()
+        });
+        assert_eq!(
+            (requests, by_hand.arm(), by_hand.experiment()),
+            (1, Some("faster"), None),
+            "{which}"
+        );
+    }
+    assert_eq!(this.additions().unwrap(), step, "still without the step");
+    let _ = std::fs::remove_dir_all(common);
     let experiment = Experiment {
         name: "reviewer-sonnet".into(),
         opened: NOW,

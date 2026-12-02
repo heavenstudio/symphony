@@ -12,6 +12,8 @@
 //!   arm in the filing's own write ([`takes`], [`arm_of`]): [`TRIAL`] where the first bit of the
 //!   SHA-256 of its slug is 1, else [`CONTROL`], written as the arm label ([`crate::arm`]) with
 //!   [`MARK`] naming the experiment; a trial task's brief gains the trial's lines ([`briefed`]).
+//!   The write reads the open experiment and makes both itself, in its one round trip
+//!   (`store/postgres/experiments.rs`); [`arm_of`] and [`briefed`] say what it makes.
 //! - **What differs**: a role's model on the trial arm ([`Trial::models`], [`model_for`]) and
 //!   lines added to its briefs; control is what every task gets today.
 //! - **The figures** ([`Landed`], [`figures`]) and **the rule** ([`rule`]) decide it at each set
@@ -523,10 +525,11 @@ pub fn takes(slug: &str, parent: Option<&str>) -> bool {
     parent.is_none() && !LEFT_OUT.iter().any(|left| slug.starts_with(left))
 }
 
-/// `body` as a trial task of `experiment` is filed with it: the trial's lines after it, under a
-/// line naming the experiment; as it is where the trial adds none.
+/// `body` as a trial task of `experiment` is filed with it: the trial's lines after it, as its
+/// record keeps them ([`Trial::of`] trims them), under a line naming the experiment; as it is where
+/// the trial adds none.
 pub fn briefed(body: &str, experiment: &Experiment) -> String {
-    let lines = experiment.trial.lines.trim();
+    let lines = experiment.trial.lines.as_str();
     if lines.is_empty() {
         return body.to_string();
     }

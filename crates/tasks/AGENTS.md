@@ -186,9 +186,11 @@ The store's modules hold the rules; a statement's text is `store/postgres/`'s, u
 store's module asks for whole, and a call wraps it as a `Statement` (`store/statement.rs`,
 `Statement::from` a `Pg`). What a statement does is said, never read from its text: its call says
 whether it writes (`Store::transact` sends a write behind the guard, and a read says so), and the
-statement whether it posts a line (`posting`) and which additive step's tables it names
-(`naming`); a debug build refuses, naming its line, one whose text names other additive tables
-than it says (`Statement::disagreement`). Nothing reaches a client but through
+statement whether it posts a line (`posting`), which additive step's tables it names
+(`naming`), which the guard refuses on a board without the step, and which it reads only where the
+board has them, behind `to_regclass` (`reading_where_present`), which it does not; a debug build
+refuses, naming its line, one whose text names other additive tables than it says, or reads one
+where present without that test (`Statement::disagreement`). Nothing reaches a client but through
 `store/transaction.rs`, `store/raw.rs` and `store/database.rs`. A test that needs a row no
 command writes asks `Store::raw` by table, id and equal fields and writes no statement of its
 own; one that must is in the list `tests/raw_fence.rs` holds, which `just lint-rs` runs.

@@ -832,6 +832,85 @@ fn an_idle_agent_turned_off_is_given_no_new_work() {
     assert!(none.is_none());
 }
 
+/// Defaults whose launch default is claude and whose Pi the project file turns on.
+fn pi_on() -> Defaults {
+    let mut defaults = Defaults {
+        agent: Some("claude"),
+        ..Defaults::default()
+    };
+    defaults.on[2] = Some(crate::launch::defaults::Switch {
+        on: true,
+        at: crate::limits::Written {
+            at: "symphony.toml [agents.launch.on] pi".into(),
+            line: None,
+        },
+    });
+    defaults
+}
+
+/// `agent` made a Pi one, on a conversation of its own.
+fn as_pi(mut agent: agents::Agent) -> agents::Agent {
+    agent.agent = Some("pi".into());
+    agent.session_id = Some("pi-conversation".into());
+    agent
+}
+
+#[test]
+fn an_idle_pi_agent_is_never_reused_with_pi_on_and_its_job_goes_to_a_launch() {
+    let f = reviewing();
+    in_review(&f, "sim/jump", false);
+    f.store
+        .create(&NewTask::new("sim/ready", "Work", FILER))
+        .unwrap();
+    let board = f.store.board().unwrap();
+    let on = pi_on();
+    assert!(on.off("pi").is_none(), "Pi is on: the switch is not why");
+    let jump = board.tasks.iter().find(|t| t.slug == "sim/jump").unwrap();
+    let ready = board.tasks.iter().find(|t| t.slug == "sim/ready").unwrap();
+    let held = f.store.ever_held("sim/jump").unwrap();
+    let none = Held::default();
+    let review = reviewer_job(&board, jump, &held, None, &on);
+    let work = Job {
+        role: "executor",
+        ..reviewer_job(&board, ready, &none, None, &on)
+    };
+    // An idle worker on the task's branch, as a job of work takes one.
+    let on_branch = |handle: &str| {
+        let mut worker = idle(handle, "worker", env!("CARGO_MANIFEST_DIR"));
+        worker.branch = "sim/ready".into();
+        worker
+    };
+    let picked = |agents: &[agents::Agent], job: &Job<'_>| {
+        idle_for(agents, &HashSet::new(), job).map(|a| a.handle.clone())
+    };
+    // Each job with the agent that fits it and another that does too.
+    let cases = [
+        (&review, idle_reviewer(FRESH), idle_reviewer(SECOND)),
+        (&work, on_branch(FRESH), on_branch(SECOND)),
+    ];
+    for (job, fits, other) in cases {
+        let role = job.role;
+        // The same agent, as Claude, is picked: it fits the job in every other way.
+        let mut claude = fits.clone();
+        claude.agent = Some("claude".into());
+        assert_eq!(
+            picked(std::slice::from_ref(&claude), job).as_deref(),
+            Some(FRESH),
+            "{role}"
+        );
+        // As Pi it is passed over, alone and before another that fits.
+        let pi = as_pi(fits);
+        assert_eq!(picked(std::slice::from_ref(&pi), job), None, "{role}");
+        let both = [pi.clone(), other];
+        assert_eq!(picked(&both, job).as_deref(), Some(SECOND), "{role}");
+        // Alone, it leaves the job to a launch: no reviewer resumed, no idle agent pinged.
+        let alone = [pi];
+        let (resuming, idle) = job_for(&f.store, &NoHc, &alone, &HashSet::new(), job).unwrap();
+        assert!(resuming.is_none(), "{role}");
+        assert!(idle.is_none(), "{role}");
+    }
+}
+
 #[test]
 fn a_job_that_would_start_an_agent_turned_off_or_missing_is_refused_and_a_ping_never() {
     let both = StandIns::new("starting", &["claude", "codex"]);

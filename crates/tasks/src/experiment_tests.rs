@@ -217,6 +217,14 @@ fn a_trial_brief_gains_its_lines_under_the_experiments_name() {
         briefed("", &e),
         "**Experiment, trial arm: reviewer-sonnet.**\nRun the closest tests first."
     );
+    // The lines as the record keeps them, which `Trial::of` trimmed: the filing's write takes
+    // them so too.
+    e.trial.lines = "First.\n\nSecond.".into();
+    assert_eq!(
+        briefed("Do it.\u{3000}", &e),
+        "Do it.\n\n**Experiment, trial arm: reviewer-sonnet.**\nFirst.\n\nSecond."
+    );
+    assert_eq!(Trial::of(&[], "  Say less.\n ").unwrap().lines, "Say less.");
 }
 
 #[test]

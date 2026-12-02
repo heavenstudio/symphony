@@ -2058,8 +2058,8 @@ assessor = "haiku"
   `low_volume` 4, `machine_agents` none (no limit on the agents a
   machine runs), `orchestrator`, `executor` and `reviewer` none (a launch takes `[agents]
   launch`'s `model`, else the board's own, as **Models** below says), and `assessor` the
-  smallest model its agent offers (Claude's `haiku`; for Codex, whose smallest the board does
-  not name, as for the others). `orchestrator_slots` is
+  smallest model its agent offers (Claude's `haiku`; for Codex and Pi, whose smallest the board
+  does not name, as for the others). `orchestrator_slots` is
   also read from `[board]` where `[limits]` names none, where a build that does not know
   `[limits]` reads it; written in both with two values, `[limits]`'s holds and the other is
   said on stderr.
@@ -2091,6 +2091,9 @@ assessor = "haiku"
   an agent whose program this machine lacks on its search path is refused with that reason,
   whatever its switch says
   ([PROJECT_FILE](../operations/PROJECT_FILE.md#agentslaunchon), `crates/tasks/src/launch/off.rs`).
+  Pi is off until a switch turns it on, and a Pi launch or restore is refused too in a checkout
+  without the Symphony's Pi extension, which `symphony init` installs while the project file
+  turns Pi on ([Pi](../operations/PI.md#launching-it)).
 - **`just tasks limits`** prints each limit, the pipeline alarm's thresholds
   ([The pipeline alarm](#the-pipeline-alarm)) and each role's model, each with where it came
   from (`[limits] low_volume, line 8`, `[agents] launch model, line 12`, `the board's store
@@ -2909,7 +2912,7 @@ with the command that started it.
 
 **Agent sessions behind a task** (`task_sessions`): `just tasks launch SLUG` starts the
 agent the project's `[agents] launch` in its main checkout's `symphony.toml` names (`default`,
-`codex` or `claude`, with its `model` and `effort`), on the model `[agents.models]` names for
+`codex`, `claude` or `pi`, with its `model` and `effort`), on the model `[agents.models]` names for
 its role (`executor`, or `reviewer` under `--role reviewer`) when there is one
 ([Limits and models](#limits-and-models)), else a Codex agent (`--no-daemon`; model
 `gpt-6.1-sol`, effort `xhigh`, workspace-write with network access), in an hc terminal of its
@@ -2922,7 +2925,10 @@ under a policy that keeps only the core variables; hc names the terminal only on
 before its record names it; a thread resumed by hand registers from no terminal and retires once
 every terminal the board ran it in is closed or gone. `--kind` and `--model` win over the
 project's; its models and effort go with its agent, so `--kind` naming the other agent takes the
-board's model for that one (Codex `gpt-6.1-sol` at `xhigh`, Claude `sonnet` at its own effort).
+board's model for that one (Codex `gpt-6.1-sol` at `xhigh`, Claude `sonnet` at its own effort,
+Pi `claude-bridge/claude-sonnet-5-5`). Pi takes its first message on its command line
+(`/skill:work SLUG HANDLE`), records its conversation as `pi:ID` and is restored with
+`--session ID` ([Pi](../operations/PI.md#launching-it)).
 A table that does not parse, or names another agent, refuses the launch, and so does a machine
 running as many agents as `[limits] machine_agents` allows. The `launched` line
 names the agent, model and effort it started, and `launch --help` ends with what a bare launch
@@ -2932,7 +2938,8 @@ terminal shows in its stream tab (`code` for an executor, `review` for a reviewe
 made when missing (the labels `herdr.space` and `herdr.tab`); the owner's tabs and other
 projects' terminals are never a destination. Once hc calls the agent ready (`idle` or
 `done`), its first message goes in by `hc send`, never forced, and the launch is confirmed
-only by that send's receipt (`started`): an agent waiting on a person (a folder-trust
+only by that send's receipt (`started`), Pi's by hc's word that it is at work on the message
+it started with (`working` or `done`): an agent waiting on a person (a folder-trust
 dialog), never ready, or not starting on the message fails the launch naming the terminal,
 which is killed and removed. The refusal of an agent waiting on a person carries hc's word
 for what it waits on and, where that word is not on the screen (hc names some dialogs only
@@ -3038,7 +3045,8 @@ Use these explicit markers for owner decisions.
 Before launching, the pass prompts an idle worker/reviewer holding no unfinished
 work in a suitable open terminal: an executor already on the task's own branch, or a
 reviewer or an instruction's worker in a detached checkout. A checkout with a live or stale
-executor is never reused. Otherwise it launches what a bare `just tasks launch` of the role
+executor is never reused, nor an idle Pi agent ([Pi](../operations/PI.md#launching-it)).
+Otherwise it launches what a bare `just tasks launch` of the role
 would (the project's `[agents] launch` on the role's `[agents.models]` model, else Codex) in a
 separate worktree: the task's own branch, or detached main for an instruction or review. Live
 agent terminals and live board agent sessions without a terminal count toward the cap, the
@@ -3818,6 +3826,13 @@ its transcript says `"isFork": true`) begins its transcript with its parent's hi
 parent's message ids, which the parent's beats count: read from its start, it is passed over up
 to the tool result answering the parent's call that made the fork (the meta's `toolUseId`), and
 counted from there.
+
+A Pi session's beats come from the Symphony's Pi extension, each naming Pi's session file as its
+transcript (`crates/tasks/src/usage/pi.rs`): an assistant message, and a call Pi makes beside the
+conversation (a `usage` entry), each count once by its entry id, Pi's `cacheWrite1h` the
+hour-long part of its `cacheWrite`, priced from the board's own table, never Pi's cost. A branched
+session file's entries older than its header are its parent's, and passed over
+([Pi](../operations/PI.md#its-tokens)).
 
 The board adds what a beat read in the beat's own one transaction to the row of the handle bound
 to the key, the task and role it works then, the model, the speed and the round. A subagent's key

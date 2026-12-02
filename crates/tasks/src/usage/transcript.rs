@@ -1,6 +1,7 @@
 //! A Claude Code transcript's token usage, read a beat at a time: what the file gained since the
 //! last beat of the same key, never the whole file again (a long session's runs to tens of
-//! megabytes, and the beat holds up a tool call).
+//! megabytes, and the beat holds up a tool call). A Pi session file is read the same way, a line
+//! at a time, each line read as Claude Code's or as Pi's by what it holds ([`super::pi`]).
 //!
 //! Each assistant message's usage is on every line Claude Code writes for it (one per content
 //! block), the same on each: a message id counts once. Its kinds are kept apart as a price tells
@@ -124,6 +125,9 @@ struct Kept {
     /// A fork's: the parent's tool call whose result ends what the fork inherited, while the read
     /// has not passed it.
     inherited: Option<String>,
+    /// A branched Pi session file's: when it was made, before which its entries are its parent's
+    /// ([`super::pi::forked_at`]).
+    forked: Option<String>,
     /// The offset up to which a re-read by hand moved what the beats counted ([`Reread`]): its
     /// calls are moved once.
     moved: u64,
@@ -261,6 +265,7 @@ fn walk(
     }
     if kept.offset == 0 {
         kept.inherited = inherited_until(transcript);
+        kept.forked = super::pi::forked_at(transcript);
     }
     file.seek(SeekFrom::Start(kept.offset))?;
     let mut lines = BufReader::new(file);
@@ -281,7 +286,7 @@ fn walk(
             }
             continue;
         }
-        if let Some((id, one)) = message(&line) {
+        if let Some((id, one)) = model_call(&line, kept.forked.as_deref()) {
             each(id, &line, one, kept.offset);
         }
     }
@@ -593,21 +598,27 @@ fn answers(line: &[u8], call: &str) -> bool {
         })
 }
 
-/// One transcript line: an assistant message's id and usage, when it is one. A line that names
-/// neither is passed over unparsed, by the standard library's search, which is optimised in every
-/// build: most of a transcript is tool results, and the hook's build is a debug one. One that does
-/// is read as a `serde_json::Value`, which every build parses anyway, so `tasks` carries no
-/// deserializer of its own for it; it is passed over when a field read here holds another kind than
-/// Claude Code writes there (a count that is no whole number, a model or a speed that is no text, a
-/// usage or a split that is no object).
-fn message(line: &[u8]) -> Option<(String, Spent)> {
+/// One transcript line: a model call's id and usage, when it is one, a Claude Code assistant
+/// message's or a Pi session's entry ([`super::pi::call`], `forked` its file's fork time). A line
+/// that names neither an assistant nor a usage entry is passed over unparsed, by the standard
+/// library's search, which is optimised in every build: most of a transcript is tool results, and
+/// the hook's build is a debug one. One that does is read as a `serde_json::Value`, which every
+/// build parses anyway, so `tasks` carries no deserializer of its own for it; it is passed over
+/// when a field read here holds another kind than Claude Code writes there (a count that is no
+/// whole number, a model or a speed that is no text, a usage or a split that is no object).
+fn model_call(line: &[u8], forked: Option<&str>) -> Option<(String, Spent)> {
     let line = std::str::from_utf8(line).ok()?;
-    if !line.contains("\"assistant\"") || !line.contains("\"usage\"") {
+    if !line.contains("\"usage\"")
+        || !(line.contains("\"assistant\"") || line.contains("\"type\":\"usage\""))
+    {
         return None;
     }
     let line: Value = serde_json::from_slice(line.as_bytes()).ok()?;
+    if line["type"] != "assistant" {
+        return super::pi::call(&line, forked);
+    }
     let (message, usage) = (&line["message"], &line["message"]["usage"]);
-    if line["type"] != "assistant" || !usage.is_object() {
+    if !usage.is_object() {
         return None;
     }
     let id = message["id"].as_str()?;
@@ -646,9 +657,18 @@ fn message(line: &[u8]) -> Option<(String, Spent)> {
     ))
 }
 
+/// A line as [`model_call`] reads it in a file that is no branched Pi session's.
+#[cfg(test)]
+fn message(line: &[u8]) -> Option<(String, Spent)> {
+    model_call(line, None)
+}
+
 /// `value` as `kind` reads it: `Some(None)` when it is absent or null, and none at all when it holds
 /// another kind, which passes its line over.
-fn or_null<'a, T>(value: &'a Value, kind: fn(&'a Value) -> Option<T>) -> Option<Option<T>> {
+pub(super) fn or_null<'a, T>(
+    value: &'a Value,
+    kind: fn(&'a Value) -> Option<T>,
+) -> Option<Option<T>> {
     if value.is_null() {
         Some(None)
     } else {

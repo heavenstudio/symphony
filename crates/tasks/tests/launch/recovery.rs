@@ -120,6 +120,32 @@ fn recovery_resumes_once_per_post_for_closed_or_missing_open_conversations() {
 }
 
 #[test]
+fn recovery_reopens_a_lost_pi_terminal_by_its_session() {
+    let w = World::new();
+    w.pi_on();
+    let s = w.try_launch(&w.pi("sim/jump")).unwrap().row;
+    w.store().claim(&s.slug, &s.handle).unwrap();
+    w.edit_terminals(|panes| panes.clear());
+    w.store()
+        .say(&s.slug, "owner", "reconcile", Some("@executor"))
+        .unwrap();
+    w.f.advance(31.0 * 60.0);
+    let mut warnings = Vec::new();
+    let lines = restore_unanswered(w.store(), &w.hc(), &w.machine(), &mut warnings).unwrap();
+    assert_eq!(lines.len(), 1, "{warnings:?}");
+    let run = w.calls_of(&["run"]).pop().unwrap();
+    let at = run
+        .iter()
+        .position(|a| a == "--session")
+        .expect("by its session");
+    assert_eq!(run[at - 1], "claude-bridge/claude-sonnet-5-5");
+    assert_eq!(run[at + 1], "00000001-0000-4000-8000-000000000000");
+    let current = w.store().task_sessions(&s.slug).unwrap().remove(0);
+    assert_eq!(current.claude_session, s.claude_session);
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn a_departed_executor_replacement_resumes_without_reviving_its_predecessor() {
     for before_departure in [false, true] {
         let w = World::new();
