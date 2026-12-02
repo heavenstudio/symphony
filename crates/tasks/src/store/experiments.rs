@@ -311,10 +311,7 @@ impl Store {
             experiment.name,
             ended.kept,
             ended.end.said(),
-            experiment
-                .readings
-                .last()
-                .map_or(0, |reading| reading.landed),
+            experiment.last_read(),
         );
         let key = format!("experiment:{}:ended", experiment.name);
         if let Err(why) = self.tell_orchestrator_once(&experiment.from, &text, &key) {

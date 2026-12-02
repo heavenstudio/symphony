@@ -402,7 +402,7 @@ impl Experiment {
     }
 
     /// The landed tasks its last reading saw: 0 before any.
-    fn last_read(&self) -> usize {
+    pub(crate) fn last_read(&self) -> usize {
         self.readings.last().map_or(0, |reading| reading.landed)
     }
 
