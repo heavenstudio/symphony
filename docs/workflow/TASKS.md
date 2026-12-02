@@ -1419,11 +1419,14 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed; so does one that records no green test of
   the task there (a check its recorder did not answer runs unrecorded), each recorder of the
-  task's waited for to write its end. A recorder that had not written its end when that wait ran
-  out (the recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded
-  machine's often does, so that round is stopped, never red: its line says a recorder of it had
-  not written its end, nothing is filed, and the next round makes the tip again for a task of
-  its own.
+  task's waited for to write its end. A command whose newest run there ended red makes the round
+  red whatever recorder is still writing: the generators run one at a time for a task of the
+  regenerator's own, so a run of it begun after the red, as a retry is, would be its newest, read
+  as still going. With none, a recorder that had not written its end when that wait ran out (the
+  recorder's own bound for an earlier run, 5 s) may yet write a green one, as a loaded machine's
+  often does, so that round is stopped, never red: its line says a recorder of it had not
+  written its end, nothing is filed, and the next round makes the tip again for a task of its
+  own.
 - **Assessed by the regenerator, with no reviewer.** Once the task is in review, the regenerator
   writes its needs at the head: `tests` alone, where code finds the head is the commit its record
   names and changes the generators' outputs alone; anything else keeps the catalogue's defaults.
