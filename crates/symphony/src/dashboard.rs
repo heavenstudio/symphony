@@ -936,7 +936,10 @@ mod tests {
                 "design · gates 2 items and 0 cards",
                 "design · gates 2 items",
             ),
-            ("design · gates 0 items and 3 cards", "design · gates 3 cards"),
+            (
+                "design · gates 0 items and 3 cards",
+                "design · gates 3 cards",
+            ),
             (
                 "design · gates 1 task and 2 items and 0 cards",
                 "design · gates 1 task and 2 items",

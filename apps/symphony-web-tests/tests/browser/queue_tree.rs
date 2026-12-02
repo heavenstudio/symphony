@@ -133,7 +133,13 @@ fn waiting() -> Value {
 fn said() -> Value {
     let mut cards = waiting();
     let keys: Vec<String> = (cards.as_array().unwrap().iter())
-        .map(|card| format!("{}#{}", card["doc"].as_str().unwrap(), card["slug"].as_str().unwrap()))
+        .map(|card| {
+            format!(
+                "{}#{}",
+                card["doc"].as_str().unwrap(),
+                card["slug"].as_str().unwrap()
+            )
+        })
         .collect();
     let list = cards.as_array_mut().unwrap();
     for (card, key) in (0..list.len()).zip(&keys) {
@@ -334,7 +340,10 @@ fn the_queue_draws_each_root_with_the_cards_waiting_on_it_under_it() {
             "{width} {scheme}"
         );
         assert_eq!(
-            heard(&mut chrome, "#you [data-card$='#header-on-a-phone'] .queue-row a"),
+            heard(
+                &mut chrome,
+                "#you [data-card$='#header-on-a-phone'] .queue-row a"
+            ),
             json!(format!(
                 "{}, after {}, {}",
                 title("header-on-a-phone"),
@@ -344,7 +353,10 @@ fn the_queue_draws_each_root_with_the_cards_waiting_on_it_under_it() {
             "{width} {scheme}"
         );
         assert_eq!(
-            heard(&mut chrome, "#you [data-card$='#dream-first-step'] .queue-row a"),
+            heard(
+                &mut chrome,
+                "#you [data-card$='#dream-first-step'] .queue-row a"
+            ),
             json!(title("dream-first-step")),
         );
         assert_eq!(drawn["misses"], 0, "{width} {scheme}: {drawn}");
