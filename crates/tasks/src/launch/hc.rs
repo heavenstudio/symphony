@@ -634,20 +634,15 @@ pub fn label(terminal: &Object, key: &str) -> String {
 }
 
 /// The conversation an argv resumes or starts: claude's `--session-id`/`--resume` id, codex's
-/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. Pi's script run by
-/// `node` is read as Pi when it is the word right after `node`, as Pi's `#!/usr/bin/env node`
-/// starts it: `node`, then any word whose last path part is `pi` ([`super::procs::runs`]). Two
-/// lines it reads apart from [`super::procs::pi`], which judges a process by
-/// [`super::procs::pi_script`]: node's own options before the script, Pi's to that one, name no
-/// conversation here; and an option right after `node` whose value's last path part is `pi`
-/// (`node --title=x/pi s.js`), which that one skips as an option, is read here as Pi's script, a
-/// misreading filed as a defect of its own (`fix/pi-conversation-reads-a-node-option`).
+/// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. A Pi line is read
+/// from Pi's script on, as [`super::procs::pi`] judges a process Pi's
+/// ([`super::procs::pi_script`]): `pi` itself, or the Node that runs its script past node's own
+/// options, so an option whose value ends `/pi` (`node --title=x/pi s.js`) is no script.
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
-    let runs = super::procs::runs;
-    let run = match run {
-        [node, script, ..] if runs(node, "node") && runs(script, Agent::Pi.name()) => &run[1..],
-        _ => run,
+    let run = match super::procs::pi_script(run.iter().map(String::as_str)) {
+        Some(script) => &run[script..],
+        None => run,
     };
     let base = run.first().map(|p| p.rsplit('/').next().unwrap_or(p));
     let after = |flag: &str| {
@@ -776,6 +771,11 @@ mod tests {
                 Some("pi:p2"),
             ),
             ("/opt/bin/pi --session-id p3", Some("pi:p3")),
+            (
+                "env TASKS_SESSION=a node --no-warnings /x/pi --session-id p5",
+                Some("pi:p5"),
+            ),
+            ("node --title=x/pi s.js --session p6", None),
             ("pi --approve /skill:work a/b a", None),
             ("pi --session --approve", None),
             ("node /srv/server.js --session-id p4", None),
