@@ -155,8 +155,8 @@ impl<'a> Statement<'a> {
 
 /// The tables `text` writes, each with the verb of [`WRITING`] it writes it by: a word right after
 /// the verb's words, in any case, past `ONLY` and a schema's name and its dot, and after `TRUNCATE`
-/// past `TABLE` and each of its list. A quote is no part of a word; any other character not a
-/// letter, a digit or `_` is a word of its own, and a space none.
+/// past `TABLE` and each of its list. A double quote is no part of a word; any other character not
+/// an ASCII letter, a digit or `_` is a word of its own, and a space none.
 fn written(text: &str) -> Vec<(&'static str, &str)> {
     let words = words(text);
     let is = |at: usize, word: &str| words.get(at).is_some_and(|w| w.eq_ignore_ascii_case(word));
@@ -582,8 +582,8 @@ mod tests {
             assert_eq!(written(text)[..], none[..], "{text}");
         }
         assert_eq!(written("TRUNCATE a,"), [("TRUNCATE", "a")]);
-        // A word is its letters, digits and underscores; a quote none; any other character one of
-        // its own; a space none.
+        // A word is its ASCII letters, digits and underscores; a double quote none; any other
+        // character, a single quote among them, one of its own; a space none.
         assert_eq!(
             words("to_regclass('a_1') \"B\".c\té;"),
             [

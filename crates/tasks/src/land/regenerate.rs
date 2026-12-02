@@ -33,11 +33,10 @@
 //! kept as [`Pending`], pointed at by a branch and filed as a task in review
 //! ([`Regenerator::propose`]), whose needs at the commit the regenerator writes in code: `tests`
 //! alone, met by those runs, for a commit of the outputs alone, with no reviewer ([`assessed`]).
-//! It is dispatched as a task moved to review is once the run
-//! lets go of its lock ([`dispatched`]), and the host merges it once its stamps stand, as any
-//! task, checked first as the regenerator's own ([`Landing::generated`]). While that record's
-//! inputs are the tip's, a round
-//! makes nothing ([`Regenerator::waiting`]); once they are not, its task is cancelled, a pull
+//! It is dispatched as a task moved to review is once the run lets go of its lock
+//! ([`dispatched`]), and the host merges it once its stamps stand, as any task, checked first as
+//! the regenerator's own ([`Landing::generated`]). While that record's inputs are the tip's, a
+//! round makes nothing ([`Regenerator::waiting`]); once they are not, its task is cancelled, a pull
 //! request it was bound to is told ([`Regenerator::retract`]), and the newest tip is made. Nothing
 //! else is kept of what is to make: a start that never happened is made up for by any later one.
 //!

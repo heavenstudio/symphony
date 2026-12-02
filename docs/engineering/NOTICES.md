@@ -53,8 +53,8 @@ The notices the Symphony gives today, the first three of which the Mac app shows
 - `question`: an agent's question on a task waits on them.
 - `verdict`: a reviewer gave a verdict.
 - `held`: a person's words held on a task or a document, or a task they filed, wait on them to
-  pass on ([TASKS](../workflow/TASKS.md#words-held-for-people)). A profile chooses no way for it: it goes by
-  the way chosen for questions.
+  pass on ([TASKS](../workflow/TASKS.md#words-held-for-people)). A profile chooses no way for it:
+  it goes by the way chosen for questions.
 
 A kind is added without a new format: a reader that does not know one sends it as a notice that
 something on the Symphony waits on the person, at its link (`Kind::Other` in the crate, which no
@@ -123,9 +123,9 @@ replacement's first read. Its module doc is `apps/symphony-server/src/notices.rs
   to the person at the machine (a thread line to `owner` that no person wrote), a reviewer's
   verdict, the board's line of a held message, a line to `owner` whose number is a message's
   held on its task, and a comment held on a document or a task held for people, not passed on
-  yet. What stood when the
-  server first looked at a project is taken as told, and so is what stood when the person at the
-  machine gave themselves a name, for them: they are told of what starts waiting after.
+  yet. What stood when the server first looked at a project is taken as told, and so is what
+  stood when the person at the machine gave themselves a name, for them: they are told of what
+  starts waiting after.
 - **Who is told.** Whose the thing is, by the board's map of places and the name written on it
   ([TASKS](../workflow/TASKS.md#which-group-a-thing-belongs-to)): each member of its group, the
   person it is written to, or the person at the machine, by the profile of the name they gave
