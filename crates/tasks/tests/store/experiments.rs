@@ -827,12 +827,10 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
         assert_eq!(launched.models.of("executor"), Some("opus"), "{slug}");
     }
     assert_eq!(store.get(&step).unwrap().arm(), None);
+    let top = store.top_level_task(&step).unwrap();
     assert_eq!(
-        store
-            .top_level_task(store.get(&step).unwrap())
-            .unwrap()
-            .slug,
-        trial
+        (top.slug.as_str(), top.arm(), top.experiment()),
+        (trial.as_str(), Some(TRIAL), Some("reviewer-sonnet"))
     );
     for slug in [control.clone(), format!("{control}/slice")] {
         assert_eq!(
@@ -866,5 +864,48 @@ fn a_launch_on_a_trial_task_takes_the_trials_model_and_any_other_the_files() {
             .launching_on(written.clone(), "work/never-filed")
             .unwrap(),
         written
+    );
+}
+
+#[test]
+fn a_tasks_top_level_task_is_one_read_of_its_line_by_slug_and_fields() {
+    let b = board();
+    let store = &b.f.store;
+    b.open(&b.experiment("reviewer-sonnet", Measure::Cost, &["reviewer=sonnet"], ""));
+    let top = "work/top";
+    store.create(&NewTask::new(top, "Top", &b.orch)).unwrap();
+    store.take_role(top, &b.worker, "reviewer").unwrap();
+    let mut line = vec![top.to_string()];
+    for depth in 1..=3 {
+        let slug = format!("{}/step-{depth}", line[depth - 1]);
+        store
+            .create(&NewTask {
+                parent: Some(line[depth - 1].clone()),
+                ..NewTask::new(&slug, "Under it", &b.orch)
+            })
+            .unwrap();
+        line.push(slug);
+    }
+    let armed = (Some(arm_of(top)), Some("reviewer-sonnet"));
+    // Each of the line, itself the top included, is one read whatever its depth, of the top's
+    // slug and fields: its arm and experiment, and nothing of the sessions holding it.
+    for slug in &line {
+        let (requests, found) = counted(store, || store.top_level_task(slug).unwrap());
+        assert_eq!(requests, 1, "{slug}");
+        assert_eq!(
+            (found.slug.as_str(), found.arm(), found.experiment()),
+            (top, armed.0, armed.1),
+            "{slug}"
+        );
+    }
+    // A task filed on no arm has none at its top either.
+    let plain = store.top_level_task(FROM).unwrap();
+    assert_eq!(
+        (plain.slug.as_str(), plain.arm(), plain.experiment()),
+        (FROM, None, None)
+    );
+    assert_eq!(
+        refused(store.top_level_task("work/never-filed")),
+        "no task 'work/never-filed'"
     );
 }

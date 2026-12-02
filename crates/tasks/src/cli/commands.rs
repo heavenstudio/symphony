@@ -1050,18 +1050,22 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
             c.say(&format!("  {label}: {}", items.join(", ")));
         }
     }
-    // A subtask runs on the arm the board gave its top-level task, and says whose.
+    // A subtask runs on the arm the board gave its top-level task, and says whose: its line's top
+    // read by its fields alone, as the sessions on it are none of what this shows.
     let top = match (&task.parent, task.arm()) {
         (Some(_), None) => {
-            Some(store.top_level_task(task.clone())?).filter(|top| top.experiment().is_some())
+            Some(store.top_level_task(&task.slug)?).filter(|top| top.experiment().is_some())
         }
         _ => None,
     };
-    let armed = top.as_ref().unwrap_or(&task);
-    if let Some(arm) = armed.arm() {
+    let (arm, experiment) = match &top {
+        Some(top) => (top.arm(), top.experiment()),
+        None => (task.arm(), task.experiment()),
+    };
+    if let Some(arm) = arm {
         // An arm the board gave says the experiment's and what its trial changes, which the
         // launch of a trial task takes: a record gone, or unread, leaves the name alone.
-        let under = armed.experiment().map(|name| match store.experiment(name) {
+        let under = experiment.map(|name| match store.experiment(name) {
             Ok(experiment) => format!(" (experiment {name}: {})", experiment.trial.said()),
             Err(_) => format!(" (experiment {name})"),
         });
