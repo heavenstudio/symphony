@@ -16,8 +16,10 @@
 # The folder `just lint-rs`'s clippy for Linux builds (tools/clippy-linux.sh),
 # `.target/aarch64-unknown-linux-gnu/debug`, is cloned the same way after it, under its own lock,
 # where the main checkout has built one: a worktree's first lint then checks only the workspace's
-# own packages for Linux. Where it has none, or its clone cannot be had, `debug/` is seeded alone
-# and the Linux build starts from nothing.
+# own packages for Linux. Only a Linux clippy run in the main checkout makes it, and with it the
+# build scripts and proc-macros a `--target` build compiles into `debug/` apart from a plain build's,
+# without which every clone of it is stale. Where it has none, or its clone cannot be had, `debug/`
+# is seeded alone and the Linux build starts from nothing.
 #
 # The clone is staged as `TARGET.seed.PID` beside TARGET (git ignores it) and renamed into place. A
 # signal that ends the seed ends the clone and removes the staging. One left by a seed killed
