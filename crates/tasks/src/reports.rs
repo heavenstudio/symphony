@@ -36,8 +36,9 @@ pub const LONGEST: usize = 10;
 pub const FOLDER: &str = "symphony/reports";
 /// Names the folder of day files instead, for a test or a board `TASKS_SERVER` names.
 pub const FOLDER_VAR: &str = "SYMPHONY_REPORTS";
-/// What starts the verdict a landing writes on the thread it closes (`land.rs`, `close`).
-pub const LANDED: &str = "landed ";
+/// What starts the verdict a landing writes on the thread it closes: its line's own
+/// (`crate::store::landed_line`).
+pub const LANDED: &str = crate::store::LANDED;
 
 /// The first second of the UTC day `at` falls in.
 pub fn day_start(at: f64) -> f64 {

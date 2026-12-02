@@ -264,7 +264,9 @@ pub(in crate::store) fn last_messages() -> Pg<'static> {
 }
 
 /// The landings no status change follows: the lines holding the word `landed` found by `words`'
-/// index of each line's terms, each by its key, then each slug's thread after its newest.
+/// index of each line's terms, each by its key, then each slug's thread after its newest. A line
+/// is one holding a landing's line on main (`landed SLUG on main`, `crate::store::landed_line`),
+/// whose words it repeats.
 pub(in crate::store) fn landings_posted() -> Pg<'static> {
     Pg::read(
         "(WITH landed AS (SELECT m.slug, max(m.sid) AS sid FROM words w JOIN message m ON m.id = w.id -> 1 \

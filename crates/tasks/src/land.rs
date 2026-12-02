@@ -105,6 +105,7 @@
 use crate::cli::Env;
 use crate::on_review::{self, Started};
 use crate::stamps::short;
+use crate::store::{LandingLine, landed_line};
 use crate::sweep::git::{Answer, Listed, ancestor, answers, git, rev, succeeds, told, worktrees};
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -625,11 +626,7 @@ pub fn landed_already<'a>(task: &Task, thread: &'a [Message]) -> Option<&'a str>
         return None;
     }
     let last = thread.iter().rev().find(|m| m.kind == "verdict")?;
-    let own = format!("landed {} on ", task.slug);
-    if !last.text.starts_with(&own) {
-        return None;
-    }
-    crate::landing(thread)
+    (LandingLine::read(&last.text).filter(|line| line.of(&task.slug)))?.commit()
 }
 
 fn first_line(text: &str) -> &str {
@@ -2420,11 +2417,11 @@ impl Landing<'_> {
                 "{slug}'s tip {} is on {default} already, merged outside land: nothing to finish. \
                  Were it a land's merge whose record ({}) was lost, finish it by hand: push \
                  {default} once a check passed on what it holds (`git push {REMOTE} {default}`), \
-                 then say the landing on the thread (`just tasks say {slug} \"landed {slug} on \
-                 {default} at {}\"`) and sweep its worktrees (`just tasks sweep`)",
+                 then say the landing on the thread (`just tasks say {slug} \"{}\"`) and sweep \
+                 its worktrees (`just tasks sweep`)",
                 short(tip),
                 Record::path(&self.folder, slug).display(),
-                &merge[..merge.len().min(12)]
+                landed_line(slug, &default, &merge)
             ))));
         };
         let before =
@@ -2489,10 +2486,7 @@ impl Landing<'_> {
         finishing: bool,
     ) -> Result<String, Stop> {
         let (slug, default) = (self.slug, self.settings.default_branch.clone());
-        let mut landed = format!(
-            "landed {slug} on {default} at {}",
-            &merge[..merge.len().min(12)]
-        );
+        let mut landed = landed_line(slug, &default, merge);
         if let Judged::Stamped(stood) = judged {
             landed.push_str(stood);
         }

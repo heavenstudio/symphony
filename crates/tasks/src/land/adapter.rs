@@ -27,6 +27,7 @@ use super::needs::{self, Needed};
 use super::{Landing, MANIFEST, Record, Refusal, Stop, evidence, short, taken_said};
 use crate::cli::Env;
 use crate::store::workflow::explicit_action;
+use crate::store::{LandingLine, landed_line};
 use crate::sweep::git::{ancestor, rev};
 use crate::workflow::effect::{self, Adapter, Bindings, DEFAULT_LAND, Intent, Outcome, Stage};
 use crate::workflow::{Host, Reviewed, TaskPosition, agent_session};
@@ -450,11 +451,7 @@ impl Landing<'_> {
         finishing: bool,
     ) -> Result<String, Stop> {
         let (slug, default) = (self.slug, self.settings.default_branch.clone());
-        let mut landed = format!(
-            "landed {slug} on {default} at {}, by its workflow ({})",
-            &merge[..merge.len().min(12)],
-            intent.id
-        );
+        let mut landed = workflow_landed(slug, &default, merge, intent);
         if finishing {
             landed.push_str(", finishing a land interrupted after its merge");
         }
@@ -511,11 +508,12 @@ impl Landing<'_> {
     /// refusing nothing and posting nothing, as for a task the board's own writers keep
     /// ([`super::landed_already`]).
     fn landed_before(&mut self, intent: &Intent) -> Result<String, Stop> {
-        let slug = self.slug;
+        let (slug, default) = (self.slug, &self.settings.default_branch);
         let merge = intent.receipt.clone().unwrap_or_default();
-        let said = format!("landed {slug} on {}", self.settings.default_branch);
         let thread = self.store.thread(slug)?;
-        if thread.iter().any(|m| m.text.starts_with(&said)) {
+        let landed =
+            |m: &crate::Message| LandingLine::read(&m.text).is_some_and(|l| l.on(slug, default));
+        if thread.iter().any(landed) {
             return Ok(format!(
                 "{slug} landed already, at {} ({}): nothing to land",
                 short(&merge),
@@ -523,13 +521,21 @@ impl Landing<'_> {
             ));
         }
         let line = format!(
-            "{said} at {}, by its workflow ({}), finishing a land interrupted after its finalize",
-            &merge[..merge.len().min(12)],
-            intent.id
+            "{}, finishing a land interrupted after its finalize",
+            workflow_landed(slug, default, &merge, intent)
         );
         self.landed_line(&line);
         Record::drop_in(&self.folder, slug);
         self.after(&merge, true);
         Ok(line)
     }
+}
+
+/// A workflow's landing line: the landing's ([`landed_line`]) and the intent its land finalized.
+fn workflow_landed(slug: &str, default: &str, merge: &str, intent: &Intent) -> String {
+    format!(
+        "{}, by its workflow ({})",
+        landed_line(slug, default, merge),
+        intent.id
+    )
 }
