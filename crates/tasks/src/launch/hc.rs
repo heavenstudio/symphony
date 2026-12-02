@@ -648,9 +648,9 @@ pub fn conversation(argv: &[String]) -> Option<String> {
     };
     match base? {
         "claude" => after("--session-id").or_else(|| after("--resume")).cloned(),
-        "codex" => after("resume").map(|id| format!("{}{id}", crate::launch::CODEX)),
+        "codex" => after("resume").map(|id| crate::launch::stored("codex", id)),
         "pi" => (after("--session-id").or_else(|| after("--session")))
-            .map(|id| format!("{}{id}", crate::launch::PI)),
+            .map(|id| crate::launch::stored("pi", id)),
         _ => None,
     }
 }
