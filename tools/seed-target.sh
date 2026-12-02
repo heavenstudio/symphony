@@ -13,6 +13,12 @@
 # own packages are left out, so the worktree compiles those from its own sources; Cargo checks every
 # dependency it reuses as it always does.
 #
+# The folder `just lint-rs`'s clippy for Linux builds (tools/clippy-linux.sh),
+# `.target/aarch64-unknown-linux-gnu/debug`, is cloned the same way after it, under its own lock,
+# where the main checkout has built one: a worktree's first lint then checks only the workspace's
+# own packages for Linux. Where it has none, or its clone cannot be had, `debug/` is seeded alone
+# and the Linux build starts from nothing.
+#
 # The clone is staged as `TARGET.seed.PID` beside TARGET (git ignores it) and renamed into place. A
 # signal that ends the seed ends the clone and removes the staging. One left by a seed killed
 # outright, or a sweep's `TARGET.clear.PID`, goes on a later run once its process is gone.
@@ -162,7 +168,8 @@ for signal in HUP INT TERM; do
     trap "ended $signal" "$signal"
 done
 
-# `under_lock COMMAND…`: COMMAND's status, run holding the main checkout's build lock. It runs as a
+# `under_lock LOCK COMMAND…`: COMMAND's status, run holding the main checkout's build lock, the file
+# LOCK (debug's, or the Linux folder's for its clone). It runs as a
 # job of its own process group, which `finish` ends whole, the lock tool and the copy with it. Bash
 # puts the job in its group from both sides of the fork; the two calls race, macOS at times refuses
 # one though the other has made the group, and bash says so for the job's own call (`child setpgid
@@ -173,13 +180,14 @@ done
 # neither open waits for the other side; an open that fails forks nothing, as the read end alone
 # would wait for a writer for ever.
 under_lock() {
-    local held="$staged/tool/held"
+    local held="$staged/tool/held" lock="$1"
+    shift
     rm -f "$held"
     mkfifo "$held" || return 1
     exec 5<>"$held" || return 1
     starting=1
     set -m
-    { locked "$wait" "$source/.cargo-lock" "$@" & } 2>/dev/null
+    { locked "$wait" "$lock" "$@" & } 2>/dev/null
     job=$!
     set +m
     exec 6<"$held" 5<&-
@@ -196,52 +204,79 @@ staged="$target.seed.$$"
 rm -rf "$staged"
 mkdir -p "$staged/tool" || exit 0
 # One clonefile call where rustc builds the helper; `cp` where it does not, or the call fails.
-how=""
+helper=""
 if [ -n "$whole" ] && [ -f "$whole" ] &&
     "${RUSTC:-rustc}" --edition 2024 -o "$staged/tool/seed-clone" "$whole" >/dev/null 2>&1; then
-    how="one clonefile call"
-    under_lock "$staged/tool/seed-clone" "$source" "$staged/debug"
-    status=$?
-    if [ "$status" -ne 0 ] && [ "$status" -ne "$timed_out" ]; then
-        rm -rf "$staged/debug"
-        how=""
+    helper="$staged/tool/seed-clone"
+fi
+# `clone_into FROM TO`: TO, which does not exist yet, made a clone of the build folder FROM under
+# FROM's own lock; its status, and in `how` what made it.
+clone_into() {
+    local from="$1" to="$2" status
+    if [ -n "$helper" ]; then
+        how="one clonefile call"
+        under_lock "$from/.cargo-lock" "$helper" "$from" "$to"
+        status=$?
+        if [ "$status" -eq 0 ] || [ "$status" -eq "$timed_out" ]; then
+            return "$status"
+        fi
+        rm -rf "$to"
     fi
-fi
-if [ -z "$how" ]; then
     how="${clone[*]}"
-    under_lock "${clone[@]}" "$source" "$staged/debug"
-    status=$?
-fi
-rm -rf "$staged/tool"
+    under_lock "$from/.cargo-lock" "${clone[@]}" "$from" "$to"
+}
+clone_into "$source" "$staged/debug"
+status=$?
 if [ "$status" -ne 0 ]; then
+    rm -rf "$staged/tool"
     say "no clone of $source (its build held the lock past ${wait}s, or the volume refused); building from nothing"
     exit 0
 fi
+printf 'cloned from %s by %s at %s\n' "$source" "$how" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$staged/SEEDED"
+seeded=("debug:$source")
+# The Linux clippy's folder, where the main checkout built one as Cargo builds it, on this volume.
+linux=aarch64-unknown-linux-gnu
+from="$main/.target/$linux/debug"
+if [ -d "$from/deps" ] && [ -d "$from/.fingerprint" ] && [ -f "$from/.cargo-lock" ] &&
+    [ "$(device "$from")" = "$(device "$parent")" ] && mkdir -p "$staged/$linux"; then
+    if clone_into "$from" "$staged/$linux/debug"; then
+        printf 'cloned from %s by %s at %s\n' "$from" "$how" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$staged/SEEDED"
+        seeded+=("$linux/debug:$from")
+    else
+        rm -rf "${staged:?}/$linux"
+        say "no clone of $from (its build held the lock past ${wait}s, or the volume refused); the Linux build starts from nothing"
+    fi
+fi
+rm -rf "$staged/tool"
 # The workspace's own units go: Cargo would take them for the worktree's though built from the main
 # checkout's sources, and each clone of one would come to hold disk of its own once the main
 # checkout rebuilt it. A unit is its fingerprint folder `NAME-HASH`, its outputs in deps/ and
 # examples/ named `…-HASH` or `…-HASH.…`, a build script's folder in build/, and a binary's or an
 # example's copy under its own name.
-debug="$staged/debug"
 hex16='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
-for name in "${names[@]}"; do
-    for fingerprint in "$debug/.fingerprint/$name"-*; do
-        hash="${fingerprint##*/"$name"-}"
-        # shellcheck disable=SC2254 # the pattern is sixteen hex digits
-        case "$hash" in $hex16) ;; *) continue ;; esac
-        for unit in "$fingerprint"/bin-* "$fingerprint"/example-*; do
-            [ -f "$unit" ] || continue
-            case "${unit##*/}" in
-                *.json) ;;
-                bin-*) rm -f "$debug/${unit##*/bin-}" "$debug/${unit##*/bin-}.d" ;;
-                example-*) rm -f "$debug/examples/${unit##*/example-}" "$debug/examples/${unit##*/example-}.d" ;;
-            esac
+own_units_out() {
+    local debug="$1" name fingerprint hash unit
+    for name in "${names[@]}"; do
+        for fingerprint in "$debug/.fingerprint/$name"-*; do
+            hash="${fingerprint##*/"$name"-}"
+            # shellcheck disable=SC2254 # the pattern is sixteen hex digits
+            case "$hash" in $hex16) ;; *) continue ;; esac
+            for unit in "$fingerprint"/bin-* "$fingerprint"/example-*; do
+                [ -f "$unit" ] || continue
+                case "${unit##*/}" in
+                    *.json) ;;
+                    bin-*) rm -f "$debug/${unit##*/bin-}" "$debug/${unit##*/bin-}.d" ;;
+                    example-*) rm -f "$debug/examples/${unit##*/example-}" "$debug/examples/${unit##*/example-}.d" ;;
+                esac
+            done
+            find "$debug/deps" "$debug/examples" -maxdepth 1 -type f \( -name "*-$hash" -o -name "*-$hash.*" \) -exec rm -f {} + 2>/dev/null
+            rm -rf "$debug/build/$name-$hash" "$fingerprint"
         done
-        find "$debug/deps" "$debug/examples" -maxdepth 1 -type f \( -name "*-$hash" -o -name "*-$hash.*" \) -exec rm -f {} + 2>/dev/null
-        rm -rf "$debug/build/$name-$hash" "$fingerprint"
     done
+}
+for folder in "${seeded[@]}"; do
+    own_units_out "$staged/${folder%%:*}"
 done
-printf 'cloned from %s by %s at %s\n' "$source" "$how" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$staged/SEEDED"
 # Another run's folder made since the test stays; this staging goes with the run (`finish`).
 if [ -e "$target" ] || ! mv "$staged" "$target" 2>/dev/null; then
     exit 0
@@ -253,5 +288,7 @@ if [ -e "$target/${moved##*/}" ]; then
     rm -rf "${target:?}/${moved##*/}"
     exit 0
 fi
-say "$target/debug starts as a clone of $source (no disk until a build changes it)"
+for folder in "${seeded[@]}"; do
+    say "$target/${folder%%:*} starts as a clone of ${folder#*:} (no disk until a build changes it)"
+done
 exit 0

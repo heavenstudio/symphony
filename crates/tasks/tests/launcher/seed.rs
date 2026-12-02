@@ -82,6 +82,26 @@ const WORKSPACE_UNITS: [&str; 19] = [
     "deps/libsymphony-5555555555555555.rlib",
 ];
 
+/// The folder `just lint-rs`'s clippy for Linux builds under a build folder (tools/clippy-linux.sh).
+#[cfg(target_os = "macos")]
+const LINUX: &str = "aarch64-unknown-linux-gnu/debug";
+
+/// `debug`, a build folder of the main checkout, holding [`DEPENDENCIES`] and [`WORKSPACE_UNITS`],
+/// each file saying `what` it is and built at [`built_at`].
+fn build(debug: &Path, what: &str) {
+    for file in DEPENDENCIES.iter().chain(&WORKSPACE_UNITS) {
+        let path = debug.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, format!("{what} {file}\n")).unwrap();
+        File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(built_at())
+            .unwrap();
+    }
+}
+
 /// When the main checkout built, to the second: a clone keeps it.
 fn built_at() -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000)
@@ -172,20 +192,17 @@ impl Seeding {
         git(&main, &["add", "-A"]);
         git(&main, &["commit", "-qm", "main"]);
         git(&main, &["worktree", "add", "-q", "-b", "feature", "../wt"]);
-        let debug = main.join(".target/debug");
-        for file in DEPENDENCIES.iter().chain(&WORKSPACE_UNITS) {
-            let path = debug.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(&path, format!("compiled {file}\n")).unwrap();
-            File::options()
-                .write(true)
-                .open(&path)
-                .unwrap()
-                .set_modified(built_at())
-                .unwrap();
-        }
+        build(&main.join(".target/debug"), "compiled");
         let wt = base.join("wt");
         Seeding { base, main, wt }
+    }
+
+    /// The main checkout has run the Linux clippy too: its folder holds [`DEPENDENCIES`] and
+    /// [`WORKSPACE_UNITS`] built for Linux.
+    #[cfg(target_os = "macos")]
+    fn with_linux(self) -> Seeding {
+        build(&self.main.join(".target").join(LINUX), "compiled for Linux");
+        self
     }
 
     /// `checkout/tools/cargo.sh build --locked` run there, with `vars` on an environment without
@@ -398,6 +415,117 @@ fn without_a_compiler_for_the_helper_the_seed_clones_each_file() {
     expected.insert("SEEDED".to_string());
     assert_eq!(files(&target), expected);
     f.no_staging_left();
+}
+
+/// What a seed says of a build folder it cloned.
+#[cfg(target_os = "macos")]
+fn cloned(target: &Path, folder: &str, source: &Path) -> String {
+    format!(
+        "symphony seed: {}/{folder} starts as a clone of {} (no disk until a build changes it)\n",
+        target.display(),
+        source.display()
+    )
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_linux_clippys_folder_is_cloned_too_where_the_main_checkout_built_one() {
+    // By the helper's one call, and by `cp` where rustc cannot build the helper.
+    for (name, how) in [
+        ("linux", "one clonefile call"),
+        ("linux-cp", "/bin/cp -c -R -p"),
+    ] {
+        let f = Seeding::new(name).with_linux();
+        let target = f.wt.join(".target");
+        let debug = f.main.join(".target/debug");
+        let linux = f.main.join(".target").join(LINUX);
+        let nowhere = f.base.join("no-rustc");
+        let vars: &[(&str, &str)] = if name == "linux" {
+            &[]
+        } else {
+            &[("RUSTC", nowhere.to_str().unwrap())]
+        };
+        let ran = f.cargo(&f.wt, vars);
+        assert_eq!(
+            ran.err,
+            cloned(&target, "debug", &debug) + &cloned(&target, LINUX, &linux)
+        );
+        assert_eq!(ran.ok(), Seeding::built(&target));
+
+        // Its dependencies are there as they were built, and the workspace's own units are not.
+        let mut seeded: BTreeSet<String> = DEPENDENCIES
+            .iter()
+            .flat_map(|file| [format!("debug/{file}"), format!("{LINUX}/{file}")])
+            .collect();
+        seeded.insert("SEEDED".to_string());
+        assert_eq!(files(&target), seeded, "{name}");
+        for file in DEPENDENCIES {
+            let clone = target.join(LINUX).join(file);
+            assert_eq!(
+                fs::read_to_string(&clone).unwrap(),
+                format!("compiled for Linux {file}\n")
+            );
+            assert_eq!(
+                fs::metadata(&clone).unwrap().modified().unwrap(),
+                built_at()
+            );
+        }
+        let said = fs::read_to_string(target.join("SEEDED")).unwrap();
+        let lines: Vec<&str> = said.lines().collect();
+        assert_eq!(lines.len(), 2, "{said}");
+        for (line, source) in lines.iter().zip([&debug, &linux]) {
+            let start = format!("cloned from {} by {how} at ", source.display());
+            assert!(line.starts_with(&start), "{said}");
+        }
+        assert_eq!(
+            files(&linux).len(),
+            DEPENDENCIES.len() + WORKSPACE_UNITS.len(),
+            "the main checkout's Linux build stays"
+        );
+        f.no_staging_left();
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_linux_build_holding_its_lock_past_the_wait_leaves_debug_seeded_alone() {
+    let f = Seeding::new("linux-locked").with_linux();
+    let (debug, target) = (f.main.join(".target/debug"), f.wt.join(".target"));
+    let linux = f.main.join(".target").join(LINUX);
+    let lock = FileLock::hold(File::open(linux.join(".cargo-lock")).unwrap()).unwrap();
+    let ran = f.cargo(&f.wt, &[("SYMPHONY_SEED_WAIT", "1")]);
+    drop(lock);
+    assert_eq!(
+        ran.err,
+        format!(
+            "symphony seed: no clone of {} (its build held the lock past 1s, or the volume refused); the Linux build starts from nothing\n",
+            linux.display()
+        ) + &cloned(&target, "debug", &debug)
+    );
+    assert_eq!(ran.ok(), Seeding::built(&target));
+    let mut seeded: BTreeSet<String> = DEPENDENCIES.iter().map(|f| format!("debug/{f}")).collect();
+    seeded.insert("SEEDED".to_string());
+    assert_eq!(files(&target), seeded);
+    assert_eq!(
+        fs::read_to_string(target.join("SEEDED"))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+    f.no_staging_left();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_linux_folder_cargo_did_not_build_is_not_cloned() {
+    let f = Seeding::new("linux-not-cargos").with_linux();
+    let (debug, target) = (f.main.join(".target/debug"), f.wt.join(".target"));
+    fs::remove_file(f.main.join(".target").join(LINUX).join(".cargo-lock")).unwrap();
+    let ran = f.cargo(&f.wt, &[]);
+    assert_eq!(ran.err, cloned(&target, "debug", &debug));
+    assert_eq!(ran.ok(), Seeding::built(&target));
+    assert!(!target.join("aarch64-unknown-linux-gnu").exists());
 }
 
 /// The signals a seed traps, by number and by the name `kill` takes.

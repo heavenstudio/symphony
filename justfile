@@ -17,8 +17,8 @@ record := if path_exists(justfile_directory() / "tools/record.sh") == "true" { "
 fmt:
     @tools/cargo.sh fmt --all
 
-# On macOS, clippy runs a second time for Linux (tools/clippy-linux.sh), which needs the pinned
-# toolchain's aarch64-unknown-linux-gnu standard library, installed once with rustup.
+# On macOS, clippy runs a second time for Linux (tools/clippy-linux.sh), on the
+# aarch64-unknown-linux-gnu standard library rust-toolchain.toml has rustup fetch with the toolchain.
 # After clippy it runs the board tests' raw-statement fence (crates/tasks/tests/raw_fence.rs), a
 # target of its own that reads text and starts nothing: a branch runs the targets of the tests it
 # touched, and the fence judges the files of every board target, so every branch's lint runs it.

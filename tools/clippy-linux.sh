@@ -6,8 +6,9 @@
 # unfulfilled) is red here first. On a host that is not macOS it does nothing: the recipe's own
 # clippy before it is that host's.
 #
-# The pinned toolchain (rust-toolchain.toml) comes without the target's standard library: without
-# it this fails, saying how to install it once. `symphony-board`'s `hosted-postgresql` feature is
+# The toolchain pin (rust-toolchain.toml) names the target, so rustup fetches its standard library
+# with the toolchain; a toolchain that still lacks it (one not rustup's, or a fetch that failed)
+# fails here, saying how to install it once. `symphony-board`'s `hosted-postgresql` feature is
 # left out: its TLS stack's `ring` compiles C for the target in its build script, which needs a C
 # compiler and headers for Linux that a Mac does not have.
 set -euo pipefail
