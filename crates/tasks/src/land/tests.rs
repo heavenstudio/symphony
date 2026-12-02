@@ -1135,7 +1135,10 @@ fn a_task_its_own_landing_closed_landed_already_at_the_commit_its_line_names() {
              in_progress, so the landing closes it: further changes go in a new task",
             "3e0c66192471",
         ),
-        ("landed tools/lamp on main at 3e0c661\nmore at 1234567", "3e0c661"),
+        (
+            "landed tools/lamp on main at 3e0c661\nmore at 1234567",
+            "3e0c661",
+        ),
     ] {
         let lines = thread(&[
             ("verdict", "slate", "approve: good"),
@@ -1146,13 +1149,21 @@ fn a_task_its_own_landing_closed_landed_already_at_the_commit_its_line_names() {
         ]);
         assert_eq!(landed_already(&task("done"), &lines), Some(at), "{line:?}");
         // A document done with no reviewer lands by its line alone.
-        assert_eq!(landed_already(&task("done"), &lines[1..]), Some(at), "{line:?}");
+        assert_eq!(
+            landed_already(&task("done"), &lines[1..]),
+            Some(at),
+            "{line:?}"
+        );
     }
 }
 
 #[test]
 fn a_task_closed_any_other_way_has_not_landed_already() {
-    let landed = ("verdict", "amber", "landed tools/lamp on main at 3e0c66192471");
+    let landed = (
+        "verdict",
+        "amber",
+        "landed tools/lamp on main at 3e0c66192471",
+    );
     for last in [
         // Closed as covered by another's landing, or as concluded by a post: no landing of its own.
         "covered by tools/other, whose landing at 3e0c66192471 holds its work; closed by amber: \
@@ -1180,7 +1191,11 @@ fn a_task_closed_any_other_way_has_not_landed_already() {
     assert_eq!(landed_already(&task("done"), &said), None);
     // Open or cancelled, it is not closed by its landing, whatever the thread says.
     for status in ["ready", "in_progress", "review", "blocked", "cancelled"] {
-        assert_eq!(landed_already(&task(status), &thread(&[landed])), None, "{status}");
+        assert_eq!(
+            landed_already(&task(status), &thread(&[landed])),
+            None,
+            "{status}"
+        );
     }
     assert_eq!(landed_already(&task("done"), &[]), None);
 }

@@ -739,7 +739,10 @@ fn a_ready_task_is_squashed_by_its_pull_request_and_the_checkout_follows() {
     assert!(again.verbs().is_empty());
     assert_eq!(
         result.unwrap(),
-        format!("{SLUG} landed already, at {}: nothing to land", &squash[..7])
+        format!(
+            "{SLUG} landed already, at {}: nothing to land",
+            &squash[..7]
+        )
     );
     assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
     assert_eq!(head(&bare, "main"), squash, "delivered once");
