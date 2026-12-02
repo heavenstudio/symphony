@@ -702,7 +702,12 @@ the workspace's one helper, `crates/test-time` (a development dependency only):
   5 and 15 minutes`. A loop of `sleep`s with a count, or an `Instant` deadline asserted, is a wait
   written by hand: rewrite it. A sleep followed by a check that something did not happen proves
   nothing on a loaded machine, where the sleep may end before the thing would have. It waits on a
-  positive barrier instead.
+  positive barrier instead. A thread that must be seen blocked in a call is one such barrier: it
+  says `test_time::thread::id()` right before the call, and the wait's condition is
+  `test_time::thread::waiting_in_the_kernel(id)` (the thread's state as macOS's `proc_pidinfo` and
+  Linux's `/proc/self/task/TID/stat` give it). A join that follows a let-go waits on the thread's
+  `is_finished()` first, so a call that never returns fails as a stall that names it rather than
+  hanging the run.
 - **Real time** stays only where the product's promise is elapsed time: a deadline, a backoff, a
   page's two seconds on a phone. Its clock is injected where it can be: an environment variable,
   a setting the test passes, or a page clock the test drives. A test that cannot inject it stays

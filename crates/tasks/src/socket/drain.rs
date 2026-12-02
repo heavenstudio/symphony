@@ -15,10 +15,6 @@ use std::time::Duration;
 /// by the first, and another try is for a reader waiting somewhere else at that look.
 const DRAIN_TRIES: u32 = 100;
 
-/// `PROC_PIDTHREADID64INFO` (`sys/proc_info.h`), which the libc crate does not name: a thread of a
-/// process by its id, as `pthread_threadid_np` gives it.
-const PROC_PIDTHREADID64INFO: libc::c_int = 15;
-
 /// A kind of connected socket the drain makes and reads: std's Unix and TCP streams.
 pub(crate) trait Pair: AsRawFd + Send + Sized + 'static {
     /// A connected pair: the end to drain, then its peer.
@@ -57,41 +53,12 @@ pairs! {
     },
 }
 
-/// The calling thread's id, as [`waiting_in_the_kernel`] takes it.
-pub(crate) fn thread_id() -> u64 {
-    let mut mine = 0u64;
-    // SAFETY: mine is writable, and pthread_self is this thread.
-    assert_eq!(
-        unsafe { libc::pthread_threadid_np(libc::pthread_self(), &raw mut mine) },
-        0
-    );
-    mine
-}
-
-/// Whether the thread of this process whose id is `id` waits in the kernel now.
-pub(crate) fn waiting_in_the_kernel(id: u64) -> bool {
-    // SAFETY: proc_threadinfo is integers and a byte array, for which zero is a value.
-    let mut info: libc::proc_threadinfo = unsafe { std::mem::zeroed() };
-    let size = libc::c_int::try_from(size_of_val(&info)).expect("its size fits an int");
-    // SAFETY: info is writable for size bytes, the size given, and outlives the call.
-    let got = unsafe {
-        libc::proc_pidinfo(
-            libc::getpid(),
-            PROC_PIDTHREADID64INFO,
-            id,
-            (&raw mut info).cast(),
-            size,
-        )
-    };
-    got == size && info.pth_run_state == libc::TH_STATE_WAITING
-}
-
 /// A socket pair's first end, drained, and its peer. A thread reads one descriptor of it, which
 /// has nothing to read; once that thread waits in the kernel, which is its read, a descriptor of
 /// `/dev/null` is put in that descriptor's place (`dup2`, so the number is never free for another
-/// test's file), and that close, the read holding the descriptor, drains the socket. A try whose
-/// reader waited somewhere else at that look drained nothing, and is made again on a pair of its
-/// own, up to [`DRAIN_TRIES`].
+/// test's file), and that close, the read holding the descriptor, drains the socket. The look is
+/// [`test_time::thread::waiting_in_the_kernel`]. A try whose reader waited somewhere else at that
+/// look drained nothing, and is made again on a pair of its own, up to [`DRAIN_TRIES`].
 pub(crate) fn drained<S: Pair>() -> (S, S) {
     let null = std::fs::File::open("/dev/null").unwrap();
     for _ in 0..DRAIN_TRIES {
@@ -101,7 +68,7 @@ pub(crate) fn drained<S: Pair>() -> (S, S) {
         let id = Arc::new(AtomicU64::new(0));
         let said = Arc::clone(&id);
         let reader = thread::spawn(move || {
-            said.store(thread_id(), Ordering::SeqCst);
+            said.store(test_time::thread::id(), Ordering::SeqCst);
             let mut byte = 0u8;
             // SAFETY: fd stays open until this thread is joined: held keeps it, and the dup2
             // below only puts another file in its place.
@@ -110,7 +77,7 @@ pub(crate) fn drained<S: Pair>() -> (S, S) {
         let backstop = test_time::backstop(Duration::from_secs(10));
         test_time::until_true("the reader waits in its read", backstop, || {
             let id = id.load(Ordering::SeqCst);
-            id != 0 && waiting_in_the_kernel(id)
+            id != 0 && test_time::thread::waiting_in_the_kernel(id)
         })
         .unwrap_or_else(|stall| panic!("{stall}"));
         // SAFETY: both descriptors are open; fd is held's, which owns what dup2 puts there.
