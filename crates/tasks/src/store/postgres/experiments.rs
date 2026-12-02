@@ -1,6 +1,7 @@
 //! The statements of `store/experiments.rs` on PostgreSQL: the experiments' reads, their opening,
 //! a reading or an end written fenced on what it read, the count of an experiment's landed tasks,
-//! and the arm a filing takes in its own write ([`ARMED`]). The row keyed `["open"]`, which no name
+//! the top-level task a task runs its arm on, in one read of its line ([`TOP_LEVEL`]), and the arm
+//! a filing takes in its own write ([`ARMED`]). The row keyed `["open"]`, which no name
 //! is, names the open experiment: every open and every end writes it, so two opens never pass each
 //! other (`lib.rs`, a write decides on what it read).
 

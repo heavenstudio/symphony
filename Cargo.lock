@@ -4395,6 +4395,7 @@ dependencies = [
  "ed25519-dalek",
  "libc",
  "process-cwd",
+ "regex",
  "rustls",
  "serde",
  "serde_json",
