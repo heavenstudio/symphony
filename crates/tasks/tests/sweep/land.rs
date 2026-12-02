@@ -250,24 +250,20 @@ fn a_land_makes_the_open_experiments_read_that_is_due_and_says_what_it_kept() {
         .take_role("dream/night-1", &dreamer, "orchestrator")
         .unwrap();
     // Read at each landed task, the ceiling at the first: one land ends it.
-    let experiment = Experiment {
-        name: "reviewer-sonnet".into(),
-        opened: store.now(),
-        by: dreamer.clone(),
-        from: "dream/night-1".into(),
-        measure: Measure::Lead,
-        guard: Measure::SentBack,
-        trial: Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
-        keep_at_ceiling: CONTROL.into(),
-        settings: Settings {
+    let experiment = Experiment::new(
+        "reviewer-sonnet",
+        store.now(),
+        &dreamer,
+        "dream/night-1",
+        Measure::Lead,
+        Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
+        Settings {
             on: true,
             confidence: 0.95,
             read_every: 1,
             ceiling: 1,
         },
-        readings: Vec::new(),
-        ended: None,
-    };
+    );
     store.open_new_experiment(&experiment).unwrap();
     let wt = branch(&r, SLUG, "sim/jump.gd", "extends Node\n");
     let tip = head(&wt, "HEAD");

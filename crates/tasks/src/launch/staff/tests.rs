@@ -977,22 +977,18 @@ fn a_subtask_staffed_under_a_trial_task_runs_on_the_trials_model_and_one_under_c
     store
         .create(&NewTask::new("dream/night-1", "A dream", FILER))
         .unwrap();
-    let experiment = Experiment {
-        name: "executor-sonnet".into(),
-        opened: store.now(),
-        by: FILER.into(),
-        from: "dream/night-1".into(),
-        measure: Measure::Cost,
-        guard: Measure::Cost.guard(),
-        trial: Trial::of(&["executor=sonnet".into()], "").unwrap(),
-        keep_at_ceiling: CONTROL.into(),
-        settings: Settings {
+    let experiment = Experiment::new(
+        "executor-sonnet",
+        store.now(),
+        FILER,
+        "dream/night-1",
+        Measure::Cost,
+        Trial::of(&["executor=sonnet".into()], "").unwrap(),
+        Settings {
             on: true,
             ..Settings::default()
         },
-        readings: Vec::new(),
-        ended: None,
-    };
+    );
     store.open_new_experiment(&experiment).unwrap();
     let open = store.open_experiment().unwrap();
     // A parent of each arm, and a slice under each, staffed on their own.

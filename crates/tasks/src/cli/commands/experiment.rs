@@ -135,7 +135,7 @@ fn open(store: &Store, c: &mut Context, name: &str) -> Result<(), Stop> {
                 .into(),
         ));
     }
-    let name = named(name).map_err(Stop::Refused)?.to_string();
+    let name = named(name).map_err(Stop::Refused)?;
     let p = c.parsed;
     let from = (p.get("from").filter(|from| !from.trim().is_empty()))
         .ok_or_else(|| Stop::Refused("--from names the task whose finding it tries".into()))?;
@@ -157,17 +157,16 @@ fn open(store: &Store, c: &mut Context, name: &str) -> Result<(), Stop> {
     };
     let trial = Trial::of(p.all("model"), &lines).map_err(Stop::Refused)?;
     let experiment = Experiment {
-        name,
-        opened: store.now(),
-        by: actor,
-        from: from.trim().to_string(),
-        measure,
-        guard: measure.guard(),
-        trial,
         keep_at_ceiling: p.or("keep_at_ceiling", CONTROL).to_string(),
-        settings,
-        readings: Vec::new(),
-        ended: None,
+        ..Experiment::new(
+            name,
+            store.now(),
+            &actor,
+            from.trim(),
+            measure,
+            trial,
+            settings,
+        )
     };
     store.open_new_experiment(&experiment)?;
     c.say(&format!(
@@ -238,22 +237,21 @@ mod tests {
     #[test]
     fn show_says_the_terms_the_trial_each_reading_the_end_and_a_reading_now_while_open() {
         let mut experiment = Experiment {
-            name: "plainer-briefs".into(),
-            opened: 1_800_000_000.0,
-            by: "amber-heron".into(),
-            from: "dream/night-1".into(),
-            measure: Measure::Lead,
-            guard: Measure::SentBack,
-            trial: Trial::of(&["reviewer=sonnet".into()], "Say less.\nName the test.").unwrap(),
             keep_at_ceiling: TRIAL.into(),
-            settings: Settings {
-                on: true,
-                confidence: 0.9,
-                read_every: 20,
-                ceiling: 60,
-            },
-            readings: Vec::new(),
-            ended: None,
+            ..Experiment::new(
+                "plainer-briefs",
+                1_800_000_000.0,
+                "amber-heron",
+                "dream/night-1",
+                Measure::Lead,
+                Trial::of(&["reviewer=sonnet".into()], "Say less.\nName the test.").unwrap(),
+                Settings {
+                    on: true,
+                    confidence: 0.9,
+                    read_every: 20,
+                    ceiling: 60,
+                },
+            )
         };
         let reading = experiment.read(&landed(10), 1_800_003_600.0);
         experiment.readings.push(reading.clone());

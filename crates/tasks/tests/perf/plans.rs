@@ -28,7 +28,7 @@ use crate::generated::{self, NOW};
 use crate::proxy::{Proxy, Request};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use symphony_board::experiment::{CONTROL, Experiment, Measure, Settings, TRIAL, Trial, arm_of};
+use symphony_board::experiment::{Experiment, Measure, Settings, TRIAL, Trial, arm_of};
 use symphony_board::{Database, NewTask, On, Opening, Raw, Store, sys};
 
 /// One statement as the server planned it: how often it was planned, a plan of it (one with a finding,
@@ -388,22 +388,18 @@ fn every_statement_a_write_a_recipient_or_a_tick_sends_is_planned_on_an_index() 
     // files it: its own write reads the experiment, gives the arm and the brief. Opened and ended
     // past the relay, so neither is among what the check holds to a plan.
     let filer = board.store(&sys::hostname());
-    let experiment = Experiment {
-        name: format!("perf-plans-{}", std::process::id()),
-        opened: NOW,
-        by: writer.clone(),
-        from: taken.clone(),
-        measure: Measure::Lead,
-        guard: Measure::Lead.guard(),
-        trial: Trial::of(&[], "Read the closest tests first.").unwrap(),
-        keep_at_ceiling: CONTROL.into(),
-        settings: Settings {
+    let experiment = Experiment::new(
+        &format!("perf-plans-{}", std::process::id()),
+        NOW,
+        &writer,
+        &taken,
+        Measure::Lead,
+        Trial::of(&[], "Read the closest tests first.").unwrap(),
+        Settings {
             on: true,
             ..Settings::default()
         },
-        readings: Vec::new(),
-        ended: None,
-    };
+    );
     filer.open_new_experiment(&experiment).unwrap();
     let trial = (0..)
         .map(|n| format!("perf/filed-trial-{}-{n}", std::process::id()))

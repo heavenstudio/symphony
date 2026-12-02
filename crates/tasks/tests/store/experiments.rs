@@ -55,19 +55,15 @@ impl Board {
     /// its trial `models` (ROLE=MODEL) and `lines`, keeping `at_ceiling` at the ceiling.
     fn experiment(&self, name: &str, measure: Measure, models: &[&str], lines: &str) -> Experiment {
         let models: Vec<String> = models.iter().map(|m| m.to_string()).collect();
-        Experiment {
-            name: name.into(),
-            opened: self.f.now(),
-            by: self.orch.clone(),
-            from: FROM.into(),
+        Experiment::new(
+            name,
+            self.f.now(),
+            &self.orch,
+            FROM,
             measure,
-            guard: measure.guard(),
-            trial: Trial::of(&models, lines).unwrap(),
-            keep_at_ceiling: CONTROL.into(),
-            settings: quick(),
-            readings: Vec::new(),
-            ended: None,
-        }
+            Trial::of(&models, lines).unwrap(),
+            quick(),
+        )
     }
 
     fn open(&self, experiment: &Experiment) {
@@ -755,19 +751,15 @@ fn a_board_without_the_step_has_no_experiment_and_refuses_one() {
     }
     assert_eq!(this.additions().unwrap(), step, "still without the step");
     let _ = std::fs::remove_dir_all(common);
-    let experiment = Experiment {
-        name: "reviewer-sonnet".into(),
-        opened: NOW,
-        by: orch.clone(),
-        from: FROM.into(),
-        measure: Measure::Cost,
-        guard: Measure::SentBack,
-        trial: Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
-        keep_at_ceiling: CONTROL.into(),
-        settings: quick(),
-        readings: Vec::new(),
-        ended: None,
-    };
+    let experiment = Experiment::new(
+        "reviewer-sonnet",
+        NOW,
+        &orch,
+        FROM,
+        Measure::Cost,
+        Trial::of(&["reviewer=sonnet".to_string()], "").unwrap(),
+        quick(),
+    );
     let why = refused(writer.open_new_experiment(&experiment));
     assert!(
         why.starts_with("experiments are not on this board yet"),

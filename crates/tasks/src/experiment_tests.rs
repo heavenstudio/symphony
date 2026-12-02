@@ -2,22 +2,21 @@ use super::*;
 
 fn experiment(measure: Measure) -> Experiment {
     Experiment {
-        name: "reviewer-sonnet".into(),
-        opened: 1000.0,
-        by: "solar-dunlin".into(),
-        from: "dream/2026-12-01".into(),
-        measure,
-        guard: measure.guard(),
-        trial: Trial::of(&["reviewer=sonnet".into()], "").unwrap(),
         keep_at_ceiling: TRIAL.into(),
-        settings: Settings {
-            on: true,
-            confidence: 0.95,
-            read_every: 20,
-            ceiling: 60,
-        },
-        readings: Vec::new(),
-        ended: None,
+        ..Experiment::new(
+            "reviewer-sonnet",
+            1000.0,
+            "solar-dunlin",
+            "dream/2026-12-01",
+            measure,
+            Trial::of(&["reviewer=sonnet".into()], "").unwrap(),
+            Settings {
+                on: true,
+                confidence: 0.95,
+                read_every: 20,
+                ceiling: 60,
+            },
+        )
     }
 }
 
@@ -48,6 +47,42 @@ fn a_measure_is_named_by_its_word_and_guarded_by_another() {
         refused,
         "an experiment is judged by cost, sent-back or lead, not 'speed'"
     );
+}
+
+#[test]
+fn a_new_record_is_open_guarded_by_its_measures_guard_and_keeps_control_at_the_ceiling() {
+    let settings = Settings {
+        on: true,
+        confidence: 0.9,
+        read_every: 5,
+        ceiling: 10,
+    };
+    let trial = Trial::of(&["executor=sonnet".into()], " Say less. ").unwrap();
+    for measure in Measure::ALL {
+        let made = Experiment::new(
+            "plainer-briefs",
+            1234.5,
+            "amber-heron",
+            "dream/night-1",
+            measure,
+            trial.clone(),
+            settings,
+        );
+        assert_eq!(
+            (made.name.as_str(), made.opened, made.by.as_str()),
+            ("plainer-briefs", 1234.5, "amber-heron")
+        );
+        assert_eq!(
+            (made.from.as_str(), made.measure),
+            ("dream/night-1", measure)
+        );
+        assert_eq!(made.guard, measure.guard(), "{measure:?}");
+        assert_eq!((&made.trial, made.settings), (&trial, settings));
+        assert_eq!(made.keep_at_ceiling, CONTROL);
+        assert!(made.readings.is_empty() && made.ended.is_none());
+        assert!(made.open() && !made.due(4) && made.due(5));
+        assert_eq!(made.trial_model("executor"), Some("sonnet"));
+    }
 }
 
 #[test]
