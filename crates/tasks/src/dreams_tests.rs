@@ -65,6 +65,21 @@ fn no_table_or_no_key_is_none_filed_and_each_count_is_read_by_its_key() {
 }
 
 #[test]
+fn a_look_none_of_the_kinds_has_no_count_whatever_its_key() {
+    let both = Settings {
+        every: 50,
+        refactor_every: 25,
+    };
+    let other = Look {
+        name: "nightmare",
+        prefix: "nightmare/",
+        ..DREAM
+    };
+    assert_eq!(other.key, DREAM.key);
+    assert_eq!(both.every(&other), 0, "a key alone does not name a count");
+}
+
+#[test]
 fn a_count_that_is_no_whole_number_or_a_key_the_table_lacks_is_refused_by_name() {
     for (text, said) in [
         (

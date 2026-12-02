@@ -916,6 +916,30 @@ fn a_task_that_cannot_go_back_has_a_task_filed_for_its_failed_merge_once() {
     );
 }
 
+#[test]
+fn the_regenerators_task_does_not_go_back_and_has_a_task_filed_for_its_failed_merge() {
+    // The regenerator cancels what it made and makes it again: it does not go back to work.
+    let slug = "generated/outputs-at-0123456789ab-89abcde";
+    let (r, bare) = delivering();
+    let (people, _, tip) = in_review(&r, slug, "sim/jump.gd");
+    assess(&r, slug, &people.assessor, &["tests"], &tip);
+    ran(&r, slug, &tip, "cargo test -p sim", 0);
+    let host = Host::new(&r, &bare).arming(Arms::Always);
+    dispatched(&r, slug, &people.exe, &host).1.unwrap();
+    host.red_check("ci/build");
+    let (said, ..) = watched(&r, &host, dispatch::seconds(), 1, &[]);
+    let filed = format!("{FAILED}generated-outputs-at-0123456789ab-89abcde");
+    assert!(said.contains(&format!("filed {filed}")), "{said}");
+    assert_eq!(status(&r, slug), "review", "it stays");
+    let body = r.board.store.get(&filed).unwrap().body;
+    assert!(
+        body.contains(&format!(
+            "{slug} is the regenerator's, which cancels and makes it again"
+        )),
+        "{body}"
+    );
+}
+
 // -- what the watcher reads ------------------------------------------------------------------------
 
 #[test]

@@ -47,7 +47,8 @@ pub const ROLES: [&str; 3] = ["executor", "reviewer", "assessor"];
 /// The slugs no arm is given to: the regenerator's builds and the owner's saves, which are no
 /// agent's work, and the loop's own tasks, which would try it on itself. Kept for a consumer
 /// that reads it (RULES.md `code/consumer-api-two-releases`): the board asks [`takes`], which
-/// reads the one classifier ([`crate::dreams::counts`]).
+/// reads the one classifier ([`crate::dreams::counts`]). It may go by a task of its own in a
+/// release after the first that carries [`takes`] so, once no consumer's default branch reads it.
 pub const LEFT_OUT: [&str; 4] = [
     crate::land::regenerate::SLUGS,
     crate::counted::SAVES,

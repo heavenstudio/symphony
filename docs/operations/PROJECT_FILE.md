@@ -67,20 +67,19 @@ not have.
 project and where each value comes from: one read, `/api/settings`
 (`crates/symphony/src/settings.rs`, the wire types `crates/symphony-api/src/settings.rs`), which
 the client draws, explaining nothing of itself (RULES.md `code/pages-explain-nothing`). Every
-thing it shows is an entry in one shape: its name, its state and why, what it needs and whether this machine has it, and its
-settings, each with its key, its value in force, its source (the default, the file with the
-table, the key and the line, or [the board's store](#the-boards-store), as `just tasks limits`
-names one, with the value it stands over: for the store's the committed value and its line, for a
-local value the committed one, or the store's where it holds one), the scopes it may be written in
-and its class. A setting is *reviewed* when
-the local settings file refuses its table or key by name (`PROTECTED` and `PROTECTED_KEYS` in
-`crates/tasks/src/local.rs`, the one list) and a *preference* otherwise; a reviewed table is said
-as a sentence with its file and line. Its parts are the integrations and tools (the launch agents,
-Herdr's panes, GitHub, the plugins and what each plugin describes), the models and limits, the
-project's name, documents and theme and its dreams' counts, the reviewed settings (the landing, the board's commands, the
-stamps, the experiments, the releases and the workflow, whose sentence names its mappings and
-approval authorities)
-and the device's appearance. GitHub is said by its own program: the page runs
+thing it shows is an entry in one shape: its name, its state and why, what it needs and whether this
+machine has it, and its settings, each with its key, its value in force, its source (the default,
+the file with the table, the key and the line, or [the board's store](#the-boards-store), as
+`just tasks limits` names one, with the value it stands over: for the store's the committed value
+and its line, for a local value the committed one, or the store's where it holds one), the scopes it
+may be written in and its class. A setting is *reviewed* when the local settings file refuses its
+table or key by name (`PROTECTED` and `PROTECTED_KEYS` in `crates/tasks/src/local.rs`, the one list)
+and a *preference* otherwise; a reviewed table is said as a sentence with its file and line. Its
+parts are the integrations and tools (the launch agents, Herdr's panes, GitHub, the plugins and what
+each plugin describes), the models and limits, the project's name, documents and theme and its
+dreams' counts, the reviewed settings (the landing, the board's commands, the stamps, the
+experiments, the releases and the workflow, whose sentence names its mappings and approval
+authorities) and the device's appearance. GitHub is said by its own program: the page runs
 `symphony-github describe` ([GITHUB](GITHUB.md#the-commands)) as this machine finds it, the main
 checkout's build first, in the main checkout, and draws the entry it prints, its state and why,
 what it needs and each setting at the line that writes it, every one reviewed. The page holds no
@@ -94,8 +93,8 @@ comes from, whether its program is on this machine, and how many of the board's 
 now (a session that holds, counted once by its newest open launch record); its switch
 (`[agents.launch.on]`) is a preference with the store's control, and the launch default's is drawn
 with no control, saying to pick another default first, and says when a switch written off in
-another place does not hold. A project file that does not load is said at the top of the page with what
-holds in its place, as is a local file that is refused, a store that cannot be read and an
+another place does not hold. A project file that does not load is said at the top of the page with
+what holds in its place, as is a local file that is refused, a store that cannot be read and an
 entry of it that is not.
 
 The page writes [the board's store](#the-boards-store) and nothing else, by one route,

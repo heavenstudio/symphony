@@ -328,7 +328,10 @@ fn the_ask_takes_a_grain_by_its_word_and_days_bounded_by_it() {
 
 #[test]
 fn a_window_is_asked_whole_by_the_query_its_grain_days_and_zone() {
-    let ask = |uri: &str| Window::asked(&uri.parse().unwrap());
+    let ask = |uri: &str| {
+        let uri = uri.parse().unwrap();
+        Window::asked(|key| crate::api::query_in(&uri, key))
+    };
     let asked = ask("/api/reports?grain=hour&days=30&zone=Asia%2FTokyo").unwrap();
     assert_eq!(
         (asked.grain, asked.days, asked.zone.name()),

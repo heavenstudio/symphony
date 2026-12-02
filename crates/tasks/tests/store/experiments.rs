@@ -52,7 +52,7 @@ fn quick() -> Settings {
 
 impl Board {
     /// The experiment `name` opened now from [`FROM`] by the orchestrator, judged by `measure`,
-    /// its trial `models` (ROLE=MODEL) and `lines`, keeping `at_ceiling` at the ceiling.
+    /// its trial `models` (ROLE=MODEL) and `lines`, keeping control at the ceiling.
     fn experiment(&self, name: &str, measure: Measure, models: &[&str], lines: &str) -> Experiment {
         let models: Vec<String> = models.iter().map(|m| m.to_string()).collect();
         Experiment::new(
