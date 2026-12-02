@@ -197,6 +197,14 @@ only the newest three are listed, so the first chart stays on the first screen.
 - A day the clocks change on is one day of its 23 or 25 hours. **Lead time** and the review
   verdicts are kept by the UTC day: each UTC day's stand under the reader's day that holds most of
   it, so a reader far from UTC sees a few hours of them under the day beside.
+- Every other figure is kept by the UTC hour, and each hour, with all that happened in it, stands in
+  the reader's day or week that holds most of it, the later of two that hold half each. Where the
+  reader's midnight falls within an hour, as half an hour off UTC in India or South Australia, the
+  hour across it, from 23:30 to 00:30, is the new day's first: a day never begins with a stretch no
+  hour stands in, and each hour counts in one day alone. By the hour, a day's date on the axis marks
+  that hour, and the hours from it to the next date add up to the day as **Days** shows it.
+- A window this device kept is drawn at once only in the zone it was cut in: once the reader's
+  zone has changed, on a trip say, the page waits for the read, as on a first visit.
 - An hour's tokens are what the board's count gained between two hourly sums: an hour no two sums
   span has none, and is a gap.
 - A session with two roles counts in both in **Agents at work**; the line counts it once.

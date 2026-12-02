@@ -847,12 +847,19 @@ export function period(grain: Grain, start: number, zone: string): string {
   return grain === "day" ? `${weekday} ${day} ${month}` : `Week of ${day} ${month}`;
 }
 
-/** A period as the axis labels it: its day, or its hour by the hour (its day at midnight). */
+/**
+ * A period as the axis labels it: its day; by the hour, its hour, or the day whose midnight it holds
+ * as the server places an hour, at its middle (a half-hour zone's 23:30 holds its next day's
+ * midnight, and is that day's first hour on the Days view).
+ */
 function tick(grain: Grain, start: number, zone: string): string {
-  const [, day, month, hour, minute] = date(start, zone);
-  return grain === "hour" && hour !== 0
-    ? `${twoDigits(hour)}:${twoDigits(minute)}`
-    : `${day} ${month}`;
+  if (grain !== "hour") {
+    const [, day, month] = date(start, zone);
+    return `${day} ${month}`;
+  }
+  const [, day, month, middle] = date(start + HOUR / 2, zone);
+  const [, , , hour, minute] = date(start, zone);
+  return middle === 0 ? `${day} ${month}` : `${twoDigits(hour)}:${twoDigits(minute)}`;
 }
 
 /** Half away from zero, as Rust's `round`. */
@@ -880,10 +887,12 @@ export function axis(page: Page): Axis {
   });
   let ticks: [number, string][];
   if (page.grain === "hour") {
-    // Hours a round step apart, on the clock's own hours: midnights, noons, every sixth.
+    // Hours a round step apart, on the clock's own hours: midnights, noons, every sixth. An hour is
+    // read at its middle, where the server places it, so in a zone off the UTC hours the hour that
+    // holds a midnight is the day's.
     const by = [1, 2, 3, 4, 6, 12, 24, 48].find((step) => count <= 6 * step) ?? 48;
     ticks = spans.flatMap(([start], at): [number, string][] => {
-      const hour = Math.floor(date(start, page.zone)[5] / HOUR);
+      const hour = Math.floor(date(start + HOUR / 2, page.zone)[5] / HOUR);
       return ((hour % by) + by) % by === 0 ? [[at, tick(page.grain, start, page.zone)]] : [];
     });
   } else {
@@ -1124,8 +1133,8 @@ export function linkedFigures(page: Page): [Figure, string][] {
 
 /**
  * `page` without its leading periods from before the project's roll-up began (`first`): the
- * periods no source recorded that end by its first file's first hour, all hatching on every chart
- * and in no figure. A period a source recorded stops the trim (agents watched before the first
+ * periods no source recorded that end by the middle of its first file's first hour, so hold none of
+ * it as the server places an hour, all hatching on every chart and in no figure. A period a source recorded stops the trim (agents watched before the first
  * roll-up), and so does one from the roll-up's time that no file holds: a day the server did not
  * run or whose file went unread is a gap, shown hatched. With no roll-up yet the page stays whole:
  * nothing tells a period before it from a gap.
@@ -1135,7 +1144,7 @@ export function fromFirstRecord(page: Page): Page {
   if (first === null) return page;
   let before = 0;
   for (const bucket of page.buckets) {
-    if (bucket.recorded() || bucket.span()[1] > first) break;
+    if (bucket.recorded() || bucket.span()[1] > first + HOUR / 2) break;
     before += 1;
   }
   return before < page.buckets.length ? { ...page, buckets: page.buckets.slice(before) } : page;
@@ -1597,24 +1606,37 @@ export interface Show<T> {
 export type ReportsShow = Show<Page>;
 
 /**
- * A window of a tab opened: the copy of it this device kept (`item`'s `part`) drawn at once, then
- * `follow` naming that copy's tag, so a window no roll-up changed since costs no body, and each new
- * answer kept in its place as `kept` writes it. A window never kept, or kept in a form this client
- * cannot read, is read whole.
+ * The zone an answer was cut in as its reads name it: a server that named none, or a browser that
+ * names none, cut it in UTC.
+ */
+function cutIn(zone: string): string {
+  return zone === "" ? "UTC" : zone;
+}
+
+/**
+ * A window of a tab opened: the copy of it this device kept (`item`'s `part`) drawn at once when it
+ * was cut in the zone the read asks for (`zone`, as `zoneOf` reads it from a copy), then `follow`
+ * naming that copy's tag, so a window no roll-up changed since costs no body, and each new answer
+ * kept in its place as `kept` writes it. A window never kept, kept in a form this client cannot
+ * read or kept cut in another zone (a reader whose zone changed since) is read whole, and its
+ * answer replaces that copy: a part a window, whatever the zone.
  */
 async function opened<T>(
   item: Item,
   part: string,
   url: string,
+  zone: string,
   read: (value: unknown) => T | null,
+  zoneOf: (read: T) => string,
   what: string,
   kept: (read: T) => unknown,
   signal: AbortSignal,
   show: Show<T>,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const copy = await readKept(item, part, read);
+  const held = await readKept(item, part, read);
   if (signal.aborted) return;
+  const copy = held !== null && cutIn(zoneOf(held.value)) === cutIn(zone) ? held : null;
   let etag = copy?.etag ?? "";
   if (copy !== null) show.kept(copy.value, copy.saved);
   await follow(
@@ -1637,7 +1659,10 @@ async function opened<T>(
   );
 }
 
-/** A window of the reports opened (`opened`), kept a part a window (`reportsWindow`). */
+/**
+ * A window of the reports opened (`opened`) in the reader's zone, kept a part a window
+ * (`reportsWindow`).
+ */
 export function openReports(
   item: Item,
   grain: Grain,
@@ -1646,13 +1671,18 @@ export function openReports(
   show: ReportsShow,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const url = `${REPORTS_PATH}${windowQuery(grain, days)}`;
+  const zone = readerZone();
+  const url = `${REPORTS_PATH}${windowQuery(grain, days, zone)}`;
   const what = "The reports' answer is not a report";
   const part = reportsWindow(grain, days);
-  return opened(item, part, url, readReports, what, asKept, signal, show, wait);
+  const zoneOf = (page: Page) => page.zone;
+  return opened(item, part, url, zone, readReports, zoneOf, what, asKept, signal, show, wait);
 }
 
-/** A window's landed tasks opened (`opened`), kept a part a window (`landedWindow`) as answered. */
+/**
+ * A window's landed tasks opened (`opened`) in the reader's zone, kept a part a window
+ * (`landedWindow`) as answered.
+ */
 export function openLanded(
   item: Item,
   grain: Grain,
@@ -1661,10 +1691,13 @@ export function openLanded(
   show: Show<LandedPage>,
   wait?: (ms: number, signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
-  const url = `${REPORTS_LANDED_PATH}${windowQuery(grain, days)}`;
+  const zone = readerZone();
+  const url = `${REPORTS_LANDED_PATH}${windowQuery(grain, days, zone)}`;
   const what = "The landed tasks' answer is not one";
   const part = landedWindow(grain, days);
-  return opened(item, part, url, readLanded, what, (page) => page, signal, show, wait);
+  const zoneOf = (page: LandedPage) => page.zone;
+  const kept = (page: LandedPage) => page;
+  return opened(item, part, url, zone, readLanded, zoneOf, what, kept, signal, show, wait);
 }
 
 /** The address's query, read again each time the shell says the page moved; none drawn where

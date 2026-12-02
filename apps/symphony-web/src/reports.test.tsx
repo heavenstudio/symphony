@@ -232,7 +232,13 @@ function inZone(zone: string | undefined) {
   });
 }
 
-beforeEach(() => inZone("America/Sao_Paulo"));
+/** The wire's own sample of the Landed tasks, as an object a copy can be made of. */
+const landedWire = () => CASES.samples.landed as Record<string, unknown>;
+
+/** The zone these tests' reader is in unless one says another. */
+const READER = "America/Sao_Paulo";
+
+beforeEach(() => inZone(READER));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -746,7 +752,8 @@ describe("the axis", () => {
       "21 08:00",
     ]);
     // On the reader's clock: São Paulo's round hours, its day at its midnight; Kolkata's hours
-    // on its half hour, its day at the first of them.
+    // on its half hour, each read at its middle as the server places it, its day at the hour that
+    // holds its midnight, 23:30 to 00:30, which the Days view counts in that day.
     expect(hours(24, MONDAY + 11 * HOUR, "America/Sao_Paulo")).toEqual([
       "0 08:00",
       "4 12:00",
@@ -756,12 +763,38 @@ describe("the axis", () => {
       "20 04:00",
     ]);
     expect(hours(24, MONDAY + 11 * HOUR, "Asia/Kolkata")).toEqual([
-      "0 16:30",
-      "4 20:30",
-      "8 10 Nov",
-      "12 04:30",
-      "16 08:30",
-      "20 12:30",
+      "3 19:30",
+      "7 10 Nov",
+      "11 03:30",
+      "15 07:30",
+      "19 11:30",
+      "23 15:30",
+    ]);
+    // Kathmandu, three quarters past: the hour from 23:45 holds most of the new day.
+    expect(hours(12, MONDAY + 16 * HOUR, "Asia/Kathmandu")).toEqual([
+      "0 21:45",
+      "2 10 Nov",
+      "4 01:45",
+      "6 03:45",
+      "8 05:45",
+      "10 07:45",
+    ]);
+    // Adelaide in its summer, ten and a half hours ahead, and St John's, three and a half behind.
+    expect(hours(24, MONDAY, "Australia/Adelaide")).toEqual([
+      "1 11:30",
+      "5 15:30",
+      "9 19:30",
+      "13 10 Nov",
+      "17 03:30",
+      "21 07:30",
+    ]);
+    expect(hours(24, MONDAY, "America/St_Johns")).toEqual([
+      "3 9 Nov",
+      "7 03:30",
+      "11 07:30",
+      "15 11:30",
+      "19 15:30",
+      "23 19:30",
     ]);
     expect(hours(400, MONDAY)).toEqual([
       "0 9 Nov",
@@ -796,6 +829,27 @@ describe("the axis", () => {
     for (const first of [null, MONDAY + 30 * DAY]) {
       expect(fromFirstRecord(read(unrecorded(wide(first)))).buckets).toHaveLength(5);
     }
+    // The first file's first hour, from its UTC midnight, stands in the period that holds its
+    // middle, as the server places it: a period ending by then holds none of it and goes.
+    const git = { git: { commits: 1, merges: 0, added: 0, removed: 0, reverts: 0 } };
+    const days = (zone: string, from: number) =>
+      fromFirstRecord(
+        read({
+          ...wire(),
+          zone,
+          from,
+          first: MONDAY,
+          buckets: [bucket(from, from + DAY), bucket(from + DAY, from + 2 * DAY, git)],
+        }),
+      );
+    // Kolkata's days begin at 18:30 UTC: its Sunday, before the first file, goes, and its Monday,
+    // which holds the first hour whole, stays.
+    expect(weekdays(days("Asia/Kolkata", MONDAY - DAY - 5.5 * HOUR))).toEqual(["Mon"]);
+    // A day that ends half an hour past the first file's start, as a zone half an hour behind
+    // UTC would cut it, holds only the first half of the first hour, which stands in the next.
+    expect(weekdays(days("UTC", MONDAY - DAY + 0.5 * HOUR))).toEqual(["Mon"]);
+    // One that ends a second later holds the hour's middle, and stays, a gap.
+    expect(weekdays(days("UTC", MONDAY - DAY + 0.5 * HOUR + 1))).toEqual(["Sun", "Mon"]);
   });
 
   it("keeps a gap after the roll-up began however early in the window", () => {
@@ -1391,7 +1445,7 @@ describe("a window opened", () => {
   };
 
   it("draws the copy this device kept before any request, then asks naming its tag", async () => {
-    const store = stored({ value: { ...wire(), days: 14 }, etag: "r1", saved: 7 });
+    const store = stored({ value: { ...wire(), days: 14, zone: READER }, etag: "r1", saved: 7 });
     const { asked, told, done } = open("day", 14, 1);
     await asking(asked, 1);
     // The kept copy is told while the one request made is still unanswered.
@@ -1411,7 +1465,7 @@ describe("a window opened", () => {
   });
 
   it("keeps each new answer in the window's part, and names its tag from then on", async () => {
-    const store = stored({ value: { ...wire(), days: 14 }, etag: "r1", saved: 7 });
+    const store = stored({ value: { ...wire(), days: 14, zone: READER }, etag: "r1", saved: 7 });
     const { asked, told, done } = open("day", 14, 2, "tree");
     await asking(asked, 1);
     const next = { ...wire(), days: 14, buckets: wire().buckets.slice(1) };
@@ -1445,6 +1499,39 @@ describe("a window opened", () => {
     expect(readReports(value)).toEqual(readReports(next));
   });
 
+  it("reads whole a copy kept cut in another zone, drawing none, its answer kept in its place", async () => {
+    // Kept in UTC, read now in São Paulo: a trip, or a second profile.
+    const store = stored({ value: { ...wire(), days: 14, zone: "UTC" }, etag: "r1", saved: 7 });
+    const { asked, told, done } = open("day", 14, 1);
+    await asking(asked, 1);
+    expect(told).toEqual([]);
+    expect(asked[0]?.named).toBeNull();
+    asked[0]?.answer(reply(200, { ...wire(), days: 14, zone: READER }, "r2"));
+    await done;
+    expect(told).toEqual([["answered", 14]]);
+    // One part a window, whatever the zone: the answer replaces the copy of the zone left.
+    const [, , , , part, etag, value] = store.keep.mock.calls[0] as unknown as unknown[];
+    expect([part, etag, (value as { zone: string }).zone]).toEqual(["day:14", "r2", READER]);
+    expect(store.forget).not.toHaveBeenCalled();
+  });
+
+  it("draws a copy cut in UTC for a browser that names no zone, as a server naming none cut it", async () => {
+    inZone(undefined);
+    for (const zone of ["UTC", ""]) {
+      stored({ value: { ...wire(), zone }, etag: "r1", saved: 7 });
+      const { asked, told, done } = open("day", 3, 1);
+      await asking(asked, 1);
+      expect(asked[0]?.url).toBe("/api/reports?grain=day&days=3");
+      expect(asked[0]?.named).toBe("r1");
+      asked[0]?.answer(new Response(null, { status: 304 }));
+      await done;
+      expect(told).toEqual([
+        ["kept", 3, 3, 7],
+        ["answered", null],
+      ]);
+    }
+  });
+
   it("reads a window never kept whole, naming no tag, and keeps its answer", async () => {
     const store = stored(null);
     const { asked, told, done } = open("hour", 1, 1);
@@ -1469,7 +1556,7 @@ describe("a window opened", () => {
   });
 
   it("leaves the kept copy shown when the read fails, and asks again with its tag", async () => {
-    const store = stored({ value: wire(), etag: "r1", saved: 7 });
+    const store = stored({ value: { ...wire(), zone: READER }, etag: "r1", saved: 7 });
     const { asked, told, done } = open("day", 3, 2);
     await asking(asked, 1);
     asked[0]?.answer(reply(503, {}));
@@ -1529,7 +1616,7 @@ describe("a window opened", () => {
   });
 
   it("says a Landed tasks' answer it cannot read is none, and draws the copy kept first", async () => {
-    stored({ value: CASES.samples.landed, etag: "l1", saved: 7 });
+    stored({ value: { ...landedWire(), zone: READER }, etag: "l1", saved: 7 });
     const asked = server();
     const told: unknown[] = [];
     const page = new AbortController();
@@ -1555,6 +1642,34 @@ describe("a window opened", () => {
       ["kept", 3, 7],
       ["failed", "The landed tasks' answer is not one"],
     ]);
+  });
+
+  it("reads whole the Landed tasks kept cut in another zone, one from a server naming none too", async () => {
+    for (const zone of ["Asia/Tokyo", "UTC", ""]) {
+      stored({ value: { ...landedWire(), zone }, etag: "l1", saved: 7 });
+      const asked = server();
+      const told: unknown[] = [];
+      const page = new AbortController();
+      const done = openLanded(
+        reportsItem(""),
+        "day",
+        1,
+        page.signal,
+        {
+          kept: (shown) => told.push(["kept", shown.tasks.length]),
+          answered: (shown) => told.push(["answered", shown?.tasks.length ?? null]),
+          failed: (why) => told.push(["failed", why]),
+        },
+        async () => {
+          page.abort();
+        },
+      );
+      await asking(asked, 1);
+      expect(asked[0]?.named).toBeNull();
+      asked[0]?.answer(reply(200, { ...landedWire(), zone: READER }, "l2"));
+      await done;
+      expect(told).toEqual([["answered", 3]]);
+    }
   });
 
   it("draws and asks nothing once the page that opened it is gone", async () => {
