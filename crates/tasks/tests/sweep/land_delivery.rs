@@ -731,17 +731,20 @@ fn a_ready_task_is_squashed_by_its_pull_request_and_the_checkout_follows() {
         said.contains("land sim/jump: its issue is closed"),
         "{said}"
     );
-    // Asked again, it delivers nothing twice.
+    // Asked again, as an orchestrator lands after an approve, it delivers nothing twice and says
+    // it landed, refusing nothing and posting nothing.
+    let thread = r.board.said(SLUG);
     let again = Host::new(&r, &bare);
     let (_, result) = landed(&r, SLUG, &people.orch, &again);
     assert!(again.verbs().is_empty());
-    let line = result.unwrap_err();
-    assert!(
-        line.starts_with(&format!(
-            "{SLUG} was closed after its approval: landed {SLUG} on main"
-        )),
-        "{line}"
+    assert_eq!(
+        result.unwrap(),
+        format!(
+            "{SLUG} landed already, at {}: nothing to land",
+            &squash[..7]
+        )
     );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
     assert_eq!(head(&bare, "main"), squash, "delivered once");
     // Nor does its head go back to review: its receipt says it landed, as no history does.
     let reopened = symphony_board::land::reopenable(&r.board.store, Some(&r.env(&r.root)), SLUG);
@@ -782,6 +785,19 @@ fn a_task_assessed_as_needing_no_stamp_is_delivered_from_review_with_each_waiver
             )
         );
     }
+    // Landed with no approve of a reviewer's, a land again says it landed, and nothing else.
+    let thread = r.board.said(SLUG);
+    let again = Host::new(&r, &bare);
+    let (_, result) = landed(&r, SLUG, &people.orch, &again);
+    assert!(again.verbs().is_empty());
+    assert_eq!(
+        result.unwrap(),
+        format!(
+            "{SLUG} landed already, at {}: nothing to land",
+            &head(&bare, "main")[..7]
+        )
+    );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
 }
 
 #[test]

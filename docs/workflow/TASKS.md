@@ -571,6 +571,10 @@ check, nor what counts as one (`check_paths`, below). A land of this repository 
 takes seconds; what the client distribution needs, the regenerator it starts makes
 afterwards, and runs the check, the docs audit, on what it made ([below](#the-regenerator)).
 
+- **Landed already.** A task its own landing closed, its last verdict its landed line (by its
+  pull request, a land here or its workflow), has nothing to land: the land says `SLUG landed
+  already, at SHA: nothing to land`, the commit that line names, exits 0 and posts nothing on
+  the thread. A close as covered or as concluded is no landing, and is refused as below.
 - **What it needs.** The land goes by the stamps the task needs ([needed
   stamps](#needed-stamps), `crates/tasks/src/land/needs.rs`), read by the board's own readers:
   its newest assessment's, on the tip it read; on another tip, or from the brief alone, those
@@ -1125,7 +1129,7 @@ run, by `result`:
 | The merge refused (a conflict, a moved head, checks, permission) | the task stays open, the refusal goes to who acts on it, and the next land validates again before asking again |
 | No answer to the merge | it reads the pull request (`result`): merged at the head, the commit is proved and adopted; open, the next land asks again; unknown, the land says so and the next one reads it first |
 | A commit that is not the squash of the head (a merge commit, another tree), an import the host squashed, or the pull request closed unmerged | held for reconciliation: said once to the orchestrator, nothing closed, no receipt |
-| A land run again after it closed | refused: the task landed once |
+| A land run again after it closed | it says the task landed already, at the commit its landed line names, and nothing on the thread: the task landed once |
 
 One limit holds by design: evidence withdrawn after the last reading and before the host acts on
 a request already made does not recall it. The receipt names the revision that was read.
@@ -1134,7 +1138,9 @@ a request already made does not recall it. The receipt names the revision that w
 
 Nobody runs a land of a task the host delivers: a write to the board that can change its evidence
 starts its dispatch, the host merges it once its last stamp stands, within seconds, and the
-watcher closes the task (`crates/tasks/src/land/dispatch.rs`).
+watcher closes the task (`crates/tasks/src/land/dispatch.rs`). `just land SLUG` is for a merge
+that did not come: run once the task landed, it says so, at the commit its landed line names,
+exits 0 and posts nothing on the thread.
 
 - **What dispatches.** A top-level task's move to review, and after it each later move,
   assessment (`tasks needs`), verdict and gate decision, starts `tasks land SLUG --dispatch`
