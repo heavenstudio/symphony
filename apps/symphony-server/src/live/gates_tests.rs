@@ -1,7 +1,8 @@
 //! `/api/task-gates` over a scratch board and a temporary repository: a project's plugin answers
 //! (the shelf's, as its checkout's `gates.json` says), the Symphony's own gates where none does or
-//! beside it, a failing or slow plugin as an unknown gate, and a plugin asked once a tip; and what
-//! a read costs: one with nothing new asks the board once and reads nothing again.
+//! beside it, a failing or slow plugin as an unknown gate, and a plugin asked once a tip; an
+//! owner's approve carried to the tip read as the land reads it; and what a read costs: one with
+//! nothing new asks the board once and reads nothing again.
 
 use super::Hub;
 use super::read_paths_tests::{observe, requests, served};
@@ -1372,5 +1373,97 @@ fn a_gates_read_with_nothing_new_asks_the_board_once_and_reads_nothing_again() {
     // Each stands once read: the next read is one request again, and reads nothing.
     let (_, sent, counted) = read();
     assert_eq!((sent, counted), (1, after_main));
+    shared.stop();
+}
+
+/// An owner's approve carried over a merge of main to the tip is met on the task's page by a fresh
+/// reviewer's approve of that tip, until that reviewer orchestrates the task, which nothing on the
+/// board stops once the task waits on its land: the gate then reads it as the land does, missing,
+/// saying why in the land's own words (`land::needs::owner_carried`), where it read met before.
+#[test]
+fn a_carried_approve_reads_missing_once_its_reviewer_orchestrates_the_task_as_the_land_reads_it() {
+    use symphony_board::stamps::{Catalogue, Needs};
+    let slug = "tools/own";
+    let tree = Tree::new();
+    let root = repository(&tree);
+    git(&root, &["branch", slug]);
+    let approved = commit_on(&root, slug);
+    commit_more(&root, "main", "main.txt", "on main");
+    git(&root, &["checkout", "-q", slug]);
+    git(
+        &root,
+        &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
+    );
+    git(&root, &["checkout", "-q", "main"]);
+    let tip = git_tip(&root, slug);
+    let f = Fixture::empty();
+    let (orchestrator, worker) = (f.session("orchestrator"), f.session("worker"));
+    let (assessor, reviewer) = (f.session("worker"), f.session("reviewer"));
+    f.task(slug);
+    (f.store.take_role(slug, &orchestrator, "orchestrator")).unwrap();
+    f.store.claim(slug, &worker).unwrap();
+    f.store.move_to(slug, "review", &worker).unwrap();
+    let needs = Needs {
+        stamps: vec!["owner".into()],
+        tip: Some(tip.clone()),
+        by: assessor,
+        why: "the owner asked to see the page".into(),
+        import: None,
+    };
+    (f.store.set_needs(slug, &Catalogue::symphony(), &needs)).unwrap();
+    let said = symphony::gates::stamps::approve_line(&approved).unwrap();
+    f.store.say(slug, "owner", &said, None).unwrap();
+    (f.store.take_role(slug, &reviewer, "reviewer")).unwrap();
+    let verdict = format!("{tip}: the merge of main holds");
+    f.store
+        .verdict(slug, &reviewer, "approve", &verdict)
+        .unwrap();
+    let (shared, ask) = served(&root, hub(&root, &f, BACKSTOP));
+    // The gate, and the last state of the timeline's owner lane, which reads it again.
+    let owner = || {
+        let (status, answer) = ask(&format!("/api/task-gates?slug={slug}"));
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let gate = (gates(&answer).into_iter()).find(|gate| gate.0 == "owner");
+        let (status, timeline) = ask(&format!("/api/task-timeline?slug={slug}"));
+        assert_eq!(status, StatusCode::OK, "{timeline}");
+        let timeline: symphony_api::TaskTimeline = serde_json::from_value(timeline).unwrap();
+        let lane = (timeline.gates.into_iter()).find(|lane| lane.name == "owner");
+        let last = lane.and_then(|lane| lane.states.last().cloned()).unwrap();
+        let gate = gate.unwrap();
+        assert_eq!(
+            (last.state, &last.detail),
+            (gate.1, &gate.2),
+            "the lane says the gate"
+        );
+        gate
+    };
+    let carried = format!(
+        "Approved by the owner at {}, carried over 1 merge of the default branch to {}, which \
+         {reviewer} approved",
+        &approved[..7],
+        &tip[..7]
+    );
+    let met = ("owner".into(), GateState::Met, carried.clone());
+    assert_eq!(owner(), met);
+    assert_eq!(owner(), met, "read again with nothing new, as it was");
+    f.store.hand_over(slug, &orchestrator, &reviewer).unwrap();
+    observe(shared.api.get().unwrap(), &f.store, &[]);
+    let approval = symphony_board::land::Approval {
+        by: reviewer.clone(),
+        at: 0.0,
+        text: String::new(),
+        review_from: None,
+    };
+    let (task, held) = (f.store.get(slug).unwrap(), f.store.ever_held(slug).unwrap());
+    let refused = symphony_board::land::independent(&task, &approval, &held).unwrap_err();
+    assert_eq!(
+        owner(),
+        (
+            "owner".into(),
+            GateState::Missing,
+            format!("{carried}; {refused}")
+        )
+    );
+    assert!(refused.contains("which orchestrated it"), "{refused}");
     shared.stop();
 }
