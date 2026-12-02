@@ -1,4 +1,5 @@
 use super::*;
+use crate::usage::test_tokens::tokens;
 use crate::usage::transcript::{Ledger, On};
 use serde_json::json;
 use std::fs;
@@ -61,17 +62,6 @@ fn usage(input: u64, write: u64, read: u64, output: u64) -> Value {
     json!({"input": input, "output": output, "cacheRead": read, "cacheWrite": write,
         "totalTokens": input + write + read + output, "reasoning": 0, "cost": {"input": 0,
         "output": 0, "cacheRead": 0, "cacheWrite": 0, "total": 0, "totalFromProvider": false}})
-}
-
-fn tokens(input: u64, five: u64, hour: u64, read: u64, output: u64, calls: u64) -> Tokens {
-    Tokens {
-        input,
-        cache_write_5m: five,
-        cache_write_1h: hour,
-        cache_read: read,
-        output,
-        calls,
-    }
 }
 
 fn spent(model: &str, tokens: Tokens) -> Spent {

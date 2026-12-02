@@ -71,7 +71,7 @@ impl History {
     /// of `tasks` (slug, priority, the thread's lines), and each task's moves into review: every
     /// role a beat counts on, as the orchestrator's is not.
     pub fn of(handle: &str, tasks: &[(String, i64, Vec<Line>)]) -> History {
-        let into_review = format!("{}review", crate::stages::ARROW);
+        let into_review = crate::stages::into_review();
         let mut history = History::default();
         for (slug, priority, lines) in tasks {
             let replay = crate::stages::roles::replay(lines);

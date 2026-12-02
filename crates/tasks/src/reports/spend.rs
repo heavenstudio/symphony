@@ -186,13 +186,10 @@ pub fn landed_costs<'a>(
     costs
 }
 
-/// `pico` picodollars in dollars, as a figure on the wire says them.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a dollar figure: an f64 keeps fifteen significant digits of it"
-)]
+/// `pico` picodollars in dollars, as a figure on the wire says them
+/// ([`crate::usage::price::in_dollars`]).
 pub fn in_dollars(pico: u128) -> f64 {
-    pico as f64 / 1e12
+    crate::usage::price::in_dollars(pico)
 }
 
 /// What a set of landed tasks cost, as a figure says it: every amount in dollars, of the tasks

@@ -220,11 +220,7 @@ pub(super) fn json(told: &Told) -> Value {
             object(fields)
         })
         .collect();
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a dollar figure in JSON: an f64 keeps fifteen significant digits of it"
-    )]
-    let median = landed.median.map(|pico| pico as f64 / 1e12);
+    let median = landed.median.map(price::in_dollars);
     object(vec![
         ("prices", Value::from(prices)),
         ("per_day", Value::Array(days)),

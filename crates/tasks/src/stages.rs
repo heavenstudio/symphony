@@ -92,6 +92,12 @@ pub fn moved_line(handle: &str, from: &str, to: &str) -> String {
     format!("{handle}{MOVED}{from}{ARROW}{to}")
 }
 
+/// What ends the line of a move into review ([`moved_line`]): ` → review`, by which a land, a
+/// beat's round, a re-read and the board's reads of a task's review find its moves there.
+pub fn into_review() -> String {
+    format!("{ARROW}review")
+}
+
 /// The line a claim leaves on the thread; `handed` is each executor it took over from, as
 /// `HANDLE (HEALTH)`.
 pub fn claimed_line(handle: &str, handed: &[String]) -> String {
