@@ -1134,10 +1134,11 @@ export function linkedFigures(page: Page): [Figure, string][] {
 /**
  * `page` without its leading periods from before the project's roll-up began (`first`): the
  * periods no source recorded that end by the middle of its first file's first hour, so hold none of
- * it as the server places an hour, all hatching on every chart and in no figure. A period a source recorded stops the trim (agents watched before the first
- * roll-up), and so does one from the roll-up's time that no file holds: a day the server did not
- * run or whose file went unread is a gap, shown hatched. With no roll-up yet the page stays whole:
- * nothing tells a period before it from a gap.
+ * it as the server places an hour, all hatching on every chart and in no figure. A period a source
+ * recorded stops the trim (agents watched before the first roll-up), and so does one from the
+ * roll-up's time that no file holds: a day the server did not run or whose file went unread is a
+ * gap, shown hatched. With no roll-up yet the page stays whole: nothing tells a period before it
+ * from a gap.
  */
 export function fromFirstRecord(page: Page): Page {
   const { first } = page;

@@ -170,6 +170,9 @@ runs a workflow of its own has no such row.
 - A link to one task on the board (`/<project>/tasks#row-<slug>`) opens the stage that task is in,
   the backlog and the cancelled list among them, and loads further pages of its column until the
   card is there.
+- A link to a task held for people (`/<project>/tasks#held-task-N`, what its `held` notice
+  carries) opens **concept**, whose column draws such tasks first, and brings the card into view
+  once the held tasks are drawn.
 - A task blocked with nothing named is not shown as blocked: it stays in the stage it stopped in,
   under **On nobody**, saying *no reason recorded*.
 - Two cards that differ only at the end of a long slug or reason stay told apart: a line too long
