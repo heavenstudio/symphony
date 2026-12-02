@@ -3292,7 +3292,7 @@ of the whole folder (`tools/seed-clone.rs`, compiled by rustc on the spot), else
 cloning each file. A clone takes disk only as a build replaces what it holds; `du` counts each
 clone in full, `df` says what the disk holds. It is staged as `.target.seed.PID`, which a signal
 removes with the clone and a later seed or sweep removes once its process is gone. The folder
-`just lint-rs`'s clippy for Linux builds (`tools/clippy-linux.sh`),
+this repository's clippy for Linux builds (`tools/clippy-linux.sh`),
 `.target/aarch64-unknown-linux-gnu/debug`, is cloned the same way after `debug`, under its own
 lock, where the main checkout has one: it has one once that clippy ran there, which also leaves in
 its `debug` the build scripts and proc-macros a `--target` build compiles apart from a plain one,
