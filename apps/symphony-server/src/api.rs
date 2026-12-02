@@ -425,15 +425,10 @@ async fn off_board(
         // board slow or down leaves them as they are. The answer is the hub's kept one while
         // neither moved, sent with the tag kept beside it.
         symphony_api::REPORTS_PATH => {
-            let (grain, days) = reports::asked(
-                query(request, "grain").as_deref(),
-                query(request, "days").as_deref(),
-            )
-            .map_err(bad)?;
-            let zone = reports::Zone::named(query(request, "zone").as_deref());
+            let window = reports::Window::asked(request.uri()).map_err(bad)?;
             let hub = shared.hub()?;
             let read = crate::spawn::blocking(move || {
-                let answer = reports::answer(&hub, grain, days, &zone);
+                let answer = reports::answer(&hub, &window);
                 let mut response =
                     ([(header::CONTENT_TYPE, "application/json")], answer.body).into_response();
                 response
@@ -445,16 +440,10 @@ async fn off_board(
         }
         // The landed tasks are the roll-up's day files alone, the board never read.
         symphony_api::REPORTS_LANDED_PATH => {
-            let (grain, days) = reports::asked(
-                query(request, "grain").as_deref(),
-                query(request, "days").as_deref(),
-            )
-            .map_err(bad)?;
-            let zone = reports::Zone::named(query(request, "zone").as_deref());
+            let window = reports::Window::asked(request.uri()).map_err(bad)?;
             let hub = shared.hub()?;
-            let read = crate::spawn::blocking(move || {
-                Ok(Json(reports::landed_answer(&hub, grain, days, &zone)))
-            });
+            let read =
+                crate::spawn::blocking(move || Ok(Json(reports::landed_answer(&hub, &window))));
             answered(read.await, "the landed tasks could not be read: ")
         }
         // A run's log is a file beside the project's day files: the board is never read.

@@ -63,8 +63,10 @@ use super::{
 };
 use crate::project::Project;
 
-/// What the branch of a pending save is named, its journal entry's number after it.
-pub const BRANCHES: &str = "docs/owner-save-";
+/// What the branch of a pending save is named, its journal entry's number after it: the board's
+/// one value for a save's slugs ([`symphony_board::counted::SAVES`]), by which its land, its
+/// release cadence and its count of dreams tell a save from an agent's work.
+pub const BRANCHES: &str = symphony_board::counted::SAVES;
 
 /// The key a pending save's note is drawn under on its page.
 pub const NOTE: &str = "pending-delivery";

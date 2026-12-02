@@ -4,7 +4,7 @@
 //! what the roll-up keeps of a whole UTC day in the reader's day that holds most of it; a name the
 //! system does not know read as UTC; and the route cutting by the zone the ask names.
 
-use super::tests::{MONDAY, folders, hour, report, wednesday};
+use super::tests::{MONDAY, folders, hour, report, wednesday, window};
 use super::*;
 use crate::testing::Tree;
 use symphony_api::reports::Round;
@@ -22,7 +22,7 @@ fn owners_minute() -> f64 {
 
 /// The start of the last period of a window of two days at `now` in `zone`.
 fn today(now: f64, zone: &Zone) -> f64 {
-    periods(Grain::Day, 2, now, zone).last().unwrap().0
+    periods(&window(Grain::Day, 2, zone), now).last().unwrap().0
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn the_owners_evening_stands_under_their_own_day_in_a_zone_behind_utc_and_the_ne
     // São Paulo, three hours behind: today began at Tuesday 03:00 UTC, and the window ends at the
     // end of the clock's hour.
     let sao_paulo = zone("America/Sao_Paulo");
-    let days = periods(Grain::Day, 2, now, &sao_paulo);
+    let days = periods(&window(Grain::Day, 2, &sao_paulo), now);
     assert_eq!(
         days,
         [
@@ -59,7 +59,7 @@ fn a_day_begins_at_the_readers_midnight_and_not_a_second_before() {
     let midnight = wednesday_utc + 3.0 * HOUR;
     assert_eq!(today(midnight - 1.0, &sao_paulo), midnight - DAY);
     assert_eq!(
-        periods(Grain::Day, 2, midnight, &sao_paulo).last(),
+        periods(&window(Grain::Day, 2, &sao_paulo), midnight).last(),
         Some(&(midnight, midnight + HOUR))
     );
     let tokyo = zone("Asia/Tokyo");
@@ -79,16 +79,16 @@ fn a_day_of_a_change_of_clocks_is_one_period_of_its_25_or_23_hours() {
     // Sunday 2026-11-01: the clocks went back at 02:00, so the day ran from 04:00 UTC to 05:00 the
     // next day.
     let november = MONDAY - 8.0 * DAY + 4.0 * HOUR;
-    let days = periods(Grain::Day, 3, november + 37.0 * HOUR, &new_york);
+    let days = periods(&window(Grain::Day, 3, &new_york), november + 37.0 * HOUR);
     assert_eq!(days[0], (november - DAY, november));
     assert_eq!(days[1], (november, november + 25.0 * HOUR));
     assert_eq!(days[2].0, november + 25.0 * HOUR);
     // Sunday 2026-03-08: they went forward, and the day ran 23 hours.
     let march = MONDAY - 21_236_400.0;
-    let days = periods(Grain::Day, 2, march + 30.0 * HOUR, &new_york);
+    let days = periods(&window(Grain::Day, 2, &new_york), march + 30.0 * HOUR);
     assert_eq!(days[0], (march, march + 23.0 * HOUR));
     // A week across the change is from Monday to Monday all the same: 169 hours.
-    let weeks = periods(Grain::Week, 14, november + 37.0 * HOUR, &new_york);
+    let weeks = periods(&window(Grain::Week, 14, &new_york), november + 37.0 * HOUR);
     assert_eq!(weeks[0].1 - weeks[0].0, 169.0 * HOUR);
 }
 
@@ -97,7 +97,7 @@ fn a_midnight_the_clocks_skip_begins_the_day_at_the_first_second_after_it() {
     // Havana went from 23:59:59 on 2026-03-07 to 01:00 on the 8th, at 05:00 UTC.
     let havana = zone("America/Havana");
     let eighth = MONDAY - 21_236_400.0;
-    let days = periods(Grain::Day, 2, eighth + 12.0 * HOUR, &havana);
+    let days = periods(&window(Grain::Day, 2, &havana), eighth + 12.0 * HOUR);
     assert_eq!(days[0], (eighth - DAY, eighth));
     assert_eq!(days[1].0, eighth);
 }
@@ -123,10 +123,8 @@ fn a_change_of_clocks_keeps_every_hour_of_its_day_in_its_one_period() {
     );
     let page = page(
         &folders(&tree),
-        Grain::Day,
-        3,
+        &window(Grain::Day, 3, &new_york),
         november + 37.0 * HOUR,
-        &new_york,
         |_| Ok(Vec::new()),
     );
     assert_eq!(page.zone, "America/New_York");
@@ -148,17 +146,21 @@ fn a_week_begins_at_the_readers_monday() {
     let sao_paulo = zone("America/Sao_Paulo");
     let monday = MONDAY + 3.0 * HOUR;
     assert_eq!(
-        periods(Grain::Week, 7, wednesday(), &sao_paulo),
+        periods(&window(Grain::Week, 7, &sao_paulo), wednesday()),
         [(monday, wednesday() + 0.5 * HOUR)]
     );
     // Sunday 23:30 there, though Monday has begun in UTC, is the week before's last half hour.
     let sunday_night = monday + 7.0 * DAY - 0.5 * HOUR;
     assert_eq!(
-        periods(Grain::Week, 7, sunday_night, &sao_paulo)[0].0,
+        periods(&window(Grain::Week, 7, &sao_paulo), sunday_night)[0].0,
         monday
     );
     assert_eq!(
-        periods(Grain::Week, 7, sunday_night + 0.5 * HOUR, &sao_paulo)[0].0,
+        periods(
+            &window(Grain::Week, 7, &sao_paulo),
+            sunday_night + 0.5 * HOUR
+        )[0]
+        .0,
         monday + 7.0 * DAY
     );
 }
@@ -192,14 +194,9 @@ fn what_the_roll_up_keeps_of_a_whole_utc_day_stands_in_the_readers_day_that_hold
             .collect()
     };
     let at = |now: f64, zone: &Zone| {
-        page(
-            &folders(&tree),
-            Grain::Day,
-            3,
-            now,
-            zone,
-            |_| Ok(Vec::new()),
-        )
+        page(&folders(&tree), &window(Grain::Day, 3, zone), now, |_| {
+            Ok(Vec::new())
+        })
     };
     // São Paulo at Wednesday 10:30 UTC: Tuesday's file is 21 hours of its Tuesday, Wednesday's of
     // its Wednesday, today, though that day's UTC midday is still to come.
@@ -218,10 +215,8 @@ fn what_the_roll_up_keeps_of_a_whole_utc_day_stands_in_the_readers_day_that_hold
     // By the hour, a whole day's figures stand nowhere.
     let hours = page(
         &folders(&tree),
-        Grain::Hour,
-        2,
+        &window(Grain::Hour, 2, &zone("America/Sao_Paulo")),
         wednesday(),
-        &zone("America/Sao_Paulo"),
         |_| Ok(Vec::new()),
     );
     assert!(hours.buckets.iter().all(|bucket| bucket.verdicts.is_none()));
@@ -284,9 +279,12 @@ async fn the_route_cuts_both_reads_in_the_zone_the_ask_names() {
     assert_eq!(page.zone, "Asia/Tokyo");
     assert_eq!(
         page,
-        super::page(&folders(&tree), Grain::Day, 3, wednesday(), &tokyo, |_| Ok(
-            Vec::new()
-        ))
+        super::page(
+            &folders(&tree),
+            &window(Grain::Day, 3, &tokyo),
+            wednesday(),
+            |_| Ok(Vec::new())
+        )
     );
     assert_eq!(page.from, MONDAY - 9.0 * HOUR);
     // The same window in UTC is another answer, kept beside it.
@@ -338,9 +336,12 @@ fn a_day_that_begins_within_a_utc_hour_begins_with_that_hour_and_is_never_empty(
             "{name}: its midnight is within a UTC hour"
         );
         let read = |grain| {
-            page(&folders(&tree), grain, 2, midnight + 600.0, &zone, |_| {
-                Ok(Vec::new())
-            })
+            page(
+                &folders(&tree),
+                &window(grain, 2, &zone),
+                midnight + 600.0,
+                |_| Ok(Vec::new()),
+            )
         };
         let days = read(Grain::Day);
         let [yesterday, today] = &days.buckets[..] else {
@@ -373,7 +374,11 @@ fn a_days_figures_are_those_of_the_hours_under_it_by_the_hour_and_cover_it() {
         let zone = zone(name);
         every_hour(&tree, MONDAY - DAY, 5);
         let now = MONDAY + 3.0 * DAY + 0.25 * HOUR;
-        let read = |grain, days| page(&folders(&tree), grain, days, now, &zone, |_| Ok(Vec::new()));
+        let read = |grain, days| {
+            page(&folders(&tree), &window(grain, days, &zone), now, |_| {
+                Ok(Vec::new())
+            })
+        };
         let (days, hours) = (read(Grain::Day, 3), read(Grain::Hour, 4));
         // The hours of the Hours view under each day, those whose middle the day holds as the
         // page's axis puts them: their sum is the Days view's day, whole or under way, every hour
@@ -428,21 +433,31 @@ fn what_happened_within_the_hour_across_midnight_stands_with_that_hour() {
         },
     );
     let now = midnight + 2.0 * HOUR;
-    let days = page(&folders(&tree), Grain::Day, 2, now, &kolkata, |_| {
-        Ok(Vec::new())
-    });
+    let days = page(
+        &folders(&tree),
+        &window(Grain::Day, 2, &kolkata),
+        now,
+        |_| Ok(Vec::new()),
+    );
     let landed: Vec<Option<u32>> = (days.buckets.iter())
         .map(|bucket| bucket.landed.map(|landed| landed.tasks))
         .collect();
     assert_eq!(landed, [Some(1), Some(1)]);
     // The Landed tab of Wednesday alone holds the one its hour put there, as Over time does.
-    let today = landed_page(&folders(&tree).reports, Grain::Day, 1, now, &kolkata);
+    let today = landed_page(
+        &folders(&tree).reports,
+        &window(Grain::Day, 1, &kolkata),
+        now,
+    );
     let slugs: Vec<&str> = today.tasks.iter().map(|task| task.slug.as_str()).collect();
     assert_eq!((today.from, slugs), (midnight, vec!["a/across"]));
     // By the hour, each is in the hour it happened in.
-    let hours = page(&folders(&tree), Grain::Hour, 1, now, &kolkata, |_| {
-        Ok(Vec::new())
-    });
+    let hours = page(
+        &folders(&tree),
+        &window(Grain::Hour, 1, &kolkata),
+        now,
+        |_| Ok(Vec::new()),
+    );
     let at = |start: f64| {
         (hours.buckets.iter())
             .find(|bucket| bucket.start == start)

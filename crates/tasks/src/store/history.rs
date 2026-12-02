@@ -6,7 +6,7 @@
 use super::postgres::{Pg, history as pg};
 use super::statement::Statement;
 use super::{Error, Store};
-use crate::alarm::{self, ARROW, CLAIMED, Line, MOVED, Step, UNDER, WAITS_SET};
+use crate::alarm::{self, CLAIMED, Line, MOVED, Step, UNDER, WAITS_SET};
 use crate::json_object::object;
 use crate::stages::{BACK_TO, BLOCK_LINE, UNBLOCKED};
 use serde_json::{Value, json};
@@ -120,7 +120,7 @@ impl Store {
     /// left out.
     pub fn entered_review(&self, slugs: &[&str]) -> Result<HashMap<String, f64>, Error> {
         let vars = json!({
-            "moved_in": format!("{ARROW}review"),
+            "moved_in": crate::stages::into_review(),
             "unblock": UNBLOCKED,
             "back_in": format!("{BACK_TO}review"),
         });

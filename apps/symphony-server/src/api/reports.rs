@@ -76,28 +76,21 @@ impl Folders {
     }
 }
 
-/// The answer of a window of `days` by `grain` in the reader's `zone` of the project `hub` serves,
-/// at the time its records are read at ([`crate::live::Hub::recorded_now`]): its day
-/// files, from the folders found at the first read ([`crate::live::Hub::report_folders`]), and
-/// the marks from its default branch; the one the hub kept while none of them moved
-/// ([`Kept::answer`]).
-pub(crate) fn answer(hub: &crate::live::Hub, grain: Grain, days: u32, zone: &Zone) -> Answer {
+/// The answer of `window` of the project `hub` serves, at the time its records are read at
+/// ([`crate::live::Hub::recorded_now`]): its day files, from the folders found at the first read
+/// ([`crate::live::Hub::report_folders`]), and the marks from its default branch; the one the hub
+/// kept while none of them moved ([`Kept::answer`]).
+pub(crate) fn answer(hub: &crate::live::Hub, window: &Window) -> Answer {
     let folders = hub.report_folders.get_or_init(|| Folders::of(&hub.root));
     hub.reports_kept
-        .answer(folders, &hub.root, grain, days, zone, hub.recorded_now())
+        .answer(folders, &hub.root, window, hub.recorded_now())
 }
 
-/// The Landed tasks tab's answer of a window of `days` by `grain` in `zone` ([`landed_page`]), read
-/// from the roll-up's day files on each ask: the route's validator spares the page the bytes of one that has
-/// not moved.
-pub(crate) fn landed_answer(
-    hub: &crate::live::Hub,
-    grain: Grain,
-    days: u32,
-    zone: &Zone,
-) -> LandedPage {
+/// The Landed tasks tab's answer of `window` ([`landed_page`]), read from the roll-up's day files
+/// on each ask: the route's validator spares the page the bytes of one that has not moved.
+pub(crate) fn landed_answer(hub: &crate::live::Hub, window: &Window) -> LandedPage {
     let folders = hub.report_folders.get_or_init(|| Folders::of(&hub.root));
-    landed_page(&folders.reports, grain, days, hub.recorded_now(), zone)
+    landed_page(&folders.reports, window, hub.recorded_now())
 }
 
 /// The marks of `branch`, the default branch of the project at `root`, since `since`, oldest
@@ -117,9 +110,34 @@ fn marks(root: &Path, branch: &str, since: f64) -> Result<Vec<ReportMark>, Strin
         .collect())
 }
 
+/// A window of the Reports page: its periods by `grain` over `days` back from the clock, the days
+/// and weeks cut in the reader's `zone`. Asked of the server once a read, by the request's query
+/// ([`Window::asked`]), and passed whole to every function that reads it; the kept answers are kept
+/// by it ([`Kept`]).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Window {
+    pub(crate) grain: Grain,
+    pub(crate) days: u32,
+    pub(crate) zone: Zone,
+}
+
+impl Window {
+    /// The window the query of `uri` asks for: its grain and days ([`asked`]) and the reader's zone
+    /// ([`Zone::named`]); refused as [`asked`] refuses.
+    pub(crate) fn asked(uri: &axum::http::Uri) -> Result<Window, String> {
+        let query = |key| super::query_in(uri, key);
+        let (grain, days) = asked(query("grain").as_deref(), query("days").as_deref())?;
+        Ok(Window {
+            grain,
+            days,
+            zone: Zone::named(query("zone").as_deref()),
+        })
+    }
+}
+
 /// The grain and days a request asks for (`grain`, `days`), as a window takes them
 /// ([`Grain::days`]); refused for a grain that is none of the three or days that are no number.
-pub(crate) fn asked(grain: Option<&str>, days: Option<&str>) -> Result<(Grain, u32), String> {
+fn asked(grain: Option<&str>, days: Option<&str>) -> Result<(Grain, u32), String> {
     let grain = match grain.filter(|word| !word.is_empty()) {
         None => Grain::default(),
         Some(word) => {
@@ -163,6 +181,14 @@ fn middle(at: f64) -> f64 {
 pub(crate) struct Zone {
     name: String,
     rules: TimeZone,
+}
+
+/// A zone is the one its name names, its rules being the system's for that name: two windows of
+/// one grain, days and zone name are one window, whose answer is kept once ([`Kept`]).
+impl PartialEq for Zone {
+    fn eq(&self, other: &Zone) -> bool {
+        self.name == other.name
+    }
 }
 
 impl Zone {
@@ -224,12 +250,16 @@ impl Zone {
     }
 }
 
-/// The bounds of the periods of a window of `days` by `grain` at `now`, oldest first, each period
-/// from one bound to the next: whole hours back to the end of the hour `now` is in; or the
-/// reader's days or weeks (from Monday) in `zone` back from the one `now` is in, the last bound
-/// that one's own end, after `now`. By the week, `days` holds as many whole weeks as fit in it,
-/// one at least.
-pub(crate) fn bounds(grain: Grain, days: u32, now: f64, zone: &Zone) -> Vec<f64> {
+/// The bounds of the periods of `window` at `now`, oldest first, each period from one bound to the
+/// next: whole hours back to the end of the hour `now` is in; or the reader's days or weeks (from
+/// Monday) in its zone back from the one `now` is in, the last bound that one's own end, after
+/// `now`. By the week, its days hold as many whole weeks as fit in them, one at least.
+pub(crate) fn bounds(window: &Window, now: f64) -> Vec<f64> {
+    let &Window {
+        grain,
+        days,
+        ref zone,
+    } = window;
     let to = hour_of(now) + HOUR;
     let today = zone.date(now);
     let dates = |first: Date, step: i64, count: u32| -> Vec<f64> {
@@ -253,11 +283,11 @@ pub(crate) fn bounds(grain: Grain, days: u32, now: f64, zone: &Zone) -> Vec<f64>
     }
 }
 
-/// The periods of a window of `days` by `grain` at `now` in `zone` ([`bounds`]), oldest first, each
-/// as its start and end, the last cut at the end of the hour `now` is in.
-pub(crate) fn periods(grain: Grain, days: u32, now: f64, zone: &Zone) -> Vec<(f64, f64)> {
+/// The periods of `window` at `now` ([`bounds`]), oldest first, each as its start and end, the last
+/// cut at the end of the hour `now` is in.
+pub(crate) fn periods(window: &Window, now: f64) -> Vec<(f64, f64)> {
     let to = hour_of(now) + HOUR;
-    bounds(grain, days, now, zone)
+    bounds(window, now)
         .windows(2)
         .map(|two| (two[0], two[1].min(to)))
         .collect()
@@ -291,18 +321,17 @@ fn day_files(folders: &Folders, name: &str) -> [Option<PathBuf>; 3] {
     ]
 }
 
-/// The page of a window of `days` by `grain` in `zone`, read at `now` from `folders`; `marks` the
-/// settings changes since a time, or why they could not be read.
+/// The page of `window`, read at `now` from `folders`; `marks` the settings changes since a time,
+/// or why they could not be read.
 pub(crate) fn page(
     folders: &Folders,
-    grain: Grain,
-    days: u32,
+    window: &Window,
     now: f64,
-    zone: &Zone,
     marks: impl FnOnce(f64) -> Result<Vec<ReportMark>, String>,
 ) -> ReportsPage {
-    let bounds = bounds(grain, days, now, zone);
-    let spans = periods(grain, days, now, zone);
+    let grain = window.grain;
+    let bounds = bounds(window, now);
+    let spans = periods(window, now);
     let from = spans.first().map_or(now, |span| span.0);
     let to = spans.last().map_or(now, |span| span.1);
     let mut sums: Vec<Sums> = spans.iter().map(|_| Sums::default()).collect();
@@ -425,8 +454,8 @@ pub(crate) fn page(
     }
     ReportsPage {
         grain,
-        days,
-        zone: zone.name().to_string(),
+        days: window.days,
+        zone: window.zone.name().to_string(),
         from,
         to,
         prices: prices.read.clone(),
@@ -454,20 +483,17 @@ fn wire(spend: &symphony_board::usage::Spend, prices: &Prices) -> Spend {
     }
 }
 
-/// The Landed tasks tab's answer of a window of `days` by `grain` in `zone` at `now`, from the
-/// roll-up's day files in `folder` alone ([`LandedPage`]): every top-level task landed in the
-/// window, each once at its last landing in it, priced at the table this build embeds, with the
-/// window's figures, by kind and by reviews ([`spend`]). Its day files are read by [`page`]'s
-/// reader, newest day first, within the same bounds; one it cannot read is named in
-/// [`LandedPage::unread`].
+/// The Landed tasks tab's answer of `window` at `now`, from the roll-up's day files in `folder`
+/// alone ([`LandedPage`]): every top-level task landed in the window, each once at its last landing
+/// in it, priced at the table this build embeds, with the window's figures, by kind and by reviews
+/// ([`spend`]). Its day files are read by [`page`]'s reader, newest day first, within the same
+/// bounds; one it cannot read is named in [`LandedPage::unread`].
 pub(crate) fn landed_page(
     folder: &Result<PathBuf, String>,
-    grain: Grain,
-    days: u32,
+    window: &Window,
     now: f64,
-    zone: &Zone,
 ) -> LandedPage {
-    let spans = periods(grain, days, now, zone);
+    let spans = periods(window, now);
     let from = spans.first().map_or(now, |span| span.0);
     let to = spans.last().map_or(now, |span| span.1);
     let mut unread = Vec::new();
@@ -487,9 +513,9 @@ pub(crate) fn landed_page(
     let all = spend::summary(&costs.tasks);
     let dollars = |pico: u128| rounded(spend::in_dollars(pico));
     LandedPage {
-        grain,
-        days,
-        zone: zone.name().to_string(),
+        grain: window.grain,
+        days: window.days,
+        zone: window.zone.name().to_string(),
         from,
         to,
         tasks: (costs.tasks.iter())

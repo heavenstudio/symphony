@@ -460,6 +460,47 @@ fn the_cards_read_gives_each_task_its_subtasks_spend_in_one_round_trip() {
     assert!(f.store.spent_under(&[]).unwrap().is_empty());
 }
 
+#[test]
+fn a_tasks_tally_is_its_rows_at_the_prices_and_a_floor_only_where_a_codex_session_worked() {
+    let f = working();
+    f.task_with(symphony_board::NewTask {
+        parent: Some("sim/jump".into()),
+        ..symphony_board::NewTask::new("sim/jump/fix", "Fix it", "ochre-owl")
+    });
+    let prices = Prices::embedded();
+    let (rows, tally) = f.store.tally_on(&[], prices).unwrap();
+    assert!(rows.is_empty());
+    assert_eq!(tally, Tally::at(&[], prices), "nothing asked, nothing read");
+    beat(&f, "exec", &[opus(1)]);
+    beat(&f, "exec", &[at("gpt-x", "standard", 2)]);
+    let both = ["sim/jump", "sim/jump/fix"];
+    let (rows, tally) = f.store.tally_on(&both, prices).unwrap();
+    assert_eq!(rows, f.store.spent_on(&both).unwrap());
+    assert_eq!(tally, Tally::at(&rows, prices));
+    assert!(!tally.floor, "every call had a reader");
+    assert_eq!(tally.total.tokens, sum(&[1, 2]));
+    // A Codex reviewer on the subtask: no beat reads its calls, so the two together are a floor.
+    let codex = f.session("worker");
+    f.store
+        .record_launch(&symphony_board::NewLaunch {
+            claude_session: "codex:0abc-def".into(),
+            ..symphony_board::NewLaunch::new("sim/jump/fix", &codex, "reviewer")
+        })
+        .unwrap();
+    let (rows, tally) = f.store.tally_on(&both, prices).unwrap();
+    assert!(tally.floor);
+    assert_eq!(
+        Tally {
+            floor: false,
+            ..tally
+        },
+        Tally::at(&rows, prices),
+        "a floor changes no figure"
+    );
+    let (_, alone) = f.store.tally_on(&["sim/jump"], prices).unwrap();
+    assert!(!alone.floor, "the parent alone had no Codex session");
+}
+
 /// What a re-read moves to `sim/jump`'s executor in round 1: `n` calls' worth on Opus, counted on
 /// no task in `from`.
 fn moving(n: u64, from: &str) -> symphony_board::usage::reread::Counted {

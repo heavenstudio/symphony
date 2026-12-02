@@ -44,6 +44,7 @@
 use super::delivery::{self, Binding, Journal, Receipt, Stage, Transport};
 use super::{FOLDER, GIT_VARS, Landing, Mode, RECIPE, Refusal, Stop, short};
 use crate::cli::Env;
+use crate::counted::Kind;
 use crate::sweep::git::rev;
 use crate::sweep::trigger;
 use crate::sys::{self, Stdio};
@@ -1151,15 +1152,18 @@ impl Landing<'_> {
     /// one of the project's own makers remakes.
     fn back_to_work(&self) -> Result<(), String> {
         let slug = self.slug;
-        if slug.starts_with(super::regenerate::SLUGS) {
-            return Err(format!(
-                "{slug} is the regenerator's, which cancels and makes it again"
-            ));
-        }
-        if slug.starts_with(OWNER_SAVES) {
-            return Err(format!(
-                "{slug} is a document save, which stays pending and shown"
-            ));
+        match Kind::of(slug) {
+            Kind::Generated => {
+                return Err(format!(
+                    "{slug} is the regenerator's, which cancels and makes it again"
+                ));
+            }
+            Kind::Saved => {
+                return Err(format!(
+                    "{slug} is a document save, which stays pending and shown"
+                ));
+            }
+            Kind::Worked => {}
         }
         let task = self.store.get(slug).map_err(|error| error.to_string())?;
         let mover = acting(Some(&task), self.actor);
@@ -1284,6 +1288,3 @@ impl Landing<'_> {
         line
     }
 }
-
-/// The slugs a document save is delivered under, each a task of its own ([`crate::counted::SAVES`]).
-pub(crate) const OWNER_SAVES: &str = crate::counted::SAVES;
