@@ -98,7 +98,8 @@ pub fn the_loops_own(slug: &str) -> bool {
 }
 
 /// Whether the close of a top-level task `slug` counts toward a dream or a refactor review: an
-/// agent's work ([`Kind::Worked`]), and none of the loop's own, which would count themselves.
+/// agent's work ([`Kind::Worked`]), and none of the loop's own, which would count themselves. The
+/// same reading says which filing an experiment puts in an arm ([`crate::experiment::takes`]).
 pub fn counts(slug: &str) -> bool {
     Kind::of(slug) == Kind::Worked && !the_loops_own(slug)
 }
