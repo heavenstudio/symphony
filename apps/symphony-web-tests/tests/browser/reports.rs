@@ -547,9 +547,7 @@ fn with_no_roll_up_yet_the_reports_page_says_when_the_first_comes() {
     open(&mut chrome, &site, "[data-ready=reports] .reports-empty");
     let said = chrome.eval("document.querySelector('.reports-empty').innerText");
     assert!(
-        said.as_str()
-            .unwrap()
-            .contains("the next is due by 09:00."),
+        said.as_str().unwrap().contains("the next is due by 09:00."),
         "{said}"
     );
     assert_eq!(
@@ -574,7 +572,10 @@ fn as_hours(page: &Value) -> Value {
 
 /// The target of the last 24 hours' read.
 fn hours_read() -> String {
-    format!("{}?grain=hour&days=1&zone={ZONE}", symphony_api::REPORTS_PATH)
+    format!(
+        "{}?grain=hour&days=1&zone={ZONE}",
+        symphony_api::REPORTS_PATH
+    )
 }
 
 /// [`fortnight`] served as the last 24 hours ([`as_hours`]) and as Days' fortnight.
@@ -1085,7 +1086,10 @@ fn on_a_phone_the_kept_copy_s_notice_leaves_the_page_s_end_clear_and_the_toasts_
 
 /// The target of a window of `days` by the day's read.
 fn days_read(days: u32) -> String {
-    format!("{}?grain=day&days={days}&zone={ZONE}", symphony_api::REPORTS_PATH)
+    format!(
+        "{}?grain=day&days={days}&zone={ZONE}",
+        symphony_api::REPORTS_PATH
+    )
 }
 
 /// The part of the reports' item this device keeps Days' fortnight in.
@@ -1213,10 +1217,19 @@ fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() 
         page
     };
     let site = served(&fortnight());
-    let asked_in = |query: &str| format!("{}?{query}&zone=America%2FSao_Paulo", symphony_api::REPORTS_PATH);
-    let hours = (0..24_u32).map(|n| TO - f64::from(24 - n) * 3600.0).collect();
+    let asked_in = |query: &str| {
+        format!(
+            "{}?{query}&zone=America%2FSao_Paulo",
+            symphony_api::REPORTS_PATH
+        )
+    };
+    let hours = (0..24_u32)
+        .map(|n| TO - f64::from(24 - n) * 3600.0)
+        .collect();
     site.set_json(&asked_in("grain=hour&days=1"), &window("hour", 1, hours));
-    let days = (0..14_u32).map(|n| TUESDAY - f64::from(13 - n) * DAY).collect();
+    let days = (0..14_u32)
+        .map(|n| TUESDAY - f64::from(13 - n) * DAY)
+        .collect();
     site.set_json(&asked_in("grain=day&days=14"), &window("day", 14, days));
     let Some(mut chrome) = chrome() else { return };
     in_zone(&mut chrome, READER);
@@ -1226,11 +1239,17 @@ fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() 
     assert_eq!(asked(&site), ["grain=hour&days=1&zone=America%2FSao_Paulo"]);
     let first_chart = "document.querySelector('.chart')";
     let readout = format!("{first_chart}.querySelector('.chart-when strong').textContent");
-    let ticks = format!("[...{first_chart}.querySelectorAll('.chart-x span')].map(s => s.textContent)");
-    assert_eq!(chrome.eval(&readout), json!("Tue 1 Dec, 22:00"), "the last hour, on the reader's clock");
+    let ticks =
+        format!("[...{first_chart}.querySelectorAll('.chart-x span')].map(s => s.textContent)");
+    assert_eq!(
+        chrome.eval(&readout),
+        json!("Tue 1 Dec, 22:00"),
+        "the last hour, on the reader's clock"
+    );
     let labels = chrome.eval(&ticks);
     assert!(
-        labels.as_array().unwrap().contains(&json!("1 Dec")) && !labels.to_string().contains("2 Dec"),
+        labels.as_array().unwrap().contains(&json!("1 Dec"))
+            && !labels.to_string().contains("2 Dec"),
         "the reader's midnight is 1 Dec's, and no hour is 2 Dec's: {labels}"
     );
     choose(&mut chrome, "[data-grain=day]");
@@ -1246,7 +1265,11 @@ fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() 
         asked(&site).last().map(String::as_str),
         Some("grain=day&days=14&zone=America%2FSao_Paulo")
     );
-    assert_eq!(chrome.eval(&readout), json!("Tue 1 Dec"), "today is the reader's Tuesday");
+    assert_eq!(
+        chrome.eval(&readout),
+        json!("Tue 1 Dec"),
+        "today is the reader's Tuesday"
+    );
     assert_eq!(
         chrome.eval(&format!("{ticks}.at(-1)")),
         json!("1 Dec"),

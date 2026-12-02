@@ -756,7 +756,10 @@ fn pictured_site() -> Site {
     first["grain"] = json!("hour");
     first["days"] = json!(1);
     site.set_json(REPORTS_PATH, &week);
-    site.set_json(&format!("{REPORTS_PATH}?grain=hour&days=1&zone=UTC"), &first);
+    site.set_json(
+        &format!("{REPORTS_PATH}?grain=hour&days=1&zone=UTC"),
+        &first,
+    );
     site
 }
 

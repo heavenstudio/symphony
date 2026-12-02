@@ -403,7 +403,10 @@ fn the_reports_page_reads_and_writes_back_as_the_same_json_its_gaps_none() {
     let (written, fixture) = round_trip::<ReportsPage>("reports-page.json");
     assert_eq!(written, fixture);
     let page: ReportsPage = serde_json::from_str(&self::fixture("reports-page.json")).unwrap();
-    assert_eq!((page.grain, page.days, page.zone.as_str()), (Grain::Day, 2, "UTC"));
+    assert_eq!(
+        (page.grain, page.days, page.zone.as_str()),
+        (Grain::Day, 2, "UTC")
+    );
     assert_eq!(page.buckets[0].end, page.buckets[1].start);
     assert_eq!(page.buckets.last().map(|b| b.end), Some(page.to));
     let gap = &page.buckets[1];
@@ -486,7 +489,10 @@ fn the_landed_tasks_read_round_trips_and_an_empty_one_reads_with_nothing() {
     let (written, fixture) = round_trip::<LandedPage>("reports-landed.json");
     assert_eq!(written, fixture);
     let page: LandedPage = serde_json::from_str(&self::fixture("reports-landed.json")).unwrap();
-    assert_eq!((page.grain, page.zone.as_str()), (symphony_api::Grain::Week, "UTC"));
+    assert_eq!(
+        (page.grain, page.zone.as_str()),
+        (symphony_api::Grain::Week, "UTC")
+    );
     let [charts, guide] = &page.tasks[..] else {
         panic!("two rows: {:?}", page.tasks)
     };

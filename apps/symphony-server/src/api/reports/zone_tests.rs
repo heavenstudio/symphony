@@ -37,7 +37,10 @@ fn the_owners_evening_stands_under_their_own_day_in_a_zone_behind_utc_and_the_ne
     assert_eq!(
         days,
         [
-            (wednesday_utc - 2.0 * DAY + 3.0 * HOUR, wednesday_utc - DAY + 3.0 * HOUR),
+            (
+                wednesday_utc - 2.0 * DAY + 3.0 * HOUR,
+                wednesday_utc - DAY + 3.0 * HOUR
+            ),
             (wednesday_utc - DAY + 3.0 * HOUR, wednesday_utc + 2.0 * HOUR),
         ]
     );
@@ -112,7 +115,12 @@ fn a_change_of_clocks_keeps_every_hour_of_its_day_in_its_one_period() {
             .collect()
     };
     report(&tree, sunday_utc, hours(0, 24, sunday_utc), |_| {});
-    report(&tree, sunday_utc + DAY, hours(0, 24, sunday_utc + DAY), |_| {});
+    report(
+        &tree,
+        sunday_utc + DAY,
+        hours(0, 24, sunday_utc + DAY),
+        |_| {},
+    );
     let page = page(
         &folders(&tree),
         Grain::Day,
@@ -123,7 +131,10 @@ fn a_change_of_clocks_keeps_every_hour_of_its_day_in_its_one_period() {
     );
     assert_eq!(page.zone, "America/New_York");
     let sunday = &page.buckets[1];
-    assert_eq!((sunday.start, sunday.end), (november, november + 25.0 * HOUR));
+    assert_eq!(
+        (sunday.start, sunday.end),
+        (november, november + 25.0 * HOUR)
+    );
     assert_eq!(sunday.rolled, 25);
     assert_eq!(sunday.flow.unwrap().done, Some(25));
     // Saturday's last four hours are in the first UTC file; Monday's, up to the end of the clock's
@@ -157,25 +168,39 @@ fn what_the_roll_up_keeps_of_a_whole_utc_day_stands_in_the_readers_day_that_hold
     let tree = Tree::new();
     // Tuesday's and Wednesday's UTC files, each with its verdicts and its lead time.
     for (day, approved) in [(MONDAY + DAY, 1), (MONDAY + 2.0 * DAY, 4)] {
-        report(&tree, day, vec![hour(day + 9.0 * HOUR, 1, 0)], move |file| {
-            file.rounds = vec![Round {
-                number: 1,
-                changes: 0,
-                approved,
-            }];
-            file.top.lead = Some(Spread {
-                n: 1,
-                median: 60.0,
-                p90: 60.0,
-            });
-        });
+        report(
+            &tree,
+            day,
+            vec![hour(day + 9.0 * HOUR, 1, 0)],
+            move |file| {
+                file.rounds = vec![Round {
+                    number: 1,
+                    changes: 0,
+                    approved,
+                }];
+                file.top.lead = Some(Spread {
+                    n: 1,
+                    median: 60.0,
+                    p90: 60.0,
+                });
+            },
+        );
     }
     let approved = |page: &ReportsPage| -> Vec<Option<u32>> {
         (page.buckets.iter())
             .map(|bucket| bucket.verdicts.map(|verdicts| verdicts.approved))
             .collect()
     };
-    let at = |now: f64, zone: &Zone| page(&folders(&tree), Grain::Day, 3, now, zone, |_| Ok(Vec::new()));
+    let at = |now: f64, zone: &Zone| {
+        page(
+            &folders(&tree),
+            Grain::Day,
+            3,
+            now,
+            zone,
+            |_| Ok(Vec::new()),
+        )
+    };
     // São Paulo at Wednesday 10:30 UTC: Tuesday's file is 21 hours of its Tuesday, Wednesday's of
     // its Wednesday, today, though that day's UTC midday is still to come.
     let sao_paulo = at(wednesday(), &zone("America/Sao_Paulo"));
@@ -220,7 +245,10 @@ fn a_zone_the_system_does_not_know_or_no_zone_at_all_is_utc() {
     }
     // A fixed offset is a zone of its own, and keeps the name it was asked by.
     let behind = zone("Etc/GMT+3");
-    assert_eq!(today(owners_minute(), &behind), MONDAY + 22.0 * DAY + 3.0 * HOUR);
+    assert_eq!(
+        today(owners_minute(), &behind),
+        MONDAY + 22.0 * DAY + 3.0 * HOUR
+    );
 }
 
 #[tokio::test]
@@ -256,7 +284,9 @@ async fn the_route_cuts_both_reads_in_the_zone_the_ask_names() {
     assert_eq!(page.zone, "Asia/Tokyo");
     assert_eq!(
         page,
-        super::page(&folders(&tree), Grain::Day, 3, wednesday(), &tokyo, |_| Ok(Vec::new()))
+        super::page(&folders(&tree), Grain::Day, 3, wednesday(), &tokyo, |_| Ok(
+            Vec::new()
+        ))
     );
     assert_eq!(page.from, MONDAY - 9.0 * HOUR);
     // The same window in UTC is another answer, kept beside it.
@@ -265,5 +295,8 @@ async fn the_route_cuts_both_reads_in_the_zone_the_ask_names() {
     assert_eq!((utc.zone.as_str(), utc.from), ("UTC", MONDAY));
     let body = ask("/api/reports/landed?grain=day&days=3&zone=Asia%2FTokyo").await;
     let landed: LandedPage = serde_json::from_slice(&body).unwrap();
-    assert_eq!((landed.zone.as_str(), landed.from), ("Asia/Tokyo", MONDAY - 9.0 * HOUR));
+    assert_eq!(
+        (landed.zone.as_str(), landed.from),
+        ("Asia/Tokyo", MONDAY - 9.0 * HOUR)
+    );
 }

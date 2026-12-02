@@ -19,6 +19,9 @@
 //! The answer of a window is kept between reads ([`kept`]) with what it was read from, so a read
 //! that finds none of it moved opens no file and starts no git.
 
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use std::fs::OpenOptions;
 use std::io::Read as _;
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -33,9 +36,6 @@ use symphony_api::reports::{
     ByStatus, DecisionCounts, GitCounts, Landed, PlacedHours, ReportDay, Spent, Spread, TokenSum,
 };
 use symphony_api::{HealthHour, report_file, run_day};
-use jiff::civil::Date;
-use jiff::tz::TimeZone;
-use jiff::{Span, Timestamp};
 use symphony_board::reports::spend;
 use symphony_board::usage::Prices;
 

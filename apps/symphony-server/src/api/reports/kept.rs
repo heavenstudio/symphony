@@ -147,7 +147,13 @@ impl Kept {
         zone: &Zone,
         now: f64,
     ) -> Answer {
-        self.answer_with_tip(folders, root, (grain, days, zone), now, symphony::gates::tip)
+        self.answer_with_tip(
+            folders,
+            root,
+            (grain, days, zone),
+            now,
+            symphony::gates::tip,
+        )
     }
 
     /// Read the branch tip separately from git's marks read, so a missing observation can be
