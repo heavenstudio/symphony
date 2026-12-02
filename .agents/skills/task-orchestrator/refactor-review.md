@@ -5,7 +5,8 @@ title: A refactor review: the code the last {N} tasks closed landed
 **What and why.** A refactor review, filed by the land that reached its count (`[dreams]
 refactor_every`): it reads the code the default branch gained since the last one ({PREV}) and
 refactors it, changing nothing anything does. {N} tasks agents worked have closed since, from
-{FIRST} to {LAST}, counted as a dream counts them. It is staffed as any ready task.
+{FIRST} to {LAST}, counted as a dream counts them (`dream.md`, its template). It is staffed as
+any ready task.
 
 **The window.** From the commit the last review's report names as the one it read to
 (docs/history/refactor-reviews/, named by its date; before a project's first, the code the window's

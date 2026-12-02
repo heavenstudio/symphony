@@ -38,7 +38,8 @@ subtasks and the dreams and refactor reviews themselves. It is staffed as any re
   experiment or its card, and what the dream cost (`just tasks show dream/{DATE}`).
 
 **Hold to.** Reads only: nothing on the board is changed but the tasks, the experiment and the
-cards you file. Nothing of another project's board is read.
+cards you file. Nothing of another project's board is read. The code the window landed is read on
+a count of its own by the refactor review (`refactor-review.md`, its template).
 
 **Touches.** docs/history/dreams/{DATE}.md. No code.
 

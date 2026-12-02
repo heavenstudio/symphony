@@ -77,7 +77,7 @@ the local settings file refuses its table or key by name (`PROTECTED` and `PROTE
 `crates/tasks/src/local.rs`, the one list) and a *preference* otherwise; a reviewed table is said
 as a sentence with its file and line. Its parts are the integrations and tools (the launch agents,
 Herdr's panes, GitHub, the plugins and what each plugin describes), the models and limits, the
-project's name, documents and theme, the reviewed settings (the landing, the board's commands, the
+project's name, documents and theme and its dreams' counts, the reviewed settings (the landing, the board's commands, the
 stamps, the experiments, the releases and the workflow, whose sentence names its mappings and
 approval authorities)
 and the device's appearance. GitHub is said by its own program: the page runs

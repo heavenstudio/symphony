@@ -431,6 +431,7 @@ pub fn page_with(root: &Path, machine: &Machine, board_held: &Board) -> Settings
                 identity(&file, &project),
                 documents(&file, &project),
                 look(&file),
+                dreams(&board),
             ],
         },
         SettingsSection {
@@ -1139,6 +1140,31 @@ fn look(file: &FileRead) -> SettingsEntry {
             ),
         ],
         ..entry("theme", "Theme")
+    }
+}
+
+/// The counts at which a land files a dream and a refactor review: `[dreams]`, as the board reads
+/// it at each land, from the main checkout's file alone.
+fn dreams(board: &FileRead) -> SettingsEntry {
+    let none = "0, none filed";
+    SettingsEntry {
+        settings: vec![
+            board.setting(
+                &["dreams"],
+                "every",
+                "Counted tasks closed between two dreams",
+                SettingKind::Number,
+                none,
+            ),
+            board.setting(
+                &["dreams"],
+                "refactor_every",
+                "Counted tasks closed between two refactor reviews",
+                SettingKind::Number,
+                none,
+            ),
+        ],
+        ..entry("dreams", "Dreams and refactor reviews")
     }
 }
 
