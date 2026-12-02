@@ -698,6 +698,11 @@ exit 0
 /// the client's own checks on its Node.
 const CLIENT_LINT: &str = "#!/bin/sh\nexit 0\n";
 
+/// The clippy for Linux's stand-in (`tools/clippy-linux.sh`, which `lint-rs` runs after its own
+/// clippy): green, as with the client's checks, since these tests check how the recipes record, not
+/// the lint itself, and the script has its own test (crates/symphony-build/tests/clippy_linux.rs).
+const CLIPPY_LINUX: &str = "#!/bin/sh\nexit 0\n";
+
 /// The client's build's stand-in (`apps/symphony-web/build.sh`, which the `symphony-ui-dist`
 /// recipe runs): green, building nothing, as the client check's stand-in writes the client.
 const CLIENT_BUILD: &str = "#!/bin/sh\nif [ \"$1\" = build/verified-client ] && [ -n \"${NO_CLIENT:-}\" ]; then exit 0; fi\nmkdir -p \"$1/public\"\nprintf client > \"$1/public/index.html\"\n";
@@ -733,7 +738,7 @@ exit 0
 /// A repository of the test's own holding this workspace's justfile and the scripts its recipes
 /// run, ignoring `build/` as this one does, with stand-ins for Cargo ([`RECIPES_CARGO`]), the client
 /// check ([`CLIENT_CHECK`]), the web client's checks ([`CLIENT_LINT`]), its build
-/// ([`CLIENT_BUILD`]) and `tools/rs-bin.sh`
+/// ([`CLIENT_BUILD`]), the clippy for Linux ([`CLIPPY_LINUX`]) and `tools/rs-bin.sh`
 /// ([`RS_BIN`]): the recipes recorded by [`RECORDER`].
 struct Recipes {
     tree: PathBuf,
@@ -767,6 +772,7 @@ impl Recipes {
         executable(&tree.join("tools/client-check.sh"), CLIENT_CHECK);
         executable(&tree.join("apps/symphony-web/check.sh"), CLIENT_LINT);
         executable(&tree.join("apps/symphony-web/build.sh"), CLIENT_BUILD);
+        executable(&tree.join("tools/clippy-linux.sh"), CLIPPY_LINUX);
         executable(&tree.join("tools/rs-bin.sh"), RS_BIN);
         executable(
             &tree.join("tools/semver.sh"),
