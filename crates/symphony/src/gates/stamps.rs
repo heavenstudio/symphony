@@ -2,14 +2,15 @@
 //! project's catalogue (`Catalogue::at`), needed at its branch's tip (`read::needed`) and read there
 //! by its reader, met, missing or, for `owner`, held; or left out by the task's assessment, waived,
 //! the assessment its reason. `owner` is held too while a card the task posted waits ([`owner`]),
-//! and `review` reads the rounds ([`review`]), met only while the last approve names the tip
-//! ([`review_at`]). A stamp a gate decision waived for the tip (`symphony_board::gates`) is waived,
-//! the decision's author, reason and tip its own ([`decided`]); one for another tip lifts nothing.
-//! A task done or cancelled with no assessment keeps the gates it had before
-//! stamps ([`stamped`]): no history is judged again. A done task whose branch the sweep removed is
-//! read at the tip its land merged ([`landed_tip`]); a closed task with no tip to read at reads its
-//! needed stamps unknown, never missing. The task's timeline draws no lane for a stamp left out
-//! ([`left_out`]).
+//! and an owner's approve carried to the tip meets it only by a reviewer's approve the land takes
+//! (`land::needs::owner_carried`). `review` reads the rounds ([`review`]), met only while the last
+//! approve names the tip ([`review_at`]). A stamp a gate decision waived for the tip
+//! (`symphony_board::gates`) is waived, the decision's author, reason and tip its own
+//! ([`decided`]); one for another tip lifts nothing. A task done or cancelled with no assessment
+//! keeps the gates it had before stamps ([`stamped`]): no history is judged again. A done task
+//! whose branch the sweep removed is read at the tip its land merged ([`landed_tip`]); a closed
+//! task with no tip to read at reads its needed stamps unknown, never missing. The task's timeline
+//! draws no lane for a stamp left out ([`left_out`]).
 //!
 //! Until the task page is ported, the owner gives the `owner` stamp through the page's approval
 //! offer: [`owner_offer`] makes the Symphony's own where no plugin offers one, and its action posts
@@ -24,10 +25,11 @@ use symphony_api::gates::{OWNER, REVIEW};
 use symphony_api::{Gate, GateState, PendingItem, TaskOffer};
 use symphony_board::cli::machine_work::recorded::Record;
 use symphony_board::gates::{self, Decision};
+use symphony_board::land::needs::owner_carried;
 use symphony_board::stamps::posted::Approval;
 use symphony_board::stamps::read::{self, Reading};
 use symphony_board::stamps::{Catalogue, Needs, READERS, said, short};
-use symphony_board::{Message, Store, Task};
+use symphony_board::{Held, Message, Store, Task};
 
 use super::{Round, closed_unreviewed, first_line, owner, review, review_of, review_rounds};
 
@@ -82,6 +84,10 @@ pub struct Evidence<'a> {
     /// (`symphony_board::stamps::posted::read_by`), asked only where the thread's approve does not
     /// name it ([`read::owner_with_by`]).
     pub posted: &'a dyn Fn(&str) -> Approval,
+    /// Who held the task's roles (`Store::ever_held`), by which an owner's approve carried to the
+    /// tip is held to the land's rule (`land::needs::owner_carried`): asked only where a reviewer's
+    /// approve carries one, none where the board cannot say.
+    pub held: &'a dyn Fn() -> Option<Held>,
 }
 
 /// Each stamp of `catalogue` as a gate of the task `record`, in the catalogue's order, from
@@ -120,11 +126,14 @@ pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> 
                 }
                 OWNER => match owner(evidence.cards) {
                     Some(held) => held,
+                    // Carried to the tip, it is met as the land takes it, by the land's rule.
                     None if wanted => read_at(name, GateState::Held, &|tip| {
                         let (deciders, machine) = (evidence.deciders, evidence.machine);
-                        read::owner_with_by(evidence.thread, tip, deciders, machine, || {
-                            (evidence.posted)(tip)
-                        })
+                        let reading =
+                            read::owner_with_by(evidence.thread, tip, deciders, machine, || {
+                                (evidence.posted)(tip)
+                            });
+                        owner_carried(reading, || Some((record.clone(), (evidence.held)()?)))
                     }),
                     None => left_out(),
                 },

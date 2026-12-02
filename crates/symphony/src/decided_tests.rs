@@ -293,7 +293,7 @@ fn the_owners_approve_counts_where_it_names_the_tip() {
     let tip = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
     let other = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
     let nowhere = Path::new("/nowhere");
-    let approves = |thread: &[Message]| approves(thread, tip, nowhere, &[], None);
+    let approves = |thread: &[Message]| approves(thread, tip, nowhere, &[], None, unasked);
     assert_eq!(
         approves(&[post(1, "owner", "msg", &format!("approve {tip}"))]).as_deref(),
         Some("the owner approved 1a2b3c4")
@@ -302,7 +302,7 @@ fn the_owners_approve_counts_where_it_names_the_tip() {
     let hers = [post(1, "ana", "msg", &format!("approve {tip}"))];
     let deciders = ["ana".to_string()];
     assert_eq!(
-        super::approves(&hers, tip, nowhere, &deciders, None).as_deref(),
+        super::approves(&hers, tip, nowhere, &deciders, None, unasked).as_deref(),
         Some("ana approved 1a2b3c4")
     );
     assert_eq!(approves(&hers), None, "no decide, no approve");
@@ -363,6 +363,95 @@ fn an_approve_carried_to_the_tip_ends_the_hold_naming_both_commits() {
     assert_eq!(stands(&waits, tip, None), None);
 }
 
+/// Asked who held a task's roles where no approve carries: it is never asked.
+fn unasked() -> Option<(Task, Held)> {
+    panic!("who held the task's roles is asked only for a carried approve")
+}
+
+/// The task `app/x`, filed by `quiet-plover`, held by `roles` now, each a `(handle, role)`.
+fn holding(roles: &[(&str, &str)]) -> Task {
+    Task {
+        branch: None,
+        id: 1,
+        slug: "app/x".into(),
+        title: "x".into(),
+        body: String::new(),
+        status: "blocked".into(),
+        priority: 1,
+        parent: None,
+        created_by: "quiet-plover".into(),
+        created: 1.0,
+        updated: 1.0,
+        links: Vec::new(),
+        depends: Vec::new(),
+        roles: (roles.iter())
+            .map(|(handle, role)| symphony_board::Role {
+                handle: (*handle).into(),
+                role: (*role).into(),
+                since: 1.0,
+                expires: None,
+                health: symphony_board::Health::Live,
+            })
+            .collect(),
+        instruction: false,
+        fields: BTreeMap::new(),
+    }
+}
+
+/// The owner's approve carried to the tip over a merge of the default branch, read in the
+/// repository, ends the hold once a reviewer's approve of the tip stands that the land takes
+/// (`land::needs::owner_carried`): one by the session that orchestrates the task since, which the
+/// land refuses, ends nothing, nor does one whose roles the board cannot say.
+#[test]
+fn a_carried_approve_ends_the_hold_only_by_a_reviewers_approve_the_land_takes() {
+    use crate::gates::tests::git;
+    let tree = crate::test_tree::Tree::new();
+    let root = tree.root.as_path();
+    let commit = |file: &str| {
+        tree.write(file, file);
+        git(root, &["add", file]);
+        git(root, &["commit", "-q", "-m", file]);
+        git(root, &["rev-parse", "HEAD"])
+    };
+    git(root, &["init", "-q", "-b", "main"]);
+    commit("a.txt");
+    git(root, &["checkout", "-q", "-b", "app/x"]);
+    let approved = commit("b.txt");
+    git(root, &["checkout", "-q", "main"]);
+    commit("c.txt");
+    git(root, &["checkout", "-q", "app/x"]);
+    git(
+        root,
+        &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
+    );
+    let tip = git(root, &["rev-parse", "HEAD"]);
+    let thread = [
+        post(1, "owner", "msg", &format!("approve {approved}")),
+        post(
+            2,
+            "lucid-heron",
+            "verdict",
+            &format!("approve: {tip}: holds"),
+        ),
+    ];
+    let ends =
+        |held: &dyn Fn() -> Option<(Task, Held)>| approves(&thread, &tip, root, &[], None, held);
+    assert_eq!(
+        ends(&|| Some((holding(&[("ochre", "orchestrator")]), Held::default()))),
+        Some(format!(
+            "the owner approved {}, carried to {}",
+            &approved[..7],
+            &tip[..7]
+        ))
+    );
+    let orchestrates = holding(&[("lucid-heron", "orchestrator")]);
+    assert_eq!(
+        ends(&|| Some((orchestrates.clone(), Held::default()))),
+        None
+    );
+    assert_eq!(ends(&|| None), None);
+}
+
 /// The person at the machine, once named, ends a block by an approve under their name as under
 /// `owner`, and every line telling of their word names them by how they are shown; the key a line
 /// is told once under is the one it had.
@@ -379,7 +468,7 @@ fn the_machines_persons_word_is_told_and_counted_by_how_they_are_shown() {
     for by in ["owner", "stefano"] {
         let theirs = [post(1, by, "msg", &format!("approve {tip}"))];
         assert_eq!(
-            approves(&theirs, tip, nowhere, &deciders, machine).as_deref(),
+            approves(&theirs, tip, nowhere, &deciders, machine, unasked).as_deref(),
             Some("Stefano approved 1a2b3c4"),
             "{by}"
         );

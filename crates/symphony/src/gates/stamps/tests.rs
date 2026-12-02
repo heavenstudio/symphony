@@ -162,6 +162,7 @@ fn read_posted(
         runs,
         tip,
         cards,
+        held: &fresh,
     };
     read_deciding(record, &read, catalogue, &[], None, &approval)
 }
@@ -172,6 +173,14 @@ struct Reads<'a> {
     runs: &'a [Record],
     tip: Option<&'a str>,
     cards: &'a [&'a PendingItem],
+    /// Who held the task's roles.
+    held: &'a dyn Fn() -> Option<Held>,
+}
+
+/// Who held the roles of a task nobody executed or orchestrated: every reviewer is fresh but its
+/// filer.
+fn fresh() -> Option<Held> {
+    Some(Held::default())
 }
 
 /// [`read_posted`] on a board where `deciders` hold decide, the cards saying `posted`.
@@ -188,6 +197,7 @@ fn read_deciding(
         runs,
         tip,
         cards,
+        held,
     } = *read;
     let ours = [SLUG.to_string(), "tools/x/work".to_string()];
     let evidence = Evidence {
@@ -201,6 +211,7 @@ fn read_deciding(
         deciders,
         machine,
         posted,
+        held,
     };
     stamps(record, catalogue, &evidence)
 }
@@ -811,6 +822,7 @@ fn a_deciders_approve_meets_the_owner_gate_on_the_thread_and_on_the_cards() {
                 runs: &[],
                 tip: Some(TIP),
                 cards: &[],
+                held: &fresh,
             };
             let gates = read_deciding(&record, &read, &catalogue, deciders, None, posted);
             let owner = gates.into_iter().find(|gate| gate.name == "owner").unwrap();
@@ -859,6 +871,7 @@ fn the_owner_gate_names_the_machines_person_by_how_they_are_shown() {
             runs: &[],
             tip: Some(TIP),
             cards: &[],
+            held: &fresh,
         };
         let gates = read_deciding(
             &record,
@@ -1042,6 +1055,7 @@ fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_own
             runs: &[],
             tip: Some(TIP),
             cards: &[],
+            held: &fresh,
         };
         let gates = read_deciding(&record, &read, &catalogue, &[], None, &merged);
         gates.into_iter().find(|gate| gate.name == "owner").unwrap()
@@ -1085,6 +1099,76 @@ fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_own
     // With nothing carried, an approve of another commit holds the task on the owner as before.
     let other = [line(4, "msg", "owner", &format!("approve {LATER}"))];
     assert_eq!(owner_gate(&other).state, GateState::Held);
+}
+
+/// A reviewer's approve that carries the owner's to the tip meets the owner gate only where the
+/// land takes it, by the land's one rule (`land::needs::owner_carried`). The session that approved
+/// the merge and orchestrates the task since, as nothing stops it from doing once the task waits on
+/// its land, read met here while the land refused it: missing now, saying why as the land does;
+/// and missing where the board cannot say who held the task's roles.
+#[test]
+fn a_carry_meets_the_owner_gate_only_by_an_approve_the_land_takes() {
+    let mut record = task("done", Some(assessed(&["owner"], Some(TIP))));
+    let catalogue = Catalogue::symphony();
+    let merged = |_: &str| Approval {
+        posted: Posted::Nothing,
+        by: "owner".into(),
+        merged: vec![EARLIER.into()],
+    };
+    let thread = [
+        line(4, "msg", "owner", &format!("approve {}", &EARLIER[..7])),
+        line(
+            5,
+            "verdict",
+            "lucid-heron",
+            &format!("approve: {TIP}: holds"),
+        ),
+    ];
+    let owner_gate = |record: &Task, held: &dyn Fn() -> Option<Held>| {
+        let read = Reads {
+            thread: &thread,
+            runs: &[],
+            tip: Some(TIP),
+            cards: &[],
+            held,
+        };
+        let gates = read_deciding(record, &read, &catalogue, &[], None, &merged);
+        let owner = gates.into_iter().find(|gate| gate.name == "owner").unwrap();
+        (owner.state, owner.why, owner.commit, owner.detail)
+    };
+    let carried = "Approved by the owner at a1b2c3d, carried over 1 merge of the default branch to \
+                   4be91c2, which lucid-heron approved";
+    let missing = |why: &str| {
+        (
+            GateState::Missing,
+            None,
+            Some(TIP.to_string()),
+            format!("{carried}; {why}"),
+        )
+    };
+    assert_eq!(
+        owner_gate(&record, &fresh),
+        (GateState::Met, None, Some(TIP.to_string()), carried.into())
+    );
+    record.roles = vec![symphony_board::Role {
+        handle: "lucid-heron".into(),
+        role: "orchestrator".into(),
+        since: 6.0,
+        expires: None,
+        health: symphony_board::Health::Live,
+    }];
+    assert_eq!(
+        owner_gate(&record, &fresh),
+        missing(
+            "tools/x's approve is lucid-heron's, which orchestrated it: a fresh reviewer \
+             approves it"
+        )
+    );
+    record.roles.clear();
+    assert_eq!(
+        owner_gate(&record, &|| None),
+        missing("whose approve lucid-heron's is, the board cannot say")
+    );
 }
 
 /// Where the owner's approve carries to the tip over a merge of main, read in the repository, the

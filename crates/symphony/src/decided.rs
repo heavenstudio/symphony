@@ -27,10 +27,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use symphony_board::land::needs::owner_carried;
 use symphony_board::people::MachinePerson;
 use symphony_board::stamps::read::Reading;
 use symphony_board::waits_on::{Blocked, Thing};
-use symphony_board::{Board, Message, Store};
+use symphony_board::{Board, Held, Message, Store, Task};
 
 use crate::{Decision, Who};
 
@@ -226,17 +227,19 @@ fn fnv(text: &str) -> u64 {
 /// Why the land's `owner` stamp stands on `tip`, read from the task's `thread` and the cards its
 /// branch posted in the main checkout `root` as the land reads it, `deciders` the people of the
 /// task's owner who hold decide, the person at the machine (`machine`) among them once named
-/// ([`symphony_board::stamps::read::owner_at_by`]): [`approved_why`], the approve's giver named;
-/// none while it does not ([`stands`]).
+/// ([`symphony_board::stamps::read::owner_at_by`]), and an approve carried to the tip held to the
+/// land's rule by the task and who held its roles (`held`, [`owner_carried`]): [`approved_why`],
+/// the approve's giver named; none while it does not ([`stands`]).
 pub fn approves(
     thread: &[Message],
     tip: &str,
     root: &Path,
     deciders: &[String],
     machine: Option<&MachinePerson>,
+    held: impl FnOnce() -> Option<(Task, Held)>,
 ) -> Option<String> {
     let reading = symphony_board::stamps::read::owner_at_by(thread, tip, root, deciders, machine);
-    stands(&reading, tip, machine)
+    stands(&owner_carried(reading, held), tip, machine)
 }
 
 /// Why the `owner` stamp `reading` read at `tip` stands, as [`approves`] says it; none while it
@@ -397,7 +400,8 @@ fn approve(
     };
     match store.thread(slug).map(|thread| {
         let deciders = symphony_board::people::with_machine(store.task_deciders_of(slug), machine);
-        approves(&thread, &tip, root, &deciders, machine)
+        let held = || store.get(slug).ok().zip(store.ever_held(slug).ok());
+        approves(&thread, &tip, root, &deciders, machine, held)
     }) {
         Ok(Some(why)) => resume(store, slug, block, &why, looked),
         Ok(None) => {}

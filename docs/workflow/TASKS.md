@@ -1694,7 +1694,8 @@ why.
   drawn as the owner's with who recorded it, `Approved by the owner at 1a2b3c4, recorded from
   chat by HANDLE`: met; held until then. The owner's approve of an earlier tip carried over
   merges of the default branch ([Needed stamps](#needed-stamps)) is met once a fresh reviewer's
-  approve names the tip, and missing, not held, until then, the gate naming both commits. Needed or not, it is held while a card the task posted
+  approve names the tip, fresh by the land's own rule, and missing, not held, until then, the
+  gate naming both commits. Needed or not, it is held while a card the task posted
   waits on the owner, by the sign-off lane's rule above. Until the task page is ported
   ([the design](analysis/needed-stamps.md#the-task-page)), its approval offers the stamp:
   where no plugin's board action offers anything, the Symphony's own, `owner-approve`,
@@ -1849,8 +1850,10 @@ landing](#the-default-landing)).
   (`land::carried::of_default`, the rule by which a reviewer's approve stands over a merge: two
   parents, the second a commit the default branch holds, git's own merge or one whose conflict was
   settled by hand) and the thread's newest review verdict is a fresh reviewer's approve naming T
-  (`read::reviewed`, the land holding that reviewer to its rule for an approve,
-  `land::independent`): `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
+  (`read::reviewed`; the land, the task page's gate and the end of a hold on the owner's approve
+  each hold that reviewer to the land's rule for an approve as the board reads it then,
+  `land::needs::owner_carried`, `land::independent`, so one that orchestrates the task since its
+  approve gives none): `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
   branch to 5e6f7a8, which HANDLE approved`. Before that approve it reads `… once a fresh reviewer
   approves it`: the land gives it to a fresh reviewer, to `@orchestrator`, holding nothing on the
   owner, and the task page's gate reads it missing, with no Approve offered. A commit of the
