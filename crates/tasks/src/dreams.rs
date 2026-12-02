@@ -15,7 +15,9 @@
 //!   cadence's one reading, [`crate::counted`]) and the loop's own ([`counts`]). A cancelled task
 //!   and a subtask never count; a close as covered by another's landing, or as concluded, does, as
 //!   a done task an agent worked, but files nothing itself: it is no land, and the next land reads
-//!   the whole window ([`Window`]).
+//!   the whole window ([`Window`]). A window a report opens can count the task that landed the
+//!   report, where the board closed it after the commit's time: one task, until the first of its
+//!   kind is filed.
 //! - **Asked at each land.** Once a land has closed its task it asks, under the land's lock, for
 //!   each kind its count sets ([`file_due`]): while one of its kind is open none is filed, and the
 //!   count goes on from that one's filing; at the count, one is filed ready from its template
@@ -158,12 +160,12 @@ impl Settings {
         }
     }
 
-    /// The count of `look`: 0 for none.
+    /// The count of `look`: 0 for none, as for a look that is none of [`LOOKS`].
     pub fn every(&self, look: &Look) -> u32 {
-        if look.key == REFACTOR_REVIEW.key {
-            self.refactor_every
-        } else {
-            self.every
+        match *look {
+            DREAM => self.every,
+            REFACTOR_REVIEW => self.refactor_every,
+            _ => 0,
         }
     }
 }

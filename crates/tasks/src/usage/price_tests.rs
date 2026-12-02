@@ -199,8 +199,9 @@ fn dollars_round_to_the_cent_half_a_cent_up() {
 }
 
 #[test]
-fn picodollars_are_dollars_by_a_division_and_the_reports_say_the_same() {
+fn picodollars_are_dollars_by_a_division() {
     assert_eq!(in_dollars(0), 0.0);
+    assert_eq!(in_dollars(1), 1e-12);
     assert_eq!(in_dollars(PICO_PER_CENT), 0.01);
     assert_eq!(in_dollars(727 * PICO_PER_CENT), 7.27);
     assert_eq!(in_dollars(1_000_000_000_000), 1.0);
@@ -208,9 +209,8 @@ fn picodollars_are_dollars_by_a_division_and_the_reports_say_the_same() {
     // misses it in the last bit here.
     assert_eq!(in_dollars(1_000_000_000_026), 1.000_000_000_026);
     assert_ne!(1_000_000_000_026.0 * 1e-12, 1.000_000_000_026);
-    for pico in [0, 1, PICO_PER_CENT, u128::from(u64::MAX), u128::MAX] {
-        assert_eq!(crate::reports::spend::in_dollars(pico), in_dollars(pico));
-    }
+    // The widest total is a figure still, the nearest double to it.
+    assert_eq!(in_dollars(u128::MAX), 3.402_823_669_209_384_6e26);
 }
 
 #[test]

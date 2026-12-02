@@ -425,7 +425,7 @@ async fn off_board(
         // board slow or down leaves them as they are. The answer is the hub's kept one while
         // neither moved, sent with the tag kept beside it.
         symphony_api::REPORTS_PATH => {
-            let window = reports::Window::asked(request.uri()).map_err(bad)?;
+            let window = reports::Window::asked(|key| query_in(request.uri(), key)).map_err(bad)?;
             let hub = shared.hub()?;
             let read = crate::spawn::blocking(move || {
                 let answer = reports::answer(&hub, &window);
@@ -440,7 +440,7 @@ async fn off_board(
         }
         // The landed tasks are the roll-up's day files alone, the board never read.
         symphony_api::REPORTS_LANDED_PATH => {
-            let window = reports::Window::asked(request.uri()).map_err(bad)?;
+            let window = reports::Window::asked(|key| query_in(request.uri(), key)).map_err(bad)?;
             let hub = shared.hub()?;
             let read =
                 crate::spawn::blocking(move || Ok(Json(reports::landed_answer(&hub, &window))));

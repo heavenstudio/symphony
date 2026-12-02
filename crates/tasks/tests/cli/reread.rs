@@ -476,6 +476,11 @@ fn a_part_whose_day_file_the_reread_cannot_read_is_not_written_to_the_board_eith
     assert_eq!(b.spent_by(&h), worth(8, 1));
 
     // Files that cannot be written once the board took the part are said; the board keeps it.
+    // A read-only folder blocks no write of root's, so as root this step alone is left out.
+    // SAFETY: geteuid takes no argument and cannot fail.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
     use std::os::unix::fs::PermissionsExt;
     let mode = |mode| std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode));
     append(

@@ -122,10 +122,9 @@ pub(crate) struct Window {
 }
 
 impl Window {
-    /// The window the query of `uri` asks for: its grain and days ([`asked`]) and the reader's zone
-    /// ([`Zone::named`]); refused as [`asked`] refuses.
-    pub(crate) fn asked(uri: &axum::http::Uri) -> Result<Window, String> {
-        let query = |key| super::query_in(uri, key);
+    /// The window a request's `query` asks for, each key's value as the query gives it: its grain
+    /// and days ([`asked`]) and the reader's zone ([`Zone::named`]); refused as [`asked`] refuses.
+    pub(crate) fn asked(query: impl Fn(&str) -> Option<String>) -> Result<Window, String> {
         let (grain, days) = asked(query("grain").as_deref(), query("days").as_deref())?;
         Ok(Window {
             grain,

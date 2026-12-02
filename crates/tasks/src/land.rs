@@ -2537,8 +2537,9 @@ impl Landing<'_> {
     }
 
     /// What follows a land of the task at `merge`: the open experiment's read where one is due,
-    /// the dream and the refactor review their counts make due, filed, then, each started detached and waited for by nothing, the sweep of its finished
-    /// worktrees, the regenerator where `regenerates`, and the project's `[board] on_land`.
+    /// the dream and the refactor review their counts make due, filed, then, each started
+    /// detached and waited for by nothing, the sweep of its finished worktrees, the regenerator
+    /// where `regenerates`, and the project's `[board] on_land`.
     fn after(&mut self, merge: &str, regenerates: bool) {
         let slug = self.slug;
         // A land is what moves an experiment's count of landed tasks, so it makes the read a set

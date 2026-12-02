@@ -56,7 +56,8 @@ targets are the folders of `tests/` with a `main.rs` that says what each holds (
   and `land/evidence.rs` ([a land delivered by a pull
   request](../../docs/workflow/TASKS.md#a-land-delivered-by-a-pull-request)), `covering.rs`, `stamps.rs`
   and `stamps/` ([needed stamps](../../docs/workflow/TASKS.md#needed-stamps)), `gates.rs`
-  ([gate decisions](../../docs/workflow/TASKS.md#gate-decisions)), `red.rs`.
+  ([gate decisions](../../docs/workflow/TASKS.md#gate-decisions)), `red.rs`;
+  `store/work/landing_line.rs` the landing line's one writer and reader.
 - **Execution attempts**: `execution.rs` and `execution/`, `store/execution.rs`
   ([EXECUTION_ATTEMPTS](../../docs/engineering/EXECUTION_ATTEMPTS.md)).
 - **The rules of work**: `slots.rs` ([slots](../../docs/workflow/TASKS.md#slots)), `orchestration.rs`
