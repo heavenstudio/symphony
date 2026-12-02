@@ -8,8 +8,10 @@
 //! to the later by the time of each between them ([`gained`]), a count's remainder to the last, so
 //! every token is counted once and a roll-up a few seconds into an hour gives the hour before it
 //! nearly all. Hours no roll-up ran in (a server stopped) share what was gained across them
-//! evenly. A sum that fell (a board put back from a copy) gained nothing. Nothing here reads the
-//! board, a file or the clock.
+//! evenly. A sum that fell (a board put back from a copy) gained nothing. A re-read's calls are
+//! no gain: it puts each in its own hour itself and moves the kept sums by them
+//! ([`super::reread`]), so the difference leaves them out. Nothing here reads the board, a file or
+//! the clock.
 
 use super::HOUR;
 use crate::usage::{Prices, Spend, Tokens};
@@ -184,13 +186,10 @@ pub fn landed_costs<'a>(
     costs
 }
 
-/// `pico` picodollars in dollars, as a figure on the wire says them.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a dollar figure: an f64 keeps fifteen significant digits of it"
-)]
+/// `pico` picodollars in dollars, as a figure on the wire says them
+/// ([`crate::usage::price::in_dollars`]).
 pub fn in_dollars(pico: u128) -> f64 {
-    pico as f64 / 1e12
+    crate::usage::price::in_dollars(pico)
 }
 
 /// What a set of landed tasks cost, as a figure says it: every amount in dollars, of the tasks
@@ -340,7 +339,7 @@ pub fn by_reviews(tasks: &[LandedTask]) -> Vec<ReviewGroup> {
 }
 
 /// The counts of a sum, in the order the file writes them.
-fn counts(sum: &mut TokenSum) -> [&mut u64; 6] {
+pub(super) fn counts(sum: &mut TokenSum) -> [&mut u64; 6] {
     [
         &mut sum.input,
         &mut sum.cache_write_5m,
@@ -351,12 +350,12 @@ fn counts(sum: &mut TokenSum) -> [&mut u64; 6] {
     ]
 }
 
-fn is_none(sum: &TokenSum) -> bool {
+pub(super) fn is_none(sum: &TokenSum) -> bool {
     let mut sum = sum.clone();
     counts(&mut sum).iter().all(|count| **count == 0)
 }
 
-fn same(a: &TokenSum, b: &TokenSum) -> bool {
+pub(super) fn same(a: &TokenSum, b: &TokenSum) -> bool {
     (&a.role, a.round, &a.model, &a.speed) == (&b.role, b.round, &b.model, &b.speed)
 }
 
@@ -371,6 +370,15 @@ pub fn add(sums: &mut Vec<TokenSum>, sum: &TokenSum) {
         }
         None => sums.push(sum.clone()),
     }
+}
+
+/// Of `files`, the one whose `usage` the next roll-up's difference takes from: of those of the days
+/// from `since` (yesterday's first second, as a roll-up keeps yesterday's and today's), the last
+/// read that kept one; none where none did.
+pub fn base(files: &[ReportDay], since: f64) -> Option<usize> {
+    (0..files.len())
+        .filter(|at| files[*at].start >= since && files[*at].usage.is_some())
+        .max_by(|a, b| files[*a].read.total_cmp(&files[*b].read))
 }
 
 /// What the table gained from `base`, its sums at `from`, to `now`, its sums at `to`: each hour

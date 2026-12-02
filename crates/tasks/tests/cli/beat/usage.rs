@@ -2,10 +2,9 @@
 //! (`symphony_board::usage::transcript`), and `tasks show` reads them back.
 
 use super::{bash, beat, marked, ok, tool};
-use crate::{env, run, scratch};
+use crate::{append, env, run, scratch};
 use serde_json::{Value, json};
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
 use symphony_board::cli::Env;
 use symphony_board::usage::{Prices, Tokens, price};
@@ -18,18 +17,6 @@ fn assistant(id: &str, n: u64) -> String {
         "output_tokens": 2 * n, "speed": "standard",
         "cache_creation": {"ephemeral_5m_input_tokens": 10 * n, "ephemeral_1h_input_tokens": 0}}}})
     .to_string()
-}
-
-fn append(path: &Path, lines: &[String]) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .unwrap();
-    for line in lines {
-        writeln!(file, "{line}").unwrap();
-    }
 }
 
 /// `sim/jump`'s tokens, all told, as `tasks show --json` gives them.

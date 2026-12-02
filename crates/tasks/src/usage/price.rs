@@ -369,11 +369,13 @@ pub fn dollars(pico: u128) -> String {
     format!("${}.{:02}", cents / 100, cents % 100)
 }
 
+/// `pico` picodollars in dollars, as a figure on the wire says them: the one place the table's
+/// unit becomes a dollar figure ([`crate::reports::spend::in_dollars`] and `stats` call it).
 #[expect(
     clippy::cast_precision_loss,
     reason = "a dollar figure in JSON: an f64 keeps fifteen significant digits of it"
 )]
-fn in_dollars(pico: u128) -> f64 {
+pub fn in_dollars(pico: u128) -> f64 {
     pico as f64 / 1e12
 }
 

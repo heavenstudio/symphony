@@ -17,6 +17,11 @@
 //! which moves from there, never judged by its time against the threads ([`Counted::place`]). A
 //! stretch in which it held another task, a reservation included, is refused
 //! ([`History::other_held`]).
+//!
+//! Each call is kept by the hour its transcript gives it too ([`Hours`]): what it adds to the
+//! tokens of the role it counts in now, and, moved, what it takes from the role it was counted in,
+//! by the millisecond it was made, which the day files place in their hours
+//! ([`crate::reports::reread`]).
 
 use super::transcript::{Call, On, Read, Was};
 use super::{Spent, Tokens};
@@ -66,7 +71,7 @@ impl History {
     /// of `tasks` (slug, priority, the thread's lines), and each task's moves into review: every
     /// role a beat counts on, as the orchestrator's is not.
     pub fn of(handle: &str, tasks: &[(String, i64, Vec<Line>)]) -> History {
-        let into_review = format!("{}review", crate::stages::ARROW);
+        let into_review = crate::stages::into_review();
         let mut history = History::default();
         for (slug, priority, lines) in tasks {
             let replay = crate::stages::roles::replay(lines);
@@ -206,14 +211,77 @@ pub struct Whose<'a> {
 /// A row moved to: its key, and the role of the row on no task it moves from.
 pub type Moved = (Key, String);
 
+/// Where a call stands in the day files: the first second of the hour it was made in (seconds since
+/// the epoch), its role, model and speed.
+pub type Hour = (i64, String, String, String);
+
+/// Where a moved call stands in the day files: the millisecond it was made in (since the epoch),
+/// the role it was counted in, its model and speed. Finer than its hour, as the day files take out
+/// of their hours only a call made before the last roll-up's read ([`crate::reports::reread`]).
+pub type Made = (i64, String, String, String);
+
+/// What a re-read changed of the tokens by role, model and speed: what it `added` to the role a
+/// call counts in now (one no beat counted, or one moved), by the hour each was made in, and what
+/// it `taken` from the role a moved call was counted in before, by the millisecond.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Hours {
+    pub added: BTreeMap<Hour, Tokens>,
+    pub taken: BTreeMap<Made, Tokens>,
+}
+
+impl Hours {
+    /// `other`'s added to these.
+    pub fn with(&mut self, other: &Hours) {
+        for (mine, theirs) in [
+            (&mut self.added, &other.added),
+            (&mut self.taken, &other.taken),
+        ] {
+            for (key, tokens) in theirs {
+                mine.entry(key.clone()).or_default().add(tokens);
+            }
+        }
+    }
+
+    /// The millisecond `at` falls in, and the role, model and speed.
+    fn made(at: f64, role: &str, spent: &Spent) -> Made {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a millisecond since the epoch is far inside an i64"
+        )]
+        let ms = (at * 1000.0).floor() as i64;
+        (
+            ms,
+            role.to_string(),
+            spent.model.clone(),
+            spent.speed.clone(),
+        )
+    }
+
+    fn of(at: f64, role: &str, spent: &Spent) -> Hour {
+        use crate::reports::HOUR;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a second since the epoch is far inside an i64"
+        )]
+        let start = ((at / HOUR).floor() * HOUR) as i64;
+        (
+            start,
+            role.to_string(),
+            spent.model.clone(),
+            spent.speed.clone(),
+        )
+    }
+}
+
 /// Where a re-read puts what it found: each row's gain, what moves from the handle's tokens on no
-/// task, and what each task gained.
+/// task, what each task gained, and all of it by the hour each call was made in.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Counted {
     pub add: BTreeMap<Key, Sum>,
     pub moved: BTreeMap<Moved, Sum>,
     /// By task; no task is `""`.
     pub told: BTreeMap<String, Told>,
+    pub hours: Hours,
 }
 
 impl Counted {
@@ -282,6 +350,10 @@ impl Counted {
             .entry(key)
             .or_default()
             .add(call.at, &call.spent.tokens);
+        (self.hours.added)
+            .entry(Hours::of(call.at, role, &call.spent))
+            .or_default()
+            .add(&call.spent.tokens);
         let told = self.told.entry(slug.to_string()).or_default();
         if by_hand {
             told.by_hand.add(&call.spent.tokens);
@@ -310,6 +382,14 @@ impl Counted {
             .entry((key, from.to_string()))
             .or_default()
             .add(call.at, &call.spent.tokens);
+        (self.hours.added)
+            .entry(Hours::of(call.at, &hand.role, &call.spent))
+            .or_default()
+            .add(&call.spent.tokens);
+        (self.hours.taken)
+            .entry(Hours::made(call.at, from, &call.spent))
+            .or_default()
+            .add(&call.spent.tokens);
         let told = self.told.entry(hand.slug.clone()).or_default();
         told.by_hand.add(&call.spent.tokens);
         told.moved.add(&call.spent.tokens);

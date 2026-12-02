@@ -19,6 +19,9 @@ pub mod price;
 pub mod reread;
 pub mod transcript;
 
+#[cfg(test)]
+mod test_tokens;
+
 use crate::json_object::object;
 use crate::rows::UsageRow;
 pub use price::{Cost, Prices};

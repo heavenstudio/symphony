@@ -240,6 +240,21 @@ pub fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// `lines` added to the file at `path`, each with its newline, its folders and the file made
+/// where they are not: a transcript as a session writes it.
+pub fn append(path: &Path, lines: &[String]) {
+    use std::io::Write as _;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap();
+    for line in lines {
+        writeln!(file, "{line}").unwrap();
+    }
+}
+
 /// `git ARGS` in `dir`, as a committer named `t`, which must succeed.
 pub fn git(dir: &Path, args: &[&str]) {
     let done = symphony_board::sys::output(

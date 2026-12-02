@@ -9,13 +9,16 @@
 //! ([`symphony_board::reports::spend`]): what its `usage` table holds at this read less what the
 //! last day file written kept of it, today's or yesterday's, shared among the hours between the
 //! two; with neither file, or none that kept it, the hours stay unknown and this roll-up's files
-//! keep the sums for the next.
+//! keep the sums for the next. A re-read's calls are put in their own hours by the re-read, which
+//! moves the kept sums by them ([`symphony_board::reports::reread`]), so they are no gain here.
 //!
 //! Only the machine's one server rolls a project up, once an hour (apps/symphony-server,
-//! `live/reports.rs`): it reads the board for the days [`due`] names and hands that read here, off
-//! its tick; nothing here reads a clock, the board or starts on its own. A board read that fails
-//! writes no file, so each day file stays what the last roll-up made of it. A day file whose day
-//! had ended when it was read is final: it is never written again. The documents or git failing
+//! `live/reports.rs`): it reads the board for the days [`due`] names under the day files' lock
+//! ([`symphony_board::reports::try_hold`]) and hands that read here, off its tick, with the lock,
+//! which is let go once the files are written; nothing here reads a clock, the board or starts on
+//! its own. A board read that fails writes no file, so each day file stays what the last roll-up
+//! made of it. A day file whose day had ended when it was read is final: no roll-up writes it
+//! again, and only a re-read puts its calls in its hours. The documents or git failing
 //! leaves only their own figures out ([`symphony_api::ReportDay::decisions`],
 //! [`symphony_api::ReportDay::git`]), and the roll-up says why ([`Rolled::problems`]).
 
@@ -99,11 +102,9 @@ pub fn roll_up(
             symphony_board::reports::read(folder, &symphony_api::run_day(*start)).ok()?
         })
         .collect();
-    let gained = kept
-        .iter()
-        .filter(|file| file.usage.is_some())
-        .max_by(|a, b| a.read.total_cmp(&b.read))
-        .map(|last| {
+    let gained = symphony_board::reports::spend::base(&kept, today - DAY)
+        .map(|at| {
+            let last = &kept[at];
             let base = last.usage.as_deref().unwrap_or_default();
             symphony_board::reports::spend::gained(base, last.read, &read.usage, now)
         })

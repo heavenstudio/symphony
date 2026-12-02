@@ -582,6 +582,15 @@ fn a_time_before_the_task_or_after_now_counts_nothing_negative() {
 }
 
 #[test]
+fn a_move_into_review_and_no_other_ends_as_into_review_says() {
+    assert_eq!(into_review(), " → review");
+    assert!(moved_line("teal", "in_progress", "review").ends_with(&into_review()));
+    for to in ["in_progress", "blocked", "done", "reviewed", "pre_review"] {
+        assert!(!moved_line("teal", "review", to).ends_with(&into_review()));
+    }
+}
+
+#[test]
 fn the_lines_the_store_writes_are_the_lines_read() {
     assert_eq!(
         moved_line("teal", "ready", "in_progress"),

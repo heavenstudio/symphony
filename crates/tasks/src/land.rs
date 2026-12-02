@@ -569,7 +569,7 @@ pub fn approval(task: &Task, thread: &[Message]) -> Result<Approval, String> {
         ));
     }
     if let Some(verdict) = crate::approved(thread) {
-        let into_review = format!("{}review", crate::stages::ARROW);
+        let into_review = crate::stages::into_review();
         let review_from = thread
             .iter()
             .filter(|m| m.kind == "system" && m.ts <= verdict.ts)

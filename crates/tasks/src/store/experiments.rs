@@ -31,7 +31,10 @@ fn step() -> i64 {
     at.map_or(0, |at| i64::try_from(at + 1).unwrap_or(i64::MAX))
 }
 
-/// A picodollar, the price table's unit, in dollars.
+/// A picodollar, the price table's unit, in dollars, by which a landed task's cost is multiplied:
+/// not [`crate::usage::price::in_dollars`], whose division differs from this product in the last
+/// bit for some totals (about one in eight), and an experiment keeps each reading's means on its
+/// record, so its figures stay as every reading before them was made.
 const PICO: f64 = 1e-12;
 
 /// What a read that was due did: the record after it, and each line it says.
