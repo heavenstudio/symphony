@@ -268,6 +268,11 @@ fn browser_leash() {
         // The page under test runs at foreground priority however Chrome counts its tab.
         assert!(args.contains(&"--disable-renderer-backgrounding".into()));
         assert!(args.contains(&"--disable-backgrounding-occluded-windows".into()));
+        // The GPU rasters its tiles at foreground priority: no software raster's background tasks.
+        assert!(
+            !args.iter().any(|arg| arg.starts_with("--disable-gpu")),
+            "{args:?}"
+        );
         // No updater, whose wake leaves the browser's group and outlives the leash.
         assert!(args.contains(&"--disable-updater-scheduler".into()));
         // Motion as the page asks, not as the machine's settings reduce it.
