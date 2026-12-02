@@ -29,10 +29,11 @@
 //! commits nothing to the default branch and pushes nothing. Its generators are made again at the
 //! commit made, recorded for the task that delivers it, each to pass and change nothing, else the
 //! round is red ([`Regenerator::again`]), or stopped while a recorder of the task had not written
-//! its end and none of its runs there had ended red ([`untested`]). Then what it made is kept as [`Pending`], pointed at by a
-//! branch and filed as a task in review ([`Regenerator::propose`]), whose needs at the commit the
-//! regenerator writes in code: `tests` alone, met by those runs, for a commit of the outputs alone,
-//! with no reviewer ([`assessed`]). It is dispatched as a task moved to review is once the run
+//! its end and no command's newest run there had ended red ([`untested`]). Then what it made is
+//! kept as [`Pending`], pointed at by a branch and filed as a task in review
+//! ([`Regenerator::propose`]), whose needs at the commit the regenerator writes in code: `tests`
+//! alone, met by those runs, for a commit of the outputs alone, with no reviewer ([`assessed`]).
+//! It is dispatched as a task moved to review is once the run
 //! lets go of its lock ([`dispatched`]), and the host merges it once its stamps stand, as any
 //! task, checked first as the regenerator's own ([`Landing::generated`]). While that record's
 //! inputs are the tip's, a round
@@ -1304,7 +1305,8 @@ impl Regenerator<'_, '_> {
     /// green test of the task stands at `head` ([`Self::tested`]); else the red round's line, as a
     /// generator that does not make again what it made is red on the default branch, and nothing
     /// is filed. Stopped where it could not run, or where a recorder of the task had not written
-    /// its end when the wait for it ran out and no run of the task's at `head` had ended red.
+    /// its end when the wait for it ran out and no command's newest run of the task's at `head`
+    /// had ended red.
     fn again(
         &mut self,
         path: &Path,
@@ -1347,9 +1349,10 @@ impl Regenerator<'_, '_> {
     /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
     /// else what [`untested`] makes of the reading and of the task's finished reds there
     /// ([`read::reds`]): the red round's line, or the stopped round's where a recorder had not
-    /// written its end by then and no run had ended red. A command whose recorder did not answer in
-    /// time runs unrecorded (`tools/record.sh`'s probe), and a task filed with no test of its head
-    /// would wait in review on `tests` with nobody staffed to run one.
+    /// written its end by then and no command's newest run there had ended red. A command whose
+    /// recorder did not answer in time runs unrecorded (`tools/record.sh`'s probe), and a task
+    /// filed with no test of its head would wait in review on `tests` with nobody staffed to run
+    /// one.
     fn tested(&self, slug: &str, head: &str, at: &str) -> Result<Option<String>, String> {
         let env = self.landing.env;
         let folder = recorded::folder(env);
@@ -1925,11 +1928,13 @@ fn stray<'p>(paths: &'p [String], generators: &[Generator]) -> Option<&'p str> {
 /// round's line where every recorder had ended, or where `reds`, the commands whose newest run of
 /// the task's there ended red ([`read::reds`]), name one: what ran there is no green test of the
 /// task, and its tests would never stand. A recorder still writing its end cannot put a green run
-/// in a red one's place: its record is written before its command starts, so a run of that command
-/// begun after the red would already be read as its newest, still going, and name no red. Else the
-/// stopped round's line, never a red: the reading may have missed a green run whose recorder was
-/// still writing its end, which a loaded machine makes ordinary, so nothing is filed or judged and
-/// the next round makes the tip again, reading its own.
+/// in such a red's place: its record is written before its command starts, and the generators are
+/// made one at a time for a task of the regenerator's own, so a run of that command begun after
+/// the red (a retry that supersedes it, as `client-check`'s does) would already be read as its
+/// newest, still going, and name no red. Else the stopped round's line, never a red: the reading
+/// may have missed a green run whose recorder was still writing its end, which a loaded machine
+/// makes ordinary, so nothing is filed or judged and the next round makes the tip again, reading
+/// its own.
 fn untested(
     reading: &Reading,
     reds: &[(String, String)],
