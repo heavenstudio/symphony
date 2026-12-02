@@ -3917,28 +3917,40 @@ its unit, so no number in it reads as a commit. A copy of the board carries the 
 (`crates/tasks/src/cli/commands/reread.rs`, `crates/tasks/src/usage/reread.rs`): each of its
 transcripts, its own, its subagents' and its workflows' agents', read from where its ledger
 stopped to its end, each call on the task the session's handle held when it was made, as the
-threads' claim, hand-over, release and closing lines say (an executor's role before a reviewer's,
-then priority and slug), in that task's round then; a call made while it held none counts on no
-task. SESSION is the id its beats were bound by, and its own transcript is the one its ledger
-names: only a session the board's beats read is re-read, and nothing outside its folder. A
-subagent bound to another handle is left to it. Each transcript's ledger is held while it is
-read and moved to its end once the board has taken what it gave, 64 transcripts to a
-transaction, so nothing is counted twice, by a beat after it or by a second re-read; a ledger a
-beat holds meanwhile is passed over and said, for the next re-read. It is never run by a beat: on a
-session of 1,700 transcripts and 3.6 GB it reads about 10 s of CPU, and once more only what was
+threads' claim, hand-over, release, reservation and closing lines say (an executor's role before
+a reviewer's, before a reservation, then priority and slug), in that task's round then; a call
+made while it held none counts on no task. SESSION is the id its beats were bound by, and its own
+transcript is the one its ledger names: only a session the board's beats read is re-read, and
+nothing outside its folder. A subagent bound to another handle is left to it, though that handle
+left. Each transcript's ledger is held while it is read, 64 transcripts to a transaction, and
+once the board has taken what they gave, each ledger moves to its end and keeps where each call
+counts now, so nothing is counted twice, by a beat after it or by a second re-read; a ledger a
+beat holds meanwhile is passed over and said, for the next re-read. It is never run by a beat: on
+a session of 1,700 transcripts and 3.6 GB it reads about 10 s of CPU, and once more only what was
 written since.
 
-With `--on SLUG --since WHEN` (and `--until WHEN`, else now), the calls of that stretch made while
-the handle held no task count on SLUG instead, in the role it last held there, else its kind:
-those no beat counted, and those the beats counted on the handle with no task, which move from
-there (moved once: a ledger keeps how far a re-read by hand moved). It is refused where the
-handle held another task in the stretch, to anyone but SLUG's orchestrator, and where the
-handle's tokens on no task hold less than it moves. It is the orchestrator's word that the
-session did that task's work while the board held it on none, as when a session was taken for
-lost and the task handed on while its work went on. Each task it counts on gets a line by the
-actor on its thread: what it counted, of which session, and from when. `--dry-run` reads all of
-it and says what it would count, writing nothing. What it adds counts in the hour it was written
-on Reports.
+A ledger says where its beats counted what they read: span by span of its transcript, the
+handle, the task (or none) and the role each beat's answer named
+(`crates/tasks/src/usage/transcript/record.rs`). With `--on SLUG --since WHEN` (and
+`--until WHEN`, else now), the calls of that stretch count on SLUG, in the role the handle last
+worked there, else its kind: those no beat counted, where the threads say it held no task then,
+and those its ledger says the beats counted on the handle with no task, which move from that
+row, whatever the threads say of their time. A call a beat counted on a task, or on another
+handle, stays where it is, and one a run by hand passed over is moved by the next. A ledger
+kept before ledgers said where holds no such record for what it read then: a call from it moves
+only where its key is bound to the handle and the threads
+say the handle held nothing, no reservation either, from the call until the ledger's last
+write, when every beat that could have counted it counted it on no task; any other is left
+where it is, and said. The board keeps the binding each session has now, not one a bind moved
+away. The run is refused where the handle held another task in the stretch, a reservation
+included, to anyone but SLUG's orchestrator, and where the handle's tokens on no task hold less,
+in a role, than it moves from there. It is the orchestrator's word that the session did that
+task's work while the board held it on none, as when a session was taken for lost and the task
+handed on while its work went on. Each transaction's write puts a line by the actor on each task
+it counted on: what it counted, of which session, from when, and its part of how many; a write
+refused stops the run, which says what the parts before it wrote. `--dry-run` reads all of it and
+says what it would count, writing nothing. What it adds counts in the hour it was written on
+Reports.
 
 The pages draw the same figures, each with the day its prices were read and as an estimate, never
 money spent ([What the tokens cost](#what-the-tokens-cost)):

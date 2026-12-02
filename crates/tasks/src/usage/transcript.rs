@@ -12,8 +12,9 @@
 //!
 //! What a key read is kept in its [`Ledger`], `KEY.json` in the usage folder (`symphony/tasks/usage/`
 //! in the git common dir, beside the bound keys): the transcript, the offset after the last whole
-//! line read, the last message ids counted, and what was read that the board has not taken (a
-//! subagent's calls before a board command binds it), handed again at the next beat. A beat of the
+//! line read, the last message ids counted, what was read that the board has not taken (a
+//! subagent's calls before a board command binds it), handed again at the next beat, and where
+//! the board counted what it took, as each beat's answer said it ([`record`]). A beat of the
 //! key holds `KEY.lock` while it reads, hands and keeps: a second beat of the same key meanwhile
 //! (two tool calls side by side) reads nothing, and the next beat after reads what it left.
 //!
@@ -27,6 +28,10 @@
 //! transcript's end, so what it held is lost, not repeated, and is never removed. A ledger is
 //! removed, when a new one is made, only once nothing wrote to it for 7 days and the transcript it
 //! names is gone: a session resumed after a week reads on from where it stopped.
+
+mod record;
+
+pub use record::{Call, On, Read, Reread, Unread, Was};
 
 use super::{Spent, Tokens, merged};
 use crate::sys::FileLock;
@@ -128,9 +133,11 @@ struct Kept {
     /// A branched Pi session file's: when it was made, before which its entries are its parent's
     /// ([`super::pi::forked_at`]).
     forked: Option<String>,
-    /// The offset up to which a re-read by hand moved what the beats counted ([`Reread`]): its
-    /// calls are moved once.
-    moved: u64,
+    /// Where the beats counted what was read, span by span, up to where the calls not taken begin
+    /// ([`record`]); none in a ledger kept before ledgers said it.
+    counted: Option<Vec<record::Span>>,
+    /// Where the calls not taken begin, when this ledger saw them begin.
+    pending_from: Option<u64>,
 }
 
 /// One beat's hold on a key's ledger: what it read, to hand the board, and where the next read
@@ -144,6 +151,10 @@ pub struct Ledger {
     file: PathBuf,
     kept: Kept,
     spent: Vec<Spent>,
+    /// Where this beat's read began.
+    from: u64,
+    /// Calls not taken waited from a beat before.
+    waited: bool,
 }
 
 impl Ledger {
@@ -163,6 +174,11 @@ impl Ledger {
             .ok()?;
         let lock = FileLock::try_hold(lock).ok().flatten()?;
         let file = folder.join(format!("{key}.json"));
+        let before = record::written(&file).unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0.0, |at| at.as_secs_f64())
+        });
         let kept: Option<Kept> = match fs::read(&file) {
             Ok(bytes) => crate::objects::parse(&bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -185,10 +201,13 @@ impl Ledger {
         });
         if kept.transcript != path {
             kept.transcript = path;
-            kept.offset = 0;
-            kept.seen.clear();
-            kept.moved = 0;
+            kept.restart();
         }
+        if fs::metadata(transcript).is_ok_and(|m| m.len() < kept.offset) {
+            kept.restart();
+        }
+        kept.recording(before);
+        let (from, waited) = (kept.offset, !kept.pending.is_empty());
         let read = read(transcript, &mut kept).unwrap_or_default();
         let spent = merged(kept.pending.iter().cloned().chain(read));
         Some(Ledger {
@@ -196,6 +215,8 @@ impl Ledger {
             file,
             kept,
             spent,
+            from,
+            waited,
         })
     }
 
@@ -205,12 +226,16 @@ impl Ledger {
         &self.spent
     }
 
-    /// Keep where the next read starts, and, unless the board took it (`recorded`), what was
-    /// read; then let the key go. The ledger is replaced whole (written beside it, then renamed),
-    /// so a beat killed meanwhile leaves the one before; one that cannot be written leaves it too,
-    /// and the next beat reads again what this one read.
-    pub fn close(mut self, recorded: bool) {
-        self.kept.pending = if recorded {
+    /// Keep where the next read starts, and, where the board took what was read, where it counted
+    /// it (`on`, [`record`]), else what was read, to hand again; then let the key go. The ledger is
+    /// replaced whole (written beside it, then renamed), so a beat killed meanwhile leaves the one
+    /// before; one that cannot be written leaves it too, and the next beat reads again what this
+    /// one read.
+    pub fn close(mut self, on: Option<On>) {
+        let calls = !self.spent.is_empty();
+        let taken = on.is_some();
+        self.kept.closed(self.from, calls, self.waited, on);
+        self.kept.pending = if taken || !calls {
             Vec::new()
         } else {
             std::mem::take(&mut self.spent)
@@ -260,8 +285,7 @@ fn walk(
     let mut file = File::open(transcript)?;
     let len = file.metadata()?.len();
     if len < kept.offset {
-        kept.offset = 0;
-        kept.moved = 0;
+        kept.restart();
     }
     if kept.offset == 0 {
         kept.inherited = inherited_until(transcript);
@@ -317,6 +341,8 @@ pub fn found(named: &Path, kept: &str) -> PathBuf {
     if kept.file_name() == Some(name) && kept.starts_with(subagents) && kept.is_file() {
         return kept.to_path_buf();
     }
+    #[cfg(test)]
+    LISTINGS.with(|n| n.set(n.get() + 1));
     let runs = fs::read_dir(subagents.join(WORKFLOWS))
         .into_iter()
         .flatten();
@@ -324,6 +350,12 @@ pub fn found(named: &Path, kept: &str) -> PathBuf {
         .map(|run| run.path().join(name))
         .find(|path| path.is_file())
         .unwrap_or_else(|| named.to_path_buf())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times [`found`] listed a workflows folder on this thread.
+    pub(crate) static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Every transcript of the Claude Code session whose own is `session` (`SESSION.jsonl`), each with
@@ -369,202 +401,6 @@ pub fn of_session(session: &Path) -> Vec<(String, PathBuf)> {
         all.extend(agents(&run));
     }
     all
-}
-
-/// One model call a re-read found ([`Reread`]): when it was made, its line's `timestamp` (seconds
-/// since the epoch; a line with none, or none that reads, takes the call's before it in the same
-/// transcript, the first the ledger's time), and its tokens.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Call {
-    pub at: f64,
-    pub spent: Spent,
-}
-
-/// Why a re-read did not read a transcript ([`Reread::open`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Unread {
-    /// A beat of its key holds its ledger now.
-    Busy,
-    /// Its ledger is there but does not parse or cannot be read: what it held is lost, never
-    /// counted twice, as a beat treats it.
-    Ledger,
-    /// The transcript is not there, or cannot be read.
-    Transcript,
-}
-
-/// A re-read's hold on one key's ledger ([`crate::usage::reread`]): every call its transcript holds
-/// that no beat of the key handed the board, and, when asked, those beats handed, each with the
-/// time it was made. Kept apart by where the ledger stood: the calls before its offset, but those
-/// it holds as not taken (the last of them, as many as it holds), were handed (`counted`), those
-/// a re-read by hand moved already left out; those and every call after it were not (`fresh`). What it holds as not taken that this transcript
-/// does not account for (from a transcript it read before) is handed at the ledger's time
-/// (`waiting`). Closed as taken, the ledger moves to the transcript's end and holds nothing
-/// waiting, so no beat or re-read after counts any of it again.
-#[derive(Debug)]
-pub struct Reread {
-    _lock: FileLock,
-    file: PathBuf,
-    kept: Kept,
-    pub fresh: Vec<Call>,
-    pub counted: Vec<Call>,
-    pub waiting: Vec<Call>,
-    /// It was asked for what the beats handed: by hand, whose moves its close keeps.
-    by_hand: bool,
-}
-
-impl Reread {
-    /// `key`'s ledger in `folder` held, and `transcript` read: from its start when `counted` asks
-    /// for what the beats handed or the ledger holds calls not taken, else from where the ledger
-    /// stopped. A key no beat kept a ledger for is read whole as fresh.
-    pub fn open(
-        folder: &Path,
-        key: &str,
-        transcript: &Path,
-        counted: bool,
-    ) -> Result<Reread, Unread> {
-        if !safe(key) {
-            return Err(Unread::Ledger);
-        }
-        fs::create_dir_all(folder).map_err(|_| Unread::Ledger)?;
-        let lock = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(folder.join(format!("{key}.lock")))
-            .map_err(|_| Unread::Ledger)?;
-        let lock = FileLock::try_hold(lock)
-            .map_err(|_| Unread::Ledger)?
-            .ok_or(Unread::Busy)?;
-        let file = folder.join(format!("{key}.json"));
-        let (mut kept, then) = match fs::read(&file) {
-            Ok(bytes) => {
-                let then = fs::metadata(&file).and_then(|m| m.modified()).ok();
-                (
-                    crate::objects::parse::<Kept>(&bytes).ok_or(Unread::Ledger)?,
-                    then,
-                )
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Kept::default(), None),
-            Err(_) => return Err(Unread::Ledger),
-        };
-        let transcript = found(transcript, &kept.transcript);
-        let path = transcript.to_string_lossy().into_owned();
-        if kept.transcript != path {
-            kept.transcript = path;
-            kept.offset = 0;
-            kept.seen.clear();
-            kept.moved = 0;
-        }
-        let len = fs::metadata(&transcript)
-            .map_err(|_| Unread::Transcript)?
-            .len();
-        if len < kept.offset {
-            kept.offset = 0;
-            kept.moved = 0;
-        }
-        let then = then
-            .and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok())
-            .map_or(0.0, |at| at.as_secs_f64());
-        let waiting: u64 = kept.pending.iter().map(|one| one.tokens.calls).sum();
-        let mut ids: HashSet<String> = HashSet::new();
-        let mut at = then;
-        let (mut before, mut fresh, mut read) = (Vec::new(), Vec::new(), Vec::new());
-        if counted || waiting > 0 {
-            let mut start = Kept {
-                transcript: kept.transcript.clone(),
-                ..Kept::default()
-            };
-            let mut skipped = Vec::new();
-            let hand = timed(&mut before, &mut skipped, &mut ids, &mut at, kept.moved);
-            walk(&transcript, &mut start, kept.offset, hand).map_err(|_| Unread::Transcript)?;
-        } else {
-            // Read from the offset alone: the last ids counted say what the next lines repeat.
-            ids.extend(kept.seen.iter().cloned());
-        }
-        let hand = timed(&mut fresh, &mut read, &mut ids, &mut at, 0);
-        walk(&transcript, &mut kept, u64::MAX, hand).map_err(|_| Unread::Transcript)?;
-        let not_taken = usize::try_from(waiting).unwrap_or(usize::MAX);
-        let waiting = if not_taken <= before.len() {
-            let after = fresh;
-            fresh = before.split_off(before.len() - not_taken);
-            fresh.extend(after);
-            Vec::new()
-        } else {
-            // What it holds came from elsewhere too: handed as it was kept, at the ledger's time.
-            (kept.pending.iter())
-                .map(|one| Call {
-                    at: then,
-                    spent: one.clone(),
-                })
-                .collect()
-        };
-        kept.seen.extend(read);
-        let over = kept.seen.len().saturating_sub(SEEN);
-        kept.seen.drain(..over);
-        Ok(Reread {
-            _lock: lock,
-            file,
-            kept,
-            fresh,
-            counted: if counted { before } else { Vec::new() },
-            waiting,
-            by_hand: counted,
-        })
-    }
-
-    /// Unless the board did not take what was read (`taken` false, which leaves the ledger as it
-    /// was), move the ledger to the transcript's end with nothing waiting, written as a beat writes
-    /// it, and, by hand, what it moved up to there; then let the key go.
-    pub fn close(mut self, taken: bool) {
-        if !taken {
-            return;
-        }
-        self.kept.pending.clear();
-        if self.by_hand {
-            self.kept.moved = self.kept.offset;
-        }
-        let Ok(text) = serde_json::to_vec(&self.kept) else {
-            return;
-        };
-        let staged = self
-            .file
-            .with_extension(format!("json.{}", std::process::id()));
-        if fs::write(&staged, text).is_err() || fs::rename(&staged, &self.file).is_err() {
-            let _ = fs::remove_file(&staged);
-        }
-    }
-}
-
-/// A [`walk`]'s hand that keeps each call once in `into`, with its time ([`Call`]; `at` the time
-/// of the call before), and its id in `order`; one whose line ends at `from` or before is only
-/// remembered, so a later line of its message is not taken for another call.
-fn timed<'a>(
-    into: &'a mut Vec<Call>,
-    order: &'a mut Vec<String>,
-    ids: &'a mut HashSet<String>,
-    at: &'a mut f64,
-    from: u64,
-) -> impl FnMut(String, &[u8], Spent, u64) + 'a {
-    move |id, line, spent, end| {
-        if let Some(time) = stamp(line) {
-            *at = time;
-        }
-        if ids.insert(id.clone()) && end > from {
-            order.push(id);
-            into.push(Call { at: *at, spent });
-        }
-    }
-}
-
-/// A transcript line's `timestamp` (`2026-12-01T16:03:11.353Z`), in seconds since the epoch.
-fn stamp(line: &[u8]) -> Option<f64> {
-    #[derive(Deserialize)]
-    struct Stamped<'a> {
-        #[serde(borrow)]
-        timestamp: Option<&'a str>,
-    }
-    let line: Stamped = serde_json::from_slice(line).ok()?;
-    super::reread::seconds(line.timestamp?)
 }
 
 /// The parent's tool call whose result ends what `transcript` inherited, when it is a fork's: its

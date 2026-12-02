@@ -164,6 +164,12 @@ pub(in crate::store) fn handle_for_agent() -> Pg<'static> {
         "(SELECT to_jsonb(handle) FROM session WHERE agent = v ->> 'agent' AND left_at IS NULL LIMIT 1)",
     )
 }
+/// Each key a session is bound by, the session's handle beside it, those that left too.
+pub(in crate::store) fn bound_keys() -> Pg<'static> {
+    Pg::read(
+        "coalesce((SELECT jsonb_agg(jsonb_build_object('handle', handle, 'agent', agent)) FROM session WHERE agent IS NOT NULL), '[]')",
+    )
+}
 pub(in crate::store) fn bound_agents() -> Pg<'static> {
     Pg::read(
         "coalesce((SELECT jsonb_agg(jsonb_build_object('handle', handle, 'agent', agent)) FROM session WHERE agent IS NOT NULL AND left_at IS NULL), '[]')",
@@ -210,8 +216,8 @@ BEGIN
                 END IF;
             END IF;
         END IF;
-        {spend}
         board_answer := to_jsonb(s_.handle);
+        {spend}
     END IF;
 END;"))
 }

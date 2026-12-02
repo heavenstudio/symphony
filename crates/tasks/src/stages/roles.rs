@@ -170,5 +170,64 @@ pub fn replay(lines: &[Line]) -> Replay {
     result
 }
 
+/// Each reservation the lines say (role `reserved`), in id order, from its line until a line ends
+/// it: a claim, its holder's or another's (which lapses it first), another session's reservation,
+/// its holder's release of it or of every role, or the task's closing. A reservation's lapse writes
+/// no line, and its row counts as held until a line says it went, so a span runs on until one does.
+pub fn reservations(lines: &[Line]) -> Vec<Span> {
+    let mut ordered = BTreeMap::new();
+    for line in lines {
+        ordered.entry(line.id).or_insert(line);
+    }
+    let mut spans: Vec<Span> = Vec::new();
+    let end = |spans: &mut Vec<Span>, line: &Line, by: Option<&str>| {
+        for span in (spans.iter_mut()).filter(|span| span.to.is_none()) {
+            if by.is_none_or(|by| span.by == by) {
+                span.to = Some(line.ts);
+                span.to_id = Some(line.id);
+            }
+        }
+    };
+    for line in ordered.values().copied() {
+        let read = event(line);
+        if matches!(read, Some(Event::Close { .. } | Event::Claim { .. }))
+            || matches!(read, Some(Event::Move { to, .. }) if CLOSED.contains(&to))
+        {
+            end(&mut spans, line, None);
+            continue;
+        }
+        if line.kind != "system" {
+            continue;
+        }
+        if let Some(by) = (line.text.strip_suffix(super::RESERVED)).filter(|by| handle(by)) {
+            let others: Vec<String> = (spans.iter())
+                .filter(|span| span.to.is_none() && span.by != by)
+                .map(|span| span.by.clone())
+                .collect();
+            for other in &others {
+                end(&mut spans, line, Some(other));
+            }
+            if !spans.iter().any(|span| span.to.is_none() && span.by == by) {
+                spans.push(Span {
+                    by: by.into(),
+                    role: "reserved".into(),
+                    from: line.ts,
+                    from_id: line.id,
+                    to: None,
+                    to_id: None,
+                    uncertain: false,
+                });
+            }
+        } else if let Some((by, rest)) = line.text.split_once(RELEASED).filter(|(by, _)| handle(by))
+        {
+            let word = rest.split_once(" (").map_or(rest, |(word, _)| word);
+            if word == EVERY_ROLE || word == "reserved" {
+                end(&mut spans, line, Some(by));
+            }
+        }
+    }
+    spans
+}
+
 #[cfg(test)]
 mod tests;

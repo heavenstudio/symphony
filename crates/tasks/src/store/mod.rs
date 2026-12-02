@@ -606,7 +606,7 @@ impl Store {
                 since,
                 expires,
             });
-            change.say = Say::system(format!("{handle} reserved it"));
+            change.say = Say::system(format!("{handle}{}", crate::stages::RESERVED));
             Ok(change)
         })
     }

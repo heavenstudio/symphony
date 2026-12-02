@@ -460,8 +460,9 @@ fn the_cards_read_gives_each_task_its_subtasks_spend_in_one_round_trip() {
     assert!(f.store.spent_under(&[]).unwrap().is_empty());
 }
 
-/// What a re-read moves to `sim/jump`'s executor in round 1: `n` calls' worth on Opus.
-fn moving(n: u64) -> symphony_board::usage::reread::Counted {
+/// What a re-read moves to `sim/jump`'s executor in round 1: `n` calls' worth on Opus, counted on
+/// no task in `from`.
+fn moving(n: u64, from: &str) -> symphony_board::usage::reread::Counted {
     let mut counted = symphony_board::usage::reread::Counted::default();
     let key = (
         "sim/jump".to_string(),
@@ -475,7 +476,7 @@ fn moving(n: u64) -> symphony_board::usage::reread::Counted {
         first: NOW,
         last: NOW,
     };
-    counted.moved.insert(key, sum);
+    counted.moved.insert((key, from.to_string()), sum);
     counted
 }
 
@@ -485,13 +486,12 @@ fn a_reread_moves_from_the_handles_tokens_on_no_task_only_what_they_hold_and_by_
     // brisk-finch holds no task yet: its calls are on none, in its kind.
     beat(&f, "rev", &[opus(3)]);
     let line = [("sim/jump".to_string(), "counted by hand".to_string())];
-    let refused = |actor: &str, n: u64| {
+    let refused = |actor: &str, n: u64, from: &str| {
         let error = (f.store)
             .record_reread(
                 actor,
                 "brisk-finch",
-                "worker",
-                &moving(n),
+                &moving(n, from),
                 &line,
                 Some("sim/jump"),
             )
@@ -499,10 +499,16 @@ fn a_reread_moves_from_the_handles_tokens_on_no_task_only_what_they_hold_and_by_
         error.to_string()
     };
     assert!(
-        refused("ochre-owl", 4).contains("hold less than"),
+        refused("ochre-owl", 4, "worker").contains("hold less than"),
         "more than it holds"
     );
-    assert!(refused("amber-heron", 1).contains("amber-heron does not orchestrate sim/jump"));
+    assert!(
+        refused("ochre-owl", 1, "helper").contains("hold less than"),
+        "none in a role it was not counted in"
+    );
+    assert!(
+        refused("amber-heron", 1, "worker").contains("amber-heron does not orchestrate sim/jump")
+    );
     let before = f.store.thread("sim/jump").unwrap().len();
     assert!(
         f.store.spent_on(&["sim/jump"]).unwrap().is_empty(),
@@ -512,8 +518,7 @@ fn a_reread_moves_from_the_handles_tokens_on_no_task_only_what_they_hold_and_by_
         .record_reread(
             "ochre-owl",
             "brisk-finch",
-            "worker",
-            &moving(2),
+            &moving(2, "worker"),
             &line,
             Some("sim/jump"),
         )
@@ -537,4 +542,33 @@ fn a_reread_moves_from_the_handles_tokens_on_no_task_only_what_they_hold_and_by_
         (said.sender.as_str(), said.text.as_str()),
         ("ochre-owl", "counted by hand")
     );
+}
+
+#[test]
+fn a_beat_answers_where_it_counted_what_it_was_handed() {
+    let f = working();
+    let at = |agent: &str, spent: &[Spent]| {
+        f.advance(1.0);
+        (f.store)
+            .agent_beat_for(agent, None, &Beat::default(), None, None, spent)
+            .unwrap()
+    };
+    let counted = |handle: &str, slug: &str, role: &str| {
+        Some((
+            handle.to_string(),
+            Some(symphony_board::usage::transcript::On {
+                handle: handle.into(),
+                slug: slug.into(),
+                role: role.into(),
+            }),
+        ))
+    };
+    assert_eq!(
+        at("exec", &[opus(1)]),
+        counted("amber-heron", "sim/jump", "executor")
+    );
+    assert_eq!(at("rev", &[opus(1)]), counted("brisk-finch", "", "worker"));
+    // Handed nothing, it says only whom it beat for; bound to nobody, nothing.
+    assert_eq!(at("exec", &[]), Some(("amber-heron".to_string(), None)));
+    assert_eq!(at("nobody", &[opus(1)]), None);
 }

@@ -1,7 +1,8 @@
 //! Token usage recorded atomically with the beat of its bound session.
 use super::{Pg, listed, rows};
 
-/// `s_` is the beat's session. Choose one working role and add each usage sample.
+/// `s_` is the beat's session. Choose one working role, add each usage sample, and answer where
+/// they were counted: the handle, the task (`''`: none) and the role.
 pub(in crate::store) const SPEND: &str = "DECLARE on_ record; slug_ text; role_ text; round_ bigint; x_ jsonb;
 BEGIN
     SELECT r.slug, r.role INTO on_ FROM role r JOIN task t ON t.slug = r.slug
@@ -15,6 +16,7 @@ BEGIN
             (x_ #>> '{tokens,input}')::bigint, (x_ #>> '{tokens,cache_write_5m}')::bigint, (x_ #>> '{tokens,cache_write_1h}')::bigint, (x_ #>> '{tokens,cache_read}')::bigint, (x_ #>> '{tokens,output}')::bigint, (x_ #>> '{tokens,calls}')::bigint, (v ->> 'now')::double precision, (v ->> 'now')::double precision)
         ON CONFLICT (id) DO UPDATE SET input = usage.input + EXCLUDED.input, cache_write_5m = usage.cache_write_5m + EXCLUDED.cache_write_5m, cache_write_1h = usage.cache_write_1h + EXCLUDED.cache_write_1h, cache_read = usage.cache_read + EXCLUDED.cache_read, output = usage.output + EXCLUDED.output, calls = usage.calls + EXCLUDED.calls, last = EXCLUDED.last;
     END LOOP;
+    board_answer := jsonb_build_object('handle', s_.handle, 'slug', slug_, 'role', role_);
 END;";
 
 pub(in crate::store) fn spent_on() -> Pg<'static> {
@@ -71,8 +73,8 @@ pub(in crate::store) fn reread_history() -> Pg<'static> {
 }
 
 /// A re-read's one write: each row's gain added; each moved row taken from the handle's tokens on
-/// no task, refused where those hold less of a kind than it takes; a line by the actor on each task
-/// it names. Given by hand (`on`), only by the task's orchestrator.
+/// no task in the role it names (`from`), refused where those hold less of a kind than it takes; a
+/// line by the actor on each task it names. Given by hand (`on`), only by the task's orchestrator.
 pub(in crate::store) fn reread() -> Pg<'static> {
     Pg::script(format!(
         "{}
@@ -80,7 +82,7 @@ IF v ->> 'on' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM role WHERE slug = v ->> 
 DECLARE x_ jsonb; id_ jsonb; from_ jsonb; line_ jsonb;
 BEGIN
     FOR x_ IN SELECT jsonb_array_elements(v -> 'moved') LOOP
-        from_ := jsonb_build_array(v -> 'handle', '', v -> 'kind', x_ -> 'model', x_ -> 'speed', 0);
+        from_ := jsonb_build_array(v -> 'handle', '', x_ -> 'from', x_ -> 'model', x_ -> 'speed', 0);
         UPDATE usage SET input = input - (x_ ->> 'input')::bigint, cache_write_5m = cache_write_5m - (x_ ->> 'cache_write_5m')::bigint, cache_write_1h = cache_write_1h - (x_ ->> 'cache_write_1h')::bigint, cache_read = cache_read - (x_ ->> 'cache_read')::bigint, output = output - (x_ ->> 'output')::bigint, calls = calls - (x_ ->> 'calls')::bigint
             WHERE id = from_ AND input >= (x_ ->> 'input')::bigint AND cache_write_5m >= (x_ ->> 'cache_write_5m')::bigint AND cache_write_1h >= (x_ ->> 'cache_write_1h')::bigint AND cache_read >= (x_ ->> 'cache_read')::bigint AND output >= (x_ ->> 'output')::bigint AND calls >= (x_ ->> 'calls')::bigint;
         IF NOT FOUND THEN RAISE EXCEPTION '%', v ->> 'short'; END IF;

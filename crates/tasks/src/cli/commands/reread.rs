@@ -6,17 +6,18 @@
 //! The session is named by its id, the key its beats were bound by; its own transcript is the one
 //! its ledger names, so only a session whose beats read it here can be re-read, and nothing of
 //! another project's folders is. Its handle is the one the key was bound to. Each of its
-//! transcripts ([`transcript::of_session`]) but those of a subagent bound to another handle, whose
-//! calls are that handle's, is read from its ledger ([`Reread`]), [`BATCH`] at a time, each batch
-//! written in one transaction and its ledgers moved to their ends after it, so a batch the board
-//! did not take is read again by the next re-read and none is counted twice. The last batch's
-//! write also puts a line on each task it counted on, by the actor, saying what it counted, of
-//! which session and from when.
+//! transcripts ([`transcript::of_session`]) but those of a subagent bound to another handle, left
+//! or not, whose calls are that handle's ([`Store::bound_keys`]), is read from its ledger
+//! ([`Reread`]), [`BATCH`] at a time. Each batch is written in one transaction with a line on each
+//! task it counted on, by the actor, saying what it counted, of which session and from when (the
+//! part, of how many, where there are more), and its ledgers then keep where each call counts now,
+//! so a batch the board did not take is read again by the next re-read and none is counted twice.
+//! A write refused stops the run, which says what the parts before it wrote.
 
 use super::{Context, Stop};
 use crate::Store;
-use crate::usage::reread::{ByHand, Counted, History, Told, seconds, utc};
-use crate::usage::transcript::{self, Reread, Unread};
+use crate::usage::reread::{ByHand, Counted, History, Told, Whose, seconds, utc};
+use crate::usage::transcript::{self, On, Reread, Unread};
 use crate::usage::{Tokens, amount};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -99,14 +100,11 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
             )));
         }
     }
-    let others: BTreeMap<String, String> = (store.bound_agents()?.into_iter())
-        .filter(|(bound, _)| *bound != handle)
-        .map(|(bound, agent)| (agent, bound))
-        .collect();
+    let bound = store.bound_keys()?;
     let mut files: Vec<(String, PathBuf)> = transcript::of_session(&session);
     let mut met = Met::default();
     files.retain(|(agent, _)| {
-        let theirs = others.contains_key(agent);
+        let theirs = agent != &key && bound.get(agent).is_some_and(|bound| *bound != handle);
         met.others += usize::from(theirs);
         !theirs
     });
@@ -120,40 +118,39 @@ pub(super) fn reread(store: &Store, c: &mut Context) -> Result<(), Stop> {
                 Ok(one) => {
                     met.read += 1;
                     met.bytes += std::fs::metadata(path).map_or(0, |m| m.len());
-                    for call in one.fresh.iter().chain(&one.waiting) {
-                        counted.fresh(&history, by_hand.as_ref(), &read.kind, call);
-                    }
-                    for call in &one.counted {
-                        counted.counted(&history, by_hand.as_ref(), call);
-                    }
-                    held.push(one);
+                    let whose = Whose {
+                        handle: &handle,
+                        kind: &read.kind,
+                        bound: bound.get(agent) == Some(&handle),
+                    };
+                    let placed: Vec<Option<On>> = (one.reads.iter())
+                        .map(|found| counted.place(&history, by_hand.as_ref(), &whose, found))
+                        .collect();
+                    held.push((one, placed));
                 }
                 Err(Unread::Busy) => met.busy += 1,
                 Err(Unread::Ledger) => met.ledgers += 1,
                 Err(Unread::Transcript) => met.gone += 1,
             }
         }
-        for (slug, gained) in &counted.told {
-            let all = told.entry(slug.clone()).or_default();
-            all.thread.add(&gained.thread);
-            all.by_hand.add(&gained.by_hand);
-            all.moved.add(&gained.moved);
-        }
-        let lines = if at + 1 == batches.len() {
-            lines(&actor, &key, &handle, &told, by_hand.as_ref())
-        } else {
-            Vec::new()
-        };
+        let part = (batches.len() > 1).then_some((at + 1, batches.len()));
+        let lines = lines(&actor, &key, &handle, &counted.told, by_hand.as_ref(), part);
         let written = if dry {
             Ok(())
         } else {
-            store.record_reread(&actor, &handle, &read.kind, &counted, &lines, on.as_deref())
+            store.record_reread(&actor, &handle, &counted, &lines, on.as_deref())
         };
         let taken = written.is_ok() && !dry;
-        for one in held {
-            one.close(taken);
+        for (one, placed) in held {
+            one.close(taken.then_some(&placed[..]));
         }
-        written?;
+        if let Err(error) = written {
+            let done = said(&key, &handle, &told, &met, by_hand.as_ref());
+            return Err(Stop::Refused(format!(
+                "{error}\nwritten before it stopped, each part with its line on the thread: {done}"
+            )));
+        }
+        Counted::told_with(&mut told, &counted.told);
     }
     let mut out = said(&key, &handle, &told, &met, by_hand.as_ref());
     if dry {
@@ -183,11 +180,14 @@ fn by_hand(
         )));
     }
     if let Some(other) = history.other_held(slug, since, until) {
+        let held = if other.role == "reserved" {
+            format!("a reservation on {}", other.slug)
+        } else {
+            format!("{} as its {}", other.slug, other.role)
+        };
         return Err(Stop::Refused(format!(
-            "the session held {} as its {} from {}{}: a stretch counted by hand is one in which it \
-             held no other task",
-            other.slug,
-            other.role,
+            "the session held {held} from {}{}: a stretch counted by hand is one in which it held \
+             no other task",
             utc(other.from),
             other
                 .to
@@ -213,14 +213,17 @@ fn worth(tokens: &Tokens) -> String {
     )
 }
 
-/// The line each task the re-read counted on gets, by the actor.
+/// The line each task one part of the re-read counted on gets, by the actor: the part, of how
+/// many, where there are more.
 fn lines(
     actor: &str,
     key: &str,
     handle: &str,
     told: &BTreeMap<String, Told>,
     by_hand: Option<&ByHand>,
+    part: Option<(usize, usize)>,
 ) -> Vec<(String, String)> {
+    let part = part.map_or_else(String::new, |(at, of)| format!(" (part {at} of {of})"));
     let mut lines = Vec::new();
     for (slug, told) in told.iter().filter(|(slug, _)| !slug.is_empty()) {
         let mut parts = Vec::new();
@@ -240,12 +243,18 @@ fn lines(
                 hand.role,
                 told.moved.calls
             ));
+            if told.left.calls > 0 {
+                parts.push(format!(
+                    "{} made then left where beats counted them before they said where",
+                    worth(&told.left)
+                ));
+            }
         }
         if !parts.is_empty() {
             lines.push((
                 slug.clone(),
                 format!(
-                    "{actor} re-read the transcripts of {handle}'s session {key}: {}",
+                    "{actor} re-read the transcripts of {handle}'s session {key}{part}: {}",
                     parts.join("; and ")
                 ),
             ));
@@ -280,6 +289,12 @@ fn said(
                 worth(&told.by_hand),
                 worth(&told.moved)
             ));
+            if told.left.calls > 0 {
+                out.push_str(&format!(
+                    "; {} of the stretch left where beats counted them before ledgers said where",
+                    worth(&told.left)
+                ));
+            }
         }
     }
     if told.is_empty() {

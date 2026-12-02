@@ -159,6 +159,8 @@ fn a_reread_counts_what_no_beat_did_on_the_task_held_then_and_by_hand_a_stretch_
     append(&theirs, &[assistant("gx1", 64, 4020.0)]);
     b.at(4020.0);
     b.beat(&b.call(Some("gx"), Some(&format!("just tasks inbox --as {g}"))));
+    // That handle leaves: its subagent's calls stay its own (the review's first probe).
+    b.at(4030.0).ok(&["leave", "--as", &g]);
     // The session goes on holding no task: its beats count its calls on none.
     append(&main, &[assistant("m2", 2, 4100.0)]);
     b.at(4100.0);
@@ -264,10 +266,16 @@ fn a_reread_counts_what_no_beat_did_on_the_task_held_then_and_by_hand_a_stretch_
         "{:?}",
         b.thread("sim/jump")
     );
-    // By hand again: what was moved is not moved twice.
-    b.at(5030.0).ok(&[&by_hand[..], &["--as", &orch]].concat());
+    // By hand again: what was moved is not moved twice, and the subagent of the handle that left
+    // is still its own.
+    let again = b.at(5030.0).ok(&[&by_hand[..], &["--as", &orch]].concat());
+    assert!(
+        again.contains("1 transcript of a subagent bound to another handle"),
+        "{again}"
+    );
     assert_eq!(b.tokens("sim/jump"), all);
     assert_eq!(b.spent_by(&h), all);
+    assert_eq!(b.spent_by(&g), worth(64, 1));
 
     // A stretch in which the session held another task is refused, one before it is not.
     b.ok(&["--as", &orch, "create", "sim/other", "Other"]);
@@ -319,7 +327,7 @@ fn a_session_no_beat_read_or_nobody_was_bound_to_is_refused() {
 }
 
 #[test]
-fn a_session_of_more_transcripts_than_one_write_takes_is_written_in_batches_and_told_once() {
+fn a_session_of_more_transcripts_than_one_write_takes_is_written_in_parts_each_with_its_line() {
     let mut b = Board::new("reread-batches");
     let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
     b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
@@ -371,14 +379,215 @@ fn a_session_of_more_transcripts_than_one_write_takes_is_written_in_batches_and_
     assert_eq!(b.tokens("sim/jump"), worth(1 + counted, 1 + counted));
     let lines = b.thread("sim/jump");
     let told: Vec<&String> = lines.iter().filter(|l| l.contains("re-read")).collect();
-    assert_eq!(
-        told.len(),
-        2,
-        "one line for each re-read, whatever its batches: {told:?}"
-    );
+    // Each part's write carries the line of what it counted: the first re-read's two, the
+    // second's one, for the part that read the ledger held before.
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(told[0].contains(" (part 1 of 2): 61 calls, "), "{told:?}");
+    assert!(told[1].contains(" (part 2 of 2): 7 calls, "), "{told:?}");
+    assert!(told[2].contains(" (part 1 of 2): 1 call, "), "{told:?}");
+}
+
+/// The review's second probe: a call made while the handle held no task, counted by the first beat
+/// after it claimed the task again, is where that beat put it; a stretch by hand over its time
+/// moves it no more.
+#[test]
+fn a_call_a_beat_counted_on_a_task_stays_there_whatever_its_time() {
+    let mut b = Board::new("reread-lag");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    b.at(50.0).ok(&["--as", &h, "release", "sim/jump"]);
+    let w1 = b.dir.join("s-1/subagents/workflows/wf_1/agent-w1.jsonl");
+    append(&w1, &[assistant("w1a", 8, 100.0)]);
+    b.at(200.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    // The first beat of the workflow's agent, after the claim, counts w1a on the task.
+    b.at(300.0);
+    b.beat(&b.call(Some("w1"), None));
+    assert_eq!(b.tokens("sim/jump"), worth(8, 1));
+    b.at(400.0).ok(&["--as", &h, "release", "sim/jump"]);
+    let since = utc(NOW + 50.0);
+    let said = b.at(500.0).ok(&[
+        "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
+    ]);
     assert!(
-        told[0].contains(&format!(": {} calls, ", counted - 1)),
+        said.contains("\n  nothing that no beat had counted"),
+        "{said}"
+    );
+    assert_eq!(b.tokens("sim/jump"), worth(8, 1), "once");
+    assert_eq!(b.spent_by(&h), worth(8, 1));
+}
+
+/// A reservation is a hold: a stretch by hand meeting one on another task is refused, and the
+/// calls made while it held one alone count on it.
+#[test]
+fn a_reservation_on_another_task_refuses_a_stretch_by_hand_that_meets_it() {
+    let mut b = Board::new("reread-reserved");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    b.ok(&["--as", &orch, "create", "sim/next", "Next"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    b.at(100.0).ok(&["--as", &h, "reserve", "sim/next"]);
+    let w1 = b.dir.join("s-1/subagents/workflows/wf_1/agent-w1.jsonl");
+    append(&w1, &[assistant("w1a", 8, 150.0)]);
+    let by_hand = |since: f64, until: f64| {
+        vec![
+            "reread".to_string(),
+            "s-1".into(),
+            "--on".into(),
+            "sim/jump".into(),
+            "--since".into(),
+            utc(NOW + since),
+            "--until".into(),
+            utc(NOW + until),
+            "--dry-run".into(),
+            "--as".into(),
+            orch.clone(),
+        ]
+    };
+    let args = by_hand(20.0, 120.0);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let held = b.at(200.0).refused(&args);
+    assert!(
+        held.contains(&format!(
+            "the session held a reservation on sim/next from {}",
+            utc(NOW + 100.0)
+        )),
+        "{held}"
+    );
+    let args = by_hand(20.0, 90.0);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let said = b.ok(&args);
+    assert!(
+        said.contains("\n  sim/next: 1 call, 8k tokens by the thread"),
+        "{said}"
+    );
+}
+
+/// A part whose write is refused stops the run: the parts before it are written, each with its
+/// line, and the run says what they wrote; its own ledgers are left as they were.
+#[test]
+fn a_part_refused_stops_the_run_and_says_what_the_parts_before_it_wrote() {
+    let mut b = Board::new("reread-stopped");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    let run = b.dir.join("s-1/subagents/workflows/wf_1");
+    for n in 0..70 {
+        let id = format!("w{n:03}");
+        append(
+            &run.join(format!("agent-{id}.jsonl")),
+            &[assistant(&id, 1, 30.0)],
+        );
+    }
+    // The last agent's ledger says a beat counted its call on the handle with no task, in a role
+    // of which the board holds nothing: moving it is refused.
+    let last = run.join("agent-w069.jsonl");
+    let end = fs::metadata(&last).unwrap().len();
+    let ledger = json!({"transcript": last, "offset": end, "seen": ["w069"],
+        "counted": [{"to": end, "on": {"handle": h, "slug": "", "role": "ghost"}}]});
+    fs::write(b.dir.join("usage/w069.json"), ledger.to_string()).unwrap();
+    let since = utc(NOW + 20.0);
+    let stopped = b.at(100.0).refused(&[
+        "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
+    ]);
+    assert!(stopped.contains("hold less than"), "{stopped}");
+    assert!(
+        stopped.contains("written before it stopped, each part with its line on the thread: read"),
+        "{stopped}"
+    );
+    assert!(stopped.contains("\n  sim/jump: 63 calls, "), "{stopped}");
+    assert_eq!(b.tokens("sim/jump"), worth(63, 63));
+    let lines = b.thread("sim/jump");
+    let told: Vec<&String> = lines.iter().filter(|l| l.contains("re-read")).collect();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].contains(" (part 1 of 2): 63 calls, "), "{told:?}");
+    // The part refused is read again by the next run, as nothing of it was written.
+    fs::write(b.dir.join("usage/w069.json"), "{}").unwrap();
+    let next = b.at(110.0).ok(&[
+        "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
+    ]);
+    assert!(next.contains("\n  sim/jump: 7 calls, "), "{next}");
+    assert_eq!(b.tokens("sim/jump"), worth(70, 70));
+}
+
+/// A ledger kept before ledgers said where its beats counted: a stretch by hand moves what they
+/// counted only where the handle held nothing from the call until the ledger's last write, as then
+/// every beat counted it on no task; it leaves the rest and says so; and a second run moves none
+/// of it again.
+#[test]
+fn a_ledger_kept_before_ledgers_said_where_moves_only_what_no_hold_met_and_never_twice() {
+    let mut b = Board::new("reread-old");
+    let orch = b.at(0.0).ok(&["register", "--kind", "orchestrator"]);
+    b.ok(&["--as", &orch, "create", "sim/jump", "Jump"]);
+    let h = b.ok(&["register", "--kind", "worker"]);
+    b.at(10.0);
+    b.beat(&b.call(None, Some(&format!("just tasks show sim/jump --as {h}"))));
+    append(&b.main(), &[assistant("m1", 1, 20.0)]);
+    b.at(20.0);
+    b.beat(&b.call(None, None));
+    b.at(25.0).ok(&["--as", &h, "claim", "sim/jump"]);
+    b.at(26.0).ok(&["--as", &h, "release", "sim/jump"]);
+    append(&b.main(), &[assistant("m2", 2, 30.0)]);
+    b.at(30.0);
+    b.beat(&b.call(None, None));
+    assert_eq!(b.spent_by(&h), worth(1 + 2, 2), "both on no task");
+    // As a beat before this change kept it, last written at 40 by the board's clock.
+    let file = b.dir.join("usage/s-1.json");
+    let mut kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    let fields = kept.as_object_mut().unwrap();
+    assert!(fields.remove("counted").is_some());
+    fields.remove("pending_from");
+    fs::write(&file, kept.to_string()).unwrap();
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(NOW + 40.0);
+    fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(at)
+        .unwrap();
+    let since = utc(NOW + 15.0);
+    let by_hand = [
+        "reread", "s-1", "--on", "sim/jump", "--since", &since, "--as", &orch,
+    ];
+    let said = b.at(50.0).ok(&by_hand);
+    // m1: the task held at 25 may have been where a beat until 40 counted it, so it stays; m2:
+    // nothing held from 30 to 40, so it was counted on no task, and moves.
+    assert!(
+        said.contains(
+            "\n  sim/jump: 0 calls, 0 tokens by the thread, 1 call, 2k tokens by hand (1 call, 2k \
+             tokens moved from no task); 1 call, 1k tokens of the stretch left where beats \
+             counted them before ledgers said where"
+        ),
+        "{said}"
+    );
+    assert_eq!(b.tokens("sim/jump"), worth(2, 1));
+    assert_eq!(b.spent_by(&h), worth(1 + 2, 2), "moved, not added");
+    let lines = b.thread("sim/jump");
+    let told: Vec<&String> = lines.iter().filter(|l| l.contains("re-read")).collect();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(
+        told[0].ends_with(
+            "; and 1 call, 1k tokens made then left where beats counted them before they said where"
+        ),
         "{told:?}"
     );
-    assert!(told[1].contains(": 1 call, "), "{told:?}");
+    // Again: m2 is where the first run put it, m1 where it was.
+    let again = b.at(60.0).ok(&by_hand);
+    assert!(
+        again.contains("1 call, 1k tokens of the stretch left"),
+        "{again}"
+    );
+    assert_eq!(b.tokens("sim/jump"), worth(2, 1));
+    assert_eq!(b.spent_by(&h), worth(1 + 2, 2));
+    assert_eq!(
+        b.thread("sim/jump").len(),
+        lines.len(),
+        "nothing counted, no line"
+    );
 }

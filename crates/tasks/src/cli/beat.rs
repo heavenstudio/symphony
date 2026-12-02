@@ -13,7 +13,7 @@ use crate::git::common_dir;
 use crate::server::FOLDER;
 use crate::sys::Boottime;
 use crate::usage::Spent;
-use crate::usage::transcript::{self, Ledger};
+use crate::usage::transcript::{self, Ledger, On};
 use crate::{Beat, Error, Store};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -234,11 +234,13 @@ pub fn beat_event(
     let Some((agent, by_agent)) = key_of(event) else {
         return Ok(None);
     };
-    let full = |bound: Option<String>| {
+    let full = |bound: Option<(String, Option<On>)>| {
+        let (handle, counted) = bound.unzip();
         Some(Beaten {
             key: agent.to_string(),
             full: !by_agent,
-            handle: bound,
+            handle,
+            counted: counted.flatten(),
         })
     };
     // A subagent's checkout is where its own calls run, which its session (registered where its
@@ -316,6 +318,9 @@ pub struct Beaten {
     /// The handle bound to the key, which the beat beat for and gave the tokens to; none when
     /// nobody is.
     pub handle: Option<String>,
+    /// Where it counted the tokens it was given: none when it was given none or counted them
+    /// nowhere.
+    pub counted: Option<On>,
 }
 
 /// The key `event` beats by, and whether it is a subagent's: its `agent_id`, else its `session_id`.
@@ -498,15 +503,9 @@ pub fn run(input: &mut dyn std::io::Read, env: &Env, program: Option<&Path>) -> 
             .and_then(|(((key, _), path), folder)| Ledger::open(&folder, key, &path));
         let spent = ledger.as_ref().map_or(&[][..], Ledger::spent);
         let beaten = beat_event(&store, event, boot.as_ref(), bind, spent);
-        let recorded = matches!(
-            &beaten,
-            Ok(Some(Beaten {
-                handle: Some(_),
-                ..
-            }))
-        );
         if let Some(ledger) = ledger {
-            ledger.close(recorded);
+            let counted = beaten.as_ref().ok().and_then(|beaten| beaten.as_ref());
+            ledger.close(counted.and_then(|beaten| beaten.counted.clone()));
         }
         let beaten = beaten.ok()??;
         let folder = keys_folder(env, &cwd);

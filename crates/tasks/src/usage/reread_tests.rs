@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeMap;
 
 fn line(id: i64, ts: f64, kind: &str, text: &str) -> Line {
     Line {
@@ -73,10 +74,34 @@ fn history() -> History {
     )
 }
 
+/// `amber`'s calls, of a key bound to it.
+const AMBER: Whose = Whose {
+    handle: "amber",
+    kind: "worker",
+    bound: true,
+};
+
+fn found(at: f64, n: u64, was: Was) -> Read {
+    Read {
+        call: call(at, n),
+        was,
+        end: 0,
+    }
+}
+
+fn on(handle: &str, slug: &str, role: &str) -> On {
+    On {
+        handle: handle.into(),
+        slug: slug.into(),
+        role: role.into(),
+    }
+}
+
 fn place(history: &History, by_hand: Option<&ByHand>, at: f64) -> (String, String, i64) {
     let mut counted = Counted::default();
-    counted.fresh(history, by_hand, "worker", &call(at, 1));
+    let placed = counted.place(history, by_hand, &AMBER, &found(at, 1, Was::Fresh));
     let (key, _) = counted.add.into_iter().next().unwrap();
+    assert_eq!(placed, Some(on("amber", &key.0, &key.1)));
     (key.0, key.1, key.2)
 }
 
@@ -146,31 +171,92 @@ fn a_stretch_by_hand_takes_only_what_was_made_in_it_while_no_task_was_held() {
     assert_eq!(place(&h, Some(&hand), 58.0), p("sim/a", "executor", 2));
     assert_eq!(place(&h, Some(&hand), 59.0), p("", "worker", 0));
     let mut counted = Counted::default();
-    counted.fresh(&h, Some(&hand), "worker", &call(20.0, 1));
-    counted.fresh(&h, Some(&hand), "worker", &call(52.0, 2));
-    counted.counted(&h, Some(&hand), &call(53.0, 4));
-    // Counted by a beat outside the stretch, or while a task was held: it stays where it is.
-    counted.counted(&h, Some(&hand), &call(40.0, 8));
-    counted.counted(&h, Some(&hand), &call(59.0, 16));
+    let mut place =
+        |at: f64, n: u64, was: Was| counted.place(&h, Some(&hand), &AMBER, &found(at, n, was));
+    let moved = Some(on("amber", "sim/a", "executor"));
+    assert_eq!(
+        place(20.0, 1, Was::Fresh),
+        Some(on("amber", "sim/a", "executor"))
+    );
+    assert_eq!(place(52.0, 2, Was::Fresh), moved);
+    // Counted on amber with no task, in the stretch: moved, from the role it was counted in.
+    assert_eq!(place(53.0, 4, Was::On(on("amber", "", "helper"))), moved);
+    // Counted with no task outside the stretch, on a task whatever its time, or on another
+    // handle: it stays where it is.
+    assert_eq!(place(40.0, 8, Was::On(on("amber", "", "worker"))), None);
+    assert_eq!(place(59.0, 16, Was::On(on("amber", "", "worker"))), None);
+    assert_eq!(
+        place(54.0, 32, Was::On(on("amber", "sim/b", "reviewer"))),
+        None
+    );
+    assert_eq!(place(55.0, 64, Was::On(on("slate", "", "worker"))), None);
     let told = &counted.told["sim/a"];
     assert_eq!(
         (told.thread.input, told.by_hand.input, told.moved.input),
         (1, 2 + 4, 4)
     );
     assert_eq!(counted.moved.len(), 1);
-    let (key, sum) = counted.moved.iter().next().unwrap();
-    assert_eq!(key, &p4("sim/a", "executor", 2));
+    let ((key, from), sum) = counted.moved.iter().next().unwrap();
+    assert_eq!(
+        (key, from.as_str()),
+        (&p4("sim/a", "executor", 2), "helper")
+    );
     assert_eq!((sum.tokens.input, sum.first, sum.last), (4, 53.0, 53.0));
     assert!(counted.counted_nothing_else(&["sim/a"]));
-    // A stretch over a time the task itself was held: what a beat counted on it then stays.
-    let over = ByHand { since: 5.0, ..hand };
+}
+
+#[test]
+fn a_call_counted_before_ledgers_said_where_moves_only_where_no_hold_met_it_until_it_was_counted() {
+    let h = history();
+    let hand = ByHand {
+        slug: "sim/a".into(),
+        role: "executor".into(),
+        since: 50.0,
+        until: 58.0,
+    };
     let mut counted = Counted::default();
-    counted.counted(&h, Some(&over), &call(20.0, 1));
-    counted.counted(&h, Some(&over), &call(7.0, 2));
+    let mut place = |whose: &Whose, at: f64, n: u64, before: f64| {
+        counted.place(
+            &h,
+            Some(&hand),
+            whose,
+            &found(at, n, Was::Unrecorded(before)),
+        )
+    };
+    // Nothing held from 51 until 56, when the last beat that did not say where wrote.
     assert_eq!(
-        counted.moved.values().map(|s| s.tokens.input).sum::<u64>(),
-        2
+        place(&AMBER, 51.0, 1, 56.0),
+        Some(on("amber", "sim/a", "executor"))
     );
+    // sim/b held from 60, before that beat: it may have counted it there.
+    assert_eq!(place(&AMBER, 52.0, 2, 65.0), None);
+    // A key not bound to amber itself may have been counted on another handle.
+    let unbound = Whose {
+        bound: false,
+        ..AMBER
+    };
+    assert_eq!(place(&unbound, 53.0, 4, 56.0), None);
+    // Outside the stretch, nothing is said of it.
+    assert_eq!(place(&AMBER, 59.0, 8, 59.5), None);
+    let told = &counted.told["sim/a"];
+    assert_eq!(
+        (told.by_hand.input, told.moved.input, told.left.input),
+        (1, 1, 2 + 4)
+    );
+    let ((_, from), _) = counted.moved.iter().next().unwrap();
+    assert_eq!(from, "worker", "from the handle's kind");
+    // Without a stretch it is left, unsaid.
+    let mut plain = Counted::default();
+    assert_eq!(
+        plain.place(&h, None, &AMBER, &found(51.0, 1, Was::Unrecorded(56.0))),
+        None
+    );
+    assert!(plain.told.is_empty());
+    // What each part told adds up.
+    let mut all = BTreeMap::new();
+    Counted::told_with(&mut all, &counted.told);
+    Counted::told_with(&mut all, &counted.told);
+    assert_eq!((all["sim/a"].left.input, all["sim/a"].moved.input), (12, 2));
 }
 
 fn p4(slug: &str, role: &str, round: i64) -> Key {
@@ -193,16 +279,20 @@ impl Counted {
 fn a_rows_sum_keeps_its_first_and_last_call_and_models_apart() {
     let h = History::default();
     let mut counted = Counted::default();
+    let whose = Whose {
+        kind: "orchestrator",
+        ..AMBER
+    };
     for (at, model) in [(5.0, "a"), (2.0, "a"), (9.0, "a"), (1.0, "b")] {
-        counted.fresh(
-            &h,
-            None,
-            "orchestrator",
-            &Call {
+        let read = Read {
+            call: Call {
                 at,
                 spent: spent(model, 1),
             },
-        );
+            was: Was::Fresh,
+            end: 0,
+        };
+        counted.place(&h, None, &whose, &read);
     }
     let sums: Vec<(String, u64, f64, f64)> = (counted.add.iter())
         .map(|(key, sum)| (key.3.clone(), sum.tokens.calls, sum.first, sum.last))
@@ -236,6 +326,104 @@ fn another_task_held_in_the_stretch_is_named_and_the_last_role_on_one_is_kept() 
         )],
     );
     assert!(orchestrating.held.is_empty());
+}
+
+#[test]
+fn a_reservation_is_a_hold_from_its_line_until_a_line_ends_it() {
+    let h = History::of(
+        "amber",
+        &[
+            (
+                "sim/r".into(),
+                1,
+                vec![
+                    system(1, 10.0, "amber reserved it"),
+                    system(2, 20.0, "amber claimed it"),
+                ],
+            ),
+            (
+                "sim/s".into(),
+                2,
+                vec![
+                    system(1, 30.0, "amber reserved it"),
+                    system(2, 35.0, "amber reserved it"),
+                    system(3, 40.0, "amber released reserved (released)"),
+                    system(4, 50.0, "amber reserved it"),
+                    system(5, 55.0, "slate reserved it"),
+                    system(6, 60.0, "amber reserved it"),
+                    system(7, 65.0, "amber moved it ready → cancelled"),
+                ],
+            ),
+            (
+                "sim/t".into(),
+                3,
+                vec![
+                    system(1, 70.0, "amber reserved it"),
+                    system(2, 75.0, "amber released every role (left)"),
+                    system(3, 80.0, "amber reserved it"),
+                    line(4, 85.0, "verdict", "done: nothing to do"),
+                    system(5, 90.0, "amber reserved it"),
+                    system(6, 91.0, "a b reserved it"),
+                ],
+            ),
+        ],
+    );
+    let spans: Vec<(&str, &str, f64, Option<f64>)> = (h.held.iter())
+        .map(|held| (held.slug.as_str(), held.role.as_str(), held.from, held.to))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            ("sim/r", "executor", 20.0, None),
+            ("sim/r", "reserved", 10.0, Some(20.0)),
+            ("sim/s", "reserved", 30.0, Some(40.0)),
+            ("sim/s", "reserved", 50.0, Some(55.0)),
+            ("sim/s", "reserved", 60.0, Some(65.0)),
+            ("sim/t", "reserved", 70.0, Some(75.0)),
+            ("sim/t", "reserved", 80.0, Some(85.0)),
+            ("sim/t", "reserved", 90.0, None),
+        ]
+    );
+    // A call made while it held a reservation alone counts on it, as a beat counts it.
+    assert_eq!(place(&h, None, 12.0), p("sim/r", "reserved", 1));
+    assert_eq!(place(&h, None, 25.0), p("sim/r", "executor", 1));
+    // A stretch on another task meeting a reservation is refused; on its own task it is not.
+    let other = h.other_held("sim/x", 41.0, 49.0).unwrap();
+    assert_eq!(
+        (other.slug.as_str(), other.role.as_str()),
+        ("sim/r", "executor")
+    );
+    let h = History {
+        held: h
+            .held
+            .into_iter()
+            .filter(|held| held.slug != "sim/r")
+            .collect(),
+        ..h
+    };
+    assert_eq!(h.other_held("sim/x", 41.0, 49.0), None);
+    assert_eq!(h.other_held("sim/x", 41.0, 50.0).unwrap().slug, "sim/s");
+    assert_eq!(h.other_held("sim/s", 41.0, 60.0), None);
+    assert_eq!(h.held_any(56.0, 59.0), None);
+    assert_eq!(h.held_any(56.0, 60.0).unwrap().slug, "sim/s");
+    assert_eq!(h.last_role_on("sim/s"), Some("reserved"));
+}
+
+#[test]
+fn the_last_role_on_a_task_is_one_it_worked_before_a_reservation() {
+    let h = History::of(
+        "amber",
+        &[(
+            "sim/r".into(),
+            1,
+            vec![
+                system(1, 10.0, "amber claimed it"),
+                system(2, 20.0, "amber released executor (released)"),
+                system(3, 30.0, "amber reserved it"),
+            ],
+        )],
+    );
+    assert_eq!(h.last_role_on("sim/r"), Some("executor"));
 }
 
 #[test]

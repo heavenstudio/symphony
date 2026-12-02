@@ -1,5 +1,5 @@
 use super::*;
-use crate::usage::transcript::Ledger;
+use crate::usage::transcript::{Ledger, On};
 use serde_json::json;
 use std::fs;
 use std::io::Write as _;
@@ -90,7 +90,7 @@ fn sonnet(tokens: Tokens) -> Spent {
 fn beat(ledgers: &Path, key: &str, transcript: &Path) -> Vec<Spent> {
     let ledger = Ledger::open(ledgers, key, transcript).expect("the ledger is free");
     let spent = ledger.spent().to_vec();
-    ledger.close(true);
+    ledger.close(Some(On::default()));
     spent
 }
 

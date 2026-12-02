@@ -152,15 +152,15 @@ impl Store {
     }
 
     /// A re-read of `handle`'s session written by `actor` in one transaction: each row's gain added,
-    /// what the beats counted on the handle with no task (in `kind`) moved to the stretch given by
-    /// hand, and each of `lines` (a task and its words) put on that task's thread by `actor`.
+    /// what the beats counted on the handle with no task (each in the role it was counted in)
+    /// moved to the stretch given by hand, and each of `lines` (a task and its words) put on that
+    /// task's thread by `actor`.
     /// Refused, writing nothing, where the handle's tokens on no task hold less than moves, and,
     /// given by hand (`on`), to an actor who does not orchestrate that task.
     pub fn record_reread(
         &self,
         actor: &str,
         handle: &str,
-        kind: &str,
         counted: &Counted,
         lines: &[(String, String)],
         on: Option<&str>,
@@ -168,6 +168,13 @@ impl Store {
         let rows = |sums: &BTreeMap<Key, Sum>| -> Vec<Value> {
             sums.iter().map(|(key, sum)| row(key, sum)).collect()
         };
+        let moved: Vec<Value> = (counted.moved.iter())
+            .map(|((key, from), sum)| {
+                let mut row = row(key, sum);
+                row["from"] = json!(from);
+                row
+            })
+            .collect();
         let lines: Vec<Value> = (lines.iter())
             .map(|(slug, text)| json!({"slug": slug, "text": text}))
             .collect();
@@ -175,8 +182,8 @@ impl Store {
             actor,
             (self.clock)(),
             json!({
-                "handle": handle, "kind": kind, "on": on, "add": rows(&counted.add),
-                "moved": rows(&counted.moved), "lines": lines,
+                "handle": handle, "on": on, "add": rows(&counted.add),
+                "moved": moved, "lines": lines,
                 "not_orchestrating": format!(
                     "{REFUSED}{actor} does not orchestrate {}: a stretch is counted on a task by \
                      hand by its orchestrator", on.unwrap_or_default()

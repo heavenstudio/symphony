@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::json;
+use std::cell::Cell;
 use std::io::Write as _;
 
 /// A folder of the test's own, removed when it ends.
@@ -72,11 +73,30 @@ fn opus(t: Tokens) -> Spent {
     }
 }
 
-/// One beat's read of `key`'s ledger: what it hands the board, the board taking it or not.
+/// Where a beat of handle `h` counted with no task held.
+fn nowhere() -> On {
+    on("h", "", "worker")
+}
+
+fn on(handle: &str, slug: &str, role: &str) -> On {
+    On {
+        handle: handle.into(),
+        slug: slug.into(),
+        role: role.into(),
+    }
+}
+
+/// One beat's read of `key`'s ledger: what it hands the board, the board taking it (on `h` with no
+/// task) or not.
 fn beat(ledgers: &Path, key: &str, transcript: &Path, recorded: bool) -> Vec<Spent> {
+    beat_on(ledgers, key, transcript, recorded.then(nowhere))
+}
+
+/// One beat's read of `key`'s ledger, the board counting it where `on` says, or not taking it.
+fn beat_on(ledgers: &Path, key: &str, transcript: &Path, on: Option<On>) -> Vec<Spent> {
     let ledger = Ledger::open(ledgers, key, transcript).expect("the ledger is free");
     let spent = ledger.spent().to_vec();
-    ledger.close(recorded);
+    ledger.close(on);
     spent
 }
 
@@ -382,7 +402,7 @@ fn a_second_beat_of_the_key_meanwhile_reads_nothing_and_the_next_reads_what_it_l
         beat(&ledgers, "other", &transcript, true),
         [opus(tokens(1, 0, 0, 0, 1, 1))]
     );
-    first.close(true);
+    first.close(Some(nowhere()));
     append(
         &transcript,
         &format!("{}\n", assistant("m2", 2, 0, 0, 0, 2)),
@@ -404,7 +424,7 @@ fn a_closed_ledger_lets_its_key_go_though_a_child_started_meanwhile_holds_its_lo
     let first = Ledger::open(&ledgers, "k", &transcript).unwrap();
     // What a child forked now holds until its exec closes it: the same open lock.
     let inherited = first._lock.file().try_clone().unwrap();
-    first.close(true);
+    first.close(Some(nowhere()));
     append(
         &transcript,
         &format!("{}\n", assistant("m2", 2, 0, 0, 0, 2)),
@@ -709,6 +729,7 @@ fn a_beat_of_one_of_a_thousand_workflow_agents_reads_its_own_transcript_alone() 
         );
     }
     let mut all = Tokens::default();
+    let listed = LISTINGS.with(Cell::get);
     for n in 0..1000 {
         let agent = format!("a{n}");
         let read = beat(&s.ledgers(), &agent, &s.named(&agent), true);
@@ -716,10 +737,21 @@ fn a_beat_of_one_of_a_thousand_workflow_agents_reads_its_own_transcript_alone() 
         all.add(&read[0].tokens);
     }
     assert_eq!(all.calls, 1000);
-    // A beat after reads nothing again, each ledger holding its own file's end.
+    // Each agent's first beat listed the workflows folder once.
+    assert_eq!(LISTINGS.with(Cell::get) - listed, 1000);
+    // A beat after reads nothing again, each ledger holding its own file's end, and lists nothing.
     let kept = fs::read_to_string(s.ledgers().join("a7.json")).unwrap();
     assert!(kept.contains("wf_big/agent-a7.jsonl"), "{kept}");
-    assert_eq!(beat(&s.ledgers(), "a7", &s.named("a7"), true), []);
+    let listed = LISTINGS.with(Cell::get);
+    for n in 0..1000 {
+        let agent = format!("a{n}");
+        assert_eq!(
+            beat(&s.ledgers(), &agent, &s.named(&agent), true),
+            [],
+            "{agent}"
+        );
+    }
+    assert_eq!(LISTINGS.with(Cell::get), listed);
 }
 
 #[test]
@@ -748,8 +780,34 @@ fn a_sessions_transcripts_are_its_own_its_subagents_and_its_workflows_agents() {
     assert!(of_session(&lone.path("bad name.jsonl")).is_empty());
 }
 
+/// Each call a re-read found: its time, its input tokens and where it was counted.
+fn reads(one: &Reread) -> Vec<(f64, u64, Was)> {
+    (one.reads.iter())
+        .map(|read| (read.call.at, read.call.spent.tokens.input, read.was.clone()))
+        .collect()
+}
+
+/// The input tokens of the calls a re-read found that no beat counted.
+fn fresh(one: &Reread) -> Vec<u64> {
+    (one.reads.iter())
+        .filter(|read| read.was == Was::Fresh)
+        .map(|read| read.call.spent.tokens.input)
+        .collect()
+}
+
+/// The ledger's modification time, seconds since the epoch.
+fn written_at(ledger: &Path) -> f64 {
+    fs::metadata(ledger)
+        .unwrap()
+        .modified()
+        .unwrap()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64()
+}
+
 #[test]
-fn a_reread_reads_what_no_beat_handed_with_each_calls_time_and_moves_the_ledger_on() {
+fn a_reread_reads_each_call_with_its_time_and_where_it_was_counted_and_keeps_where_it_put_it() {
     let s = Session::new("reread");
     let ledgers = s.ledgers();
     let transcript = s.main();
@@ -762,7 +820,7 @@ fn a_reread_reads_what_no_beat_handed_with_each_calls_time_and_moves_the_ledger_
             at(&assistant("m2", 2, 0, 0, 0, 2), 200.0),
         ),
     );
-    // A beat took m1 and m2; one after it did not take m3.
+    // A beat took m1 and m2 with no task held; one after it did not take m3.
     beat(&ledgers, "s-1", &transcript, true);
     append(
         &transcript,
@@ -778,26 +836,39 @@ fn a_reread_reads_what_no_beat_handed_with_each_calls_time_and_moves_the_ledger_
             assistant("m5", 16, 0, 0, 0, 16)
         ),
     );
-    let times = |calls: &[Call]| -> Vec<(f64, u64)> {
-        calls.iter().map(|c| (c.at, c.spent.tokens.input)).collect()
-    };
     let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    assert_eq!(times(&one.counted), [(100.0, 1), (200.0, 2)]);
-    assert_eq!(times(&one.fresh), [(300.0, 4), (400.0, 8), (400.0, 16)]);
-    assert!(one.waiting.is_empty());
+    assert_eq!(
+        reads(&one),
+        [
+            (100.0, 1, Was::On(nowhere())),
+            (200.0, 2, Was::On(nowhere())),
+            (300.0, 4, Was::Fresh),
+            (400.0, 8, Was::Fresh),
+            (400.0, 16, Was::Fresh)
+        ]
+    );
     // A second re-read meanwhile, or a beat, finds the key held.
     assert_eq!(
         Reread::open(&ledgers, "s-1", &transcript, false).unwrap_err(),
         Unread::Busy
     );
     assert!(Ledger::open(&ledgers, "s-1", &transcript).is_none());
-    // Not taken: the ledger is as it was.
-    one.close(false);
+    // Not taken: the ledger is as it was, and a re-read not asked for all of it reads all the
+    // same, as calls wait not taken.
+    one.close(None);
     let again = Reread::open(&ledgers, "s-1", &transcript, false).unwrap();
-    assert!(again.counted.is_empty(), "not asked for");
-    assert_eq!(times(&again.fresh), [(300.0, 4), (400.0, 8), (400.0, 16)]);
-    again.close(true);
-    // Taken: no beat or re-read after counts any of it again, and what is new is read.
+    assert_eq!(again.reads.len(), 5);
+    assert_eq!(fresh(&again), [4, 8, 16]);
+    let task = on("h", "a", "executor");
+    let placed = [
+        None,
+        Some(on("h", "b", "executor")),
+        Some(task.clone()),
+        Some(task.clone()),
+        Some(task.clone()),
+    ];
+    again.close(Some(&placed));
+    // Taken: no beat or re-read after counts any of it again, each call kept where it was put.
     assert_eq!(beat(&ledgers, "s-1", &transcript, true), []);
     append(
         &transcript,
@@ -808,9 +879,171 @@ fn a_reread_reads_what_no_beat_handed_with_each_calls_time_and_moves_the_ledger_
         ),
     );
     let last = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    assert_eq!(times(&last.fresh), [(600.0, 32)], "m5 once");
-    assert_eq!(last.counted.len(), 5);
-    last.close(true);
+    assert_eq!(
+        reads(&last),
+        [
+            (100.0, 1, Was::On(nowhere())),
+            (200.0, 2, Was::On(on("h", "b", "executor"))),
+            (300.0, 4, Was::On(task.clone())),
+            (400.0, 8, Was::On(task.clone())),
+            (400.0, 16, Was::On(task.clone())),
+            (600.0, 32, Was::Fresh)
+        ],
+        "m5 once"
+    );
+    // A re-read from where the ledger stopped reads only what is new.
+    drop(last);
+    let plain = Reread::open(&ledgers, "s-1", &transcript, false).unwrap();
+    assert_eq!(reads(&plain), [(600.0, 32, Was::Fresh)]);
+    plain.close(Some(&[Some(nowhere())]));
+    let whole = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(whole.reads[5].was, Was::On(nowhere()));
+    assert_eq!(whole.reads[4].was, Was::On(task));
+}
+
+#[test]
+fn a_ledger_says_where_each_beat_counted_whatever_the_calls_times() {
+    let s = Session::new("spans");
+    let ledgers = s.ledgers();
+    let transcript = s.main();
+    let call = |id: &str, input: u64, time: f64| {
+        append(
+            &transcript,
+            &format!("{}\n", at(&assistant(id, input, 0, 0, 0, 1), time)),
+        );
+    };
+    // Made at 100 with no task held, the first beat after a claim, at 300, counts it on the task:
+    // the ledger says so, the call's time notwithstanding.
+    call("w1", 1, 100.0);
+    let jump = on("h", "sim/jump", "executor");
+    beat_on(&ledgers, "s-1", &transcript, Some(jump.clone()));
+    call("w2", 2, 400.0);
+    beat_on(&ledgers, "s-1", &transcript, Some(nowhere()));
+    // A beat that read nothing keeps the last place running on.
+    append(&transcript, &format!("{}\n", json!({"type": "user"})));
+    beat_on(&ledgers, "s-1", &transcript, None);
+    // Not taken, then taken by a later beat with what came after: both where that one counted.
+    call("w3", 4, 500.0);
+    beat_on(&ledgers, "s-1", &transcript, None);
+    call("w4", 8, 600.0);
+    beat_on(&ledgers, "s-1", &transcript, None);
+    call("w5", 16, 700.0);
+    let review = on("h", "sim/jump", "reviewer");
+    beat_on(&ledgers, "s-1", &transcript, Some(review.clone()));
+    // Another handle's.
+    call("w6", 32, 800.0);
+    let theirs = on("g", "", "worker");
+    beat_on(&ledgers, "s-1", &transcript, Some(theirs.clone()));
+    let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(
+        reads(&one),
+        [
+            (100.0, 1, Was::On(jump)),
+            (400.0, 2, Was::On(nowhere())),
+            (500.0, 4, Was::On(review.clone())),
+            (600.0, 8, Was::On(review.clone())),
+            (700.0, 16, Was::On(review)),
+            (800.0, 32, Was::On(theirs))
+        ]
+    );
+}
+
+#[test]
+fn a_ledger_kept_before_ledgers_said_where_reads_its_calls_as_counted_before_its_last_write() {
+    let s = Session::new("old");
+    let ledgers = s.ledgers();
+    let transcript = s.main();
+    append(
+        &transcript,
+        &format!(
+            "{}\n{}\n{}\n",
+            at(&assistant("m1", 1, 0, 0, 0, 1), 100.0),
+            at(&assistant("m2", 2, 0, 0, 0, 2), 200.0),
+            at(&assistant("m3", 4, 0, 0, 0, 4), 300.0)
+        ),
+    );
+    // As a beat before this change kept it: to the transcript's end, m3 not taken.
+    let end = fs::metadata(&transcript).unwrap().len();
+    fs::create_dir_all(&ledgers).unwrap();
+    let ledger = ledgers.join("s-1.json");
+    let old = json!({
+        "transcript": transcript.to_string_lossy(), "offset": end, "seen": ["m1", "m2", "m3"],
+        "pending": [opus(tokens(4, 0, 0, 0, 4, 1))], "inherited": null, "forked": null,
+    });
+    fs::write(&ledger, old.to_string()).unwrap();
+    let then = written_at(&ledger);
+    let one = Reread::open(&ledgers, "s-1", &transcript, false).unwrap();
+    assert_eq!(
+        reads(&one),
+        [
+            (100.0, 1, Was::Unrecorded(then)),
+            (200.0, 2, Was::Unrecorded(then)),
+            (300.0, 4, Was::Fresh)
+        ],
+        "read whole, as calls wait: the last it holds as not taken are fresh"
+    );
+    drop(one);
+    // A beat that takes what waited says the first span's calls were counted by then.
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m4", 8, 0, 0, 0, 8), 400.0)),
+    );
+    let before = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    assert_eq!(
+        beat(&ledgers, "s-1", &transcript, true),
+        [opus(tokens(12, 0, 0, 0, 12, 2))]
+    );
+    let after = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    let found = reads(&after);
+    let Was::Unrecorded(counted_by) = found[0].2 else {
+        panic!("{found:?}");
+    };
+    assert!(counted_by >= before, "{counted_by} {before}");
+    assert_eq!(found[2].2, Was::Unrecorded(counted_by));
+    assert_eq!(found[3], (400.0, 8, Was::On(nowhere())));
+    drop(after);
+    // One whose calls all were taken, the beat after reads on and keeps that span as it was.
+    let s = Session::new("old-taken");
+    let (ledgers, transcript) = (s.ledgers(), s.main());
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m1", 1, 0, 0, 0, 1), 100.0)),
+    );
+    fs::create_dir_all(&ledgers).unwrap();
+    let ledger = ledgers.join("s-1.json");
+    let end = fs::metadata(&transcript).unwrap().len();
+    let old = json!({"transcript": transcript.to_string_lossy(), "offset": end, "seen": ["m1"]});
+    fs::write(&ledger, old.to_string()).unwrap();
+    let then = written_at(&ledger);
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m2", 2, 0, 0, 0, 2), 200.0)),
+    );
+    assert_eq!(
+        beat(&ledgers, "s-1", &transcript, true),
+        [opus(tokens(2, 0, 0, 0, 2, 1))]
+    );
+    let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(
+        reads(&one),
+        [
+            (100.0, 1, Was::Unrecorded(then)),
+            (200.0, 2, Was::On(nowhere()))
+        ]
+    );
+    // Placed by a re-read, it says where from then on; one left keeps what it said.
+    one.close(Some(&[None, Some(on("h", "a", "executor"))]));
+    let again = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(
+        reads(&again),
+        [
+            (100.0, 1, Was::Unrecorded(then)),
+            (200.0, 2, Was::On(on("h", "a", "executor")))
+        ]
+    );
 }
 
 #[test]
@@ -824,21 +1057,10 @@ fn a_reread_hands_what_waited_from_another_transcript_at_its_ledgers_time() {
         &new,
         &format!("{}\n", at(&assistant("n1", 2, 0, 0, 0, 2), 50.0)),
     );
-    let then = fs::metadata(ledgers.join("s-1.json"))
-        .unwrap()
-        .modified()
-        .unwrap()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap()
-        .as_secs_f64();
+    let then = written_at(&ledgers.join("s-1.json"));
     let one = Reread::open(&ledgers, "s-1", &new, false).unwrap();
-    assert_eq!(one.waiting.len(), 1);
-    assert_eq!(
-        (one.waiting[0].at, one.waiting[0].spent.tokens.input),
-        (then, 1)
-    );
-    assert_eq!(one.fresh.len(), 1);
-    one.close(true);
+    assert_eq!(reads(&one), [(50.0, 2, Was::Fresh), (then, 1, Was::Fresh)]);
+    one.close(Some(&[Some(nowhere()), Some(nowhere())]));
     let kept = fs::read_to_string(ledgers.join("s-1.json")).unwrap();
     assert!(kept.contains("\"pending\":[]"), "{kept}");
 }
@@ -862,9 +1084,8 @@ fn a_reread_reads_a_fork_from_its_own_calls_and_says_what_it_could_not_read() {
         ),
     );
     let one = Reread::open(&ledgers, "f1", &fork, true).unwrap();
-    assert_eq!(one.fresh.len(), 1, "the parent's two calls passed over");
-    assert_eq!(one.fresh[0].spent.tokens.input, 1);
-    one.close(true);
+    assert_eq!(fresh(&one), [1], "the parent's two calls passed over");
+    one.close(Some(&[Some(nowhere())]));
     assert_eq!(
         Reread::open(&ledgers, "g1", &s.named("g1"), false).unwrap_err(),
         Unread::Transcript
@@ -934,44 +1155,46 @@ fn a_new_ledger_prunes_the_folder_at_most_once_an_hour() {
 }
 
 #[test]
-fn what_a_reread_by_hand_moved_is_not_counted_again_by_the_next() {
+fn what_a_reread_passed_over_a_second_finds_where_the_beat_left_it() {
     let s = Session::new("moved");
     let ledgers = s.ledgers();
     let transcript = s.main();
-    append(
-        &transcript,
-        &format!("{}\n", at(&assistant("m1", 1, 0, 0, 0, 1), 100.0)),
-    );
+    for (id, input, time) in [("m1", 1, 100.0), ("m2", 2, 200.0)] {
+        append(
+            &transcript,
+            &format!("{}\n", at(&assistant(id, input, 0, 0, 0, 1), time)),
+        );
+    }
     beat(&ledgers, "s-1", &transcript, true);
+    // A first stretch moves m2 and passes m1 over.
     let first = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    assert_eq!(first.counted.len(), 1);
-    first.close(true);
-    append(
-        &transcript,
-        &format!("{}\n", at(&assistant("m2", 2, 0, 0, 0, 2), 200.0)),
-    );
-    beat(&ledgers, "s-1", &transcript, true);
-    // A plain re-read keeps nothing of what it was not asked for.
-    Reread::open(&ledgers, "s-1", &transcript, false)
-        .unwrap()
-        .close(true);
+    first.close(Some(&[None, Some(on("h", "a", "executor"))]));
     let second = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    let counted: Vec<u64> = second
-        .counted
-        .iter()
-        .map(|c| c.spent.tokens.input)
-        .collect();
-    assert_eq!(counted, [2], "m1 was moved once already");
-    second.close(true);
+    assert_eq!(
+        reads(&second),
+        [
+            (100.0, 1, Was::On(nowhere())),
+            (200.0, 2, Was::On(on("h", "a", "executor")))
+        ]
+    );
+    // A second moves m1; a third finds both moved.
+    second.close(Some(&[Some(on("h", "b", "executor")), None]));
     let third = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    assert!(third.counted.is_empty());
+    assert_eq!(
+        reads(&third),
+        [
+            (100.0, 1, Was::On(on("h", "b", "executor"))),
+            (200.0, 2, Was::On(on("h", "a", "executor")))
+        ]
+    );
     // Another transcript under the key starts again.
     let other = s.folder.path("other.jsonl");
     append(&other, &format!("{}\n", assistant("o1", 4, 0, 0, 0, 4)));
-    third.close(true);
+    third.close(None);
     beat(&ledgers, "s-1", &other, true);
     let fourth = Reread::open(&ledgers, "s-1", &other, true).unwrap();
-    assert_eq!(fourth.counted.len(), 1);
+    assert_eq!(fourth.reads.len(), 1);
+    assert_eq!(fourth.reads[0].was, Was::On(nowhere()));
 }
 
 #[test]
@@ -990,12 +1213,12 @@ fn a_transcript_written_again_shorter_is_reread_from_its_start_and_a_ledger_that
     );
     beat(&ledgers, "s-1", &transcript, true);
     let by_hand = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    by_hand.close(true);
+    by_hand.close(Some(&[None, None]));
     // Written again from nothing, shorter than where the ledger stopped.
     fs::write(&transcript, format!("{}\n", assistant("m3", 4, 0, 0, 0, 4))).unwrap();
     let again = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
-    let fresh: Vec<u64> = again.fresh.iter().map(|c| c.spent.tokens.input).collect();
-    assert_eq!((fresh, again.counted.len()), (vec![4], 0));
+    assert_eq!(reads(&again).len(), 1);
+    assert_eq!(fresh(&again), [4]);
     drop(again);
     // A ledger that is no file is no ledger a re-read can trust.
     let named = ledgers.join("w9.json");
@@ -1004,4 +1227,30 @@ fn a_transcript_written_again_shorter_is_reread_from_its_start_and_a_ledger_that
         Reread::open(&ledgers, "w9", &transcript, false),
         Err(Unread::Ledger)
     ));
+}
+
+#[test]
+fn a_span_that_says_neither_where_nor_when_reads_as_counted_at_any_time() {
+    let s = Session::new("any-time");
+    let (ledgers, transcript) = (s.ledgers(), s.main());
+    append(
+        &transcript,
+        &format!("{}\n", at(&assistant("m1", 1, 0, 0, 0, 1), 100.0)),
+    );
+    fs::create_dir_all(&ledgers).unwrap();
+    let end = fs::metadata(&transcript).unwrap().len();
+    let kept = json!({"transcript": transcript.to_string_lossy(), "offset": end, "seen": ["m1"],
+                      "counted": [{"to": end}]});
+    fs::write(ledgers.join("s-1.json"), kept.to_string()).unwrap();
+    let one = Reread::open(&ledgers, "s-1", &transcript, true).unwrap();
+    assert_eq!(reads(&one), [(100.0, 1, Was::Unrecorded(f64::MAX))]);
+    // A span of another shape is no ledger.
+    drop(one);
+    let odd = json!({"transcript": transcript.to_string_lossy(), "offset": end,
+                     "counted": [{"to": end, "odd": 1}]});
+    fs::write(ledgers.join("s-1.json"), odd.to_string()).unwrap();
+    assert_eq!(
+        Reread::open(&ledgers, "s-1", &transcript, true).unwrap_err(),
+        Unread::Ledger
+    );
 }
