@@ -5,8 +5,8 @@
 //! alone; an answer whose marks or tip could not be read is not kept; a kept hit does not wait on
 //! another window's read; and a hub keeps a few windows, the one read longest ago going first.
 
-use super::super::tests::{MONDAY, UTC, folders, hour, report, wednesday, week};
-use super::super::{DAY, HOUR, ReportsPage};
+use super::super::tests::{MONDAY, UTC, folders, hour, report, wednesday, week, window};
+use super::super::{DAY, Grain, HOUR, ReportsPage, Zone};
 use super::*;
 use crate::testing::{Tree, git, repository};
 use std::path::PathBuf;
@@ -41,11 +41,11 @@ fn a_second_read_with_nothing_moved_reads_no_day_file_and_starts_no_git() {
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let first = kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    let first = kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     assert_eq!(read(&kept), (1, 1));
     assert_eq!(
         page_of(&first),
-        page(&folders, Grain::Day, 3, wednesday(), &UTC, |_| Ok(
+        page(&folders, &window(Grain::Day, 3, &UTC), wednesday(), |_| Ok(
             Vec::new()
         )),
         "the kept answer is the page"
@@ -56,20 +56,18 @@ fn a_second_read_with_nothing_moved_reads_no_day_file_and_starts_no_git() {
         let again = kept.answer(
             &folders,
             &root,
-            Grain::Day,
-            3,
-            &UTC,
+            &window(Grain::Day, 3, &UTC),
             wednesday() + minutes * 60.0,
         );
         assert_eq!((&again.body, &again.tag), (&first.body, &first.tag));
     }
     assert_eq!(read(&kept), (1, 1), "nothing was read again");
     // Another window is its own answer, its marks the kept ones: the first reached further back.
-    let hours = kept.answer(&folders, &root, Grain::Hour, 1, &UTC, wednesday());
+    let hours = kept.answer(&folders, &root, &window(Grain::Hour, 1, &UTC), wednesday());
     assert_eq!(page_of(&hours).buckets.len(), 24);
     assert_eq!(read(&kept), (2, 1));
-    kept.answer(&folders, &root, Grain::Hour, 1, &UTC, wednesday());
-    kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    kept.answer(&folders, &root, &window(Grain::Hour, 1, &UTC), wednesday());
+    kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     assert_eq!(read(&kept), (2, 1), "both windows are kept");
 }
 
@@ -78,7 +76,7 @@ fn a_day_file_written_changed_or_appended_to_is_read_again_with_no_git() {
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let ask = || kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    let ask = || kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     let first = ask();
     assert!(
         page_of(&first).buckets[1].flow.is_none(),
@@ -125,7 +123,7 @@ fn an_older_roll_up_file_moves_the_first_hour_of_an_answer_no_file_of_whose_wind
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let ask = || kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    let ask = || kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     assert_eq!(page_of(&ask()).first, Some(MONDAY - 39.0 * DAY));
     report(&tree, MONDAY - 50.0 * DAY, vec![], |_| {});
     assert_eq!(page_of(&ask()).first, Some(MONDAY - 50.0 * DAY));
@@ -142,7 +140,7 @@ fn a_commit_on_the_default_branch_has_the_marks_read_again() {
     let (folders, root) = project(&tree);
     let kept = Kept::default();
     let now = clock();
-    let ask = || kept.answer(&folders, &root, Grain::Hour, 1, &UTC, now);
+    let ask = || kept.answer(&folders, &root, &window(Grain::Hour, 1, &UTC), now);
     let first = ask();
     assert_eq!(page_of(&first).marks, []);
     let commit = |file: &str, text: &str, subject: &str| {
@@ -193,31 +191,57 @@ fn the_hour_reads_the_files_again_and_git_only_for_a_window_reaching_further_bac
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let first = kept.answer(&folders, &root, Grain::Hour, 1, &UTC, wednesday());
+    let first = kept.answer(&folders, &root, &window(Grain::Hour, 1, &UTC), wednesday());
     // The next hour: the window moved on, its marks are among the kept ones.
-    let next = kept.answer(&folders, &root, Grain::Hour, 1, &UTC, wednesday() + HOUR);
+    let next = kept.answer(
+        &folders,
+        &root,
+        &window(Grain::Hour, 1, &UTC),
+        wednesday() + HOUR,
+    );
     assert_eq!(page_of(&next).to, page_of(&first).to + HOUR);
     assert_eq!(read(&kept), (2, 1));
     // A window reaching further back than the marks kept asks git, and its marks then serve both.
-    kept.answer(&folders, &root, Grain::Day, 30, &UTC, wednesday() + HOUR);
+    kept.answer(
+        &folders,
+        &root,
+        &window(Grain::Day, 30, &UTC),
+        wednesday() + HOUR,
+    );
     assert_eq!(read(&kept), (3, 2));
     kept.answer(
         &folders,
         &root,
-        Grain::Hour,
-        1,
-        &UTC,
+        &window(Grain::Hour, 1, &UTC),
         wednesday() + 2.0 * HOUR,
     );
     kept.answer(
         &folders,
         &root,
-        Grain::Day,
-        30,
-        &UTC,
+        &window(Grain::Day, 30, &UTC),
         wednesday() + 2.0 * HOUR,
     );
     assert_eq!(read(&kept), (5, 2));
+}
+
+#[test]
+fn a_window_is_kept_by_its_zone_s_name() {
+    let tree = Tree::new();
+    let (folders, root) = project(&tree);
+    let kept = Kept::default();
+    let ask = |zone: &str| {
+        let window = window(Grain::Day, 3, &Zone::named(Some(zone)));
+        page_of(&kept.answer(&folders, &root, &window, wednesday())).zone
+    };
+    assert_eq!(ask("Asia/Tokyo"), "Asia/Tokyo");
+    assert_eq!(ask("Asia/Tokyo"), "Asia/Tokyo");
+    assert_eq!(kept.passes(), 1, "one zone asked again is one window");
+    // Another name of UTC's rules answers by its own name, so it is a window of its own.
+    assert_eq!(ask("Etc/UTC"), "Etc/UTC");
+    assert_eq!(ask("UTC"), "UTC");
+    assert_eq!(kept.passes(), 3);
+    assert_eq!(ask("Etc/UTC"), "Etc/UTC");
+    assert_eq!(kept.passes(), 3, "each kept beside the other");
 }
 
 #[test]
@@ -227,7 +251,7 @@ fn an_answer_whose_marks_could_not_be_read_is_not_kept() {
     // The repository has no branch of the default one's name: git has nothing to read.
     git(&root, &["branch", "-m", "main", "trunk"]);
     let kept = Kept::default();
-    let ask = || kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    let ask = || kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     let first = page_of(&ask());
     assert!(
         first
@@ -251,7 +275,15 @@ fn an_answer_with_marks_but_no_tip_is_not_kept() {
     git(&root, &["commit", "-m", "Rules begin"]);
     let kept = Kept::default();
     let now = clock();
-    let ask = || kept.answer_with_tip(&folders, &root, (Grain::Day, 3, &UTC), now, |_, _| None);
+    let ask = || {
+        kept.answer_with_tip(
+            &folders,
+            &root,
+            &window(Grain::Day, 3, &UTC),
+            now,
+            |_, _| None,
+        )
+    };
     for reads in 1..=2 {
         let page = page_of(&ask());
         assert!(page.unread.is_empty(), "{:?}", page.unread);
@@ -260,8 +292,8 @@ fn an_answer_with_marks_but_no_tip_is_not_kept() {
         assert_eq!(read(&kept), (reads, reads), "no tip: try again");
     }
     // Once the tip can be observed, both the marks and the answer can be kept again.
-    let found = kept.answer(&folders, &root, Grain::Day, 3, &UTC, now);
-    let again = kept.answer(&folders, &root, Grain::Day, 3, &UTC, now);
+    let found = kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), now);
+    let again = kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), now);
     assert_eq!((&again.body, &again.tag), (&found.body, &found.tag));
     assert_eq!(read(&kept), (3, 3));
     // Losing the observation again must neither reuse the answer nor keep its replacement.
@@ -276,13 +308,14 @@ fn a_kept_hit_is_answered_while_another_windows_read_is_held() {
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let first = kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday());
+    let first = kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday());
     std::thread::scope(|scope| {
         // Hold the marks read at its lock until the kept hit has answered. The miss has already
         // entered its read when the hit starts, so holding the windows lock across a read would
         // prevent the hit from answering until the backstop.
         let held = lock(&kept.marks);
-        let miss = scope.spawn(|| kept.answer(&folders, &root, Grain::Hour, 1, &UTC, wednesday()));
+        let miss = scope
+            .spawn(|| kept.answer(&folders, &root, &window(Grain::Hour, 1, &UTC), wednesday()));
         until("the other window's read has begun", FLOOR, || {
             (kept.passes() == 2).then_some(())
         })
@@ -291,7 +324,7 @@ fn a_kept_hit_is_answered_while_another_windows_read_is_held() {
         {
             let (kept, folders, root) = (&kept, &folders, &root);
             scope.spawn(move || {
-                sent.send(kept.answer(folders, root, Grain::Day, 3, &UTC, wednesday()))
+                sent.send(kept.answer(folders, root, &window(Grain::Day, 3, &UTC), wednesday()))
                     .unwrap();
             });
         }
@@ -318,7 +351,7 @@ fn concurrent_readers_of_one_window_share_its_read() {
             .map(|_| {
                 scope.spawn(|| {
                     together.wait();
-                    kept.answer(&folders, &root, Grain::Day, 3, &UTC, wednesday())
+                    kept.answer(&folders, &root, &window(Grain::Day, 3, &UTC), wednesday())
                 })
             })
             .collect();
@@ -341,7 +374,14 @@ fn a_hub_keeps_a_few_windows_the_one_read_longest_ago_going_first() {
     let tree = Tree::new();
     let (folders, root) = project(&tree);
     let kept = Kept::default();
-    let ask = |days: u32| kept.answer(&folders, &root, Grain::Day, days, &UTC, wednesday());
+    let ask = |days: u32| {
+        kept.answer(
+            &folders,
+            &root,
+            &window(Grain::Day, days, &UTC),
+            wednesday(),
+        )
+    };
     let most = u32::try_from(WINDOWS).unwrap();
     for days in 1..=most {
         ask(days);
