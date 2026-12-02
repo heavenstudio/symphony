@@ -2,7 +2,8 @@
 //! its `doc`, in the table an additive step of this contract defines
 //! ([`crate::schema::EXPERIMENTS`]), and the row keyed `["open"]` naming the open one, which every
 //! open and end writes so two never pass each other. A board without the step reads as one with none, and
-//! an open there is refused before anything is sent.
+//! an open there is refused before anything is sent. A filing reads the open one in its own write
+//! (`work/owner_task.rs`, `postgres::experiments::ARMED`), never here.
 //!
 //! A read ([`Store::read_experiment`]) is made where one is due: it counts the open experiment's
 //! landed tasks, reads their figures, judges them by the rule and writes the reading fenced on the
@@ -51,7 +52,8 @@ impl Store {
         })
     }
 
-    /// The open experiment, if one is: what a filing reads to give a task its arm.
+    /// The open experiment, if one is: what a launch and a due read start from (a filing reads it
+    /// in its own write, `postgres::experiments::ARMED`).
     pub fn open_experiment(&self) -> Result<Option<Experiment>, Error> {
         self.retrying(|| {
             let read = self.request(Statement::from(pg::OPEN), json!({})).map(Some);
@@ -349,31 +351,6 @@ impl Store {
             top = self.get(&parent)?;
         }
         Ok(top)
-    }
-
-    /// The open experiment whose arm the task `slug` filed under `parent` takes: none where none
-    /// is open or the task takes none ([`crate::experiment::takes`]), and one read of the board
-    /// where it may take one. An arm given by hand (`by_hand`) is refused while one is open,
-    /// whatever the task: the board's arms and a filer's would read as one.
-    pub(super) fn arm_at_filing(
-        &self,
-        slug: &str,
-        parent: Option<&str>,
-        by_hand: bool,
-    ) -> Result<Option<Experiment>, Error> {
-        let takes = crate::experiment::takes(slug, parent);
-        if !takes && !by_hand {
-            return Ok(None);
-        }
-        let open = self.open_experiment()?;
-        if let (Some(open), true) = (&open, by_hand) {
-            return Err(refused(format!(
-                "the experiment {} is open, so the board gives each task its arm: --arm is \
-                 refused while it is",
-                open.name
-            )));
-        }
-        Ok(open.filter(|_| takes))
     }
 }
 

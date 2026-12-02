@@ -130,28 +130,17 @@ impl Store {
             ));
         }
         // While an experiment is open the board gives a top-level task its arm, and a trial task
-        // the trial's lines, in this filing's one write ([`crate::experiment`]), decided on the
-        // experiment the read before it found: one opened or ended between the two gives a task
-        // filed that instant its arm or none, which no figure of an open experiment reads wrongly.
-        // An owner's task, filed with a receipt, takes none and reads nothing first, so it is
-        // acknowledged on its one creating transaction; a held task passed on is a person's quick
-        // task as one filed at once is, and takes none either, receipt or not.
-        let open = match (receipt, passing) {
-            (None, None) => self.arm_at_filing(&new.slug, parent, arm.is_some())?,
-            _ => None,
-        };
-        let (arm, experiment, brief) = match &open {
-            Some(open) => {
-                let given = crate::experiment::arm_of(&new.slug);
-                let brief = if given == crate::experiment::TRIAL {
-                    crate::experiment::briefed(&new.body, open)
-                } else {
-                    new.body.clone()
-                };
-                (Some(given), Some(open.name.as_str()), brief)
-            }
-            None => (arm, None, new.body.clone()),
-        };
+        // the trial's lines, in this filing's one write, on the open experiment that write reads
+        // ([`crate::experiment`], `postgres::experiments::ARMED`): one opened or ended as it files
+        // gives the task its arm or none, which no figure of an open experiment reads wrongly. An
+        // arm given by hand is refused in that write while one is open, whatever the task. An
+        // owner's task, filed with a receipt, takes none and reads nothing, so its one creating
+        // transaction acknowledges it as before; a held task passed on is a person's quick task as
+        // one filed at once is, and takes none either, receipt or not. A task that may take none
+        // and has no arm given (a subtask, a slug left out) files as it did before experiments.
+        let personal = receipt.is_some() || passing.is_some();
+        let takes = !personal && crate::experiment::takes(&new.slug, parent);
+        let trying = takes || (!personal && arm.is_some());
         let needed: Vec<Value> = new
             .depends
             .iter()
@@ -176,7 +165,7 @@ impl Store {
                 receipt: receipt.is_some(),
                 red: red.is_some(),
                 arm: arm.is_some(),
-                experiment: experiment.is_some(),
+                trying,
                 kind: kind.is_some(),
                 group: group.is_some(),
                 placed: placing.is_some(),
@@ -187,19 +176,25 @@ impl Store {
             } else {
                 &[]
             };
+            let present: &'static [&'static str] = if trying {
+                &[crate::experiment::TABLE]
+            } else {
+                &[]
+            };
             let body = || {
                 Statement::from(Pg::script(pg::create(&creating)))
                     .posting()
                     .naming(names)
+                    .reading_where_present(present)
             };
             let mut vars = self.acting(
                 &new.by,
                 (self.clock)(),
                 json!({
-                    "slug": new.slug, "title": title, "body": brief, "status": new.status,
+                    "slug": new.slug, "title": title, "body": new.body, "status": new.status,
                     "priority": new.priority, "parent": parent, "instruction": new.instruction,
                     "needed": needed, "links": links, "assignee": new.assignee, "said": said,
-                    "owner_save": receipt, "red": red, "arm": arm, "experiment": experiment,
+                    "owner_save": receipt, "red": red, "arm": arm,
                     "kind": kind,
                     "group": group,
                     "taken": format!("{REFUSED}task {} already exists", new.slug),
@@ -214,6 +209,18 @@ impl Store {
                 && let (Some(vars), Value::Object(filer)) = (vars.as_object_mut(), filing(&new.by))
             {
                 vars.extend(filer);
+            }
+            if trying {
+                vars["takes"] = takes.into();
+                vars["armed"] = format!(
+                    "{REFUSED}the experiment %s is open, so the board gives each task its arm: \
+                     --arm is refused while it is"
+                )
+                .into();
+                // The body's characters a trial brief keeps before its lines, so it is sent once
+                // and trimmed as `briefed` trims it, whatever whitespace ends it.
+                vars["kept"] = new.body.trim_end().chars().count().into();
+                vars["trial_head"] = format!("{} %s.**", crate::experiment::LINES_HEAD).into();
             }
             if let Some(passing) = passing {
                 // The task and its first line are its author's, a person's whoever passes it.

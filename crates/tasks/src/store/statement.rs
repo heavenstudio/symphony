@@ -5,8 +5,10 @@
 //! whether it writes: [`super::Store::transact`] sends a write, behind the schema's guard, and a
 //! call that reads says so ([`super::Store::read`], [`super::Store::read_together`]), so a write
 //! that forgets to is guarded all the same. The statement says whether it puts a line on a thread,
-//! which its callbacks then hear ([`Statement::posting`]), and which tables of an additive step it
-//! names, which the guard refuses on a board without that step ([`Statement::naming`]).
+//! which its callbacks then hear ([`Statement::posting`]), which tables of an additive step it
+//! names, which the guard refuses on a board without that step ([`Statement::naming`]), and which
+//! it reads only where the board has them, which the guard lets it write without
+//! ([`Statement::reading_where_present`]).
 //!
 //! A debug build, every test's, holds each statement it sends to the additive steps' tables its
 //! text names ([`Statement::disagreement`]), so every store test walks every statement it sends:
@@ -23,7 +25,15 @@ pub(super) struct Statement<'a> {
     /// The tables of the build's additive steps it names ([`crate::schema::ADDED`]): a write naming
     /// one is refused on a board without its step.
     pub names: &'static [&'static str],
+    /// The tables of the build's additive steps it reads only where the board has them, each behind
+    /// [`PRESENT`]: they take no step, so a board without one is written all the same.
+    pub present: &'static [&'static str],
 }
+
+/// What a statement's text tests a table it reads only where present by, before it reads it:
+/// `to_regclass('TABLE')`, null where the board has no such table
+/// ([`Statement::reading_where_present`]).
+pub(super) const PRESENT: &str = "to_regclass";
 
 /// The statement `postgres`, which posts no line and names no additive step's table until it says
 /// so.
@@ -33,6 +43,7 @@ impl<'a> From<Pg<'a>> for Statement<'a> {
             postgres,
             posts: false,
             names: &[],
+            present: &[],
         }
     }
 }
@@ -55,6 +66,15 @@ impl<'a> Statement<'a> {
         self
     }
 
+    /// It reads `tables`, each defined by an additive step, only where the board has them: its
+    /// text tests each by `to_regclass('TABLE')` before it reads it ([`PRESENT`]), and a board
+    /// without the step is written as one where the table is empty, its write taking no step for
+    /// them ([`crate::schema::Steps`]).
+    pub fn reading_where_present(mut self, tables: &'static [&'static str]) -> Self {
+        self.present = tables;
+        self
+    }
+
     /// Its text, each part as it is sent. A read of lists gives none.
     pub fn postgres_text(&self) -> Vec<&str> {
         match &self.postgres {
@@ -66,16 +86,18 @@ impl<'a> Statement<'a> {
         }
     }
 
-    /// How the additive steps' tables it says it names disagree with those its text names, by a
-    /// store whose additive steps define `added` (each table with its step): none where they
-    /// agree. It names a table of `added` where its text has the table's name as a word
-    /// ([`crate::schema::needs`]). A table it says it names that is none of `added` is no step this
-    /// store would refuse it for, and is not compared.
+    /// How the additive steps' tables it says it names, or reads where present, disagree with
+    /// those its text names, by a store whose additive steps define `added` (each table with its
+    /// step): none where they agree. It names a table of `added` where its text has the table's
+    /// name as a word ([`crate::schema::needs`]); one it reads where present its text tests by
+    /// `to_regclass('TABLE')` too ([`PRESENT`]). A table it says it names that is none of `added`
+    /// is no step this store would refuse it for, and is not compared.
     pub fn disagreement(&self, added: &[(String, i64)]) -> Option<String> {
         let texts = self.postgres_text();
-        let (mut declared, mut named) = (Vec::new(), Vec::new());
+        let (mut declared, mut named, mut untested) = (Vec::new(), Vec::new(), Vec::new());
         for (table, _) in added {
-            if self.names.contains(&table.as_str()) {
+            let present = self.present.contains(&table.as_str());
+            if present || self.names.contains(&table.as_str()) {
                 declared.push(table.as_str());
             }
             let one = [(table.clone(), 1)];
@@ -85,9 +107,22 @@ impl<'a> Statement<'a> {
             {
                 named.push(table.as_str());
             }
+            let test = format!("{PRESENT}('{table}')");
+            if present && !texts.iter().any(|text| text.contains(&test)) {
+                untested.push(table.as_str());
+            }
         }
-        (declared != named)
-            .then(|| format!("names the added tables {declared:?}, and its text names {named:?}"))
+        if declared != named {
+            return Some(format!(
+                "names the added tables {declared:?}, and its text names {named:?}"
+            ));
+        }
+        (!untested.is_empty()).then(|| {
+            format!(
+                "reads the added tables {untested:?} where present, and its text tests none of \
+                 them by {PRESENT}('TABLE') first"
+            )
+        })
     }
 }
 
@@ -136,6 +171,10 @@ mod tests {
         let named = plain().posting().naming(&["setting"]);
         assert!(named.posts);
         assert_eq!(named.names, ["setting"]);
+        assert!(named.present.is_empty());
+        let present = plain().reading_where_present(&["setting"]);
+        assert!(!present.posts && present.names.is_empty());
+        assert_eq!(present.present, ["setting"]);
     }
 
     #[test]
@@ -186,6 +225,107 @@ mod tests {
                 "t", "task", "slug"
             ))),
             None
+        );
+    }
+
+    #[test]
+    fn a_table_read_where_present_is_declared_and_tested_by_to_regclass_before_it_is_read() {
+        let added = added();
+        let tested = |read: &str| {
+            Statement::from(Pg::script(format!(
+                "IF to_regclass('fixture_tag') IS NOT NULL THEN {read} END IF;"
+            )))
+        };
+        let read = || tested("PERFORM 1 FROM fixture_tag;");
+        assert_eq!(
+            read()
+                .reading_where_present(&["fixture_tag"])
+                .disagreement(&added),
+            None
+        );
+        // Said as a table it names, it agrees as well: its write takes the step, as one that
+        // reads it everywhere would.
+        assert_eq!(read().naming(&["fixture_tag"]).disagreement(&added), None);
+        // Beside a table it names, in its answer as in its block.
+        let both = Statement::from(Pg::script_then(
+            "IF to_regclass('fixture_tag') IS NOT NULL THEN PERFORM 1 FROM fixture_tag; END IF; \
+             UPDATE fixture_mark SET v = 1;",
+            "(SELECT 1)",
+        ));
+        assert_eq!(
+            both.naming(&["fixture_mark"])
+                .reading_where_present(&["fixture_tag"])
+                .disagreement(&added),
+            None
+        );
+        let answered = Statement::from(Pg::script_then(
+            "PERFORM 1;",
+            "CASE WHEN to_regclass('fixture_tag') IS NULL THEN 0 \
+             ELSE (SELECT count(*) FROM fixture_tag) END",
+        ));
+        assert_eq!(
+            answered
+                .reading_where_present(&["fixture_tag"])
+                .disagreement(&added),
+            None
+        );
+        // A table no step of this store defines is not compared, tested or not.
+        let plain = || Statement::from(Pg::script("UPDATE counter SET last = 1;"));
+        assert_eq!(
+            plain()
+                .reading_where_present(&["fixture_tag"])
+                .disagreement(&[]),
+            None
+        );
+        assert_eq!(
+            plain()
+                .reading_where_present(&["setting"])
+                .disagreement(&added),
+            None
+        );
+    }
+
+    #[test]
+    fn a_table_read_where_present_its_text_does_not_test_first_is_said() {
+        let added = added();
+        let says = |statement: Statement| statement.disagreement(&added).unwrap();
+        let untested = "reads the added tables [\"fixture_tag\"] where present, and its text tests \
+                        none of them by to_regclass('TABLE') first";
+        assert_eq!(
+            says(
+                Statement::from(Pg::script("PERFORM 1 FROM fixture_tag;"))
+                    .reading_where_present(&["fixture_tag"])
+            ),
+            untested
+        );
+        // Tested by another table's name, or by a word that only starts like it.
+        for test in ["fixture_other", "fixture_ta"] {
+            assert_eq!(
+                says(
+                    Statement::from(Pg::script(format!(
+                        "IF to_regclass('{test}') IS NOT NULL THEN PERFORM 1 FROM fixture_tag; \
+                         END IF;"
+                    )))
+                    .reading_where_present(&["fixture_tag"])
+                ),
+                untested,
+                "{test}"
+            );
+        }
+        // Read where present and never named by its text.
+        assert_eq!(
+            says(
+                Statement::from(Pg::script("UPDATE counter SET last = 1;"))
+                    .reading_where_present(&["fixture_tag"])
+            ),
+            "names the added tables [\"fixture_tag\"], and its text names []"
+        );
+        // Read and said by neither declaration.
+        assert_eq!(
+            says(Statement::from(Pg::script(
+                "IF to_regclass('fixture_tag') IS NOT NULL THEN PERFORM 1 FROM fixture_tag; END IF;"
+            ))),
+            "names the added tables [], and its text names [\"fixture_tag\"]"
         );
     }
 
