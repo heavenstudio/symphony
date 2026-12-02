@@ -40,7 +40,8 @@ pub struct ReportDay {
     pub read: f64,
     /// What the figures run to: `read` for a day under way, the day's end for one that had ended.
     pub until: f64,
-    /// Whether the day had ended when it was read: its file is final, never written again.
+    /// Whether the day had ended when it was read: its file is final, never written again by a
+    /// roll-up, and only a re-read puts its calls in its hours.
     pub closed: bool,
     /// Each hour of the day from its first up to the one `until` falls in, oldest first.
     #[serde(default)]
@@ -66,8 +67,9 @@ pub struct ReportDay {
     #[serde(default)]
     pub git: Option<GitRead>,
     /// Every token the board's `usage` table held at `read`, summed by role, model and speed
-    /// (`round` 0): what the next roll-up takes from its own read to tell what the hours since
-    /// gained ([`ReportHour::tokens`]). None in a file whose roll-up read none.
+    /// (`round` 0), moved by what a re-read since put in the hours and took out of them: what the
+    /// next roll-up takes from its own read to tell what the hours since gained
+    /// ([`ReportHour::tokens`]). None in a file whose roll-up read none.
     #[serde(default)]
     pub usage: Option<Vec<TokenSum>>,
     /// Each top-level task landed in the day, once at its last landing in it, with the tokens it
@@ -171,8 +173,9 @@ pub struct ReportHour {
     pub git: Option<GitCounts>,
     /// The tokens the board's `usage` table gained in the hour, by role, model and speed: what it
     /// held at a roll-up less what it held at the one before ([`ReportDay::usage`]), shared among
-    /// the hours between the two by the time of each between them, so each token is counted once.
-    /// None for an hour no pair of roll-ups spans: unknown, never none spent.
+    /// the hours between the two by the time of each between them, so each token is counted once;
+    /// a re-read's calls are in the hour each was made, under the role it counts in now. None for
+    /// an hour no pair of roll-ups spans: unknown, never none spent.
     #[serde(default)]
     pub tokens: Option<Vec<TokenSum>>,
     /// Where a custom workflow's tasks spent the hour, by delivery phase and by coordination
