@@ -49,6 +49,5 @@ This repository's own standing instructions for an orchestrator, beside the ship
 
 ## Dreams
 
-At each pass, before staffing, count the tasks landed since the newest `dream/` task was filed,
-and at 50 file the next dream, as [the dream's brief](dream-brief.md#when-a-dream-is-filed) says;
-an experiment, as [it](dream-brief.md#experiments) says.
+The land files each dream and refactor review at its count: staff it as any ready task, and an
+experiment as [the page beside this one](dream-brief.md) says.

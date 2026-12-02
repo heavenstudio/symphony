@@ -18,6 +18,7 @@ use symphony_board::stamps::{Catalogue, Needs};
 
 mod candidate;
 mod dispatched;
+mod dreams;
 mod generated;
 mod import;
 

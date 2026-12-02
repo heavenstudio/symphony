@@ -1929,6 +1929,8 @@ mod carried;
 mod concluded;
 #[path = "land_covered.rs"]
 mod covered;
+#[path = "land_dreams.rs"]
+mod dreams;
 #[path = "land_gates.rs"]
 mod gates;
 #[path = "land_generated.rs"]

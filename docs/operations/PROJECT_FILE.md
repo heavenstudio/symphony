@@ -9,8 +9,8 @@ project: the server serves the project with the defaults, and every page of it s
 until it loads. Four keys are gone, three nothing acted on (`[agents] transports`, `[board]
 export` and `[board] disposable`) and `[plugins] loopback`, each refused as any unknown key is. The
 board reads its own keys (`[board]`'s commands and thresholds, `[limits]`, `[agents] launch`,
-`[agents.models]`, `[stamps]` and `[experiments]`) from the main checkout's copy, so a branch
-cannot change its own.
+`[agents.models]`, `[stamps]`, `[experiments]` and `[dreams]`) from the main checkout's copy, so a
+branch cannot change its own.
 A path is relative to the project's root and stays inside it, unless its key says otherwise. A key
 the board reads itself is judged there by the rule its row below says, as the Symphony judges it.
 The board reads a path it refuses (`[board] guide`, `slot_locks` and `assessments`: one that leads
@@ -77,7 +77,7 @@ the local settings file refuses its table or key by name (`PROTECTED` and `PROTE
 `crates/tasks/src/local.rs`, the one list) and a *preference* otherwise; a reviewed table is said
 as a sentence with its file and line. Its parts are the integrations and tools (the launch agents,
 Herdr's panes, GitHub, the plugins and what each plugin describes), the models and limits, the
-project's name, documents and theme, the reviewed settings (the landing, the board's commands, the
+project's name, documents and theme and its dreams' counts, the reviewed settings (the landing, the board's commands, the
 stamps, the experiments, the releases and the workflow, whose sentence names its mappings and
 approval authorities)
 and the device's appearance. GitHub is said by its own program: the page runs
@@ -661,6 +661,21 @@ repository's board ([why these](../workflow/analysis/dreaming.md#the-settings-an
 | `confidence` | `0.95` | the confidence a winner is named at, above `0.5` and below `1` |
 | `read_every` | `25` | the experiment's landed tasks between two reads of its figures, at least `1` |
 | `ceiling` | `300` | its landed tasks at which, with no answer, it ends with no difference seen and keeps the arm named at its opening; at least `read_every` |
+
+## `[dreams]`
+
+When a land files a dream and a refactor review
+([TASKS](../workflow/TASKS.md#dreams-and-refactor-reviews)): each once this many counted tasks have
+closed since the last of its kind was filed. Read by the board from the main checkout's copy at
+each land, as `[experiments]` is: neither the board's store nor the local file holds these, as
+they are the loop's own trigger and one value for the machine. With none written, or `0`, none is
+filed, so a project has neither until it sets a count; `symphony init` writes neither. A change of
+a count is a setting's ([the settings check](#the-settings-check)). This repository sets 50 and 25.
+
+| Key | Default | What it sets |
+| --- | --- | --- |
+| `every` | `0`, none | the counted tasks closed since the last dream at which a land files the next |
+| `refactor_every` | `0`, none | the same for a refactor review |
 
 ## `[workflow]`
 

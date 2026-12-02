@@ -1214,9 +1214,9 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
 - **What counts** is a landing of a task agents worked, a red's fix and a release candidate's fix
   among them; what the regenerator made and a document save add nothing ([the owner's
   A](analysis/dreaming.md#2-the-trigger), 2026-12-01). They are told by the slug the landing's
-  merge subject or receipt names, the one reading (`Kind` in
-  `crates/symphony-build/src/release/cadence.rs`), and the board's dispatch tells them by the same
-  names:
+  merge subject or receipt names, the one reading (`Kind` in `crates/tasks/src/counted.rs`, which
+  `crates/symphony-build/src/release/cadence.rs` reads), and the board's dispatch tells them by the
+  same names:
 
   | a landing | counted | its slug |
   |---|---|---|
@@ -1233,8 +1233,9 @@ verification of one commit ([its card](analysis/release-pipeline.md#release-main
   run the count starts, the scheduled run where one is installed, the hosted clock (which runs a
   tip any commit moved) or `just release`: no floor brings one sooner. At this repository's mix
   (the last 200 landings to 2026-12-01: 148 agents' work, 32 the regenerator's, 20 saves), a run
-  starts about every 27 landings rather than every 20. A dream's count
-  ([dreaming](analysis/dreaming.md#what-counts)) leaves out the same two kinds by this reading.
+  starts about every 27 landings rather than every 20. The count of dreams and refactor reviews
+  ([TASKS](TASKS.md#dreams-and-refactor-reviews)) leaves out the same two kinds by this reading,
+  and the loop's own tasks besides, which this count takes as agents' work.
 - **Counted since** the newest release on that line, or a later run that checked something on it,
   green or red, whichever is nearer the tip. A run that stopped short before its first check (a
   fetch that failed, a process in its folders) is not counted from. So a red tip is counted from

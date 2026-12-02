@@ -257,3 +257,43 @@ fn a_skill_missing_unstamped_or_no_longer_shipped_is_named() {
         "{line:?}"
     );
 }
+
+/// The templates a land fills when it files a dream or a refactor review are where init installs
+/// them, beside the orchestrator's skill, and the board reads each whole: a title, a brief, and no
+/// blank it does not fill. A project's own words beside one are added after it.
+#[test]
+fn the_templates_the_land_fills_are_installed_where_the_board_reads_them() {
+    use symphony_board::dreams::{BLANKS, LOOKS, TEMPLATES, Template};
+    let project = installed();
+    let root = project.path();
+    for look in LOOKS {
+        let template = Template::read(root, &look).unwrap();
+        assert!(
+            !template.title.is_empty() && !template.body.is_empty(),
+            "{}",
+            look.template
+        );
+        assert!(template.links.is_empty(), "a project names its own links");
+        let text = std::fs::read_to_string(root.join(TEMPLATES).join(look.template)).unwrap();
+        for (at, _) in text.match_indices('{') {
+            let blank = &text[at..=at + text[at..].find('}').unwrap()];
+            assert!(
+                BLANKS.contains(&blank),
+                "{}: {blank} is no blank",
+                look.template
+            );
+        }
+        assert!(
+            text.contains(look.prefix),
+            "{} names its own task",
+            look.template
+        );
+        let own = root.join(TEMPLATES).join(look.own());
+        std::fs::write(&own, "---\nlink: docs/ours.md#Ours\n---\n\nOurs.\n").unwrap();
+        let ours = Template::read(root, &look).unwrap();
+        assert_eq!(ours.links, ["docs/ours.md#Ours"]);
+        assert!(ours.body.ends_with("\n\nOurs."), "{}", ours.body);
+    }
+    // The project's own words are passed over by init, as a project.md is.
+    assert_eq!(stale(root, &Shipped::builtin()), [""; 0]);
+}
