@@ -106,6 +106,9 @@ A tool that is absent or incompatible fails with setup guidance; no hosted GitHu
 - Acceptance: a working Chrome (installed, or `SYMPHONY_CHROME`) and the client's pinned Node (on
   PATH, or fnm to fetch it once: `tools/node.sh`).
 - The client build: Git, Bash and jq.
+- The lint on macOS (`just lint-rs`): the pinned toolchain's `aarch64-unknown-linux-gnu` standard
+  library, for its clippy for Linux (`tools/clippy-linux.sh`), installed once with
+  `rustup target add aarch64-unknown-linux-gnu` from this folder.
 - Board fixtures: lsof and PostgreSQL 18 or later, on which a fixture's first board command
   makes its board.
 - The board's server tests (`just test-rs -p symphony-board --test server`): PostgreSQL 18 or

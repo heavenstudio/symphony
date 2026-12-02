@@ -7,6 +7,7 @@
 #[path = "../../../tools/test-support/macho_exports.rs"]
 mod macho_exports;
 
+#[cfg(target_os = "macos")]
 fn server() -> Vec<u8> {
     std::fs::read(env!("CARGO_BIN_EXE_symphony-server")).unwrap()
 }

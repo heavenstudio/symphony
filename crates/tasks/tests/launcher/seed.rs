@@ -13,7 +13,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant, SystemTime};
+#[cfg(target_os = "macos")]
+use std::time::Instant;
+use std::time::{Duration, SystemTime};
+#[cfg(target_os = "macos")]
 use symphony_board::sys::FileLock;
 
 /// The environment a fixture's run starts without: no target folder, no seed setting, no git
@@ -133,6 +136,7 @@ fn dead_pid() -> u32 {
 }
 
 /// Every process's command line.
+#[cfg(target_os = "macos")]
 fn processes() -> Vec<String> {
     let listed = Command::of("ps")
         .args(["-axww", "-o", "command="])

@@ -548,13 +548,14 @@ pub(crate) fn age(now: f64, then: f64) -> String {
     }
 }
 
-/// `seconds` since the epoch as this machine's local minute.
+/// `seconds` since the epoch as this machine's local minute. The cast is to i64, time_t on macOS and
+/// 64-bit Linux: clippy reads no cast to libc's time_t on Linux, where a cfg defines it.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a time since the epoch fits the platform's time_t"
 )]
 pub(crate) fn local(seconds: f64) -> String {
-    stamp_at(seconds as libc::time_t)
+    stamp_at(seconds as i64)
 }
 
 /// One line on `run`: its result, when, how long ago, its commit, how long the machine slept under

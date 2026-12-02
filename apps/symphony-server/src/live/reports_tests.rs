@@ -91,11 +91,13 @@ fn git_at(root: &Path, hours: f64, args: &[&str]) {
 /// owner at 03:00, committed on main at 02:00 with its two lines, and a branch's commit of five
 /// lines at 03:00 merged at 04:30. The repository's own card has no dated line.
 fn history(tree: &Tree, root: &Path) {
+    // To i64, time_t on macOS and 64-bit Linux: clippy reads no cast to libc's time_t on Linux,
+    // where a cfg defines it.
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a second since the epoch is far inside a time_t"
     )]
-    let stamp = |hours: f64| symphony::clock::stamp_at((midnight() + hours * HOUR) as libc::time_t);
+    let stamp = |hours: f64| symphony::clock::stamp_at((midnight() + hours * HOUR) as i64);
     tree.write(
         "main/docs/DECISIONS.md",
         &format!(

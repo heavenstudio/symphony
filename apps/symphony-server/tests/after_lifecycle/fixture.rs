@@ -6,7 +6,9 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::TcpStream;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+#[cfg(target_os = "macos")]
+use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::symlink;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::process::ExitStatusExt;
@@ -1026,6 +1028,8 @@ impl Repo {
         process
     }
 
+    /// A child on a terminal of its own, which only the forkless check (macOS) starts.
+    #[cfg(target_os = "macos")]
     pub fn run_terminal(&self, mut command: Command) -> (Process, File) {
         let invocation = invocation(&command);
         let (master, slave) = terminal();
@@ -1225,6 +1229,7 @@ fn mkfifo(path: &Path) {
 }
 
 /// A terminal only on stdout: no controlling terminal, focus, or real browser is involved.
+#[cfg(target_os = "macos")]
 pub fn terminal() -> (File, OwnedFd) {
     let (mut master, mut slave) = (-1, -1);
     // SAFETY: valid output pointers, default settings and no name buffer. Own both returned fds.
