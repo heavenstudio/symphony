@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: 4159ebb6ffcb3c7d files=SKILL.md -->
+<!-- symphony-stamp: 9ca758f54784ded8 files=SKILL.md -->
 
 # Orchestrate development from the board
 
@@ -69,8 +69,8 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    board refuses the verdict of a session that executed the task or a slice of it, and the
    reviewer's role to one that orchestrates, orchestrated or filed it, you included.
    - Land with `just land SLUG --as HANDLE` once every stamp the task needs stands on its tip,
-     in the background, never a merge by hand: it checks the merge, closes the task and pushes
-     the default branch, and a project's own `land` recipe replaces it. A
+     in the background, never a merge by hand; a project's own `land` recipe replaces it. Where
+     a move to review dispatches (`[land] delivery`), land only a merge that did not come. A
      missing stamp refuses, naming who gives it: its executor its tests or pictures at the tip,
      you an assessor of the tip or a fresh reviewer, the owner its approve on the task's page or
      in chat, for you to record (below). Never waive a check it refuses on. Run it again after

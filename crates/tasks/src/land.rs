@@ -8,13 +8,17 @@
 //! 0. **Asked for.** It runs only as `just land SLUG`, whose recipe sets [`RECIPE`], and never
 //!    where the project's justfile runs a `land` of its own ([`admit`]). The marker is a guard
 //!    against running it by accident; the stamps below are the gate.
-//! 1. **What it needs** ([`needs`]): the stamps the task needs at the branch's tip, its
-//!    assessment's on the tip it read, else beside the catalogue's defaults (`review` alone in the
-//!    Symphony's, so a task nobody assessed lands as before stamps), each other than `review` read
-//!    there by the board's own reader. A missing one refuses, naming who gives it; one waiting on
-//!    the owner alone holds the task blocked ([`Landing::lacks`]). Where `review` is not needed the
-//!    task lands from review or blocked with no verdict, its landing line naming the tip its stamps
-//!    stood on ([`needs::Needed::stood`]); where it is, by its approve:
+//! 1. **What it needs** ([`needs`]): nothing for a task its own landing closed (its last verdict
+//!    its landed line, by its pull request or a land here), which the land says landed already,
+//!    at the commit that line names, posting nothing and refusing nothing ([`landed_already`]); a
+//!    close as covered or as concluded is no landing, and is refused as below. Else the stamps
+//!    the task needs at the branch's tip, its assessment's on the tip it read, else beside the
+//!    catalogue's defaults (`review` alone in the Symphony's, so a task nobody assessed lands as
+//!    before stamps), each other than `review` read there by the board's own reader. A missing
+//!    one refuses, naming who gives it; one waiting on the owner alone holds the task blocked
+//!    ([`Landing::lacks`]). Where `review` is not needed the task lands from review or blocked
+//!    with no verdict, its landing line naming the tip its stamps stood on
+//!    ([`needs::Needed::stood`]); where it is, by its approve:
 //!
 //!    **Approved.** The task's last verdict is an `approve`, which left it done, from a fresh
 //!    reviewer: never a session that ever executed the task or one of its work subtasks (an
@@ -609,6 +613,22 @@ pub fn independent(task: &Task, approval: &Approval, held: &Held) -> Result<(), 
     Err(format!(
         "{slug}'s approve is {by}'s, {whose}: a fresh reviewer approves it"
     ))
+}
+
+/// The commit `task`'s own landing names, when it is done and its last verdict is that landing's
+/// line (`landed SLUG on DEFAULT at SHA`, [`crate::landing`]): by its pull request, by a land
+/// here or by its workflow. A land run again has nothing to land. None for any other task: a
+/// close as covered or as concluded, a `done`, or a landing line of another task's.
+pub fn landed_already<'a>(task: &Task, thread: &'a [Message]) -> Option<&'a str> {
+    if task.status != "done" {
+        return None;
+    }
+    let last = thread.iter().rev().find(|m| m.kind == "verdict")?;
+    let own = format!("landed {} on ", task.slug);
+    if !last.text.starts_with(&own) {
+        return None;
+    }
+    crate::landing(thread)
 }
 
 fn first_line(text: &str) -> &str {
@@ -2188,6 +2208,14 @@ impl Landing<'_> {
         }
         let task = self.store.get(slug)?;
         let thread = self.store.thread(slug)?;
+        // Landed already, by its pull request or a land here: said here alone, as a dispatch of a
+        // head that landed says it, never on the thread.
+        if let Some(commit) = landed_already(&task, &thread) {
+            return Ok(format!(
+                "{slug} landed already, at {}: nothing to land",
+                short(commit)
+            ));
+        }
         let branch_tip = rev(&self.main, &format!("refs/heads/{slug}"));
         // Which stamps: the assessment's on the tip it read, else beside the catalogue's defaults;
         // with no assessment, the defaults, which are `review` alone in the Symphony's catalogue.

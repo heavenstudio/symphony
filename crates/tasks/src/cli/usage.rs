@@ -1600,6 +1600,8 @@ and the regenerator starts. It runs only as `just land SLUG`, whose recipe
 sets the marker it needs, and never where the project's own `land` recipe
 replaces it. Under [land] delivery the host merges by a pull request instead:
 the task's move to review dispatches it, and the watcher closes it once merged.
+A task its own landing closed lands nothing: the land says where it landed and
+exits 0, posting nothing.
 
 positional arguments:
   slug

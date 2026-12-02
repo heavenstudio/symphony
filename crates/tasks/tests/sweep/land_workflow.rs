@@ -289,15 +289,17 @@ fn an_approved_managed_task_lands_by_its_prepare_and_finalize_edges() {
         None
     );
     assert!(!r.root.join(".git/symphony/tasks/land/worktree").exists());
-    // Landed: a land again merges nothing and says so.
+    // Landed: a land again merges nothing and says so, refusing nothing and posting nothing.
+    let thread = r.board.said(SLUG);
     let (_, again) = landed(&r, SLUG, &people.orch);
     assert_eq!(
-        again.unwrap_err(),
+        again.unwrap(),
         format!(
             "{SLUG} landed already, at {} ({SLUG}@5): nothing to land",
             &merge[..7]
         )
     );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
     assert_eq!(head(&r.root, "main"), merge);
 }
 
@@ -551,8 +553,16 @@ fn a_land_killed_after_its_finalize_says_its_landed_line_once() {
         Record::read(&r.root.join(".git/symphony/tasks/land"), SLUG),
         None
     );
+    let thread = r.board.said(SLUG);
     let (_, again) = landed(&r, SLUG, &people.orch);
-    assert!(again.unwrap_err().contains("landed already"));
+    assert_eq!(
+        again.unwrap(),
+        format!(
+            "{SLUG} landed already, at {} ({SLUG}@5): nothing to land",
+            &merge[..7]
+        )
+    );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
     assert_eq!(head(&r.root, "main"), merge);
 }
 

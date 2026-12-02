@@ -542,6 +542,20 @@ fn the_command_line_lands_and_refuses_with_one_line() {
         )),
         "{out}"
     );
+    // Run again once it landed, as an orchestrator might: it says so and exits 0, posting
+    // nothing on the thread and merging nothing.
+    let thread = r.board.said(SLUG);
+    let (code, out, err) = run(&args(SLUG));
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        out,
+        format!(
+            "{SLUG} landed already, at {}: nothing to land\n",
+            &merge[..7]
+        )
+    );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
+    assert_eq!(head(&r.root, "main"), merge);
 }
 
 #[test]

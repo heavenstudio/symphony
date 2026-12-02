@@ -507,18 +507,20 @@ impl Landing<'_> {
     }
 
     /// A land run again on a task whose finalize edge was taken: the landed line where the thread
-    /// has none, and what follows a land.
+    /// has none, and what follows a land. Where it has one, the land says it landed already,
+    /// refusing nothing and posting nothing, as for a task the board's own writers keep
+    /// ([`super::landed_already`]).
     fn landed_before(&mut self, intent: &Intent) -> Result<String, Stop> {
         let slug = self.slug;
         let merge = intent.receipt.clone().unwrap_or_default();
         let said = format!("landed {slug} on {}", self.settings.default_branch);
         let thread = self.store.thread(slug)?;
         if thread.iter().any(|m| m.text.starts_with(&said)) {
-            return Err(Stop::Refused(format!(
+            return Ok(format!(
                 "{slug} landed already, at {} ({}): nothing to land",
                 short(&merge),
                 intent.id
-            )));
+            ));
         }
         let line = format!(
             "{said} at {}, by its workflow ({}), finishing a land interrupted after its finalize",

@@ -14,3 +14,5 @@ reads documents.
   the basis of a rule or a choice, word for word, each with its date and where it stood.
 - [The dream of 2026-12-01](dreams/2026-12-01.md) — the first dream: the 50 closed tasks it read,
   what it found in them and what each finding was filed as.
+- [The dream of 2026-12-02](dreams/2026-12-02.md) — the second dream: the 60 counted tasks closed
+  since the first, what the first dream's findings came to, and the three it found.

@@ -382,14 +382,15 @@ fn a_land_stopped_after_main_moved_is_finished_by_a_run_again_pushing_what_it_ch
     assert_eq!(runs(&r).len(), 1, "nothing checked again");
     assert_eq!(last(&r, SLUG), line);
     assert!(!Record::path(&r.root.join(".git/symphony/tasks/land"), SLUG).exists());
-    // Finished, it is closed: a land again finds no approve standing.
-    let again = landed(&r, SLUG, &people.orch).1.unwrap_err();
-    assert!(
-        again.starts_with(&format!(
-            "{SLUG} was closed after its approval: landed {SLUG} on main"
-        )),
-        "{again}"
+    // Finished, it is closed: a land again says it landed, at the merge, and posts nothing.
+    let thread = r.board.said(SLUG);
+    let again = landed(&r, SLUG, &people.orch).1.unwrap();
+    assert_eq!(
+        again,
+        format!("{SLUG} landed already, at {}: nothing to land", &merge[..7])
     );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
+    assert_eq!(head(&bare, "main"), merge, "nothing pushed again");
 }
 
 // -- whose a group or a worktree an earlier land left is -------------------------------------------

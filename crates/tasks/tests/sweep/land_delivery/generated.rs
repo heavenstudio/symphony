@@ -1024,9 +1024,18 @@ fn a_land_of_a_delivered_task_run_again_starts_the_regenerator_it_never_started(
         (BUNDLE_TASKS, env!("CARGO_BIN_EXE_tasks")),
         SCALED,
     ];
+    let thread = r.board.said(SLUG);
     let again = Host::new(&r, &bare);
     let (said, result) = landed_with(&r, SLUG, &people.orch, &again, &vars);
-    result.unwrap_err();
+    // It answers as any land of a landed task does, posting nothing.
+    assert_eq!(
+        result.unwrap(),
+        format!(
+            "{SLUG} landed already, at {}: nothing to land",
+            &squash[..7]
+        )
+    );
+    assert_eq!(r.board.said(SLUG), thread, "nothing on the thread");
     assert!(again.verbs().is_empty(), "nothing asked of the host");
     assert!(
         said.contains(&format!(
