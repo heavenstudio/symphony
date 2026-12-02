@@ -83,7 +83,7 @@ fn writers_in(src: &Path) -> Vec<(String, &'static str, usize)> {
             }
         }
     }
-    found.sort();
+    symphony_board::order::sort_by(&mut found, &|a, b| a.cmp(b));
     found
 }
 
@@ -93,7 +93,7 @@ fn the_writers_of_a_role_row_are_those_listed_each_with_its_line() {
     let mut listed: Vec<(String, &str, usize)> = (WRITERS.iter())
         .map(|(file, needle, n, _)| (file.to_string(), *needle, *n))
         .collect();
-    listed.sort();
+    symphony_board::order::sort_by(&mut listed, &|a, b| a.cmp(b));
     assert_eq!(
         writers_in(&src),
         listed,
