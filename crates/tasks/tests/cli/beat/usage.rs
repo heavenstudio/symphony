@@ -197,3 +197,56 @@ fn a_test_board_with_no_usage_folder_reads_no_transcript() {
     assert!(!ok(&env, &["show", "sim/jump"]).contains("Tokens:"));
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// An assistant message of a Pi session as Pi writes it through pi-claude-bridge, worth `n` as
+/// [`assistant`] is, its cost 0 by Pi's catalogue.
+fn pi_assistant(id: &str, n: u64) -> String {
+    json!({"type": "message", "id": id, "parentId": null, "timestamp": "2026-12-01T20:28:00.000Z",
+        "message": {"role": "assistant", "provider": "claude-bridge", "model": "claude-opus-5-5",
+        "usage": {"input": n, "output": 2 * n, "cacheRead": 1000 * n, "cacheWrite": 10 * n,
+        "totalTokens": 1013 * n, "cost": {"total": 0, "totalFromProvider": false}}}})
+    .to_string()
+}
+
+#[test]
+fn a_pi_sessions_beats_give_its_session_files_tokens_priced_at_the_boards_prices() {
+    let dir = scratch("beat-usage-pi");
+    let mut env = env();
+    env.vars.insert(
+        "TASKS_USAGE".into(),
+        dir.join("usage").to_string_lossy().into_owned(),
+    );
+    let h = ok(&env, &["register", "--kind", "worker"]);
+    ok(&env, &["--as", &h, "create", "sim/jump", "Jump"]);
+    ok(&env, &["--as", &h, "claim", "sim/jump"]);
+    let file = dir.join("sessions").join("2026-12-01T20-27-56-600Z_pi-1.jsonl");
+    let header = json!({"type": "session", "version": 3, "id": "pi-1",
+        "timestamp": "2026-12-01T20:27:56.600Z", "cwd": "/somewhere"});
+    append(&file, &[header.to_string(), pi_assistant("e1", 1)]);
+    // The events Pi's extension sends: a call before it runs and after, keyed by Pi's session,
+    // its session file the transcript; and the beat while a call runs, which names no call.
+    let at = |mut event: Value| {
+        event["transcript_path"] = json!(file);
+        event
+    };
+    let command = format!("just tasks show sim/jump --as {h}");
+    beat(&env, &at(bash(&command).session("pi-1").call("c1").0));
+    assert_eq!(total(&env), worth(1, 1));
+    append(&file, &[pi_assistant("e2", 2)]);
+    beat(&env, &at(json!({"hook_event_name": "PreToolUse", "session_id": "pi-1",
+        "cwd": "/somewhere"})));
+    beat(&env, &at(bash(&command).session("pi-1").call("c1").ended().0));
+    assert_eq!(total(&env), worth(3, 2), "each entry once");
+    let prices = Prices::embedded();
+    let tokens = serde_json::from_value::<Tokens>(worth(3, 2)).unwrap();
+    let cost = prices.cost("claude-opus-5-5", "standard", &tokens);
+    assert!(cost.total() > 0, "priced by the board's table, not Pi's 0");
+    let json = run(&env, &["show", "sim/jump", "--json"], "");
+    let json: Value = serde_json::from_str(&json.out).unwrap();
+    let written = serde_json::to_string(&cost.json(&prices.read)).unwrap();
+    assert_eq!(
+        json["tokens"]["cost"],
+        serde_json::from_str::<Value>(&written).unwrap()
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

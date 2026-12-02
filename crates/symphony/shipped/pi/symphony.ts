@@ -13,8 +13,8 @@
  *   naming `--as HANDLE` binds the session to that handle, and each call after it beats for it.
  *   While a call runs the session beats again each minute, a beat that names no call and so leaves
  *   a bash call's busy mark alone: Pi's bash has no timeout of its own, and a command of any length
- *   reads live while Pi runs it. No transcript goes with a beat: the board reads Claude Code's and
- *   not Pi's, so a Pi session's tokens and cost are not counted.
+ *   reads live while Pi runs it. Each beat names Pi's session file as its transcript, whose model
+ *   calls the board counts on the session's task, priced from its own table.
  * - The board's messages: a socket of Pi's process takes the envelope the board writes to Claude
  *   Code's (`{"type":"user","message":{"role":"user","content":TEXT}}`, a line each), and each
  *   message becomes a user turn: at once while Pi is idle, after the running tool calls while it
@@ -87,6 +87,7 @@ function hookEvent(name: "PreToolUse" | "PostToolUse", call: Call, ctx: Extensio
 	}
 	return JSON.stringify({
 		session_id: ctx.sessionManager.getSessionId(),
+		transcript_path: ctx.sessionManager.getSessionFile(),
 		cwd: ctx.cwd,
 		hook_event_name: name,
 		tool_name: bash ? "Bash" : call.toolName,
@@ -98,7 +99,12 @@ function hookEvent(name: "PreToolUse" | "PostToolUse", call: Call, ctx: Extensio
 /** A beat while a tool call runs, as the hook reads it: it names no call, so the board keeps the
  * session live and leaves a bash call's busy mark to that call's own events. */
 function runningEvent(ctx: ExtensionContext): string {
-	return JSON.stringify({ session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd, hook_event_name: "PreToolUse" });
+	return JSON.stringify({
+		session_id: ctx.sessionManager.getSessionId(),
+		transcript_path: ctx.sessionManager.getSessionFile(),
+		cwd: ctx.cwd,
+		hook_event_name: "PreToolUse",
+	});
 }
 
 /** One beat of `event` from `cwd`, which ends when the hook does or after [`BEAT_MS`], and never

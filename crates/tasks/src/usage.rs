@@ -2,9 +2,9 @@
 //! tells apart (input read neither from nor into the cache, cache writes by their lifetime, cache
 //! reads, output), by model and speed, on the board's `usage` table.
 //!
-//! `tasks beat` reads what the session's transcript gained since its last beat ([`transcript`]),
-//! and the board adds it, in the beat's own one transaction, to the row of the session's handle,
-//! the task and role it works then (an open executor's or reviewer's role first, as the agents view
+//! `tasks beat` reads what the session's transcript gained since its last beat ([`transcript`]; a
+//! Pi session's file, [`pi`]), and the board adds it, in the beat's own one transaction, to the
+//! row of the session's handle, the task and role it works then (an open executor's or reviewer's role first, as the agents view
 //! picks one; with neither, no task and the session's kind), the model, the speed and the round: 1
 //! and the moves into review the task's thread holds then, so a round is the work between two moves
 //! to review ([`crate::Store::agent_beat_spending`]). `tasks show` sums a task's rows by role and
@@ -12,6 +12,7 @@
 //! names them in its closing line ([`said`]); each beside its cost, estimated at the API list
 //! prices of the price table ([`price`]).
 
+mod pi;
 pub mod price;
 pub mod transcript;
 
