@@ -188,9 +188,11 @@ store's module asks for whole, and a call wraps it as a `Statement` (`store/stat
 whether it writes (`Store::transact` sends a write behind the guard, and a read says so), and the
 statement whether it posts a line (`posting`), which additive step's tables it names
 (`naming`), which the guard refuses on a board without the step, and which it reads only where the
-board has them, behind `to_regclass` (`reading_where_present`), which it does not; a debug build
-refuses, naming its line, one whose text names other additive tables than it says, or reads one
-where present without that test (`Statement::disagreement`). Nothing reaches a client but through
+board has them, behind `to_regclass`, and never writes (`reading_where_present`), which the guard
+does not refuse; a debug build refuses, naming its line, one whose text names other additive
+tables than it says, has no `to_regclass` test anywhere for one it reads where present, or writes
+one by `INSERT INTO`, `UPDATE`, `DELETE FROM`, `MERGE INTO` or `TRUNCATE`
+(`Statement::disagreement`). Nothing reaches a client but through
 `store/transaction.rs`, `store/raw.rs` and `store/database.rs`. A test that needs a row no
 command writes asks `Store::raw` by table, id and equal fields and writes no statement of its
 own; one that must is in the list `tests/raw_fence.rs` holds, which `just lint-rs` runs.

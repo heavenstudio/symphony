@@ -6,7 +6,7 @@
 //! on, or ends at the ceiling, writes what it kept and tells the orchestrator once, with nobody
 //! asked.
 
-use crate::common::{Fixture, HOST, NOW, Seed, database, held_flow, refused};
+use crate::common::{Fixture, HOST, NOW, Seed, counted, database, held_flow, refused};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -135,13 +135,6 @@ impl Board {
             .map(|m| m.text)
             .collect()
     }
-}
-
-/// `call`'s answer and the requests it sent `store`'s database.
-fn counted<T>(store: &Store, call: impl FnOnce() -> T) -> (usize, T) {
-    let before = store.database().requests();
-    let given = call();
-    (store.database().requests() - before, given)
 }
 
 /// The first `work/PREFIX-N` slug whose SHA-256 begins with the byte `first`.

@@ -1,7 +1,7 @@
 //! The reads: the whole board in one round trip however big it is, tasks by priority then creation,
 //! each with its links and holders.
 
-use crate::common::{Fixture, NOW, Seed, refused, session};
+use crate::common::{Fixture, NOW, Seed, counted, refused, session};
 use symphony_board::Health;
 use symphony_board::health::LIVE_SECONDS;
 use symphony_board::rows::{MessageRow, SessionRow, TaskRow};
@@ -435,13 +435,6 @@ fn threads_refuse_a_slug_no_task_has() {
     );
 }
 
-/// The requests a call makes, and what it gave.
-fn counted<T>(f: &Fixture, call: impl FnOnce() -> T) -> (usize, T) {
-    let before = f.store.database().requests();
-    let given = call();
-    (f.store.database().requests() - before, given)
-}
-
 #[test]
 fn a_rule_is_its_read_and_one_write_that_gives_back_the_task_as_written() {
     let f = Fixture::new(Seed::default());
@@ -449,15 +442,17 @@ fn a_rule_is_its_read_and_one_write_that_gives_back_the_task_as_written() {
     let worker = f.session("worker");
     f.task("p/a");
     f.task("p/b");
-    let (requests, claimed) = counted(&f, || f.store.claim("p/a", &worker).unwrap());
+    let (requests, claimed) = counted(&f.store, || f.store.claim("p/a", &worker).unwrap());
     assert_eq!((requests, claimed.status.as_str()), (2, "in_progress"));
     assert_eq!(claimed, f.store.get("p/a").unwrap());
-    let (requests, moved) = counted(&f, || f.store.move_to("p/a", "review", &worker).unwrap());
+    let (requests, moved) = counted(&f.store, || {
+        f.store.move_to("p/a", "review", &worker).unwrap()
+    });
     assert_eq!((requests, moved.status.as_str()), (2, "review"));
     assert_eq!(moved, f.store.get("p/a").unwrap());
     // The orchestrator role given reads the taker's open tasks too, for the limit on them, between
     // the rule's read and its write (`Store::gaining`).
-    let (requests, held) = counted(&f, || {
+    let (requests, held) = counted(&f.store, || {
         f.store.take_role("p/b", &orch, "orchestrator").unwrap()
     });
     assert_eq!(
@@ -471,7 +466,7 @@ fn a_rule_is_its_read_and_one_write_that_gives_back_the_task_as_written() {
         red: Some("main".into()),
         ..NewTask::new("tests/main-red-1", "A red", &filer)
     });
-    let (requests, _) = counted(&f, || {
+    let (requests, _) = counted(&f.store, || {
         f.store
             .take_role("tests/main-red-1", &orch, "orchestrator")
             .unwrap()
@@ -484,13 +479,13 @@ fn a_new_task_is_one_round_trip_a_subtask_one_and_a_move_under_another_two() {
     let f = Fixture::new(Seed::default());
     let orch = f.session("orchestrator");
     // A top-level task reads the open experiment, which gives it its arm, in its own write.
-    let (requests, made) = counted(&f, || {
+    let (requests, made) = counted(&f.store, || {
         f.store.create(&NewTask::new("p/a", "A", &orch)).unwrap()
     });
     assert_eq!((requests, made.slug.as_str()), (1, "p/a"));
     assert_eq!(made, f.store.get("p/a").unwrap());
     // A subtask takes no arm, and is written alone.
-    let (requests, _) = counted(&f, || {
+    let (requests, _) = counted(&f.store, || {
         f.store
             .create(&NewTask {
                 parent: Some("p/a".into()),
@@ -500,7 +495,7 @@ fn a_new_task_is_one_round_trip_a_subtask_one_and_a_move_under_another_two() {
     });
     assert_eq!(requests, 1);
     f.task("p/b");
-    let (requests, moved) = counted(&f, || {
+    let (requests, moved) = counted(&f.store, || {
         f.store.set_parent("p/b", Some("p/a"), &orch).unwrap()
     });
     assert_eq!((requests, moved.parent.as_deref()), (2, Some("p/a")));
@@ -511,11 +506,11 @@ fn a_new_task_is_one_round_trip_a_subtask_one_and_a_move_under_another_two() {
         parent: Some("p/a".into()),
         ..NewTask::new("p/a/c", "C", &orch)
     });
-    let (requests, _) = counted(&f, || f.store.set_parent("p/b", Some("p/a/c"), &orch));
+    let (requests, _) = counted(&f.store, || f.store.set_parent("p/b", Some("p/a/c"), &orch));
     assert_eq!(requests, 2);
     // Out from under its tasks, the lines of parents and the moved tree are read once, for the
     // orchestrator the move keeps it with ([`symphony_board::Store::set_parent`]): one more.
-    let (requests, moved) = counted(&f, || f.store.set_parent("p/b", None, &orch).unwrap());
+    let (requests, moved) = counted(&f.store, || f.store.set_parent("p/b", None, &orch).unwrap());
     assert_eq!(
         (requests, moved.holders("orchestrator")),
         (3, vec![orch.as_str()])
@@ -525,7 +520,9 @@ fn a_new_task_is_one_round_trip_a_subtask_one_and_a_move_under_another_two() {
 #[test]
 fn a_new_session_is_two_round_trips() {
     let f = Fixture::new(Seed::default());
-    let (requests, made) = counted(&f, || f.store.register(&NewSession::new("worker")).unwrap());
+    let (requests, made) = counted(&f.store, || {
+        f.store.register(&NewSession::new("worker")).unwrap()
+    });
     assert_eq!(requests, 2);
     assert_eq!(made, f.store.session(&made.row.handle).unwrap());
 }
