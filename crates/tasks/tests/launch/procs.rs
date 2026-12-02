@@ -9,8 +9,8 @@ use crate::children::Child as _;
 use symphony_board::cli::Env;
 use symphony_board::launch::LaunchError;
 use symphony_board::launch::procs::{
-    self, PS_PATIENCE, board, busy_reason, harmless, helper, land, listed, named, reap_busy_reason,
-    shell, symphony_app, table, table_file, test_run, under, verify,
+    self, PS_PATIENCE, board, busy_reason, harmless, helper, land, listed, named, pi,
+    reap_busy_reason, shell, symphony_app, table, table_file, test_run, under, verify,
 };
 
 fn all(commands: &[&str]) -> Vec<String> {
@@ -212,6 +212,46 @@ fn the_agent_and_its_helper_servers_are_harmless_whatever_their_case() {
     ] {
         assert!(!harmless(no), "{no:?}");
     }
+}
+
+/// Pi itself, run as its script under Node, is the agent, as Claude and Codex are; what its bash
+/// tool starts under it, and any other Node program, stays work.
+#[test]
+fn pi_and_the_node_running_its_script_are_the_agent_and_nothing_else_node_runs_is() {
+    for yes in [
+        "pi",
+        "pi --approve --model claude-bridge/claude-sonnet-5-5 --session-id s1 /skill:work a/b h",
+        "/opt/pi/bin/pi --session s1",
+        "node /usr/local/bin/pi --approve",
+        "/usr/local/bin/node --no-warnings /Users/me/.npm/bin/pi --session-id s1",
+        "node\t/x/pi",
+    ] {
+        assert!(pi(yes), "{yes:?}");
+        assert!(harmless(yes), "{yes:?}");
+    }
+    for no in [
+        "pip install x",
+        "pino",
+        "/x/pi-claude-bridge",
+        "node",
+        "node /x/pip",
+        "node /x/server.js pi",
+        "node -e pi",
+        "nodejs /x/pi",
+        "my/pi-agent",
+        " pi",
+        "cargo test pi",
+    ] {
+        assert!(!pi(no), "{no:?}");
+    }
+    assert_eq!(
+        busy_reason(&all(&["node /usr/local/bin/pi --approve", "cargo test"])),
+        Some("runs cargo test".into())
+    );
+    assert_eq!(
+        busy_reason(&all(&["node /usr/local/bin/pi --approve"])),
+        None
+    );
 }
 
 #[test]

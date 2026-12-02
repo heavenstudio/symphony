@@ -577,6 +577,87 @@ fn claude_starts_with_a_session_id_chosen_up_front_the_model_and_its_first_messa
 }
 
 #[test]
+fn pi_starts_with_its_session_id_its_model_and_the_skill_on_its_command_line() {
+    let w = World::new();
+    w.pi_on();
+    let s = w.try_launch(&w.pi("sim/jump")).unwrap().row;
+    let id = "00000001-0000-4000-8000-000000000000";
+    assert_eq!(s.claude_session, format!("pi:{id}"));
+    let run = the_run(&w);
+    assert_eq!(
+        started(&run),
+        [
+            "env",
+            &format!("TASKS_SESSION={}", s.handle),
+            "pi",
+            "--approve",
+            "--model",
+            "claude-bridge/claude-sonnet-5-5",
+            "--session-id",
+            id,
+            &format!("/skill:work sim/jump {}", s.handle),
+        ]
+    );
+    // Its first message is on its command line: nothing is typed into its terminal.
+    assert!(w.sent(&s.pane).is_empty(), "{:?}", w.sent(&s.pane));
+    // A reviewer takes its own skill, a given model and effort theirs, Claude's max Pi's xhigh.
+    let w = World::new();
+    w.pi_on();
+    let s = w
+        .try_launch(&Ask {
+            role: "reviewer".into(),
+            model: "openai/gpt-x".into(),
+            effort: Some("max".into()),
+            ..w.pi("sim/jump")
+        })
+        .unwrap()
+        .row;
+    let run = the_run(&w);
+    let program = started(&run);
+    assert_eq!(
+        program[2..7],
+        ["pi", "--approve", "--model", "openai/gpt-x", "--thinking"]
+    );
+    assert_eq!(program[7], "xhigh");
+    assert_eq!(
+        program.last().unwrap(),
+        &format!("/skill:review-task sim/jump {}", s.handle)
+    );
+    // No model starts Pi with its own.
+    let w = World::new();
+    w.pi_on();
+    w.try_launch(&Ask {
+        model: String::new(),
+        ..w.pi("sim/jump")
+    })
+    .unwrap();
+    let run = the_run(&w);
+    assert_eq!(started(&run)[2..5], ["pi", "--approve", "--session-id"]);
+}
+
+#[test]
+fn a_kind_that_names_no_agent_is_refused_before_anything_starts() {
+    let w = World::new();
+    for kind in ["nonsense", "Pi", "", "claude-code"] {
+        let why = refused(w.try_launch(&Ask {
+            kind: Some(kind.into()),
+            ..w.ask("sim/jump")
+        }));
+        assert_eq!(
+            why,
+            format!(
+                "no launch: the kind '{kind}' is no agent a launch starts: it is one of codex, \
+                 claude, pi, or worker or reviewer (Claude)"
+            ),
+            "{kind:?}"
+        );
+    }
+    assert!(w.calls_of(&["run"]).is_empty(), "no terminal");
+    assert!(!w.wt.join("sim-jump").exists(), "no worktree");
+    assert!(w.store().task_sessions("sim/jump").unwrap().is_empty());
+}
+
+#[test]
 fn an_asked_effort_goes_to_claudes_effort_flag_and_codexs_reasoning_effort() {
     for (kind, effort, expected) in [
         (
@@ -1201,6 +1282,58 @@ fn an_agent_never_ready_for_its_first_message_fails_after_its_looks_unsent() {
         assert_eq!(w.sleeps.borrow().len(), CONFIRM_LOOKS);
         assert_eq!(w.calls_of(&["keys"]), Vec::<Vec<String>>::new(), "{knob}");
         assert_eq!(w.calls_of(&["send"]), Vec::<Vec<String>>::new(), "{knob}");
+    }
+}
+
+#[test]
+fn a_pi_start_is_confirmed_by_hcs_word_that_it_works_on_its_message_or_is_done_and_never_sent() {
+    // Done with it by the first look.
+    let w = World::new();
+    w.pi_on();
+    let hc = Hooked {
+        after: Box::new(|args| {
+            if args[0] == "run" {
+                w.edit_terminals(|panes| {
+                    for t in panes.iter_mut() {
+                        t["status"] = json!("done");
+                    }
+                });
+            }
+        }),
+        ..Hooked::new(&w)
+    };
+    symphony_board::launch::launch(w.store(), &hc, &w.machine(), &w.pi("sim/jump")).unwrap();
+    assert_eq!(*w.sleeps.borrow(), [PROMPT_WAIT]);
+    assert_eq!(w.calls_of(&["send"]), Vec::<Vec<String>>::new());
+    // Idle, never at work on it: refused once its looks run out, nothing typed in.
+    let mut w = World::new();
+    w.pi_on();
+    w.set("FAKE_HC_DEAF", "1");
+    let address = failed_launch(
+        &w,
+        w.try_launch(&w.pi("sim/jump")),
+        "the agent in terminal {t} never went to work on the message it was started with (its \
+         last status: idle)",
+    );
+    assert_eq!(w.calls_of(&["get", &address]).len(), CONFIRM_LOOKS + 1);
+    assert_eq!(w.calls_of(&["send"]), Vec::<Vec<String>>::new());
+    // On its trust question (a checkout Pi was not told to trust), and ended: refused at once.
+    for (knob, why) in [
+        (
+            "FAKE_HC_BLOCKED",
+            "the agent in terminal {t} waits on a person before it took its first message: Trust \
+             project folder?",
+        ),
+        (
+            "FAKE_HC_EXIT",
+            "the agent in terminal {t} ended (exit code 1) before it took its first message",
+        ),
+    ] {
+        let mut w = World::new();
+        w.pi_on();
+        w.set(knob, "1");
+        failed_launch(&w, w.try_launch(&w.pi("sim/jump")), why);
+        assert_eq!(*w.sleeps.borrow(), [PROMPT_WAIT], "{knob}");
     }
 }
 

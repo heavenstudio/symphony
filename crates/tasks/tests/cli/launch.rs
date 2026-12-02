@@ -437,7 +437,7 @@ fn a_project_launch_table_it_cannot_read_refuses_the_launch_and_starts_nothing()
             1,
             "",
             format!(
-                "✖ {}: [agents] launch default \"gemini\" is not one of codex, claude\n",
+                "✖ {}: [agents] launch default \"gemini\" is not one of codex, claude, pi\n",
                 path.display()
             )
         )
@@ -722,6 +722,118 @@ fn a_launch_the_board_refuses_is_its_reason_and_exit_1() {
 }
 
 #[test]
+fn pi_launches_once_turned_on_with_its_conversation_recorded_named_pi_and_restored_by_its_session()
+{
+    let p = Terminals::new("pi");
+    crate::stand_ins::stand_ins(&p.dir.join("agents-bin"), &["pi"]);
+    let orch = p.orchestrator();
+    let repo = p.env.cwd.clone();
+    // Off where nothing turns it on: refused, naming its switch, with nothing started.
+    let ran = p.as_(&orch, &["launch", "sim/jump", "--kind", "pi"]);
+    assert_eq!((ran.code, ran.out.as_str()), (1, ""));
+    assert!(
+        ran.err.starts_with(
+            "✖ no launch: pi is turned off (its switch [agents.launch.on] pi written nowhere, \
+             which leaves it off): the board starts none while it is, and turning it on is that \
+             switch alone"
+        ),
+        "{}",
+        ran.err
+    );
+    // A kind that is no agent's is refused by its choices, never read as Codex.
+    let ran = p.as_(&orch, &["launch", "sim/jump", "--kind", "nonsense"]);
+    assert_eq!(ran.code, 2, "{}", ran.err);
+    assert!(ran.err.contains("'nonsense'"), "{}", ran.err);
+    assert!(p.calls_of("run").is_empty(), "no terminal");
+    assert!(p.board().task_sessions("sim/jump").unwrap().is_empty());
+    // Turned on, its extension committed where symphony init writes it.
+    fs::write(
+        repo.join("symphony.toml"),
+        "[agents.launch.on]\npi = true\n",
+    )
+    .unwrap();
+    let extension = repo.join(symphony_board::launch::off::PI_EXTENSION);
+    fs::create_dir_all(extension.parent().unwrap()).unwrap();
+    fs::write(&extension, "export default function () {}\n").unwrap();
+    git(&repo, &["add", "symphony.toml", ".pi"]);
+    git(&repo, &["commit", "-q", "-m", "pi on"]);
+    let ran = p.as_(&orch, &["launch", "sim/jump", "--kind", "pi"]);
+    assert_eq!((ran.code, ran.err.as_str()), (0, ""), "{}", ran.out);
+    let [s] = <[_; 1]>::try_from(p.board().task_sessions("sim/jump").unwrap()).unwrap();
+    let id = s
+        .claude_session
+        .strip_prefix("pi:")
+        .expect("a pi: conversation");
+    assert_eq!(id.len(), 36, "{id}");
+    assert_eq!(
+        ran.out,
+        format!(
+            "launched {} on sim/jump as executor: pi on claude-bridge/claude-sonnet-5-5, pane {}, \
+             agent session {}, worktree {}\n",
+            s.handle, s.pane, s.claude_session, s.worktree
+        )
+    );
+    assert_eq!(
+        p.program(),
+        [
+            "pi",
+            "--approve",
+            "--model",
+            "claude-bridge/claude-sonnet-5-5",
+            "--session-id",
+            id,
+            &format!("/skill:work sim/jump {}", s.handle),
+        ]
+    );
+    assert!(
+        p.calls_of("send").is_empty(),
+        "its first message is on its command line"
+    );
+    // The agents listing names its kind and its own id.
+    let ran = p.run(&["agents", "--json"]);
+    assert_eq!((ran.code, ran.err.as_str()), (0, ""));
+    let listed: Value = serde_json::from_str(&ran.out).unwrap();
+    let agent = listed["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["handle"] == s.handle.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (&agent["agent"], &agent["session_id"], &agent["pane"]),
+        (&json!("pi"), &json!(id), &json!(s.pane))
+    );
+    // Its terminal gone and its record closed, a restore reopens its session.
+    p.board()
+        .close_task_session("sim/jump", &s.handle, "idle", "r")
+        .unwrap();
+    p.set_state({
+        let mut state = p.state();
+        state["terminals"] = json!([]);
+        state
+    });
+    let ran = p.run(&["restore", "sim/jump", &s.handle]);
+    assert_eq!((ran.code, ran.err.as_str()), (0, ""));
+    let [again] = <[_; 1]>::try_from(p.board().task_sessions("sim/jump").unwrap()).unwrap();
+    assert_eq!(again.claude_session, s.claude_session);
+    // Said as the launch said it: the agent's session, pi: and its id.
+    assert_eq!(
+        ran.out,
+        format!(
+            "restored {} on sim/jump: pane {}, agent session {}\n",
+            s.handle, again.pane, s.claude_session
+        )
+    );
+    let run = p.calls_of("run").pop().unwrap();
+    let at = run
+        .iter()
+        .position(|a| a == "--session")
+        .expect("by its session");
+    assert_eq!(run[at + 1], id);
+}
+
+#[test]
 fn show_has_a_sessions_block_once_a_session_is_launched_open_then_closed() {
     let p = Terminals::new("show");
     let orch = p.orchestrator();
@@ -839,7 +951,7 @@ fn a_restore_says_each_session_it_reopened() {
         (
             0,
             format!(
-                "restored {} on sim/jump: pane {}, claude session {}\n",
+                "restored {} on sim/jump: pane {}, agent session {}\n",
                 s.handle, again.pane, s.claude_session
             ),
             ""

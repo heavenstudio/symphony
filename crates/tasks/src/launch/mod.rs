@@ -7,7 +7,8 @@
 //! Codex on its board model when the project names none), in an hc terminal of its own (`hc run`),
 //! then gives it its first message (`$work SLUG
 //! HANDLE`, a reviewer's `$review-task SLUG HANDLE`; Claude: `/work`, `/review-task`) once it is
-//! ready. The terminal outlives whoever launched it
+//! ready; Pi takes its own (`/skill:work`, `/skill:review-task`) on its command line, so nothing is
+//! sent to it. The terminal outlives whoever launched it
 //! (`--outlive-parent`), is kept (`--keep`), and shows in the stream tab of its role (`code` for an
 //! executor, `review` for a reviewer, or `--tab`; at most four terminals, then `code-2`) of the
 //! project's space in the Herdr app, found by name and made when missing (the labels `herdr.space`
@@ -28,7 +29,8 @@
 //! the agent back to be asked, never to work the task ([`restore`]).
 //! For a command an agent ran unasked (`just tasks`), a launch and a restore start an agent only in
 //! the project, and a launch's first message is its skill's alone ([`Bounds`]). Neither starts an
-//! agent turned off (`[agents.launch.on]`), nor one whose program this machine lacks ([`off`]).
+//! agent turned off (`[agents.launch.on]`; Pi is off until a switch turns it on), nor one whose
+//! program this machine lacks, nor Pi in a checkout without its extension ([`off`]).
 //!
 //! A terminal is closed only when all of these hold: it is this board's (`symphony.board`); its
 //! agent is idle (or it is a shell with nothing in it, or its program ended), its foreground is the
@@ -344,7 +346,7 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
     }
     // An agent turned off, or whose program this machine lacks, starts nowhere: refused before
     // anything is made for it.
-    let agent = agent_kind(ask);
+    let agent = agent_kind(ask)?;
     if let Some(why) = m.refusing(store, agent)? {
         return Err(Error::Refused(format!("no launch: {why}")));
     }
@@ -453,21 +455,29 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
             let base = checkout::base(store, m, ask, &task)?;
             checkout::make(m, &path, &use_branch, detach, &base, &mut checkout_made)?;
         }
+        // A Pi agent the board could not hear starts nowhere: its made checkout goes with it.
+        if let Some(why) = off::unheard(agent, &path) {
+            return Err(Error::Refused(format!("no launch: {why}")));
+        }
         let tab = ask.tab.clone().filter(|t| !t.is_empty());
-        let agent = agent_kind(ask);
         let conversation = (m.new_id)();
-        let args = if agent == "codex" {
-            codex_args(&ask.model, ask.effort.as_deref(), &handle, m)
-        } else {
-            claude_args(
+        let text = prompt_text(slug, &handle, &ask.prompt, agent, role);
+        let args = match agent {
+            "codex" => codex_args(&ask.model, ask.effort.as_deref(), &handle, m),
+            "pi" => pi_args(
+                &ask.model,
+                ask.effort.as_deref(),
+                ["--session-id", &conversation],
+                &text,
+            ),
+            _ => claude_args(
                 &ask.model,
                 ask.effort.as_deref(),
                 &handle,
                 &m.mode,
                 ["--session-id", &conversation],
-            )
+            ),
         };
-        let text = prompt_text(slug, &handle, &ask.prompt, agent, role);
         // Admitted, its start owed, before hc is started.
         let admitted = local.admit(&task, role, &handle, &where_, &text)?.id;
         attempt = Some(admitted.clone());
@@ -494,7 +504,7 @@ pub fn launch(store: &Store, hc: &dyn Hc, m: &Machine, ask: &Ask) -> Result<Star
             // The thread is known once the agent registers its callback (`just tasks callback`).
             CODEX.to_string()
         } else {
-            conversation
+            stored(agent, &conversation)
         };
         let row = store.record_launch(&NewLaunch {
             slug: slug.into(),
@@ -568,9 +578,9 @@ pub(super) fn skill(role: &str) -> &'static str {
     }
 }
 
-/// `/work SLUG HANDLE` (a reviewer's `/review-task SLUG HANDLE`), then the prompt given, if any.
-/// That is the whole prompt (the skill's rule): the skill carries the rest, subagents and forks
-/// forbidden among it.
+/// `/work SLUG HANDLE` (a reviewer's `/review-task SLUG HANDLE`), then the prompt given, if any:
+/// Codex's skill named `$work`, Pi's `/skill:work`. That is the whole prompt (the skill's rule):
+/// the skill carries the rest, subagents and forks forbidden among it.
 pub(super) fn prompt_text(
     slug: &str,
     handle: &str,
@@ -579,10 +589,10 @@ pub(super) fn prompt_text(
     role: &str,
 ) -> String {
     let skill = skill(role);
-    let work = if agent == "codex" {
-        format!("${skill}")
-    } else {
-        format!("/{skill}")
+    let work = match agent {
+        "codex" => format!("${skill}"),
+        "pi" => format!("/skill:{skill}"),
+        _ => format!("/{skill}"),
     };
     match prompt.trim() {
         "" => format!("{work} {slug} {handle}"),
@@ -595,25 +605,60 @@ pub(super) fn prompt_text(
 /// launch until it registers its callback.
 pub(crate) const CODEX: &str = "codex:";
 
+/// What starts a Pi agent's conversation in a launch record, before its session id (`pi:ID`). The
+/// launcher chooses the id (`--session-id`), so a record names it from the start.
+pub(crate) const PI: &str = "pi:";
+
 /// Whether a launch record's `conversation` is one an agent can be found or resumed by: any but
-/// none, and but a Codex agent's whose thread was never recorded.
+/// none, and but a Codex agent's whose thread was never recorded (or a bare `pi:`, which no launch
+/// records).
 pub(crate) fn resumable(conversation: &str) -> bool {
-    !conversation.is_empty() && conversation != CODEX
+    !conversation.is_empty() && conversation != CODEX && conversation != PI
 }
 
-/// The agent whose conversation a record names: Codex's ids are kept as `codex:ID`.
+/// The agent whose conversation a record names: Codex's ids are kept as `codex:ID`, Pi's as
+/// `pi:ID`, and an unprefixed id is Claude's.
 pub(super) fn agent_of(conversation: &str) -> &'static str {
     if conversation.starts_with(CODEX) {
         "codex"
+    } else if conversation.starts_with(PI) {
+        "pi"
     } else {
         "claude"
     }
 }
 
-fn agent_kind(ask: &Ask) -> &'static str {
+/// The agent's own id of a record's conversation, past its agent's prefix (`codex:`, `pi:`): the
+/// thread Codex names, the session id Pi's and Claude's beats are keyed by.
+pub(crate) fn bare(conversation: &str) -> &str {
+    (conversation.strip_prefix(CODEX))
+        .or_else(|| conversation.strip_prefix(PI))
+        .unwrap_or(conversation)
+}
+
+/// `id`, the conversation of an agent of `agent`'s kind, as a record stores it ([`agent_of`]).
+pub(crate) fn stored(agent: &str, id: &str) -> String {
+    match agent {
+        "codex" => format!("{CODEX}{id}"),
+        "pi" => format!("{PI}{id}"),
+        _ => id.to_string(),
+    }
+}
+
+/// The agent `ask` starts: the one its kind names (`claude`, `worker` and `reviewer` are Claude),
+/// Codex, the board's own, where it names none. A kind that names no agent is refused, never read
+/// as another's.
+fn agent_kind(ask: &Ask) -> Result<&'static str, Error> {
     match ask.kind.as_deref() {
-        Some("claude" | "worker" | "reviewer") => "claude",
-        _ => "codex",
+        None | Some("codex") => Ok("codex"),
+        Some("claude" | "worker" | "reviewer") => Ok("claude"),
+        Some("pi") => Ok("pi"),
+        Some(other) => Err(Error::Refused(format!(
+            "no launch: the kind {} is no agent a launch starts: it is one of {}, or worker or \
+             reviewer (Claude)",
+            crate::quote::repr(other),
+            defaults::AGENTS.join(", ")
+        ))),
     }
 }
 
@@ -826,6 +871,26 @@ fn codex_args(model: &str, effort: Option<&str>, handle: &str, m: &Machine) -> V
     args
 }
 
+/// Pi's: trusting the project's own files for this run alone (`--approve`), so it loads the
+/// Symphony's extension and the skills in `.agents/skills/` with no question asked; its model; an
+/// effort as Pi's thinking level, whose words are Claude's but for its highest, `xhigh`, which
+/// Claude's `max` is; the conversation it starts or reopens
+/// (`identity`: `--session-id ID` or `--session ID`); and its first message, `text`, which Pi
+/// takes on its command line, as a skill's `/skill:NAME ARGS` is read there and not when typed.
+fn pi_args(model: &str, effort: Option<&str>, identity: [&str; 2], text: &str) -> Vec<String> {
+    let mut args = vec!["--approve".to_string()];
+    if !model.is_empty() {
+        args.extend(["--model".to_string(), model.to_string()]);
+    }
+    if let Some(effort) = effort.filter(|e| !e.is_empty()) {
+        let level = if effort == "max" { "xhigh" } else { effort };
+        args.extend(["--thinking".to_string(), level.to_string()]);
+    }
+    args.extend(identity.map(String::from));
+    args.push(text.to_string());
+    args
+}
+
 fn claude_args(
     model: &str,
     effort: Option<&str>,
@@ -881,7 +946,7 @@ fn checked_out_in(root: &Path, branch: &str) -> Result<Option<String>, LaunchErr
 
 #[cfg(test)]
 mod tests {
-    use super::{CODEX, agent_of, resumable};
+    use super::{CODEX, PI, agent_of, bare, resumable, stored};
 
     /// A record's conversation is one to resume by unless it is none or a Codex agent's whose
     /// thread was never recorded; a Codex thread and a Claude session both are.
@@ -899,5 +964,27 @@ mod tests {
         assert_eq!(agent_of("codex:0abc-12"), "codex");
         assert_eq!(agent_of("codex"), "claude");
         assert_eq!(agent_of(""), "claude");
+    }
+
+    /// A Pi agent's conversation is `pi:` and its session id, which a launch records from the
+    /// start: the prefix alone resumes nothing, and an unprefixed id stays Claude's.
+    #[test]
+    fn a_pi_conversation_is_its_prefix_and_session_id_and_an_unprefixed_one_stays_claudes() {
+        assert!(resumable("pi:0b5e-55"));
+        assert!(!resumable(PI));
+        assert!(resumable("pi"));
+        assert_eq!(agent_of("pi:0b5e-55"), "pi");
+        assert_eq!(agent_of(PI), "pi");
+        assert_eq!(agent_of("pi"), "claude");
+        assert_eq!(agent_of("pilot-3f2a"), "claude");
+        assert_eq!(bare("pi:0b5e-55"), "0b5e-55");
+        assert_eq!(bare("codex:0abc-12"), "0abc-12");
+        assert_eq!(bare("3f2a-claude"), "3f2a-claude");
+        assert_eq!(bare("pi"), "pi");
+        for (agent, id) in [("pi", "0b5e-55"), ("codex", "0abc-12"), ("claude", "3f2a")] {
+            let kept = stored(agent, id);
+            assert_eq!((agent_of(&kept), bare(&kept)), (agent, id));
+        }
+        assert_eq!(stored("codex", ""), CODEX);
     }
 }

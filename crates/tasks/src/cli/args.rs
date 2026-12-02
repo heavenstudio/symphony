@@ -481,7 +481,11 @@ const COMMANDS: &[Command] = &[
         opts: &[
             AS,
             opt("--model", "model", STR),
-            choice("--kind", "kind", &["codex", "claude", "worker", "reviewer"]),
+            choice(
+                "--kind",
+                "kind",
+                &["codex", "claude", "pi", "worker", "reviewer"],
+            ),
             choice("--role", "role", &["executor", "reviewer"]),
             Opt {
                 group: 1,
@@ -1427,7 +1431,7 @@ mod tests {
         }
         assert!(help_of(&["create", "--help"]).contains("--priority {0,1,2,3,4}"));
         let launch = help_of(&["launch", "--help"]);
-        assert!(launch.contains("[--kind {codex,claude}] [--role {executor,reviewer}]"));
+        assert!(launch.contains("[--kind {codex,claude,pi}] [--role {executor,reviewer}]"));
         assert!(launch.contains("the role it takes on the task (default: executor)"));
         let callback = help_of(&["callback", "--help"]);
         assert!(callback.starts_with("usage: just tasks callback [-h] [--as ACTOR] [--chat]"));

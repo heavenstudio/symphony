@@ -200,7 +200,7 @@ impl World {
         let repo = folder.0.join("lamp-works");
         fixtures::repository(&repo);
         // The agents' programs a launch looks for on its search path ([`World::machine`]).
-        stand_ins::stand_ins(&folder.0.join(PROGRAMS), &["claude", "codex"]);
+        stand_ins::stand_ins(&folder.0.join(PROGRAMS), &["claude", "codex", "pi"]);
         let wt = folder.0.join("lamp-works-wt");
         let (f, orch) = fixtures::board();
         let mut env = Env {
@@ -319,6 +319,30 @@ impl World {
             self.repo.display(),
             self.wt.display()
         )
+    }
+
+    /// Pi turned on in the committed project file, its extension committed beside it where
+    /// `symphony init` writes it: what a Pi launch needs of its checkout.
+    pub fn pi_on(&self) {
+        fs::write(
+            self.repo.join("symphony.toml"),
+            "[agents.launch.on]\npi = true\n",
+        )
+        .unwrap();
+        let extension = self.repo.join(symphony_board::launch::off::PI_EXTENSION);
+        fs::create_dir_all(extension.parent().unwrap()).unwrap();
+        fs::write(&extension, "export default function () {}\n").unwrap();
+        git(&self.repo, &["add", "symphony.toml", ".pi"]);
+        git(&self.repo, &["commit", "-q", "-m", "pi on"]);
+    }
+
+    /// An executor of `slug` asked of Pi, on the model the board names for it.
+    pub fn pi(&self, slug: &str) -> Ask {
+        Ask {
+            kind: Some("pi".into()),
+            model: symphony_board::launch::defaults::PI_MODEL.into(),
+            ..self.ask(slug)
+        }
     }
 
     pub fn ask(&self, slug: &str) -> Ask {

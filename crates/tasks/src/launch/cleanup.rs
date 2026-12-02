@@ -442,10 +442,7 @@ fn handle_of(
         if let Some(handle) = by_session.get(conversation.as_str()) {
             return Ok(Some(handle.to_string()));
         }
-        let bare = conversation
-            .strip_prefix(crate::launch::CODEX)
-            .unwrap_or(&conversation);
-        if let Some(bound) = store.handle_for_agent(bare)? {
+        if let Some(bound) = store.handle_for_agent(crate::launch::bare(&conversation))? {
             return Ok(Some(bound));
         }
     }
@@ -458,7 +455,8 @@ fn handle_of(
     Ok(handles.contains(&name).then_some(name))
 }
 
-/// The conversation a terminal runs, as a record stores it (`codex:` and a thread for Codex), or "".
+/// The conversation a terminal runs, as a record stores it (`codex:` and a thread for Codex, `pi:`
+/// and a session for Pi), or "".
 pub(super) fn stored_session(terminal: &Object) -> String {
     hc::conversation(&hc::argv(terminal)).unwrap_or_else(|| {
         if hc::agent(terminal) == Some("codex") {

@@ -83,8 +83,9 @@ pub(super) fn restore(store: &Store, c: &mut Context) -> Result<(), Stop> {
     )?;
     for s in &again {
         let r = &s.row;
+        // The conversation as the launch line names it, of any agent (`codex:ID`, `pi:ID`, `ID`).
         c.say(&format!(
-            "restored {} on {}: pane {}, claude session {}",
+            "restored {} on {}: pane {}, agent session {}",
             r.handle, r.slug, r.pane, r.claude_session
         ));
     }

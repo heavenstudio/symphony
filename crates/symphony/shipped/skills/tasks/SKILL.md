@@ -13,10 +13,10 @@ project's board, permission, staffing, testing and landing instructions first.
 
 1. **Register** with `just tasks register --kind worker|orchestrator|reviewer`, or reuse the
    handle you were given, and pass it on every command as `just tasks … --as HANDLE`, the handle
-   last, Claude and Codex alike: it binds your tool calls as your heartbeat, and a command with
+   last, whatever your agent: it binds your tool calls as your heartbeat, and a command with
    an env prefix (`TASKS_SESSION=HANDLE just tasks …`) stops at a prompt.
-2. **Register the callback** with `just tasks callback --as HANDLE`, which finds your Claude
-   inbox socket or Codex thread, so a message starts a turn. An in-process subagent has no
+2. **Register the callback** with `just tasks callback --as HANDLE`, which finds your inbox
+   socket (Claude, Pi) or Codex thread, so a message starts a turn. An in-process subagent has no
    channel of its own and never registers its parent's: it reads `just tasks inbox --as HANDLE`
    between steps. A session that can hold a background command may instead run
    `just tasks wait --as HANDLE` in the background (after `just tasks callback --off` if one is
@@ -116,13 +116,13 @@ board's commands for it:
 Every session is tied to a task, and every task records its session and worktree, so any can be
 restored. Each command's `--help` says its flags and what it refuses.
 
-- `just tasks launch SLUG --kind codex|claude [--role executor|reviewer] [--model M]
+- `just tasks launch SLUG --kind codex|claude|pi [--role executor|reviewer] [--model M]
   [--branch B | --detached] [--worktree DIR]` registers a handle (your child), makes the
   worktree, starts the agent in a terminal of its own that outlives you, and records its session
-  on the task. Always pass `--kind`. Its first message is the skill's prompt alone, so anything
-  else goes on the task's thread. It is refused past `[limits] machine_agents`;
-  `just tasks limits` prints the limits and each role's model. A reviewer launch resumes the
-  task's recorded reviewer.
+  on the task. Always pass `--kind`. Its first message is the skill's prompt alone (Pi's
+  `/skill:NAME`), so anything else goes on the task's thread. It is refused past
+  `[limits] machine_agents`; `just tasks limits` prints the limits and each role's model. A
+  reviewer launch resumes the task's recorded reviewer.
 - `just tasks restore SLUG [HANDLE]` opens a new terminal in the recorded worktree and resumes
   the recorded conversation, for every closed session or the one named. On a done or cancelled
   task it brings the agent back to be asked (a follow-up question, a post that waited), holding

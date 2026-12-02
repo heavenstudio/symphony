@@ -17,6 +17,7 @@ mod named_recipes;
 mod names_on_lines;
 mod own_names;
 mod owner_words;
+mod pi_extension;
 mod recipe_variables;
 mod recipes;
 mod size_lines;

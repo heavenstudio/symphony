@@ -151,7 +151,7 @@ fn a_refused_write_names_the_key_and_why_exits_one_and_stores_nothing() {
         ),
         (
             &["settings", "set", "agents.launch.default", "gemini"][..],
-            "✖ the board's store: [agents.launch] default \"gemini\" is not one of codex, claude",
+            "✖ the board's store: [agents.launch] default \"gemini\" is not one of codex, claude, pi",
         ),
         (
             &["settings", "remove", "limits.low_volume"][..],

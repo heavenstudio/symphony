@@ -269,7 +269,7 @@ fn limits_says_a_launch_table_it_cannot_read_and_still_prints_the_limits() {
     assert_eq!(
         ran.err,
         format!(
-            "⚠ {}: [agents] launch default \"gemini\" is not one of codex, claude\n",
+            "⚠ {}: [agents] launch default \"gemini\" is not one of codex, claude, pi\n",
             file(&root).display()
         )
     );

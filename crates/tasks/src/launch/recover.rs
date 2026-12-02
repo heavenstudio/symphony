@@ -140,5 +140,39 @@ mod tests {
                 "{agent}"
             );
         }
+        // A Pi session, in the terminal Node runs it in, by the session it reopened or started.
+        let launch = TaskSessionRow {
+            claude_session: "pi:0b5e".into(),
+            ..launch
+        };
+        for (expected, argv) in [
+            (
+                true,
+                json!([
+                    "node",
+                    "/opt/homebrew/bin/pi",
+                    "--approve",
+                    "--session",
+                    "0b5e",
+                    "go"
+                ]),
+            ),
+            (
+                true,
+                json!(["pi", "--approve", "--session-id", "0b5e", "go"]),
+            ),
+            (
+                false,
+                json!(["node", "/opt/homebrew/bin/pi", "--session", "another"]),
+            ),
+            (false, json!(["claude", "--resume", "0b5e"])),
+        ] {
+            let terminal = json!({"address": "new-pane", "agent": "pi", "argv": argv});
+            assert_eq!(
+                present(&launch, &[terminal.as_object().unwrap().clone()]),
+                expected,
+                "{argv}"
+            );
+        }
     }
 }
