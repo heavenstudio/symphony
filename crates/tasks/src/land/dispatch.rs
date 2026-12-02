@@ -87,7 +87,8 @@ pub fn seconds() -> i64 {
 }
 
 /// Whether a write in `env` may start a dispatch or the watcher: `TASKS_DISPATCH=on` or `off` says;
-/// else only on the repository's own board, which no `TASKS_SERVER` names, as for `on_review`.
+/// else only on the repository's own board, which no `TASKS_SERVER` names and no scratch
+/// `TASKS_DATABASE`, as for `on_review`.
 pub fn enabled(env: &Env) -> bool {
     env.switch("TASKS_DISPATCH")
 }

@@ -5,6 +5,7 @@ use crate::cli::machine_work::recorded;
 use crate::{Store, cli::Env, sys};
 use std::borrow::Borrow;
 use std::collections::BTreeSet;
+use std::path::Path;
 
 /// What `tasks sweep` was asked.
 #[derive(Debug, Clone, Default)]
@@ -26,7 +27,10 @@ pub fn command(store: &Store, env: &Env, request: &Request<'_>) -> Result<Vec<St
 }
 
 /// A busy full sweep records the request and returns before `connect` is called. Explicit task
-/// cleanup visits only its finished worktrees; it never waits behind the full repository pass.
+/// cleanup visits only its finished worktrees; it never waits behind the full repository pass. A
+/// name it was asked to finish that is no task on the board, and a queued request it cannot read,
+/// are each said in a line of the pass, which goes on to every other worktree without it
+/// ([`unplaced`]); once it ends the queue is served past them, so no later pass meets them again.
 pub fn command_connect<S: Borrow<Store>>(
     env: &Env,
     request: &Request<'_>,
@@ -56,9 +60,25 @@ pub fn command_connect<S: Borrow<Store>>(
             || request.tasks.clone(),
             |pass| pass.tasks.iter().map(String::as_str).collect(),
         );
+        if let Some(pass) = &pass {
+            lines.extend(pass.unread.iter().map(|line| {
+                format!(
+                    "a sweep request in {} names no task list ({line:?}): left as it is; the pass \
+                     goes on without it",
+                    coalesce::requests(&common).display()
+                )
+            }));
+        }
         let mut finished = Finished::default();
         for slug in tasks {
-            let of = Finished::of(store, slug).map_err(|e| e.to_string())?;
+            let of = match Finished::of(store, slug) {
+                Ok(of) => of,
+                Err(error) if error.is_no_task() => {
+                    lines.push(unplaced(&error, pass.as_ref().map(|_| common.as_path())));
+                    continue;
+                }
+                Err(error) => return Err(error.to_string()),
+            };
             finished.worktrees.extend(of.worktrees);
             finished.handles.extend(of.handles);
             finished.agents.extend(of.agents);
@@ -103,4 +123,22 @@ pub fn command_connect<S: Borrow<Store>>(
         lines.insert(0, format!("[{}] {why}", sys::local_minute(trigger::now())));
     }
     Ok(lines)
+}
+
+/// The line a pass says for a task it was asked to finish that is no task on its board (`error`,
+/// the board's refusal): a request queued in the git common dir `queued`'s sweep requests named it,
+/// or, with none, `--task`. The name is left where it was, and the pass goes on without it: a name
+/// a board other than this one gave, as a scratch board's done move from a checkout of this
+/// repository once did, never stops the sweep of every other worktree.
+fn unplaced(error: &crate::Error, queued: Option<&Path>) -> String {
+    let named = queued.map_or_else(
+        || "--task".to_string(),
+        |common| {
+            format!(
+                "a sweep request in {}",
+                coalesce::requests(common).display()
+            )
+        },
+    );
+    format!("{error} on this board, named by {named}: left as it is; the pass goes on without it")
 }

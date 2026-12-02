@@ -12,8 +12,8 @@
 //! `release --due`: the release cadence counted in landings, which builds nothing unless a run is
 //! due. A main checkout that links no such build starts nothing, which the log says, and the next
 //! landing's count still reads every landing since the last release (docs/workflow/RELEASES.md, the
-//! trigger). A board `TASKS_SERVER` names (a
-//! test's) starts none unless `TASKS_ON_LAND=on`; `TASKS_ON_LAND=off` starts none anywhere.
+//! trigger). A board `TASKS_SERVER` names (a test's), or a scratch database `TASKS_DATABASE` names,
+//! starts none unless `TASKS_ON_LAND=on`; `TASKS_ON_LAND=off` starts none anywhere.
 
 use crate::cli::Env;
 use crate::cli::machine_work::recorded::{PARENT_VAR, PIPELINE_VAR};
@@ -61,7 +61,7 @@ pub fn says(env: &Env) -> Duration {
 }
 
 /// Whether a landing in `env` may start the command: [`SWITCH`] says `on` or `off`; else only on
-/// the repository's own board, which no `TASKS_SERVER` names.
+/// the repository's own board, which no `TASKS_SERVER` names and no scratch `TASKS_DATABASE`.
 pub fn enabled(env: &Env) -> bool {
     env.switch(SWITCH)
 }

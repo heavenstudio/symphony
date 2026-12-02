@@ -249,8 +249,11 @@ never a delivery (`launch/close.rs`, `launch/cleanup.rs`, `launch/reap.rs`, `sto
 
 The sweeps work finishing starts run the main checkout's build of `tasks` (`builds::of_main`),
 never the caller's (`sweep/trigger.rs`); `on_review` and `on_land` run the project's command
-detached from the main checkout. A board `TASKS_SERVER` names starts no sweep, `on_review`,
-`on_land` or regenerator unless its variable says `on` ([below](#the-command-lines-tests)).
+detached from the main checkout. A board `TASKS_SERVER` names, or a scratch database
+`TASKS_DATABASE` (`--database`) names on the live server, starts no sweep, `on_review`, `on_land`,
+dispatch or regenerator unless its variable says `on` (`cli::Env::switch`,
+[below](#the-command-lines-tests)): its tasks are not the repository's, and a sweep asked to finish
+one would find no such task.
 
 ### The land and the verdict share one rule
 
@@ -313,7 +316,7 @@ The crate's tests run their own `tasks` binary; `SYMPHONY_TASKS_CLI` injects it 
   so no case reads this machine's terminals;
 - `TASKS_PS_TABLE`, a file read in place of `ps`;
 - `TASKS_SWEEP=on`, `TASKS_ON_REVIEW=on`, `TASKS_ON_LAND=on` and `TASKS_REGENERATE=on`, without
-  which a board `TASKS_SERVER` names starts none of them, and `TASKS_BIN`, the build the triggers
+  which a board `TASKS_SERVER` names, or a scratch `TASKS_DATABASE`, starts none of them, and `TASKS_BIN`, the build the triggers
   spawn there.
 
 A test of a command that reads a mark (`SYMPHONY_UNASKED`, `SYMPHONY_LAND`) runs it in an

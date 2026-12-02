@@ -8,8 +8,10 @@
 //! else `tasks` on `PATH`),
 //! never the caller's: a worktree holding sweep code that has not landed would run it for real.
 //! When the main checkout has no build, the log says so and nothing sweeps; a test's `TASKS_BIN`
-//! stands in for it on a test's board. A board `TASKS_SERVER` names (a test's) starts none, unless
-//! `TASKS_SWEEP=on`: such a board does not know who works in this repository's worktrees.
+//! stands in for it on a test's board. A board `TASKS_SERVER` names (a test's), or a scratch
+//! database `TASKS_DATABASE` names on the live server, starts none, unless `TASKS_SWEEP=on`: such a
+//! board does not know who works in this repository's worktrees, and its tasks are not this
+//! repository's, so a pass asked to finish one would find no such task ([`Env::switch`]).
 //! `TASKS_SWEEP=off` starts none anywhere.
 
 use crate::cli::Env;
@@ -41,7 +43,7 @@ pub fn now() -> f64 {
 }
 
 /// Whether work finishing in `env` may start a sweep: `TASKS_SWEEP=on` or `off` says; else only on
-/// the repository's own board, which no `TASKS_SERVER` names.
+/// the repository's own board, which no `TASKS_SERVER` names and no scratch `TASKS_DATABASE`.
 pub fn enabled(env: &Env) -> bool {
     env.switch("TASKS_SWEEP")
 }

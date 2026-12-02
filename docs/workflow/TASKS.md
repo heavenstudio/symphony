@@ -829,7 +829,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   names, and a line naming that file to `symphony/tasks/on-land.log` (set aside as `on-land.log.1` past
   256 KiB). A command that cannot be read or started is said there and on the land's output, and
   the land still stands.
-  A board that `TASKS_SERVER` names (a test's) starts it only under `TASKS_ON_LAND=on`;
+  A board that `TASKS_SERVER` names (a test's), or a scratch database `TASKS_DATABASE` names,
+  starts it only under `TASKS_ON_LAND=on`;
   `TASKS_ON_LAND=off` starts none anywhere. The Symphony's own repository names its
   release cadence there, whose run waits for that regenerator
   ([RELEASES](RELEASES.md#the-cadence)).
@@ -1156,7 +1157,8 @@ exits 0 and posts nothing on the thread.
   one holds it, and one that does not start is said once on its thread to `@orchestrator`, as the
   board's own line. A dispatch that stops says why on the task's thread, to
   `@orchestrator`, with the `just land SLUG --dispatch` that dispatches it again: nobody reads its
-  log. A board that `TASKS_SERVER` names (a test's) starts one only under `TASKS_DISPATCH=on`;
+  log. A board that `TASKS_SERVER` names (a test's), or a scratch database `TASKS_DATABASE`
+  names, starts one only under `TASKS_DISPATCH=on`;
   `TASKS_DISPATCH=off` starts none anywhere. One dispatch runs at a time under the land's lock,
   and one asked while another runs runs after it.
 - **What a dispatch does.** What a land does up to the publication, the refusals at the head
@@ -1589,8 +1591,8 @@ waits while the regenerator makes them, and then says the same, so a release or 
 waits on it. `tasks regenerate`
 itself runs only as a land starts it (`SYMPHONY_LAND`, which the land hands it alone of its
 children, and never `SYMPHONY_UNASKED`), since it moves and pushes main.
-A test's board (`TASKS_SERVER`) starts none unless `TASKS_REGENERATE=on`, and `off`
-starts none anywhere.
+A test's board (`TASKS_SERVER`), or a scratch database (`TASKS_DATABASE`), starts none unless
+`TASKS_REGENERATE=on`, and `off` starts none anywhere.
 
 Between a land and the regenerator's commit, main's committed client is older than its
 sources, and a server built from main then embeds the older client. The release run waits,
@@ -3218,8 +3220,12 @@ pass's count reads them, once no other worktree holds its branch; a board that r
 said, the sweep going on. A sweep started
 detached (a land's, work finishing's) writes them to `symphony/tasks/sweep.log` under a line saying when
 and why.
-A board `TASKS_SERVER` names (a test's) starts no sweep unless
-`TASKS_SWEEP=on`; `TASKS_SWEEP=off` starts none anywhere. Code: `crates/tasks/src/sweep.rs`.
+A board `TASKS_SERVER` names (a test's), or a scratch database `TASKS_DATABASE` names on the live
+server, starts no sweep unless `TASKS_SWEEP=on`; `TASKS_SWEEP=off` starts none anywhere. A name a
+pass is asked to finish that is no task on its board (`--task`, or a request queued in
+`symphony/tasks/sweep.requests`), and a queued request it cannot read, are each said in a line of
+the pass, which goes on to every other worktree without it; no later pass meets it again. Code:
+`crates/tasks/src/sweep.rs`.
 
 **What the sweep sets aside stays, its build output never, and past a cap the sweep asks for a
 check by hand.** A finished worktree's pictures and other artifacts are kept in the main checkout
