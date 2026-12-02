@@ -123,7 +123,8 @@ pub struct TaskTokens {
     #[serde(default)]
     pub rows: Vec<TokenRow>,
     /// Some of its calls have no reader (a Codex session's): every figure is a floor, said as one.
-    #[serde(default)]
+    /// Written only where it is one, as `tasks show --json` writes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub floor: bool,
 }
 

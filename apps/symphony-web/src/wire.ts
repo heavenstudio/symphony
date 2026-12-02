@@ -1901,8 +1901,9 @@ export type TaskTokens = {
   rows: Array<TokenRow>;
   /**
    * Some of its calls have no reader (a Codex session's): every figure is a floor, said as one.
+   * Written only where it is one, as `tasks show --json` writes it.
    */
-  floor: boolean;
+  floor?: boolean;
 };
 
 export type RoleTokens = { role: string; tokens: AgentTokens; cost: AgentCost };

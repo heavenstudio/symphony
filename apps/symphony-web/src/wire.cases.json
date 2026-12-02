@@ -4805,8 +4805,7 @@
           "first": 2000.0,
           "last": 2600.0
         }
-      ],
-      "floor": false
+      ]
     },
     "emptyTaskTokens": {
       "total": {
@@ -4829,8 +4828,7 @@
       },
       "by_role": [],
       "by_round": [],
-      "rows": [],
-      "floor": false
+      "rows": []
     },
     "taskCosts": {
       "prices": "2026-11-16",
