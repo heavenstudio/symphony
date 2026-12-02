@@ -133,7 +133,8 @@ fn the_launch_agent_is_one_a_launch_starts_to_both_and_a_blank_one_none() {
         ("Claude", None),
     ] {
         let (tree, loaded) = checkout(&format!("[agents.launch]\ndefault = {agent:?}\n"));
-        let board = launch::Defaults::configured(&tree.root).map(|defaults| defaults.agent);
+        let board = launch::Defaults::configured(&tree.root)
+            .map(|defaults| defaults.agent.map(launch::Agent::name));
         if let Some(taken) = taken {
             assert_eq!(loaded.unwrap().agents.launch.default.as_deref(), taken);
             assert_eq!(board, Ok(taken));

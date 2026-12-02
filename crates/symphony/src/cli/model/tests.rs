@@ -1,7 +1,7 @@
 use super::*;
 use crate::test_layouts::repository;
 use crate::test_tree::Tree;
-use symphony_board::launch::Defaults;
+use symphony_board::launch::{Agent, Defaults};
 
 const MODELS: &str = "# settings\n[agents]\nlaunch = { default = 'claude', model = 'base' } # launch\n\n[agents.models] # roles\nreviewer = 'r' # review\nexecutor = \"e\"\norchestrator = '''o'''\nassessor = 'a'\n\n[limits]\nlow_volume = 2\n";
 
@@ -98,7 +98,7 @@ fn one_edit_switches_agent_models_and_assessor_preserving_comments_and_order() {
         .replace("'a'", "\"haiku\"");
     assert_eq!(after, expected);
     let defaults = defaults(&after);
-    assert_eq!(defaults.agent, Some("claude"));
+    assert_eq!(defaults.agent.map(Agent::name), Some("claude"));
     assert_eq!(defaults.model.as_deref(), Some("fable"));
     for role in ROLES {
         assert_eq!(
@@ -135,7 +135,7 @@ fn switching_agent_fills_missing_tables_and_keys_in_all_table_forms() {
             };
             let after = super::edited(before, &edit).unwrap();
             let defaults = defaults(&after);
-            assert_eq!(defaults.agent, Some(agent), "{after}");
+            assert_eq!(defaults.agent.map(Agent::name), Some(agent), "{after}");
             assert_eq!(defaults.model.as_deref(), Some("any-model"), "{after}");
             assert_eq!(
                 defaults.models.assessor.as_deref(),
@@ -241,7 +241,7 @@ fn missing_tables_and_keys_work_in_every_toml_table_form() {
         };
         let after = super::edited(before, &switch).unwrap();
         let defaults = defaults(&after);
-        assert_eq!(defaults.agent, Some("claude"), "{after}");
+        assert_eq!(defaults.agent.map(Agent::name), Some("claude"), "{after}");
         assert_eq!(defaults.model.as_deref(), Some("fable"), "{after}");
         for role in ROLES {
             assert_eq!(
@@ -408,7 +408,7 @@ fn pi_is_made_the_launch_agent_only_where_the_project_file_turns_it_on() {
         "its models are Pi's"
     );
     let defaults = defaults(&std::fs::read_to_string(&file).unwrap());
-    assert_eq!(defaults.agent, Some("pi"));
+    assert_eq!(defaults.agent.map(Agent::name), Some("pi"));
     for role in ROLES {
         assert_eq!(
             defaults.resolve_as(Some(role), None, None).model,

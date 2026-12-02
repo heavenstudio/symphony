@@ -791,7 +791,7 @@ fn an_idle_fresh_reviewer_takes_a_held_tasks_review_edge_and_its_executor_is_pas
 /// Defaults whose launch default is claude and whose codex is turned off in the board's store.
 fn codex_off() -> Defaults {
     let mut defaults = Defaults {
-        agent: Some("claude"),
+        agent: Some(Agent::Claude),
         ..Defaults::default()
     };
     defaults.on[0] = Some(crate::launch::defaults::Switch {
@@ -835,7 +835,7 @@ fn an_idle_agent_turned_off_is_given_no_new_work() {
 /// Defaults whose launch default is claude and whose Pi the project file turns on.
 fn pi_on() -> Defaults {
     let mut defaults = Defaults {
-        agent: Some("claude"),
+        agent: Some(Agent::Claude),
         ..Defaults::default()
     };
     defaults.on[2] = Some(crate::launch::defaults::Switch {
@@ -916,7 +916,7 @@ fn a_job_that_would_start_an_agent_turned_off_or_missing_is_refused_and_a_ping_n
     let both = StandIns::new("starting", &["claude", "codex"]);
     let path = both.path();
     let launching = Defaults {
-        agent: Some("claude"),
+        agent: Some(Agent::Claude),
         ..Defaults::default()
     }
     .resolve(None, None);

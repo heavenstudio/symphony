@@ -418,7 +418,7 @@ fn a_local_key_replaces_the_committed_one_and_one_left_out_keeps_it() {
     let defaults = Defaults::configured(&root).unwrap();
     assert_eq!(defaults.models.executor.as_deref(), Some("fable"));
     assert_eq!(defaults.models.reviewer.as_deref(), Some("sonnet"));
-    assert_eq!(defaults.agent, Some("codex"));
+    assert_eq!(defaults.agent, Some(Agent::Codex));
     assert_eq!(
         defaults.resolve_as(Some("executor"), None, None).model,
         "fable"
@@ -446,7 +446,7 @@ fn the_launch_agent_its_model_and_effort_are_overridden_key_by_key() {
         Some("[agents.launch]\ndefault = \"claude\"\nmodel = \"fable\"\n"),
     );
     let defaults = Defaults::configured(&root).unwrap();
-    assert_eq!(defaults.agent, Some("claude"));
+    assert_eq!(defaults.agent, Some(Agent::Claude));
     assert_eq!(defaults.model.as_deref(), Some("fable"));
     assert_eq!(defaults.effort.as_deref(), Some("low"), "left out: kept");
     assert_eq!(

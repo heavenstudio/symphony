@@ -779,7 +779,7 @@ fn launch(
         ("[agents] launch default", &LAUNCH, "default"),
         "The agent a launch starts",
         SettingKind::Choice,
-        defaults.agent.map(str::to_string),
+        defaults.agent.map(|agent| agent.name().to_string()),
         (Agent::BOARDS.name(), "the board's own"),
     );
     agent.choices = AGENTS.iter().map(|agent| (*agent).to_string()).collect();

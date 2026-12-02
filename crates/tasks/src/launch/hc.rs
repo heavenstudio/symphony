@@ -566,8 +566,9 @@ pub fn agent(terminal: &Object) -> Option<&'static str> {
 
 /// The agent of an agent's terminal, from what hc calls it (Claude's `claude-code` too) or what
 /// runs in it; None for a shell or anything else. Pi runs as `node`, its script `pi` the
-/// program's first argument, so a foreground `node` is Pi's only by its command line
-/// ([`super::procs::pi`]).
+/// program's first argument, so a foreground `node` is Pi's only by its command line, read word
+/// by word from hc's argv as [`conversation`] reads it ([`super::procs::pi_script`]): a word
+/// holding a space (`--title "a b"`) stays one word.
 pub(crate) fn agent_in(terminal: &Object) -> Option<Agent> {
     let app = match terminal.get("status") {
         Some(Value::Object(status)) => text_of(status, "app"),
@@ -589,7 +590,7 @@ pub(crate) fn agent_in(terminal: &Object) -> Option<Agent> {
         let line: Vec<String> = (shown.and_then(Value::as_array).into_iter().flatten())
             .map(|word| text(Some(word)))
             .collect();
-        super::procs::pi(&line.join(" ")).then_some(Agent::Pi)
+        super::procs::pi_script(line.iter().map(String::as_str)).map(|_| Agent::Pi)
     })
 }
 
@@ -637,7 +638,8 @@ pub fn label(terminal: &Object, key: &str) -> String {
 /// `resume ID` as `codex:ID`, pi's `--session-id`/`--session` id as `pi:ID`. A Pi line is read
 /// from Pi's script on, as [`super::procs::pi`] judges a process Pi's
 /// ([`super::procs::pi_script`]): `pi` itself, or the Node that runs its script past node's own
-/// options, so an option whose value ends `/pi` (`node --title=x/pi s.js`) is no script.
+/// options as node reads them, so an option's value ending `/pi` (`node --title=x/pi s.js`, `node
+/// --require /x/pi s.js`) is no script, and an empty argv word before it is node's script instead.
 pub fn conversation(argv: &[String]) -> Option<String> {
     let run = program(argv);
     let run = match super::procs::pi_script(run.iter().map(String::as_str)) {
@@ -724,8 +726,15 @@ mod tests {
             "foreground": {"name": "node", "argv": ["node", "/opt/bin/pi", "--session", "s1"]},
         }));
         assert_eq!(agent(&unnamed), Some("pi"));
+        // Each argv word is one word, a value holding a space too, as the conversation reads it.
+        let words = ["node", "--title", "a b", "/x/pi", "--session", "s1"];
+        let spaced = object(json!({"foreground": {"name": "node", "argv": words}}));
+        assert_eq!(agent(&spaced), Some("pi"));
+        assert_eq!(conversation(&argv(&spaced)).as_deref(), Some("pi:s1"));
         for other in [
             json!({"foreground": {"name": "node", "argv": ["node", "/srv/server.js"]}}),
+            json!({"foreground": {"name": "node", "argv": ["node", "--title", "/x/pi", "s.js"]}}),
+            json!({"foreground": {"name": "node", "argv": ["node", "", "/x/pi"]}}),
             json!({"foreground": {"name": "node"}}),
             json!({"foreground": {"name": "node", "argv": "pi"}}),
             json!({"status": {"app": "pip"}}),
