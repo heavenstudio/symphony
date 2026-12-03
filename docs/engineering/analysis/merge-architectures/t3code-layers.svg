@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="692" viewBox="0 0 1000 692" role="img" aria-labelledby="title desc">
+<title id="title">T3 Code's packages in layers: contracts at the bottom, one server, and clients that share a runtime</title>
+<desc id="desc">From the bottom up: packages/contracts and packages/shared; the driver packages over their kits (provider-* over provider-core, source-control-* and issue-tracker-* over source-control-core, the 1Password driver over secret-provider-core, ssh and tailscale), every list of them edited by hand (only workflow files load at run time); then apps/server on the left, whose CLI is a client too, and packages/client-runtime on the right, which apps/web, apps/desktop, apps/mobile and infra/relay import. Arrows point to what a package imports, except the dashed WebSocket RPC between the runtime and the server and the server's import of the apps/web build it bundles; notes give lines of code, tests included unless marked.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="692"/>
+<rect class="card" x="24" y="68" width="376" height="230" rx="8"/>
+<rect class="card" x="528" y="68" width="448" height="116" rx="8"/>
+<rect class="card" x="528" y="216" width="448" height="82" rx="8"/>
+<rect class="card" x="24" y="342" width="952" height="170" rx="8"/>
+<rect class="card" x="24" y="556" width="952" height="112" rx="8"/>
+<text class="t" x="24" y="34">T3 Code's packages in layers: contracts at the bottom, one server, and clients that share a runtime</text>
+<text class="m" x="24" y="56">Figures: lines of code (scc), tests included unless marked.</text>
+<text class="h" x="40" y="94">The one server</text>
+<text class="m" x="40" y="114">apps/server: 800k; 299k non-test</text>
+<rect class="inner" x="40" y="128" width="344" height="26" rx="5"/>
+<text class="mono" x="50" y="145.5">cli/</text>
+<text class="m" x="89" y="145.5">the t3 CLI: via HTTP, /mcp or the DB</text>
+<rect class="inner" x="40" y="160" width="344" height="26" rx="5"/>
+<text class="mono" x="50" y="177.5">ws.ts, http.ts, auth/, mcp/</text>
+<text class="m" x="255" y="177.5">transport</text>
+<rect class="inner" x="40" y="192" width="344" height="26" rx="5"/>
+<text class="mono" x="50" y="209.5">orchestration-v2/</text>
+<text class="m" x="183" y="209.5">event-sourced threads; 324k</text>
+<rect class="inner" x="40" y="224" width="344" height="26" rx="5"/>
+<text class="mono" x="50" y="241.5">provider/ git/ terminal/ workflows/</text>
+<text class="m" x="313" y="241.5">services</text>
+<rect class="inner" x="40" y="256" width="344" height="26" rx="5"/>
+<text class="mono" x="50" y="273.5">persistence/</text>
+<text class="m" x="147" y="273.5">SQLite, 122 migrations</text>
+<text class="h" x="544" y="94">Clients, and the relay</text>
+<rect class="inner" x="544" y="110" width="204" height="26" rx="5"/>
+<text class="mono" x="554" y="127.5">apps/web</text>
+<text class="m" x="622" y="127.5">React 19; 511k</text>
+<rect class="inner" x="756" y="110" width="204" height="26" rx="5"/>
+<text class="mono" x="766" y="127.5">apps/desktop</text>
+<text class="m" x="863" y="127.5">Electron; 88k</text>
+<rect class="inner" x="544" y="142" width="204" height="26" rx="5"/>
+<text class="mono" x="554" y="159.5">apps/mobile</text>
+<text class="m" x="644" y="159.5">Expo, RN; 263k</text>
+<rect class="inner" x="756" y="142" width="204" height="26" rx="5"/>
+<text class="mono" x="766" y="159.5">infra/relay</text>
+<text class="m" x="856" y="159.5">Worker; 30k</text>
+<text class="h" x="544" y="242">The client runtime they share</text>
+<rect class="inner" x="544" y="258" width="416" height="26" rx="5"/>
+<text class="mono" x="554" y="275.5">client-runtime</text>
+<text class="m" x="665" y="275.5">RPC client, reconnects, state atoms; 133k</text>
+<text class="h" x="40" y="368">Drivers over their kits</text>
+<rect class="inner" x="40" y="384" width="256" height="26" rx="5"/>
+<text class="mono" x="50" y="401.5">provider-*</text>
+<text class="m" x="132" y="401.5">7 drivers, ACP base; 114k</text>
+<rect class="inner" x="40" y="418" width="256" height="26" rx="5"/>
+<text class="mono" x="50" y="435.5">provider-core</text>
+<text class="m" x="154" y="435.5">driver kit; 16k</text>
+<rect class="inner" x="304" y="384" width="346" height="26" rx="5"/>
+<text class="mono" x="314" y="401.5">source-control-*, issue-tracker-*</text>
+<text class="m" x="563" y="401.5">92k with core</text>
+<rect class="inner" x="304" y="418" width="346" height="26" rx="5"/>
+<text class="mono" x="314" y="435.5">source-control-core</text>
+<text class="m" x="461" y="435.5">PR, IssueTracker APIs</text>
+<rect class="inner" x="658" y="384" width="302" height="26" rx="5"/>
+<text class="mono" x="668" y="401.5">secret-provider-onepassword</text>
+<text class="m" x="873" y="401.5">under 1k</text>
+<rect class="inner" x="658" y="418" width="302" height="26" rx="5"/>
+<text class="mono" x="668" y="435.5">secret-provider-core, ssh, tailscale</text>
+<text class="m" x="938" y="435.5">8k</text>
+<text class="b" x="40" y="466">Every driver registry is a static list edited by hand; only workflow files load at run time.</text>
+<text class="m" x="40" y="483">A new harness: a package, plus edits to builtInDrivers.ts (server), providerClients.ts (runtime) and four more files.</text>
+<text class="m" x="40" y="500">Codex, Claude and Antigravity are not packages: their drivers live in apps/server/src/provider.</text>
+<text class="h" x="40" y="582">Protocol and shared, under every layer</text>
+<rect class="inner" x="40" y="598" width="440" height="26" rx="5"/>
+<text class="mono" x="50" y="615.5">shared</text>
+<text class="m" x="103" y="615.5">SQLite client, relay JWT, markdown, git helpers; 61k</text>
+<rect class="inner" x="40" y="632" width="440" height="26" rx="5"/>
+<text class="mono" x="50" y="649.5">contracts</text>
+<text class="m" x="125" y="649.5">Effect Schema of every RPC, event and setting; 32k</text>
+<text class="m" x="500" y="624">Beside contracts: effect-acp and effect-codex-app-server,</text>
+<text class="m" x="500" y="642">the agents' wire protocols; 88k, mostly generated.</text>
+<path class="arrow" d="M400,123 L544,123"/>
+<rect class="labbg" x="448" y="92" width="48" height="14"/>
+<text class="lab" x="472" y="103" text-anchor="middle">bundles</text>
+<rect class="labbg" x="427" y="106" width="91" height="14"/>
+<text class="lab" x="472" y="117" text-anchor="middle">apps/web build</text>
+<path class="arrow dash both" d="M528,271 L414,271 L414,173 L400,173"/>
+<rect class="labbg" x="429" y="254" width="85" height="14"/>
+<text class="lab" x="471" y="265" text-anchor="middle">WebSocket RPC</text>
+<path class="arrow" d="M752,184 L752,216"/>
+<rect class="labbg" x="755" y="193" width="85" height="14"/>
+<text class="lab" x="758" y="204" text-anchor="start">all import it</text>
+<path class="arrow" d="M300,298 L300,342"/>
+<rect class="labbg" x="303" y="313" width="103" height="14"/>
+<text class="lab" x="306" y="324" text-anchor="start">imports them all</text>
+<path class="arrow" d="M600,298 L600,342"/>
+<rect class="labbg" x="603" y="313" width="133" height="14"/>
+<text class="lab" x="606" y="324" text-anchor="start">imports client halves</text>
+<path class="arrow" d="M440,512 L440,556"/>
+<rect class="labbg" x="443" y="527" width="42" height="14"/>
+<text class="lab" x="446" y="538" text-anchor="start">import</text>
+</svg>

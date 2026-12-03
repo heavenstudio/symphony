@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="712" viewBox="0 0 1000 712" role="img" aria-labelledby="title desc">
+<title id="title">The Symphony as it runs: one server for the machine, and a board that every command opens for itself</title>
+<desc id="desc">The machine's one symphony-server serves every registered project to the web client (HTTP and a WebSocket feed) and to the Mac app (which polls /api/projects), keeps the other stores (decision cards as Markdown in git, the asks SQLite file, the machine folder, run and day files) and runs plugins and notice programs as its children over JSON lines. The board is a PostgreSQL cluster that the server and each tasks command open through the same Store library on a connection of their own, with no daemon between; the dashed outline marks what runs on when the server stops: the board commands, the Claude Code, Codex and (where a project turns it on) Pi sessions that tasks launch starts in Herdr terminals, the delivery program that lands through GitHub, and the board itself.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="712"/>
+<rect class="card" x="24" y="56" width="160" height="134" rx="8"/>
+<rect class="card" x="260" y="56" width="220" height="198" rx="8"/>
+<rect class="card" x="292" y="294" width="188" height="159" rx="8"/>
+<rect class="card" x="24" y="485" width="456" height="198" rx="8"/>
+<rect class="card" x="524" y="80" width="217" height="84" rx="8"/>
+<rect class="card" x="800" y="80" width="170" height="84" rx="8"/>
+<rect class="card" x="524" y="200" width="217" height="198" rx="8"/>
+<rect class="card" x="800" y="200" width="170" height="198" rx="8"/>
+<rect class="card" x="524" y="485" width="446" height="198" rx="8"/>
+<text class="t" x="24" y="34">The Symphony as it runs: one server for the machine, and a board that every command opens for itself</text>
+<style>.zone2{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}</style>
+<text class="h" x="40" y="82">People's clients</text>
+<text class="m" x="40" y="102">browser, Mac app</text>
+<rect class="inner" x="40" y="116" width="128" height="26" rx="5"/>
+<text class="mono" x="50" y="133.5">symphony-web</text>
+<rect class="inner" x="40" y="148" width="128" height="26" rx="5"/>
+<text class="mono" x="50" y="165.5">symphony-desktop</text>
+<text class="h" x="276" y="82">The machine's server</text>
+<text class="m" x="276" y="102">symphony-server, port 8765</text>
+<rect class="inner" x="276" y="116" width="188" height="26" rx="5"/>
+<text class="mono" x="286" y="133.5">/api/feed</text>
+<text class="m" x="361" y="133.5">live deltas</text>
+<rect class="inner" x="276" y="148" width="188" height="26" rx="5"/>
+<text class="mono" x="286" y="165.5">/api/projects</text>
+<text class="m" x="390" y="165.5">registry</text>
+<rect class="inner" x="276" y="180" width="188" height="26" rx="5"/>
+<text class="mono" x="286" y="197.5">/&lt;id&gt;/</text>
+<text class="m" x="339" y="197.5">every project</text>
+<rect class="inner" x="276" y="212" width="188" height="26" rx="5"/>
+<text class="b" x="286" y="229.5">Board library</text>
+<text class="m" x="387" y="229.5">(Store)</text>
+<text class="h" x="308" y="320">Programs it starts</text>
+<text class="m" x="308" y="340">children of the server</text>
+<rect class="inner" x="308" y="354" width="156" height="26" rx="5"/>
+<text class="b" x="318" y="371.5">Plugins</text>
+<text class="m" x="377" y="371.5">project code</text>
+<rect class="inner" x="308" y="386" width="156" height="26" rx="5"/>
+<text class="mono" x="318" y="403.5">symphony-notice-*</text>
+<text class="m" x="308" y="434">Slack, email, WhatsApp</text>
+<text class="h" x="40" y="511">The other stores</text>
+<text class="m" x="40" y="531">also written by <tspan class="mono">tasks</tspan> commands, agents and the release</text>
+<rect class="inner" x="40" y="545" width="424" height="26" rx="5"/>
+<text class="mono" x="50" y="562.5">*.md</text>
+<text class="m" x="89" y="562.5">decision cards and comments, in git</text>
+<rect class="inner" x="40" y="577" width="424" height="26" rx="5"/>
+<text class="mono" x="50" y="594.5">artifacts/asks/asks.db</text>
+<text class="m" x="219" y="594.5">asks, chat outbox; SQLite</text>
+<rect class="inner" x="40" y="609" width="424" height="26" rx="5"/>
+<text class="b" x="50" y="626.5">Machine folder</text>
+<text class="m" x="158" y="626.5">projects.json, people.json, releases</text>
+<rect class="inner" x="40" y="641" width="424" height="26" rx="5"/>
+<text class="b" x="50" y="658.5">Run and day files</text>
+<text class="m" x="179" y="658.5">runs, agents, health, in git's common dir</text>
+<text class="h" x="540" y="106">Delivery program</text>
+<rect class="inner" x="540" y="122" width="185" height="26" rx="5"/>
+<text class="mono" x="550" y="139.5">symphony-github</text>
+<text class="h" x="816" y="106">GitHub</text>
+<text class="m" x="816" y="138">pull requests, checks</text>
+<text class="h" x="540" y="226">Board commands</text>
+<text class="m" x="540" y="246">one process per command</text>
+<rect class="inner" x="540" y="260" width="185" height="26" rx="5"/>
+<text class="mono" x="550" y="277.5">tasks land</text>
+<text class="m" x="632" y="277.5">detached</text>
+<rect class="inner" x="540" y="292" width="185" height="26" rx="5"/>
+<text class="mono" x="550" y="309.5">tasks launch</text>
+<text class="m" x="647" y="309.5">starts agents</text>
+<rect class="inner" x="540" y="324" width="185" height="26" rx="5"/>
+<text class="mono" x="550" y="341.5">tasks VERB</text>
+<text class="m" x="632" y="341.5">63 commands</text>
+<rect class="inner" x="540" y="356" width="185" height="26" rx="5"/>
+<text class="b" x="550" y="373.5">Dispatcher</text>
+<text class="m" x="630" y="373.5">detached</text>
+<text class="h" x="816" y="226">Agent sessions</text>
+<text class="m" x="816" y="246">in Herdr terminals (hc)</text>
+<text class="m" x="816" y="274"><tspan class="mono">claude</tspan>  Claude Code</text>
+<text class="m" x="816" y="295"><tspan class="mono">codex</tspan>  Codex</text>
+<text class="m" x="816" y="316"><tspan class="mono">pi</tspan>  Pi, if enabled</text>
+<text class="m" x="816" y="341">a worktree each,</text>
+<text class="m" x="816" y="358">until closed or reaped</text>
+<text class="h" x="540" y="511">The board</text>
+<text class="m" x="540" y="531">PostgreSQL 18+, one cluster per repository</text>
+<text class="m" x="540" y="561">The server and every <tspan class="mono">tasks</tspan> command link the same library,</text>
+<text class="m" x="540" y="578">and each opens its own connection: no daemon between.</text>
+<text class="m" x="540" y="595">One database, <tspan class="mono">tasks</tspan>: 37 tables, reached over a Unix socket.</text>
+<text class="m" x="540" y="612">Started by whatever needs it first, it stays up.</text>
+<path class="arrow" d="M184,129 L260,129"/>
+<rect class="labbg" x="201" y="98" width="42" height="14"/>
+<text class="lab" x="222" y="109" text-anchor="middle">HTTP +</text>
+<rect class="labbg" x="192" y="112" width="60" height="14"/>
+<text class="lab" x="222" y="123" text-anchor="middle">WebSocket</text>
+<path class="arrow" d="M184,161 L260,161"/>
+<rect class="labbg" x="189" y="144" width="67" height="14"/>
+<text class="lab" x="222" y="155" text-anchor="middle">polls, 2 s</text>
+<path class="arrow" d="M386,254 L386,294"/>
+<rect class="labbg" x="389" y="267" width="67" height="14"/>
+<text class="lab" x="392" y="278" text-anchor="start">JSON lines</text>
+<path class="arrow" d="M276,254 L276,485"/>
+<rect class="labbg" x="186" y="363" width="85" height="14"/>
+<text class="lab" x="268" y="374" text-anchor="end">reads, writes</text>
+<path class="arrow blue" d="M464,225 L502,225 L502,584 L524,584"/>
+<rect class="labbg" x="388" y="463" width="109" height="14"/>
+<text class="lab" x="494" y="474" text-anchor="end">Store, own socket</text>
+<path class="arrow blue" d="M600,398 L600,485"/>
+<rect class="labbg" x="603" y="435" width="109" height="14"/>
+<text class="lab" x="606" y="446" text-anchor="start">Store, own socket</text>
+<path class="arrow" d="M725,305 L800,305"/>
+<rect class="labbg" x="741" y="288" width="42" height="14"/>
+<text class="lab" x="763" y="299" text-anchor="middle">hc run</text>
+<path class="arrow" d="M800,337 L725,337"/>
+<rect class="labbg" x="747" y="320" width="30" height="14"/>
+<text class="lab" x="763" y="331" text-anchor="middle">runs</text>
+<path class="arrow" d="M725,369 L800,369"/>
+<rect class="labbg" x="735" y="352" width="54" height="14"/>
+<text class="lab" x="763" y="363" text-anchor="middle">messages</text>
+<path class="arrow" d="M600,200 L600,164"/>
+<rect class="labbg" x="603" y="175" width="97" height="14"/>
+<text class="lab" x="606" y="186" text-anchor="start">publish, merge…</text>
+<path class="arrow" d="M741,135 L800,135"/>
+<rect class="labbg" x="749" y="118" width="30" height="14"/>
+<text class="lab" x="765" y="129" text-anchor="middle">REST</text>
+<path class="zone2" d="M518,50 L788,50 L788,176 L976,176 L976,689 L518,689 Z"/>
+<text class="m b" x="530" y="68">runs on when the server stops</text>
+</svg>

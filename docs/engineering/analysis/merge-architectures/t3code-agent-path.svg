@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="710" viewBox="0 0 1000 710" role="img" aria-labelledby="title desc">
+<title id="title">How T3 Code runs a turn: a command becomes stored events, an effect starts the agent as the server's child, and its output comes back as events</title>
+<desc id="desc">Numbered in the order of one turn: a message or an approval answer from the composer (or an MCP call from an agent or t3 thread) reaches ws.ts as a command, the orchestrator decides and EventSink stores the events, the projections and an effect outbox row in one SQLite transaction, and the effect worker claims that row and starts or answers the agent through its adapter, a child process of the server on stdio (OpenCode on HTTP). The agent's output and approval requests come back through ProviderEventIngestor as turn items and runtime requests, are stored the same way and published over the orchestration.subscribeThread stream to every client on the thread, while each run's checkpoint becomes a hidden Git ref and the person's Git action commits in the worktree, pushes and opens the pull request at the forge.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-opacity:.55;stroke-dasharray:5 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="710"/>
+<rect class="card" x="24" y="92" width="146" height="217" rx="8"/>
+<rect class="card" x="246" y="92" width="170" height="217" rx="8"/>
+<rect class="card" x="512" y="92" width="206" height="217" rx="8"/>
+<rect class="card" x="796" y="92" width="180" height="217" rx="8"/>
+<rect class="card" x="246" y="333" width="170" height="172" rx="8"/>
+<rect class="card" x="512" y="333" width="206" height="172" rx="8"/>
+<rect class="card" x="246" y="529" width="170" height="157" rx="8"/>
+<rect class="card" x="512" y="529" width="206" height="157" rx="8"/>
+<rect class="card" x="796" y="333" width="180" height="274" rx="8"/>
+<rect class="card" x="796" y="623" width="180" height="63" rx="8"/>
+<text class="t" x="24" y="34">How T3 Code runs a turn: a command becomes stored events, an effect starts the agent</text>
+<text class="t" x="24" y="56">as the server's child, and its output comes back as events</text>
+<text class="h" x="40" y="118">Clients</text>
+<rect class="inner" x="40" y="134" width="114" height="39" rx="5"/>
+<text class="b" x="50" y="151">MCP agents</text>
+<text class="m s" x="50" y="166">and t3 thread</text>
+<rect class="inner" x="40" y="179" width="114" height="54" rx="5"/>
+<text class="b" x="50" y="196">Composer</text>
+<text class="m s" x="50" y="211">sends messages,</text>
+<text class="m s" x="50" y="226">approval answers</text>
+<rect class="inner" x="40" y="239" width="114" height="54" rx="5"/>
+<text class="b" x="50" y="256">Timeline</text>
+<text class="m s" x="50" y="271">messages, tools,</text>
+<text class="m s" x="50" y="286">file changes</text>
+<text class="h" x="262" y="118">Transport</text>
+<rect class="inner" x="262" y="134" width="138" height="39" rx="5"/>
+<text class="mono" x="272" y="151">mcp/</text>
+<text class="m s" x="272" y="166">the same commands</text>
+<rect class="inner" x="262" y="179" width="138" height="114" rx="5"/>
+<text class="mono" x="272" y="196"></text>
+<text class="mono m" x="272" y="210">dispatchCommand</text>
+<text class="mono" x="272" y="240">ws.ts</text>
+<text class="m s" x="318.15" y="240">one WebSocket</text>
+<text class="mono m" x="272" y="270">subscribeThread</text>
+<text class="h" x="528" y="118">Provider runtime</text>
+<rect class="inner" x="528" y="134" width="174" height="54" rx="5"/>
+<text class="mono" x="538" y="151">ProviderEventIngestor</text>
+<text class="m s" x="538" y="166">output to turn items,</text>
+<text class="m s" x="538" y="181">approvals to requests</text>
+<rect class="inner" x="528" y="234" width="174" height="54" rx="5"/>
+<text class="mono" x="538" y="251">Adapters/</text>
+<text class="m s" x="538" y="266">Claude, Codex, ACP,</text>
+<text class="m s" x="538" y="281">OpenCode, Pi, …</text>
+<text class="h" x="812" y="118">Agent processes</text>
+<text class="m" x="812" y="138">the server's children</text>
+<rect class="inner" x="812" y="152" width="148" height="26" rx="5"/>
+<text class="mono" x="822" y="169.5">opencode</text>
+<text class="m" x="890" y="169.5">on HTTP</text>
+<rect class="inner" x="812" y="184" width="148" height="26" rx="5"/>
+<text class="mono" x="822" y="201.5">claude</text>
+<text class="m" x="875" y="201.5">Agent SDK</text>
+<rect class="inner" x="812" y="216" width="148" height="26" rx="5"/>
+<text class="mono" x="822" y="233.5">codex app-server</text>
+<rect class="inner" x="812" y="248" width="148" height="26" rx="5"/>
+<text class="b" x="822" y="265.5">ACP agents, Pi</text>
+<text class="h" x="262" y="359">Orchestration</text>
+<rect class="inner" x="262" y="375" width="138" height="54" rx="5"/>
+<text class="mono" x="272" y="392">Orchestrator.ts</text>
+<text class="m s" x="272" y="407">decides; one lock</text>
+<text class="m s" x="272" y="422">per thread</text>
+<rect class="inner" x="262" y="435" width="138" height="54" rx="5"/>
+<text class="mono" x="272" y="452">EventSink.ts</text>
+<text class="m s" x="272" y="467">stores, then</text>
+<text class="m s" x="272" y="482">publishes</text>
+<text class="h" x="528" y="359">Effects</text>
+<rect class="inner" x="528" y="375" width="174" height="54" rx="5"/>
+<text class="mono" x="538" y="392">EffectWorker.ts</text>
+<text class="m s" x="538" y="407">runs outbox work,</text>
+<text class="m s" x="538" y="422">one queue per thread</text>
+<rect class="inner" x="528" y="435" width="174" height="54" rx="5"/>
+<text class="mono" x="538" y="452">RuntimeRequestService</text>
+<text class="m s" x="538" y="467">answers approvals</text>
+<text class="m s" x="538" y="482">and questions</text>
+<text class="h mono" x="262" y="555">statev2.sqlite</text>
+<rect class="inner" x="262" y="571" width="138" height="39" rx="5"/>
+<text class="b" x="272" y="588">effect outbox</text>
+<text class="m s" x="272" y="603">to run after commit</text>
+<text class="m" x="262" y="632">same transaction:</text>
+<text class="m" x="262" y="649">events, projections</text>
+<text class="h" x="528" y="555">Git</text>
+<rect class="inner" x="528" y="571" width="174" height="39" rx="5"/>
+<text class="mono" x="538" y="588">CheckpointService.ts</text>
+<text class="m s" x="538" y="603">a hidden ref per run</text>
+<rect class="inner" x="528" y="616" width="174" height="54" rx="5"/>
+<text class="mono" x="538" y="633">GitManager.ts</text>
+<text class="m s" x="538" y="648">the Git action: commit,</text>
+<text class="m s" x="538" y="663">push, open PR</text>
+<text class="h" x="812" y="359">Git repository</text>
+<text class="m" x="812" y="391">the thread's worktree:</text>
+<text class="m" x="812" y="408">the agent edits files,</text>
+<text class="m" x="812" y="425">GitManager commits</text>
+<text class="m" x="812" y="442">on its branch.</text>
+<text class="m" x="812" y="459">Checkpoints: hidden</text>
+<text class="m" x="812" y="476">refs per run, not</text>
+<text class="m" x="812" y="493">branch commits.</text>
+<text class="m" x="812" y="510"></text>
+<text class="m" x="812" y="527">The agent may also</text>
+<text class="m" x="812" y="544">run git itself.</text>
+<text class="h" x="812" y="659.5">Forge</text>
+<text class="m" x="863" y="659.5">GitHub, GitLab…</text>
+<rect class="zone2" x="240" y="84" width="484" height="608" rx="8"/>
+<text class="lab" x="720" y="78" text-anchor="end">the t3 server: one Node process, SQLite inside it</text>
+<path class="arrow" d="M154,153.5 L262,153.5"/>
+<rect class="labbg" x="175" y="137" width="60" height="14"/>
+<text class="lab" x="205" y="147.5" text-anchor="middle">MCP calls</text>
+<path class="arrow" d="M154,206 L262,206"/>
+<rect class="labbg" x="175" y="189" width="60" height="14"/>
+<text class="lab" x="205" y="200" text-anchor="middle">1 command</text>
+<path class="arrow" d="M262,266 L154,266"/>
+<rect class="labbg" x="175" y="249" width="60" height="14"/>
+<text class="lab" x="205" y="260" text-anchor="middle">10 events</text>
+<path class="arrow" d="M276,293 L276,333"/>
+<rect class="labbg" x="279" y="315" width="67" height="14"/>
+<text class="lab" x="282" y="326" text-anchor="start">2 dispatch</text>
+<path class="arrow" d="M362,333 L362,293"/>
+<rect class="labbg" x="365" y="315" width="60" height="14"/>
+<text class="lab" x="368" y="326" text-anchor="start">9 publish</text>
+<path class="arrow" d="M276,489 L276,529"/>
+<rect class="labbg" x="279" y="511" width="109" height="14"/>
+<text class="lab" x="282" y="522" text-anchor="start">3 one transaction</text>
+<path class="arrow" d="M400,590.5 L498,590.5 L498,402 L528,402"/>
+<rect class="labbg" x="441" y="540" width="54" height="14"/>
+<text class="lab" x="492" y="550.5" text-anchor="end">4 claims</text>
+<rect class="labbg" x="471" y="554" width="24" height="14"/>
+<text class="lab" x="492" y="564.5" text-anchor="end">row</text>
+<path class="arrow" d="M560,333 L560,288"/>
+<rect class="labbg" x="563" y="315" width="97" height="14"/>
+<text class="lab" x="566" y="326" text-anchor="start">5 start, answer</text>
+<path class="arrow both" d="M702,261 L796,261"/>
+<rect class="labbg" x="736" y="244" width="48" height="14"/>
+<text class="lab" x="760" y="255" text-anchor="middle">6 stdio</text>
+<path class="arrow" d="M560,234 L560,188"/>
+<rect class="labbg oncard" x="563" y="204" width="121" height="14"/>
+<text class="lab" x="566" y="215" text-anchor="start">7 output, approvals</text>
+<path class="arrow" d="M528,161 L436,161 L436,462 L400,462"/>
+<rect class="labbg" x="439" y="190" width="42" height="14"/>
+<text class="lab" x="442" y="201" text-anchor="start">8 turn</text>
+<rect class="labbg" x="439" y="204" width="36" height="14"/>
+<text class="lab" x="442" y="215" text-anchor="start">items</text>
+<path class="arrow" d="M886,309 L886,333"/>
+<rect class="labbg" x="889" y="315" width="73" height="14"/>
+<text class="lab" x="892" y="326" text-anchor="start">edits files</text>
+<path class="arrow" d="M702,590.5 L796,590.5"/>
+<rect class="labbg" x="733" y="574" width="54" height="14"/>
+<text class="lab" x="760" y="584.5" text-anchor="middle">snapshot</text>
+<path class="arrow" d="M702,643 L796,643"/>
+<rect class="labbg" x="733" y="626" width="54" height="14"/>
+<text class="lab" x="760" y="637" text-anchor="middle">push, PR</text>
+<text class="m" x="24" y="349">Every client subscribed</text>
+<text class="m" x="24" y="367">to the thread gets the</text>
+<text class="m" x="24" y="385">same events (10).</text>
+<text class="m" x="24" y="421">A tool approval: the</text>
+<text class="m" x="24" y="439">agent asks (6, 7), it</text>
+<text class="m" x="24" y="457">becomes a runtime</text>
+<text class="m" x="24" y="475">request the composer</text>
+<text class="m" x="24" y="493">shows (10); the answer</text>
+<text class="m" x="24" y="511">is a command (1) an</text>
+<text class="m" x="24" y="529">effect takes back (5).</text>
+</svg>

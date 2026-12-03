@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="712" viewBox="0 0 1000 712" role="img" aria-labelledby="title desc">
+<title id="title">Everything is a project: one-off chats live in a personal project, a named agent is set up per project</title>
+<desc id="desc">A concept map of one product in which everything is a project: each person has a personal project (added), one more project of its own, that holds one-off chats, and a named agent is a role setting (skill, model, optional name) that each project holds and a session runs as. Person, project, board, task, session, decision card and project rules stay as today; outlined in red are the costs the analysis names: wherever the Symphony's board stays in a repository, the personal project's board needs a home outside git and its tasks need kinds that end in no merge, and the role setting is copied in every project.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="712"/>
+<rect class="card" x="24" y="100" width="196" height="70" rx="8"/>
+<rect class="card" x="284" y="100" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="228" width="182" height="70" rx="8"/>
+<rect class="card" x="530" y="228" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="354" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="490" width="182" height="70" rx="8"/>
+<rect class="card" x="530" y="490" width="182" height="70" rx="8"/>
+<rect class="card add" x="24" y="228" width="196" height="191" rx="8"/>
+<rect class="card chg" x="752" y="100" width="216" height="127" rx="8"/>
+<text class="t" x="24" y="34">Everything is a project: one-off chats live in a personal project, a named agent is set up per project</text>
+<style>.add{fill:var(--primary);fill-opacity:.15;stroke:var(--primary);stroke-width:1.5}.chg{stroke:var(--primary);stroke-width:1.5}.hotzone{fill:none;stroke:var(--dislike);stroke-width:1.5;stroke-dasharray:6 4}.absent{fill:none;stroke:var(--muted-foreground);stroke-dasharray:5 4}</style>
+<text class="m" x="24" y="58">On a normal day: one more project, the owner's own, holds every one-off chat, and an assistant is set up again in each project.</text>
+<text class="h" x="40" y="126">Decision card</text>
+<text class="m" x="40" y="146">in Markdown, as today</text>
+<text class="h" x="300" y="126">Person</text>
+<text class="m" x="300" y="146">powers on each board</text>
+<text class="h" x="300" y="254">Project</text>
+<text class="m" x="300" y="274">a repository, as today</text>
+<text class="h" x="546" y="254">Project rules</text>
+<text class="mono m" x="546" y="274">AGENTS.md, RULES.md</text>
+<text class="h" x="300" y="380">Board</text>
+<text class="m" x="300" y="400">one per project</text>
+<text class="h" x="300" y="516">Task</text>
+<text class="m" x="300" y="536">brief, status, review</text>
+<text class="h" x="546" y="516">Session</text>
+<text class="m" x="546" y="536">on one project's board</text>
+<path class="arrow" d="M284,135 L220,135"/>
+<rect class="labbg" x="228" y="118" width="48" height="14"/>
+<text class="lab" x="252" y="129" text-anchor="middle">decides</text>
+<text class="h blue" x="40" y="254">Personal project</text>
+<text class="m" x="40" y="274">one for each person</text>
+<text class="m" x="40" y="304">holds every one-off chat</text>
+<rect class="inner hot" x="40" y="313" width="164" height="42" rx="5"/>
+<text class="b" x="50" y="330.5">Board outside git</text>
+<text class="m" x="50" y="347">it has no repository</text>
+<rect class="inner hot" x="40" y="361" width="164" height="42" rx="5"/>
+<text class="b" x="50" y="378.5">Tasks assume a merge</text>
+<text class="m" x="50" y="395">needs non-code tasks</text>
+<text class="h" x="768" y="126">Role setting</text>
+<text class="m" x="768" y="146">a named agent, per project</text>
+<text class="m" x="768" y="176">skill, model, optional name</text>
+<rect class="inner hot" x="768" y="185" width="184" height="26" rx="5"/>
+<text class="b" x="778" y="202.5">Copied in every project</text>
+<path class="arrow" d="M298,170 L298,200 L190,200 L190,228"/>
+<rect class="labbg" x="220" y="183" width="48" height="14"/>
+<text class="lab" x="244" y="194" text-anchor="middle">has one</text>
+<path class="arrow" d="M375,170 L375,228"/>
+<rect class="labbg" x="378" y="192" width="60" height="14"/>
+<text class="lab" x="381" y="203" text-anchor="start">member of</text>
+<path class="arrow" d="M220,263 L284,263"/>
+<rect class="labbg" x="237" y="246" width="30" height="14"/>
+<text class="lab" x="252" y="257" text-anchor="middle">is a</text>
+<path class="arrow" d="M466,263 L530,263"/>
+<rect class="labbg" x="486" y="246" width="24" height="14"/>
+<text class="lab" x="498" y="257" text-anchor="middle">has</text>
+<path class="arrow" d="M375,298 L375,354"/>
+<rect class="labbg" x="378" y="319" width="48" height="14"/>
+<text class="lab" x="381" y="330" text-anchor="start">has one</text>
+<path class="arrow" d="M375,424 L375,490"/>
+<rect class="labbg" x="378" y="450" width="54" height="14"/>
+<text class="lab" x="381" y="461" text-anchor="start">has many</text>
+<path class="arrow" d="M530,525 L466,525"/>
+<rect class="labbg" x="480" y="494" width="36" height="14"/>
+<text class="lab" x="498" y="505" text-anchor="middle">holds</text>
+<rect class="labbg" x="474" y="508" width="48" height="14"/>
+<text class="lab" x="498" y="519" text-anchor="middle">role on</text>
+<path class="arrow" d="M452,228 L452,210 L752,210"/>
+<rect class="labbg" x="575" y="193" width="54" height="14"/>
+<text class="lab" x="602" y="204" text-anchor="middle">has many</text>
+<path class="arrow" d="M712,525 L900,525 L900,227"/>
+<rect class="labbg" x="903" y="369" width="48" height="14"/>
+<text class="lab" x="906" y="380" text-anchor="start">runs as</text>
+<rect class="card" x="24" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="54" y="682">as today</text>
+<rect class="card chg" x="128.4" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="158.4" y="682">changed</text>
+<rect class="card add" x="226.75" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="256.75" y="682">added (blue name)</text>
+<rect class="inner hot" x="385.6" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="415.6" y="682">known cost or open problem</text>
+</svg>

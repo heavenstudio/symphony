@@ -1,0 +1,405 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1458" height="1006" viewBox="0 0 1458 1006" role="img" aria-labelledby="title desc">
+<title id="title">Decision dependencies</title>
+<desc id="desc">16 decisions with 16 declared prerequisite relationships. Each row lists all its earlier decisions, its available options, its document's recommendation if present and the cases that make it unnecessary. Backend. No declared prerequisites. A. T3 Code's server, by a staged port. B. the Symphony's server, re-implementing T3 Code's. C. two backends behind one door. D. no merge, the two linked. The card recommends A. Projects and agents. No declared prerequisites. A. everything is a project. B. projects and named agents. C. sessions first. The card recommends B. Lesson storage. No declared prerequisites. A. a reviewed change to its file B. a record on the board. C. one committed lessons file per project The card recommends A. Episode storage. No declared prerequisites. A. no episode stored. B. the board writes a record. C. the executor's last post. The card recommends A. Product name. No declared prerequisites. A. keep the Symphony. B. a factory or workshop name. C. a name from another trade. D. a name of no trade. The card recommends B. Further evaluations. No declared prerequisites. A. evaluate all nine. B. evaluate all 36. C. three named studies or your subset D. commission no studies for now. The card recommends C. Web client. Waits for Backend. Not needed if merge-backend is D. A. T3 Code's client, page by page. B. the Symphony's client, with T3 Code's kit. C. each client keeps its pages. The card recommends A. Board database. Waits for Backend. A. PostgreSQL as today. B. SQLite in place of PostgreSQL. C. SQLite on one machine, PostgreSQL for a shared board. The card recommends A. Board agent hosting. Waits for Backend. Not needed if merge-backend is D. A. board agents as threads. B. board agents in terminals. The card recommends B. Orkas. Waits for Projects and agents, Backend, Lesson storage. Not needed if merge-backend is B, C or D. A. take and follow Orkas. B. copy the memory store once. C. Orkas as a reference. The card recommends C. Paperclip. Waits for Backend. A. parts ported, releases followed. B. its ideas, built anew. C. nothing now. The card recommends B. Role names. Waits for Product name. A. keep the role words. B. a plain word for orchestrator. C. the new name's trade words. The card recommends B. Desktop app. Waits for Web client, Backend. Not needed if merge-backend is B, C or D, or merge-client-base is B. A. T3 Code's app renamed. B. the Symphony's Mac shell. The card recommends A. Fork maintenance. Waits for Backend, Web client. Not needed if merge-backend is D, or if it is B or C and merge-client-base is B or C. A. edited in place. B. own modules, thin hooks. The card recommends B. Code rules. Waits for Backend, Web client. Not needed if merge-backend is D, or if it is B or C and merge-client-base is B or C. A. every rule on every line. B. the product's own code. C. rules relaxed to fit. The card recommends B. Page budgets. Waits for Web client, Backend. Not needed if merge-client-base is B or C, or merge-backend is D. A. the whole visit at today's caps. B. only what the product adds. C. measured, not stopped. D. new whole-visit caps plus a margin The card recommends B.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1458" height="1006"/>
+<text class="t" x="24" y="34">Decision dependencies</text>
+<style>.option{fill:var(--muted);stroke:var(--border)} .selected{fill:var(--card);stroke:var(--primary);stroke-width:2} .point{fill:var(--primary)} .gridline{stroke:var(--border);stroke-dasharray:2 4}</style>
+<text x="24" y="58" class="m" text-anchor="start" data-bounds="24,42,1434,66">Each dot marks an earlier decision named by the card. A ring marks the option its document recommends.</text>
+<text x="34" y="127" class="h" text-anchor="start" data-bounds="34,94,262,139">Decision</text>
+<text x="270" y="127" class="h" text-anchor="start" data-bounds="270,94,395,139">Options</text>
+<text x="407" y="127" class="h" text-anchor="start" data-bounds="407,94,668,139">Recommended option</text>
+<text x="680" y="93" class="h" text-anchor="start" data-bounds="680,70,1140,99">Earlier decisions</text>
+<text x="1156" y="127" class="h" text-anchor="start" data-bounds="1156,94,1434,139">Skip this card when</text>
+<text x="726" y="127" class="s m" text-anchor="middle" data-bounds="682,100,770,148">Backend</text>
+<text x="818" y="119.5" class="s m" text-anchor="middle" data-bounds="774,100,862,148">Projects and</text>
+<text x="818" y="134.5" class="s m" text-anchor="middle" data-bounds="774,100,862,148">agents</text>
+<text x="910" y="119.5" class="s m" text-anchor="middle" data-bounds="866,100,954,148">Lesson</text>
+<text x="910" y="134.5" class="s m" text-anchor="middle" data-bounds="866,100,954,148">storage</text>
+<text x="1002" y="127" class="s m" text-anchor="middle" data-bounds="958,100,1046,148">Product name</text>
+<text x="1094" y="127" class="s m" text-anchor="middle" data-bounds="1050,100,1138,148">Web client</text>
+<g role="group" data-card="merge-backend" aria-labelledby="t-merge-backend d-merge-backend"><title id="t-merge-backend">Backend</title><desc id="d-merge-backend">No declared prerequisites. A. T3 Code's server, by a staged port. B. the Symphony's server, re-implementing T3 Code's. C. two backends behind one door. D. no merge, the two linked. The card recommends A.</desc>
+<rect class="card" x="24" y="152" width="1410" height="49" rx="6"/>
+<text x="34" y="174.5" class="b" text-anchor="start" data-bounds="34,154,262,199">Backend</text>
+<text x="34" y="190.5" class="s m" text-anchor="start" data-bounds="34,154,262,199">merge-backend</text>
+<g data-option="A" data-recommended="true"><title>A. T3 Code's server, by a staged port. Recommended.</title><rect x="271" y="165.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="180.5" class="s b" text-anchor="middle" data-bounds="271,165.5,291,187.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. the Symphony's server, re-implementing T3 Code's.</title><rect x="297" y="165.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="180.5" class="s b" text-anchor="middle" data-bounds="297,165.5,317,187.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. two backends behind one door.</title><rect x="323" y="165.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="180.5" class="s b" text-anchor="middle" data-bounds="323,165.5,343,187.5">C</text>
+</g>
+<g data-option="D" data-recommended="false"><title>D. no merge, the two linked.</title><rect x="349" y="165.5" width="20" height="22" rx="5" class="option"/>
+<text x="359" y="180.5" class="s b" text-anchor="middle" data-bounds="349,165.5,369,187.5">D</text>
+</g>
+<text x="407" y="172.5" class="s" text-anchor="start" data-bounds="407,154,672,199">T3 Code's server, by a staged</text>
+<text x="407" y="188.5" class="s" text-anchor="start" data-bounds="407,154,672,199">port.</text>
+<path class="gridline" d="M726 156v41"/>
+<path class="gridline" d="M818 156v41"/>
+<path class="gridline" d="M910 156v41"/>
+<path class="gridline" d="M1002 156v41"/>
+<path class="gridline" d="M1094 156v41"/>
+</g>
+<g role="group" data-card="product-concept-model" aria-labelledby="t-product-concept-model d-product-concept-model"><title id="t-product-concept-model">Projects and agents</title><desc id="d-product-concept-model">No declared prerequisites. A. everything is a project. B. projects and named agents. C. sessions first. The card recommends B.</desc>
+<rect class="card" x="24" y="204" width="1410" height="49" rx="6"/>
+<text x="34" y="226.5" class="b" text-anchor="start" data-bounds="34,206,262,251">Projects and agents</text>
+<text x="34" y="242.5" class="s m" text-anchor="start" data-bounds="34,206,262,251">product-concept-model</text>
+<g data-option="A" data-recommended="false"><title>A. everything is a project.</title><rect x="271" y="217.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="232.5" class="s b" text-anchor="middle" data-bounds="271,217.5,291,239.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. projects and named agents. Recommended.</title><rect x="297" y="217.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="232.5" class="s b" text-anchor="middle" data-bounds="297,217.5,317,239.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. sessions first.</title><rect x="323" y="217.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="232.5" class="s b" text-anchor="middle" data-bounds="323,217.5,343,239.5">C</text>
+</g>
+<text x="407" y="232.5" class="s" text-anchor="start" data-bounds="407,206,672,251">projects and named agents.</text>
+<path class="gridline" d="M726 208v41"/>
+<path class="gridline" d="M818 208v41"/>
+<path class="gridline" d="M910 208v41"/>
+<path class="gridline" d="M1002 208v41"/>
+<path class="gridline" d="M1094 208v41"/>
+</g>
+<g role="group" data-card="memory-lesson-home" aria-labelledby="t-memory-lesson-home d-memory-lesson-home"><title id="t-memory-lesson-home">Lesson storage</title><desc id="d-memory-lesson-home">No declared prerequisites. A. a reviewed change to its file B. a record on the board. C. one committed lessons file per project The card recommends A.</desc>
+<rect class="card" x="24" y="256" width="1410" height="49" rx="6"/>
+<text x="34" y="278.5" class="b" text-anchor="start" data-bounds="34,258,262,303">Lesson storage</text>
+<text x="34" y="294.5" class="s m" text-anchor="start" data-bounds="34,258,262,303">memory-lesson-home</text>
+<g data-option="A" data-recommended="true"><title>A. a reviewed change to its file Recommended.</title><rect x="271" y="269.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="284.5" class="s b" text-anchor="middle" data-bounds="271,269.5,291,291.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. a record on the board.</title><rect x="297" y="269.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="284.5" class="s b" text-anchor="middle" data-bounds="297,269.5,317,291.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. one committed lessons file per project</title><rect x="323" y="269.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="284.5" class="s b" text-anchor="middle" data-bounds="323,269.5,343,291.5">C</text>
+</g>
+<text x="407" y="284.5" class="s" text-anchor="start" data-bounds="407,258,672,303">a reviewed change to its file</text>
+<path class="gridline" d="M726 260v41"/>
+<path class="gridline" d="M818 260v41"/>
+<path class="gridline" d="M910 260v41"/>
+<path class="gridline" d="M1002 260v41"/>
+<path class="gridline" d="M1094 260v41"/>
+</g>
+<g role="group" data-card="memory-episode-written" aria-labelledby="t-memory-episode-written d-memory-episode-written"><title id="t-memory-episode-written">Episode storage</title><desc id="d-memory-episode-written">No declared prerequisites. A. no episode stored. B. the board writes a record. C. the executor's last post. The card recommends A.</desc>
+<rect class="card" x="24" y="308" width="1410" height="49" rx="6"/>
+<text x="34" y="330.5" class="b" text-anchor="start" data-bounds="34,310,262,355">Episode storage</text>
+<text x="34" y="346.5" class="s m" text-anchor="start" data-bounds="34,310,262,355">memory-episode-written</text>
+<g data-option="A" data-recommended="true"><title>A. no episode stored. Recommended.</title><rect x="271" y="321.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="336.5" class="s b" text-anchor="middle" data-bounds="271,321.5,291,343.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. the board writes a record.</title><rect x="297" y="321.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="336.5" class="s b" text-anchor="middle" data-bounds="297,321.5,317,343.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. the executor's last post.</title><rect x="323" y="321.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="336.5" class="s b" text-anchor="middle" data-bounds="323,321.5,343,343.5">C</text>
+</g>
+<text x="407" y="336.5" class="s" text-anchor="start" data-bounds="407,310,672,355">no episode stored.</text>
+<path class="gridline" d="M726 312v41"/>
+<path class="gridline" d="M818 312v41"/>
+<path class="gridline" d="M910 312v41"/>
+<path class="gridline" d="M1002 312v41"/>
+<path class="gridline" d="M1094 312v41"/>
+</g>
+<g role="group" data-card="product-name" aria-labelledby="t-product-name d-product-name"><title id="t-product-name">Product name</title><desc id="d-product-name">No declared prerequisites. A. keep the Symphony. B. a factory or workshop name. C. a name from another trade. D. a name of no trade. The card recommends B.</desc>
+<rect class="card" x="24" y="360" width="1410" height="49" rx="6"/>
+<text x="34" y="382.5" class="b" text-anchor="start" data-bounds="34,362,262,407">Product name</text>
+<text x="34" y="398.5" class="s m" text-anchor="start" data-bounds="34,362,262,407">product-name</text>
+<g data-option="A" data-recommended="false"><title>A. keep the Symphony.</title><rect x="271" y="373.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="388.5" class="s b" text-anchor="middle" data-bounds="271,373.5,291,395.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. a factory or workshop name. Recommended.</title><rect x="297" y="373.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="388.5" class="s b" text-anchor="middle" data-bounds="297,373.5,317,395.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. a name from another trade.</title><rect x="323" y="373.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="388.5" class="s b" text-anchor="middle" data-bounds="323,373.5,343,395.5">C</text>
+</g>
+<g data-option="D" data-recommended="false"><title>D. a name of no trade.</title><rect x="349" y="373.5" width="20" height="22" rx="5" class="option"/>
+<text x="359" y="388.5" class="s b" text-anchor="middle" data-bounds="349,373.5,369,395.5">D</text>
+</g>
+<text x="407" y="388.5" class="s" text-anchor="start" data-bounds="407,362,672,407">a factory or workshop name.</text>
+<path class="gridline" d="M726 364v41"/>
+<path class="gridline" d="M818 364v41"/>
+<path class="gridline" d="M910 364v41"/>
+<path class="gridline" d="M1002 364v41"/>
+<path class="gridline" d="M1094 364v41"/>
+</g>
+<g role="group" data-card="orchestration-full-treatment" aria-labelledby="t-orchestration-full-treatment d-orchestration-full-treatment"><title id="t-orchestration-full-treatment">Further evaluations</title><desc id="d-orchestration-full-treatment">No declared prerequisites. A. evaluate all nine. B. evaluate all 36. C. three named studies or your subset D. commission no studies for now. The card recommends C.</desc>
+<rect class="card" x="24" y="412" width="1410" height="49" rx="6"/>
+<text x="34" y="434.5" class="b" text-anchor="start" data-bounds="34,414,262,459">Further evaluations</text>
+<text x="34" y="450.5" class="s m" text-anchor="start" data-bounds="34,414,262,459">orchestration-full-treatment</text>
+<g data-option="A" data-recommended="false"><title>A. evaluate all nine.</title><rect x="271" y="425.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="440.5" class="s b" text-anchor="middle" data-bounds="271,425.5,291,447.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. evaluate all 36.</title><rect x="297" y="425.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="440.5" class="s b" text-anchor="middle" data-bounds="297,425.5,317,447.5">B</text>
+</g>
+<g data-option="C" data-recommended="true"><title>C. three named studies or your subset Recommended.</title><rect x="323" y="425.5" width="20" height="22" rx="5" class="selected"/>
+<text x="333" y="440.5" class="s b" text-anchor="middle" data-bounds="323,425.5,343,447.5">C</text>
+</g>
+<g data-option="D" data-recommended="false"><title>D. commission no studies for now.</title><rect x="349" y="425.5" width="20" height="22" rx="5" class="option"/>
+<text x="359" y="440.5" class="s b" text-anchor="middle" data-bounds="349,425.5,369,447.5">D</text>
+</g>
+<text x="407" y="440.5" class="s" text-anchor="start" data-bounds="407,414,672,459">three named studies or your subset</text>
+<path class="gridline" d="M726 416v41"/>
+<path class="gridline" d="M818 416v41"/>
+<path class="gridline" d="M910 416v41"/>
+<path class="gridline" d="M1002 416v41"/>
+<path class="gridline" d="M1094 416v41"/>
+</g>
+<g role="group" data-card="merge-client-base" aria-labelledby="t-merge-client-base d-merge-client-base"><title id="t-merge-client-base">Web client</title><desc id="d-merge-client-base">Waits for Backend. Not needed if merge-backend is D. A. T3 Code's client, page by page. B. the Symphony's client, with T3 Code's kit. C. each client keeps its pages. The card recommends A.</desc>
+<rect class="card" x="24" y="464" width="1410" height="49" rx="6"/>
+<text x="34" y="486.5" class="b" text-anchor="start" data-bounds="34,466,262,511">Web client</text>
+<text x="34" y="502.5" class="s m" text-anchor="start" data-bounds="34,466,262,511">merge-client-base</text>
+<g data-option="A" data-recommended="true"><title>A. T3 Code's client, page by page. Recommended.</title><rect x="271" y="477.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="492.5" class="s b" text-anchor="middle" data-bounds="271,477.5,291,499.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. the Symphony's client, with T3 Code's kit.</title><rect x="297" y="477.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="492.5" class="s b" text-anchor="middle" data-bounds="297,477.5,317,499.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. each client keeps its pages.</title><rect x="323" y="477.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="492.5" class="s b" text-anchor="middle" data-bounds="323,477.5,343,499.5">C</text>
+</g>
+<text x="407" y="492.5" class="s" text-anchor="start" data-bounds="407,466,672,511">T3 Code's client, page by page.</text>
+<path class="gridline" d="M726 468v41"/>
+<g data-from="merge-backend" data-to="merge-client-base"><title>Web client waits for Backend</title><circle class="point" cx="726" cy="488.5" r="5.5"/></g>
+<path class="gridline" d="M818 468v41"/>
+<path class="gridline" d="M910 468v41"/>
+<path class="gridline" d="M1002 468v41"/>
+<path class="gridline" d="M1094 468v41"/>
+<text x="1156" y="492.5" class="s" text-anchor="start" data-bounds="1156,466,1430,511">Backend D</text>
+</g>
+<g role="group" data-card="merge-store" aria-labelledby="t-merge-store d-merge-store"><title id="t-merge-store">Board database</title><desc id="d-merge-store">Waits for Backend. A. PostgreSQL as today. B. SQLite in place of PostgreSQL. C. SQLite on one machine, PostgreSQL for a shared board. The card recommends A.</desc>
+<rect class="card" x="24" y="516" width="1410" height="49" rx="6"/>
+<text x="34" y="538.5" class="b" text-anchor="start" data-bounds="34,518,262,563">Board database</text>
+<text x="34" y="554.5" class="s m" text-anchor="start" data-bounds="34,518,262,563">merge-store</text>
+<g data-option="A" data-recommended="true"><title>A. PostgreSQL as today. Recommended.</title><rect x="271" y="529.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="544.5" class="s b" text-anchor="middle" data-bounds="271,529.5,291,551.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. SQLite in place of PostgreSQL.</title><rect x="297" y="529.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="544.5" class="s b" text-anchor="middle" data-bounds="297,529.5,317,551.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. SQLite on one machine, PostgreSQL for a shared board.</title><rect x="323" y="529.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="544.5" class="s b" text-anchor="middle" data-bounds="323,529.5,343,551.5">C</text>
+</g>
+<text x="407" y="544.5" class="s" text-anchor="start" data-bounds="407,518,672,563">PostgreSQL as today.</text>
+<path class="gridline" d="M726 520v41"/>
+<g data-from="merge-backend" data-to="merge-store"><title>Board database waits for Backend</title><circle class="point" cx="726" cy="540.5" r="5.5"/></g>
+<path class="gridline" d="M818 520v41"/>
+<path class="gridline" d="M910 520v41"/>
+<path class="gridline" d="M1002 520v41"/>
+<path class="gridline" d="M1094 520v41"/>
+</g>
+<g role="group" data-card="merge-agent-hosting" aria-labelledby="t-merge-agent-hosting d-merge-agent-hosting"><title id="t-merge-agent-hosting">Board agent hosting</title><desc id="d-merge-agent-hosting">Waits for Backend. Not needed if merge-backend is D. A. board agents as threads. B. board agents in terminals. The card recommends B.</desc>
+<rect class="card" x="24" y="568" width="1410" height="49" rx="6"/>
+<text x="34" y="590.5" class="b" text-anchor="start" data-bounds="34,570,262,615">Board agent hosting</text>
+<text x="34" y="606.5" class="s m" text-anchor="start" data-bounds="34,570,262,615">merge-agent-hosting</text>
+<g data-option="A" data-recommended="false"><title>A. board agents as threads.</title><rect x="271" y="581.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="596.5" class="s b" text-anchor="middle" data-bounds="271,581.5,291,603.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. board agents in terminals. Recommended.</title><rect x="297" y="581.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="596.5" class="s b" text-anchor="middle" data-bounds="297,581.5,317,603.5">B</text>
+</g>
+<text x="407" y="596.5" class="s" text-anchor="start" data-bounds="407,570,672,615">board agents in terminals.</text>
+<path class="gridline" d="M726 572v41"/>
+<g data-from="merge-backend" data-to="merge-agent-hosting"><title>Board agent hosting waits for Backend</title><circle class="point" cx="726" cy="592.5" r="5.5"/></g>
+<path class="gridline" d="M818 572v41"/>
+<path class="gridline" d="M910 572v41"/>
+<path class="gridline" d="M1002 572v41"/>
+<path class="gridline" d="M1094 572v41"/>
+<text x="1156" y="596.5" class="s" text-anchor="start" data-bounds="1156,570,1430,615">Backend D</text>
+</g>
+<g role="group" data-card="orkas-fusion" aria-labelledby="t-orkas-fusion d-orkas-fusion"><title id="t-orkas-fusion">Orkas</title><desc id="d-orkas-fusion">Waits for Projects and agents, Backend, Lesson storage. Not needed if merge-backend is B, C or D. A. take and follow Orkas. B. copy the memory store once. C. Orkas as a reference. The card recommends C.</desc>
+<rect class="card" x="24" y="620" width="1410" height="49" rx="6"/>
+<text x="34" y="642.5" class="b" text-anchor="start" data-bounds="34,622,262,667">Orkas</text>
+<text x="34" y="658.5" class="s m" text-anchor="start" data-bounds="34,622,262,667">orkas-fusion</text>
+<g data-option="A" data-recommended="false"><title>A. take and follow Orkas.</title><rect x="271" y="633.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="648.5" class="s b" text-anchor="middle" data-bounds="271,633.5,291,655.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. copy the memory store once.</title><rect x="297" y="633.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="648.5" class="s b" text-anchor="middle" data-bounds="297,633.5,317,655.5">B</text>
+</g>
+<g data-option="C" data-recommended="true"><title>C. Orkas as a reference. Recommended.</title><rect x="323" y="633.5" width="20" height="22" rx="5" class="selected"/>
+<text x="333" y="648.5" class="s b" text-anchor="middle" data-bounds="323,633.5,343,655.5">C</text>
+</g>
+<text x="407" y="648.5" class="s" text-anchor="start" data-bounds="407,622,672,667">Orkas as a reference.</text>
+<path class="gridline" d="M726 624v41"/>
+<g data-from="merge-backend" data-to="orkas-fusion"><title>Orkas waits for Backend</title><circle class="point" cx="726" cy="644.5" r="5.5"/></g>
+<path class="gridline" d="M818 624v41"/>
+<g data-from="product-concept-model" data-to="orkas-fusion"><title>Orkas waits for Projects and agents</title><circle class="point" cx="818" cy="644.5" r="5.5"/></g>
+<path class="gridline" d="M910 624v41"/>
+<g data-from="memory-lesson-home" data-to="orkas-fusion"><title>Orkas waits for Lesson storage</title><circle class="point" cx="910" cy="644.5" r="5.5"/></g>
+<path class="gridline" d="M1002 624v41"/>
+<path class="gridline" d="M1094 624v41"/>
+<text x="1156" y="648.5" class="s" text-anchor="start" data-bounds="1156,622,1430,667">Backend B/C/D</text>
+</g>
+<g role="group" data-card="paperclip-fusion" aria-labelledby="t-paperclip-fusion d-paperclip-fusion"><title id="t-paperclip-fusion">Paperclip</title><desc id="d-paperclip-fusion">Waits for Backend. A. parts ported, releases followed. B. its ideas, built anew. C. nothing now. The card recommends B.</desc>
+<rect class="card" x="24" y="672" width="1410" height="49" rx="6"/>
+<text x="34" y="694.5" class="b" text-anchor="start" data-bounds="34,674,262,719">Paperclip</text>
+<text x="34" y="710.5" class="s m" text-anchor="start" data-bounds="34,674,262,719">paperclip-fusion</text>
+<g data-option="A" data-recommended="false"><title>A. parts ported, releases followed.</title><rect x="271" y="685.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="700.5" class="s b" text-anchor="middle" data-bounds="271,685.5,291,707.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. its ideas, built anew. Recommended.</title><rect x="297" y="685.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="700.5" class="s b" text-anchor="middle" data-bounds="297,685.5,317,707.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. nothing now.</title><rect x="323" y="685.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="700.5" class="s b" text-anchor="middle" data-bounds="323,685.5,343,707.5">C</text>
+</g>
+<text x="407" y="700.5" class="s" text-anchor="start" data-bounds="407,674,672,719">its ideas, built anew.</text>
+<path class="gridline" d="M726 676v41"/>
+<g data-from="merge-backend" data-to="paperclip-fusion"><title>Paperclip waits for Backend</title><circle class="point" cx="726" cy="696.5" r="5.5"/></g>
+<path class="gridline" d="M818 676v41"/>
+<path class="gridline" d="M910 676v41"/>
+<path class="gridline" d="M1002 676v41"/>
+<path class="gridline" d="M1094 676v41"/>
+</g>
+<g role="group" data-card="role-names" aria-labelledby="t-role-names d-role-names"><title id="t-role-names">Role names</title><desc id="d-role-names">Waits for Product name. A. keep the role words. B. a plain word for orchestrator. C. the new name's trade words. The card recommends B.</desc>
+<rect class="card" x="24" y="724" width="1410" height="49" rx="6"/>
+<text x="34" y="746.5" class="b" text-anchor="start" data-bounds="34,726,262,771">Role names</text>
+<text x="34" y="762.5" class="s m" text-anchor="start" data-bounds="34,726,262,771">role-names</text>
+<g data-option="A" data-recommended="false"><title>A. keep the role words.</title><rect x="271" y="737.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="752.5" class="s b" text-anchor="middle" data-bounds="271,737.5,291,759.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. a plain word for orchestrator. Recommended.</title><rect x="297" y="737.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="752.5" class="s b" text-anchor="middle" data-bounds="297,737.5,317,759.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. the new name's trade words.</title><rect x="323" y="737.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="752.5" class="s b" text-anchor="middle" data-bounds="323,737.5,343,759.5">C</text>
+</g>
+<text x="407" y="752.5" class="s" text-anchor="start" data-bounds="407,726,672,771">a plain word for orchestrator.</text>
+<path class="gridline" d="M726 728v41"/>
+<path class="gridline" d="M818 728v41"/>
+<path class="gridline" d="M910 728v41"/>
+<path class="gridline" d="M1002 728v41"/>
+<g data-from="product-name" data-to="role-names"><title>Role names waits for Product name</title><circle class="point" cx="1002" cy="748.5" r="5.5"/></g>
+<path class="gridline" d="M1094 728v41"/>
+</g>
+<g role="group" data-card="merge-desktop-app" aria-labelledby="t-merge-desktop-app d-merge-desktop-app"><title id="t-merge-desktop-app">Desktop app</title><desc id="d-merge-desktop-app">Waits for Web client, Backend. Not needed if merge-backend is B, C or D, or merge-client-base is B. A. T3 Code's app renamed. B. the Symphony's Mac shell. The card recommends A.</desc>
+<rect class="card" x="24" y="776" width="1410" height="49" rx="6"/>
+<text x="34" y="798.5" class="b" text-anchor="start" data-bounds="34,778,262,823">Desktop app</text>
+<text x="34" y="814.5" class="s m" text-anchor="start" data-bounds="34,778,262,823">merge-desktop-app</text>
+<g data-option="A" data-recommended="true"><title>A. T3 Code's app renamed. Recommended.</title><rect x="271" y="789.5" width="20" height="22" rx="5" class="selected"/>
+<text x="281" y="804.5" class="s b" text-anchor="middle" data-bounds="271,789.5,291,811.5">A</text>
+</g>
+<g data-option="B" data-recommended="false"><title>B. the Symphony's Mac shell.</title><rect x="297" y="789.5" width="20" height="22" rx="5" class="option"/>
+<text x="307" y="804.5" class="s b" text-anchor="middle" data-bounds="297,789.5,317,811.5">B</text>
+</g>
+<text x="407" y="804.5" class="s" text-anchor="start" data-bounds="407,778,672,823">T3 Code's app renamed.</text>
+<path class="gridline" d="M726 780v41"/>
+<g data-from="merge-backend" data-to="merge-desktop-app"><title>Desktop app waits for Backend</title><circle class="point" cx="726" cy="800.5" r="5.5"/></g>
+<path class="gridline" d="M818 780v41"/>
+<path class="gridline" d="M910 780v41"/>
+<path class="gridline" d="M1002 780v41"/>
+<path class="gridline" d="M1094 780v41"/>
+<g data-from="merge-client-base" data-to="merge-desktop-app"><title>Desktop app waits for Web client</title><circle class="point" cx="1094" cy="800.5" r="5.5"/></g>
+<text x="1156" y="796.5" class="s" text-anchor="start" data-bounds="1156,778,1430,823">Backend B/C/D</text>
+<text x="1156" y="812.5" class="s" text-anchor="start" data-bounds="1156,778,1430,823">or Web client B</text>
+</g>
+<g role="group" data-card="merge-fork-holding" aria-labelledby="t-merge-fork-holding d-merge-fork-holding"><title id="t-merge-fork-holding">Fork maintenance</title><desc id="d-merge-fork-holding">Waits for Backend, Web client. Not needed if merge-backend is D, or if it is B or C and merge-client-base is B or C. A. edited in place. B. own modules, thin hooks. The card recommends B.</desc>
+<rect class="card" x="24" y="828" width="1410" height="49" rx="6"/>
+<text x="34" y="850.5" class="b" text-anchor="start" data-bounds="34,830,262,875">Fork maintenance</text>
+<text x="34" y="866.5" class="s m" text-anchor="start" data-bounds="34,830,262,875">merge-fork-holding</text>
+<g data-option="A" data-recommended="false"><title>A. edited in place.</title><rect x="271" y="841.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="856.5" class="s b" text-anchor="middle" data-bounds="271,841.5,291,863.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. own modules, thin hooks. Recommended.</title><rect x="297" y="841.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="856.5" class="s b" text-anchor="middle" data-bounds="297,841.5,317,863.5">B</text>
+</g>
+<text x="407" y="856.5" class="s" text-anchor="start" data-bounds="407,830,672,875">own modules, thin hooks.</text>
+<path class="gridline" d="M726 832v41"/>
+<g data-from="merge-backend" data-to="merge-fork-holding"><title>Fork maintenance waits for Backend</title><circle class="point" cx="726" cy="852.5" r="5.5"/></g>
+<path class="gridline" d="M818 832v41"/>
+<path class="gridline" d="M910 832v41"/>
+<path class="gridline" d="M1002 832v41"/>
+<path class="gridline" d="M1094 832v41"/>
+<g data-from="merge-client-base" data-to="merge-fork-holding"><title>Fork maintenance waits for Web client</title><circle class="point" cx="1094" cy="852.5" r="5.5"/></g>
+<text x="1156" y="848.5" class="s" text-anchor="start" data-bounds="1156,830,1430,875">Backend D</text>
+<text x="1156" y="864.5" class="s" text-anchor="start" data-bounds="1156,830,1430,875">or Backend B/C and Web client B/C</text>
+</g>
+<g role="group" data-card="merge-rules-kept" aria-labelledby="t-merge-rules-kept d-merge-rules-kept"><title id="t-merge-rules-kept">Code rules</title><desc id="d-merge-rules-kept">Waits for Backend, Web client. Not needed if merge-backend is D, or if it is B or C and merge-client-base is B or C. A. every rule on every line. B. the product's own code. C. rules relaxed to fit. The card recommends B.</desc>
+<rect class="card" x="24" y="880" width="1410" height="49" rx="6"/>
+<text x="34" y="902.5" class="b" text-anchor="start" data-bounds="34,882,262,927">Code rules</text>
+<text x="34" y="918.5" class="s m" text-anchor="start" data-bounds="34,882,262,927">merge-rules-kept</text>
+<g data-option="A" data-recommended="false"><title>A. every rule on every line.</title><rect x="271" y="893.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="908.5" class="s b" text-anchor="middle" data-bounds="271,893.5,291,915.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. the product's own code. Recommended.</title><rect x="297" y="893.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="908.5" class="s b" text-anchor="middle" data-bounds="297,893.5,317,915.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. rules relaxed to fit.</title><rect x="323" y="893.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="908.5" class="s b" text-anchor="middle" data-bounds="323,893.5,343,915.5">C</text>
+</g>
+<text x="407" y="908.5" class="s" text-anchor="start" data-bounds="407,882,672,927">the product's own code.</text>
+<path class="gridline" d="M726 884v41"/>
+<g data-from="merge-backend" data-to="merge-rules-kept"><title>Code rules waits for Backend</title><circle class="point" cx="726" cy="904.5" r="5.5"/></g>
+<path class="gridline" d="M818 884v41"/>
+<path class="gridline" d="M910 884v41"/>
+<path class="gridline" d="M1002 884v41"/>
+<path class="gridline" d="M1094 884v41"/>
+<g data-from="merge-client-base" data-to="merge-rules-kept"><title>Code rules waits for Web client</title><circle class="point" cx="1094" cy="904.5" r="5.5"/></g>
+<text x="1156" y="900.5" class="s" text-anchor="start" data-bounds="1156,882,1430,927">Backend D</text>
+<text x="1156" y="916.5" class="s" text-anchor="start" data-bounds="1156,882,1430,927">or Backend B/C and Web client B/C</text>
+</g>
+<g role="group" data-card="merge-page-budgets" aria-labelledby="t-merge-page-budgets d-merge-page-budgets"><title id="t-merge-page-budgets">Page budgets</title><desc id="d-merge-page-budgets">Waits for Web client, Backend. Not needed if merge-client-base is B or C, or merge-backend is D. A. the whole visit at today's caps. B. only what the product adds. C. measured, not stopped. D. new whole-visit caps plus a margin The card recommends B.</desc>
+<rect class="card" x="24" y="932" width="1410" height="49" rx="6"/>
+<text x="34" y="954.5" class="b" text-anchor="start" data-bounds="34,934,262,979">Page budgets</text>
+<text x="34" y="970.5" class="s m" text-anchor="start" data-bounds="34,934,262,979">merge-page-budgets</text>
+<g data-option="A" data-recommended="false"><title>A. the whole visit at today's caps.</title><rect x="271" y="945.5" width="20" height="22" rx="5" class="option"/>
+<text x="281" y="960.5" class="s b" text-anchor="middle" data-bounds="271,945.5,291,967.5">A</text>
+</g>
+<g data-option="B" data-recommended="true"><title>B. only what the product adds. Recommended.</title><rect x="297" y="945.5" width="20" height="22" rx="5" class="selected"/>
+<text x="307" y="960.5" class="s b" text-anchor="middle" data-bounds="297,945.5,317,967.5">B</text>
+</g>
+<g data-option="C" data-recommended="false"><title>C. measured, not stopped.</title><rect x="323" y="945.5" width="20" height="22" rx="5" class="option"/>
+<text x="333" y="960.5" class="s b" text-anchor="middle" data-bounds="323,945.5,343,967.5">C</text>
+</g>
+<g data-option="D" data-recommended="false"><title>D. new whole-visit caps plus a margin</title><rect x="349" y="945.5" width="20" height="22" rx="5" class="option"/>
+<text x="359" y="960.5" class="s b" text-anchor="middle" data-bounds="349,945.5,369,967.5">D</text>
+</g>
+<text x="407" y="960.5" class="s" text-anchor="start" data-bounds="407,934,672,979">only what the product adds.</text>
+<path class="gridline" d="M726 936v41"/>
+<g data-from="merge-backend" data-to="merge-page-budgets"><title>Page budgets waits for Backend</title><circle class="point" cx="726" cy="956.5" r="5.5"/></g>
+<path class="gridline" d="M818 936v41"/>
+<path class="gridline" d="M910 936v41"/>
+<path class="gridline" d="M1002 936v41"/>
+<path class="gridline" d="M1094 936v41"/>
+<g data-from="merge-client-base" data-to="merge-page-budgets"><title>Page budgets waits for Web client</title><circle class="point" cx="1094" cy="956.5" r="5.5"/></g>
+<text x="1156" y="952.5" class="s" text-anchor="start" data-bounds="1156,934,1430,979">Web client B/C</text>
+<text x="1156" y="968.5" class="s" text-anchor="start" data-bounds="1156,934,1430,979">or Backend D</text>
+</g>
+</svg>

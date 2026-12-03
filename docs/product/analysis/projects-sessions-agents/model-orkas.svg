@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="716" viewBox="0 0 1000 716" role="img" aria-labelledby="title desc">
+<title id="title">Orkas today: named agents belong to the account, and a project is an optional folder</title>
+<desc id="desc">One local account has projects, named agents and one permission mode for its in-process agents; a project is an optional folder whose bindings admit agents, a conversation sits in a project or at account level, a to-do is owned by an agent, the Commander routes each chat and dispatches to named agents, and an agent is an agent.json with instructions, skills, a starting set of tools and a runtime. Rules and memory are Markdown files that all go into the prompt: project rules that agents may rewrite, and account memory with a tier per agent and reflection notes rewritten unreviewed; a dashed outline in the to-do marks what it lacks: its one review step can be skipped by the agent, and there is no gate per revision and no independent reviewer.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="716"/>
+<rect class="card" x="24" y="64" width="240" height="161" rx="8"/>
+<rect class="card" x="24" y="290" width="240" height="134" rx="8"/>
+<rect class="card" x="24" y="441" width="240" height="70" rx="8"/>
+<rect class="card" x="335" y="64" width="250" height="203" rx="8"/>
+<rect class="card" x="335" y="290" width="250" height="159" rx="8"/>
+<rect class="card" x="666" y="64" width="310" height="112" rx="8"/>
+<rect class="card" x="666" y="222" width="310" height="191" rx="8"/>
+<rect class="card" x="24" y="524" width="561" height="166" rx="8"/>
+<rect class="card" x="666" y="524" width="310" height="166" rx="8"/>
+<text class="t" x="24" y="34">Orkas today: named agents belong to the account, and a project is an optional folder</text>
+<style>.absent{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}</style>
+<text class="m" x="24" y="54">Solid cards are what the system has; dashed outlines are what it does not have.</text>
+<text class="h" x="40" y="90">Local account</text>
+<text class="m" x="40" y="110">one person; no others</text>
+<rect class="inner" x="40" y="124" width="208" height="26" rx="5"/>
+<text class="b" x="50" y="141.5">Permission mode</text>
+<text class="m" x="167" y="141.5">3 levels</text>
+<text class="m" x="40" y="172">for in-process agents only;</text>
+<text class="m" x="40" y="189">CLI agents: a policy each;</text>
+<text class="m" x="40" y="206">sharing a project is refused</text>
+<text class="h" x="40" y="316">Project</text>
+<text class="m" x="40" y="336">an optional folder</text>
+<rect class="inner" x="40" y="350" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="367.5">bindings.json</text>
+<text class="m" x="153" y="367.5">admits agents</text>
+<rect class="inner" x="40" y="382" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="399.5">goal.json</text>
+<text class="m" x="124" y="399.5">one goal</text>
+<text class="b" x="40" y="463">Account level</text>
+<text class="m" x="40" y="481">loose chats and to-dos, no</text>
+<text class="m" x="40" y="498">project; chats move in and out</text>
+<text class="h" x="351" y="90">To-do</text>
+<text class="m" x="351" y="110">in a project or the account</text>
+<rect class="inner" x="351" y="124" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="141.5">4 statuses</text>
+<text class="m" x="434" y="141.5">a person may review</text>
+<rect class="inner" x="351" y="156" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="173.5">Owner</text>
+<text class="m" x="410" y="173.5">an agent; a due day</text>
+<rect class="absent" x="351" y="188" width="218" height="63" rx="5"/>
+<text class="m" x="361" y="207">no review the agent cannot skip,</text>
+<text class="m" x="361" y="224">no gate per revision, no</text>
+<text class="m" x="361" y="241">independent reviewer</text>
+<text class="h" x="351" y="316">Conversation</text>
+<text class="m" x="351" y="336">project optional</text>
+<rect class="inner" x="351" y="350" width="218" height="26" rx="5"/>
+<text class="mono" x="361" y="367.5">&lt;cid&gt;.jsonl</text>
+<text class="m" x="450" y="367.5">messages</text>
+<rect class="inner" x="351" y="382" width="218" height="26" rx="5"/>
+<text class="mono" x="361" y="399.5">tasks.json</text>
+<text class="m" x="442" y="399.5">a run board</text>
+<text class="m" x="351" y="430">moves into a project, and out</text>
+<text class="h" x="682" y="90">Commander</text>
+<text class="m" x="682" y="110">a fixed router in every chat</text>
+<text class="m" x="682" y="140">dispatches to agents, hands off</text>
+<text class="m" x="682" y="157">or runs an anonymous worker</text>
+<text class="h" x="682" y="248">Named agent</text>
+<text class="m" x="682" y="268">belongs to the account</text>
+<rect class="inner" x="682" y="282" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="299.5">agent.json</text>
+<text class="m" x="773" y="299.5">name, instructions, skills</text>
+<rect class="inner" x="682" y="314" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="331.5">tool_list</text>
+<text class="m" x="766" y="331.5">a starting set it can widen</text>
+<rect class="inner" x="682" y="346" width="278" height="26" rx="5"/>
+<text class="b" x="692" y="363.5">Runtime</text>
+<text class="m" x="753" y="363.5">in-process, or a CLI</text>
+<text class="m" x="682" y="394">the same agent in every project</text>
+<text class="h" x="40" y="550">Project rules</text>
+<text class="m" x="40" y="570">prompt text; no code enforces them</text>
+<rect class="inner" x="40" y="584" width="529" height="26" rx="5"/>
+<text class="mono" x="50" y="601.5">ORKAS.md</text>
+<text class="m" x="117" y="601.5">the Commander and agents may replace it</text>
+<rect class="inner" x="40" y="616" width="529" height="26" rx="5"/>
+<text class="mono" x="50" y="633.5">MEMORY.md</text>
+<text class="m" x="124" y="633.5">the project's memory tier</text>
+<rect class="inner" x="40" y="648" width="529" height="26" rx="5"/>
+<text class="mono" x="50" y="665.5">AGENTS.md</text>
+<text class="m" x="124" y="665.5">read from the repository</text>
+<text class="h" x="682" y="550">Account memory</text>
+<text class="m" x="682" y="570">Markdown, all in every prompt</text>
+<rect class="inner" x="682" y="584" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="601.5">USER.md, MEMORY.md</text>
+<text class="m" x="831" y="601.5">Commander writes</text>
+<rect class="inner" x="682" y="616" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="633.5">agents/&lt;id&gt;/MEMORY.md</text>
+<text class="m" x="853" y="633.5">one per agent</text>
+<rect class="inner" x="682" y="648" width="278" height="26" rx="5"/>
+<text class="b" x="692" y="665.5">Reflection notes</text>
+<text class="m" x="802" y="665.5">rewritten unreviewed</text>
+<path class="arrow" d="M144,225 L144,290"/>
+<rect class="labbg" x="147" y="259" width="54" height="14"/>
+<text class="lab" x="150" y="270" text-anchor="start">has many</text>
+<path class="arrow" d="M264,150 L300,150 L300,279 L666,279"/>
+<rect class="labbg" x="599" y="283" width="54" height="14"/>
+<text class="lab" x="626" y="294" text-anchor="middle">has many</text>
+<path class="arrow" d="M264,357 L335,357"/>
+<rect class="labbg" x="272" y="340" width="54" height="14"/>
+<text class="lab" x="300" y="351" text-anchor="middle">may hold</text>
+<path class="arrow" d="M585,150 L626,150 L626,240 L666,240"/>
+<rect class="labbg" x="629" y="192" width="54" height="14"/>
+<text class="lab" x="632" y="203" text-anchor="start">owned by</text>
+<path class="arrow" d="M800,176 L800,222"/>
+<rect class="labbg" x="803" y="192" width="85" height="14"/>
+<text class="lab" x="806" y="203" text-anchor="start">dispatches to</text>
+<path class="arrow" d="M585,350 L666,350"/>
+<rect class="labbg" x="589" y="333" width="73" height="14"/>
+<text class="lab" x="626" y="344" text-anchor="middle">has members</text>
+<path class="arrow" d="M760,413 L760,524"/>
+<rect class="labbg" x="763" y="462" width="97" height="14"/>
+<text class="lab" x="766" y="473" text-anchor="start">writes its tier</text>
+</svg>

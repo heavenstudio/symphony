@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="712" viewBox="0 0 1000 712" role="img" aria-labelledby="title desc">
+<title id="title">Two kinds, projects and named agents: a session is what they share, and it belongs to a task or to none</title>
+<desc id="desc">A concept map of one product with two first-class kinds: a person owns named agents (added), each a record that outlives a project, with its own name and instructions, which runs sessions; a session (changed) belongs to a task or to none and to a project or to none, so a one-off chat is a session with no project and no task, on no board. Marked open as later cards are where such a session is kept, where a named agent's memory lives and how its grants are kept; person, project, board, task, decision card and project rules stay as today, a role is held on a task as today and a reviewer never reviews its own work, and the named agent sits inside a red dashed outline, the store across every board that no backend keeping one board per repository has today.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="712"/>
+<rect class="card" x="24" y="100" width="196" height="70" rx="8"/>
+<rect class="card" x="284" y="100" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="228" width="182" height="70" rx="8"/>
+<rect class="card" x="530" y="228" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="354" width="182" height="70" rx="8"/>
+<rect class="card" x="284" y="490" width="182" height="70" rx="8"/>
+<rect class="card chg" x="530" y="490" width="182" height="112" rx="8"/>
+<rect class="card add" x="752" y="100" width="216" height="208" rx="8"/>
+<rect class="card" x="752" y="354" width="216" height="112" rx="8"/>
+<text class="t" x="24" y="34">Two kinds, projects and named agents: a session is what they share, and it belongs to a task or to none</text>
+<style>.add{fill:var(--primary);fill-opacity:.15;stroke:var(--primary);stroke-width:1.5}.chg{stroke:var(--primary);stroke-width:1.5}.hotzone{fill:none;stroke:var(--dislike);stroke-width:1.5;stroke-dasharray:6 4}.absent{fill:none;stroke:var(--muted-foreground);stroke-dasharray:5 4}</style>
+<text class="m" x="24" y="58">On a normal day: two lists, projects and agents; one assistant, the same across projects, that can chat with no project at all.</text>
+<text class="h" x="40" y="126">Decision card</text>
+<text class="m" x="40" y="146">in Markdown, as today</text>
+<text class="h" x="300" y="126">Person</text>
+<text class="m" x="300" y="146">powers on each board</text>
+<text class="h" x="300" y="254">Project</text>
+<text class="m" x="300" y="274">a repository, as today</text>
+<text class="h" x="546" y="254">Project rules</text>
+<text class="mono m" x="546" y="274">AGENTS.md, RULES.md</text>
+<text class="h" x="300" y="380">Board</text>
+<text class="m" x="300" y="400">one per project</text>
+<text class="h" x="300" y="516">Task</text>
+<text class="m" x="300" y="536">brief, status, review</text>
+<text class="h" x="546" y="516">Session</text>
+<text class="m" x="546" y="536">of one named agent</text>
+<text class="m" x="546" y="566">a task, or none</text>
+<text class="m" x="546" y="583">a project, or none</text>
+<path class="arrow" d="M284,135 L220,135"/>
+<rect class="labbg" x="228" y="118" width="48" height="14"/>
+<text class="lab" x="252" y="129" text-anchor="middle">decides</text>
+<rect class="absent" x="24" y="228" width="196" height="133" rx="8"/>
+<text class="h" x="40" y="254">One-off chat</text>
+<text class="m" x="40" y="274">a session with no project</text>
+<text class="m" x="40" y="291">and no task, on no board</text>
+<rect class="inner hot" x="40" y="305" width="164" height="42" rx="5"/>
+<text class="b" x="50" y="322.5">Where it is kept</text>
+<text class="m" x="50" y="339">a later card</text>
+<text class="h blue" x="768" y="126">Named agent</text>
+<text class="m" x="768" y="146">one record across projects</text>
+<text class="m" x="768" y="176">own name and instructions</text>
+<text class="m" x="768" y="193">works in several projects</text>
+<rect class="inner hot" x="768" y="202" width="184" height="42" rx="5"/>
+<text class="b" x="778" y="219.5">Where memory lives</text>
+<text class="m" x="778" y="236">a later card</text>
+<rect class="inner hot" x="768" y="250" width="184" height="42" rx="5"/>
+<text class="b" x="778" y="267.5">How grants are kept</text>
+<text class="m" x="778" y="284">a later card</text>
+<text class="h" x="768" y="380">Role assignment</text>
+<text class="m" x="768" y="400">a role held on a task</text>
+<text class="m" x="768" y="430">a reviewer never reviews</text>
+<text class="m" x="768" y="447">its own work, as today</text>
+<rect class="hotzone" x="744" y="92" width="232" height="224" rx="7"/>
+<text class="s red" x="970" y="83" text-anchor="end">agents kept across every board: no backend stores this today</text>
+<path class="arrow" d="M375,170 L375,228"/>
+<rect class="labbg" x="378" y="192" width="60" height="14"/>
+<text class="lab" x="381" y="203" text-anchor="start">member of</text>
+<path class="arrow" d="M466,263 L530,263"/>
+<rect class="labbg" x="486" y="246" width="24" height="14"/>
+<text class="lab" x="498" y="257" text-anchor="middle">has</text>
+<path class="arrow" d="M375,298 L375,354"/>
+<rect class="labbg" x="378" y="319" width="48" height="14"/>
+<text class="lab" x="381" y="330" text-anchor="start">has one</text>
+<path class="arrow" d="M375,424 L375,490"/>
+<rect class="labbg" x="378" y="450" width="54" height="14"/>
+<text class="lab" x="381" y="461" text-anchor="start">has many</text>
+<path class="arrow" d="M466,135 L752,135"/>
+<rect class="labbg" x="594" y="118" width="30" height="14"/>
+<text class="lab" x="609" y="129" text-anchor="middle">owns</text>
+<path class="arrow" d="M752,210 L732,210 L732,525 L712,525"/>
+<rect class="labbg" x="693" y="393" width="30" height="14"/>
+<text class="lab" x="720" y="404" text-anchor="end">runs</text>
+<path class="arrow" d="M530,525 L466,525"/>
+<rect class="labbg" x="471" y="508" width="54" height="14"/>
+<text class="lab" x="498" y="519" text-anchor="middle">works on</text>
+<path class="arrow" d="M712,575 L800,575 L800,466"/>
+<rect class="labbg" x="803" y="514" width="36" height="14"/>
+<text class="lab" x="806" y="525" text-anchor="start">holds</text>
+<path class="arrow" d="M900,466 L900,640 L375,640 L375,560"/>
+<rect class="labbg" x="628" y="623" width="18" height="14"/>
+<text class="lab" x="638" y="634" text-anchor="middle">on</text>
+<rect class="card" x="24" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="54" y="682">as today</text>
+<rect class="card chg" x="128.4" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="158.4" y="682">changed</text>
+<rect class="card add" x="226.75" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="256.75" y="682">added (blue name)</text>
+<rect class="inner hot" x="385.6" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="415.6" y="682">known cost or open problem</text>
+<rect class="absent" x="598.9" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="628.9" y="682">no record of its own</text>
+<rect class="hotzone" x="775.9" y="671" width="22" height="14" rx="3"/>
+<text class="s m" x="805.9" y="682">a store no backend has</text>
+</svg>

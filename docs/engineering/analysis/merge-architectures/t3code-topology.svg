@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="716" viewBox="0 0 1000 716" role="img" aria-labelledby="title desc">
+<title id="title">T3 Code as it runs: one server starts the agents and keeps the state; clients reach it by RPC or MCP</title>
+<desc id="desc">The t3 server is one Node process on one port: the web, desktop and mobile clients reach its /ws WebSocket RPC, outside MCP agents and the t3 CLI its /mcp endpoint (the CLI may also open the database directly on the same machine), and a phone away from the LAN reaches the same port through a Cloudflare tunnel, while the T3 Connect relay only finds servers, mints credentials through the tunnel and sends pushes, staying out of the data path. The server keeps statev2.sqlite, its settings and secrets and the git worktrees of its threads under ~/.t3, which outlive it, and starts as its children the agents (over stdio, or HTTP for OpenCode, calling back into /mcp), the terminals, native helpers and the tunnel, which the dashed outline marks as stopping when it stops.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-dasharray:5 4;stroke-width:1.2}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="716"/>
+<rect class="card" x="24" y="52" width="952" height="126" rx="8"/>
+<rect class="card" x="24" y="214" width="224" height="246" rx="8"/>
+<rect class="card" x="344" y="214" width="296" height="288" rx="8"/>
+<rect class="card" x="728" y="214" width="240" height="54" rx="8"/>
+<rect class="card" x="728" y="286" width="240" height="190" rx="8"/>
+<rect class="card" x="728" y="494" width="240" height="126" rx="8"/>
+<rect class="card" x="344" y="534" width="296" height="158" rx="8"/>
+<text class="t" x="24" y="34">T3 Code as it runs: one server starts the agents and keeps the state; clients reach it by RPC or MCP</text>
+<text class="h" x="40" y="78">Optional cloud: T3 Connect, on Cloudflare</text>
+<rect class="inner" x="40" y="94" width="920" height="26" rx="5"/>
+<text class="b" x="50" y="112">Cloudflare edge</text>
+<text class="m" x="165" y="112">a public tunnel hostname per server, forwarded through cloudflared</text>
+<rect class="inner" x="360" y="126" width="500" height="42" rx="5"/>
+<text class="mono" x="370" y="143">infra/relay</text>
+<text class="m" x="460" y="143">the relay: finds servers, mints credentials through the tunnel,</text>
+<text class="m" x="370" y="160">pushes to phones by APNs and FCM. It is not in the data path.</text>
+<text class="m" x="40" y="143">Run by T3 Tools. Without it,</text>
+<text class="m" x="40" y="160">a phone gets no push.</text>
+<text class="h" x="40" y="240">Clients</text>
+<text class="m" x="40" y="260">on this machine or any other</text>
+<rect class="inner" x="40" y="274" width="192" height="42" rx="5"/>
+<text class="mono" x="50" y="291">apps/mobile</text>
+<text class="m" x="140" y="291">Expo app</text>
+<text class="m" x="50" y="308">on a LAN or Tailscale: direct</text>
+<rect class="inner" x="40" y="322" width="192" height="26" rx="5"/>
+<text class="mono" x="50" y="339.5">apps/web</text>
+<text class="m" x="118" y="339.5">in a browser</text>
+<rect class="inner" x="40" y="354" width="192" height="26" rx="5"/>
+<text class="mono" x="50" y="371.5">apps/desktop</text>
+<text class="m" x="147" y="371.5">Electron</text>
+<rect class="inner" x="40" y="386" width="192" height="26" rx="5"/>
+<text class="b" x="50" y="403.5">Outside agents</text>
+<text class="m" x="158" y="403.5">MCP clients</text>
+<rect class="inner" x="40" y="418" width="192" height="26" rx="5"/>
+<text class="mono" x="50" y="435.5">t3</text>
+<text class="m" x="74" y="435.5">the CLI, 22 commands</text>
+<text class="h" x="360" y="240">The t3 server</text>
+<text class="m" x="360" y="260">one Node process, port 3773 by default</text>
+<rect class="inner" x="360" y="274" width="264" height="42" rx="5"/>
+<text class="mono" x="370" y="291">ProviderSessionManager</text>
+<text class="m" x="370" y="308">starts and resumes agent sessions</text>
+<rect class="inner" x="360" y="322" width="264" height="58" rx="5"/>
+<text class="mono" x="370" y="347">/ws</text>
+<text class="m" x="402" y="347">WebSocket RPC</text>
+<text class="m" x="370" y="364">267 methods, 34 of them streams</text>
+<rect class="inner" x="360" y="386" width="264" height="58" rx="5"/>
+<text class="mono" x="370" y="411">/mcp</text>
+<text class="m" x="409" y="411">MCP, 99 tools</text>
+<text class="m" x="370" y="428">the agents it started call back here</text>
+<text class="m" x="360" y="466">Started by hand, by the desktop app or</text>
+<text class="m" x="360" y="483">by a launchd or systemd service.</text>
+<rect class="inner" x="744" y="228" width="208" height="26" rx="5"/>
+<text class="mono" x="754" y="246">cloudflared</text>
+<text class="m" x="844" y="246">tunnel client</text>
+<text class="h" x="744" y="312">Agent processes</text>
+<rect class="inner" x="744" y="328" width="208" height="26" rx="5"/>
+<text class="mono" x="754" y="345.5">claude</text>
+<text class="m" x="807" y="345.5">via the Agent SDK</text>
+<rect class="inner" x="744" y="360" width="208" height="26" rx="5"/>
+<text class="mono" x="754" y="377.5">codex</text>
+<text class="m" x="800" y="377.5">app-server, JSON-RPC</text>
+<rect class="inner" x="744" y="392" width="208" height="26" rx="5"/>
+<text class="b" x="754" y="409.5">ACP agents</text>
+<text class="m" x="834" y="409.5">Kiro, fx, Antigravity</text>
+<text class="m" x="744" y="440">ACP: the Agent Client Protocol;</text>
+<text class="m" x="744" y="457">also opencode (HTTP) and pi (RPC)</text>
+<text class="h" x="744" y="520">Terminals and helpers</text>
+<rect class="inner" x="744" y="536" width="208" height="26" rx="5"/>
+<text class="mono" x="754" y="553.5">node-pty</text>
+<text class="m" x="822" y="553.5">terminals</text>
+<text class="m" x="744" y="584">resource-monitor (Rust), a speech</text>
+<text class="m" x="744" y="601">worker, headless Chrome, git CLIs</text>
+<text class="h" x="360" y="560">Its state under ~/.t3</text>
+<rect class="inner" x="360" y="576" width="264" height="42" rx="5"/>
+<text class="mono" x="370" y="593">statev2.sqlite</text>
+<text class="m" x="481" y="593">64 tables</text>
+<text class="m" x="370" y="610">event log, projections, side-effect outbox</text>
+<rect class="inner" x="360" y="624" width="264" height="26" rx="5"/>
+<text class="mono" x="370" y="641.5">settings.json</text>
+<text class="m" x="474" y="641.5">and secrets/ (owner-only)</text>
+<rect class="inner" x="360" y="656" width="264" height="26" rx="5"/>
+<text class="mono" x="370" y="673.5">worktrees/</text>
+<text class="m" x="452" y="673.5">git worktrees for threads</text>
+<path class="arrow" d="M232,284 L268,284 L268,120"/>
+<rect class="labbg" x="174" y="189" width="91" height="14"/>
+<text class="lab" x="262" y="200" text-anchor="end">/ws via tunnel</text>
+<path class="arrow" d="M232,306 L300,306 L300,147 L360,147"/>
+<rect class="labbg" x="303" y="186" width="127" height="14"/>
+<text class="lab" x="306" y="197" text-anchor="start">lookup, push sign-up</text>
+<path class="arrow" d="M520,214 L520,168"/>
+<rect class="labbg" x="523" y="181" width="91" height="14"/>
+<text class="lab" x="526" y="192" text-anchor="start">link, activity</text>
+<path class="arrow" d="M920,228 L920,120"/>
+<rect class="labbg" x="820" y="185" width="97" height="14"/>
+<text class="lab" x="914" y="196" text-anchor="end">outbound tunnel</text>
+<path class="arrow both" d="M640,241 L744,241"/>
+<rect class="labbg" x="668" y="211" width="48" height="14"/>
+<text class="lab" x="692" y="222" text-anchor="middle">spawns;</text>
+<rect class="labbg" x="653" y="225" width="79" height="14"/>
+<text class="lab" x="692" y="236" text-anchor="middle">forwards /ws</text>
+<path class="arrow" d="M232,335 L360,335"/>
+<rect class="labbg" x="272" y="318" width="48" height="14"/>
+<text class="lab" x="296" y="329" text-anchor="middle">/ws RPC</text>
+<path class="arrow" d="M232,367 L360,367"/>
+<rect class="labbg" x="272" y="350" width="48" height="14"/>
+<text class="lab" x="296" y="361" text-anchor="middle">/ws RPC</text>
+<path class="arrow" d="M232,399 L360,399"/>
+<rect class="labbg" x="263" y="382" width="67" height="14"/>
+<text class="lab" x="296" y="393" text-anchor="middle">MCP, OAuth</text>
+<path class="arrow" d="M232,431 L360,431"/>
+<rect class="labbg" x="266" y="414" width="60" height="14"/>
+<text class="lab" x="296" y="425" text-anchor="middle">MCP, HTTP</text>
+<path class="arrow" d="M100,444 L100,597 L360,597"/>
+<rect class="labbg" x="151" y="580" width="157" height="14"/>
+<text class="lab" x="230" y="591" text-anchor="middle">direct SQL (same machine)</text>
+<path class="arrow" d="M624,300 L728,300"/>
+<rect class="labbg" x="652" y="307" width="48" height="14"/>
+<text class="lab" x="676" y="318" text-anchor="middle">spawns;</text>
+<rect class="labbg" x="640" y="321" width="73" height="14"/>
+<text class="lab" x="676" y="332" text-anchor="middle">stdio, HTTP</text>
+<path class="arrow" d="M728,434 L624,434"/>
+<rect class="labbg" x="640" y="417" width="73" height="14"/>
+<text class="lab" x="676" y="428" text-anchor="middle">t3-code MCP</text>
+<path class="arrow" d="M640,470 L684,470 L684,502 L728,502"/>
+<rect class="labbg" x="641" y="453" width="42" height="14"/>
+<text class="lab" x="662" y="464" text-anchor="middle">spawns</text>
+<path class="arrow" d="M414,502 L414,534"/>
+<rect class="labbg" x="417" y="514" width="109" height="14"/>
+<text class="lab" x="420" y="525" text-anchor="start">node:sqlite, JSON</text>
+<path class="zone2" d="M336,206 L976,206 L976,628 L720,628 L720,510 L336,510 Z"/>
+<text class="lab" x="726" y="645">stops when the server stops:</text>
+<text class="lab" x="726" y="660">it and its child processes</text>
+</svg>

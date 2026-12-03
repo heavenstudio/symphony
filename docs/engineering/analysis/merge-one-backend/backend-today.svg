@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">Today: two servers, two databases and two clients, with nothing between them</title>
+<desc id="desc">T3 Code's web client talks to its Node server, which starts Claude and Codex sessions and keeps statev2.sqlite; the Symphony's web client talks to its Rust server, which keeps the board in a PostgreSQL server it runs on the machine and the documents and decision cards in the project's git checkout, while Claude Code, Codex and, where a project turns it on, Pi run in terminals and reach the board by tasks commands and hooks. No arrow joins the two systems; the only thing they share is the checkout, which T3 Code's threads also work in.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}
+.retired{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:5 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="72" width="200" height="128" rx="8"/>
+<rect class="card" x="304" y="72" width="340" height="196" rx="8"/>
+<rect class="card" x="724" y="72" width="252" height="128" rx="8"/>
+<rect class="card" x="304" y="290" width="324" height="56" rx="8"/>
+<rect class="card" x="24" y="374" width="200" height="96" rx="8"/>
+<rect class="card" x="304" y="374" width="340" height="196" rx="8"/>
+<rect class="card" x="724" y="374" width="252" height="180" rx="8"/>
+<rect class="card" x="304" y="592" width="340" height="62" rx="8"/>
+<rect class="card" x="24" y="592" width="200" height="80" rx="8"/>
+<text class="t" x="24" y="34">Today: two servers, two databases and two clients, with nothing between them</text>
+<text class="m" x="24" y="56">As each runs now: two applications, each started by itself, each with its own server, store, client and agents.</text>
+<text class="h" x="40" y="98">T3 Code's web client</text>
+<text class="m" x="40" y="118">one React bundle</text>
+<rect class="inner" x="40" y="132" width="168" height="26" rx="5"/>
+<text class="mono" x="50" y="149.5">apps/web</text>
+<text class="m" x="118" y="149.5">browser</text>
+<rect class="inner" x="40" y="164" width="168" height="26" rx="5"/>
+<text class="mono" x="50" y="181.5">apps/desktop</text>
+<text class="m" x="147" y="181.5">Electron</text>
+<text class="h" x="320" y="98">T3 Code's server</text>
+<text class="m" x="320" y="118"><tspan class="mono">t3</tspan>: one Node process</text>
+<rect class="inner" x="320" y="132" width="308" height="26" rx="5"/>
+<text class="mono" x="330" y="149.5">/ws</text>
+<text class="m" x="362" y="149.5">WebSocket RPC</text>
+<rect class="inner" x="320" y="164" width="308" height="26" rx="5"/>
+<text class="mono" x="330" y="181.5">ProviderSessionManager</text>
+<text class="m" x="499" y="181.5">starts sessions</text>
+<text class="h" x="740" y="98">Provider sessions</text>
+<text class="m" x="740" y="118">run by T3 Code's server</text>
+<rect class="inner" x="740" y="132" width="220" height="26" rx="5"/>
+<text class="mono" x="750" y="149.5">claude</text>
+<text class="m" x="803" y="149.5">via the Agent SDK</text>
+<rect class="inner" x="740" y="164" width="220" height="26" rx="5"/>
+<text class="mono" x="750" y="181.5">codex</text>
+<text class="m" x="796" y="181.5">app-server, JSON-RPC</text>
+<rect class="inner" x="320" y="297" width="292" height="42" rx="5"/>
+<text class="mono" x="330" y="314">statev2.sqlite</text>
+<text class="m" x="330" y="331">written by the server and by t3 commands</text>
+<text class="h" x="40" y="400">The Symphony's client</text>
+<text class="m" x="40" y="420">one React bundle</text>
+<rect class="inner" x="40" y="434" width="168" height="26" rx="5"/>
+<text class="mono" x="50" y="451.5">symphony-web</text>
+<text class="m" x="147" y="451.5">browser</text>
+<text class="h" x="320" y="400">The Symphony's server</text>
+<text class="m" x="320" y="420"><tspan class="mono">symphony-server</tspan>: one Rust process per machine</text>
+<rect class="inner" x="320" y="434" width="308" height="26" rx="5"/>
+<text class="mono" x="330" y="451.5">/&lt;id&gt;/</text>
+<text class="m" x="383" y="451.5">every project on the machine</text>
+<rect class="inner" x="320" y="466" width="308" height="26" rx="5"/>
+<text class="b" x="330" y="483.5">Board library</text>
+<text class="m" x="431" y="483.5">linked in, no daemon</text>
+<text class="h" x="740" y="400">Agents in terminals</text>
+<text class="m" x="740" y="420">interactive, in Herdr terminals</text>
+<rect class="inner" x="740" y="434" width="220" height="26" rx="5"/>
+<text class="mono" x="750" y="451.5">claude</text>
+<text class="m" x="803" y="451.5">Claude Code</text>
+<rect class="inner" x="740" y="466" width="220" height="26" rx="5"/>
+<text class="mono" x="750" y="483.5">codex</text>
+<text class="m" x="796" y="483.5">Codex</text>
+<rect class="inner" x="740" y="498" width="220" height="26" rx="5"/>
+<text class="mono" x="750" y="515.5">pi</text>
+<text class="m" x="774" y="515.5">Pi, off unless turned on</text>
+<text class="m" x="740" y="544">started by <tspan class="mono">tasks launch</tspan></text>
+<text class="h" x="320" y="618">The board</text>
+<text class="m" x="320" y="638">PostgreSQL on this machine, run by the Symphony</text>
+<text class="h" x="40" y="618">The project's checkout</text>
+<text class="m s" x="40" y="637">documents, decision cards</text>
+<text class="m s" x="40" y="651">and rules, as files in git</text>
+<text class="m s" x="40" y="665">T3 Code's threads work in it</text>
+<path class="arrow" d="M224,145 L304,145"/>
+<rect class="labbg" x="240" y="128" width="48" height="14"/>
+<text class="lab" x="264" y="139" text-anchor="middle">/ws RPC</text>
+<path class="arrow" d="M644,161 L724,161"/>
+<rect class="labbg" x="663" y="130" width="42" height="14"/>
+<text class="lab" x="684" y="141" text-anchor="middle">starts</text>
+<rect class="labbg" x="657" y="144" width="54" height="14"/>
+<text class="lab" x="684" y="155" text-anchor="middle">sessions</text>
+<path class="arrow" d="M334,268 L334,290"/>
+<rect class="labbg" x="337" y="269" width="85" height="14"/>
+<text class="lab" x="340" y="280" text-anchor="start">reads, writes</text>
+<path class="arrow" d="M224,447 L304,447"/>
+<rect class="labbg" x="241" y="416" width="36" height="14"/>
+<text class="lab" x="259" y="427" text-anchor="middle">HTTP,</text>
+<rect class="labbg" x="229" y="430" width="60" height="14"/>
+<text class="lab" x="259" y="441" text-anchor="middle">WebSocket</text>
+<path class="arrow" d="M474,570 L474,592"/>
+<rect class="labbg" x="477" y="570" width="103" height="14"/>
+<text class="lab" x="480" y="581" text-anchor="start">SQL, Unix socket</text>
+<path class="arrow" d="M304,545 L124,545 L124,592"/>
+<rect class="labbg" x="169" y="528" width="91" height="14"/>
+<text class="lab" x="214" y="539" text-anchor="middle">reads, commits</text>
+<path class="arrow" d="M850,554 L850,632 L644,632"/>
+<rect class="labbg" x="680" y="615" width="133" height="14"/>
+<text class="lab" x="747" y="626" text-anchor="middle">tasks commands, hooks</text>
+<text x="24" y="692">Remains: two server processes, two databases and two web clients; the owner maintains the Symphony's code and runs T3 Code as released.</text>
+</svg>

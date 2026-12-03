@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">Orkas in layers: core and utilities import nothing above; model, features and bridge import one another</title>
+<desc id="desc">Bottom to top, with arrows pointing at what each layer imports: the agent core (src/core-agent/src, imported by the model layer, the features and three utility files) and the utilities (paths.ts, storage.ts, util/), which import nothing above them; the model layer (src/main/model); the features (src/main/features, with the bus, connectors and local CLI agents); the bridge to the window (src/main/ipc and preload.js); and on top the entry (src/main/index.ts) and the window (src/renderer), with the bin/ scripts the features start or load at the right. Three heavy red arrows point up against the layering, from the model layer to the features (31 files) and to ipc (3 files) and from the features to ipc (7 files), so the model layer, the features and ipc import one another; sizes are thousands of code lines by scc, or whole-file lines by wc -l, with Orkas's tests, kept apart, not counted.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="78" width="276" height="80" rx="8"/>
+<rect class="card" x="324" y="78" width="376" height="80" rx="8"/>
+<rect class="card" x="24" y="194" width="676" height="80" rx="8"/>
+<rect class="card" x="120" y="310" width="580" height="138" rx="8"/>
+<rect class="card" x="120" y="484" width="580" height="80" rx="8"/>
+<rect class="card" x="24" y="600" width="372" height="96" rx="8"/>
+<rect class="card" x="420" y="600" width="280" height="96" rx="8"/>
+<rect class="card" x="776" y="310" width="200" height="138" rx="8"/>
+<text class="t" x="24" y="34">Orkas in layers: core and utilities import nothing above; model, features and bridge import one another</text>
+<text class="h" x="40" y="104">Entry, on Electron 42</text>
+<rect class="inner" x="40" y="120" width="244" height="26" rx="5"/>
+<text class="mono" x="50" y="137.5">src/main/index.ts</text>
+<text class="m" x="183" y="137.5">1,970 lines</text>
+<text class="h" x="340" y="104">The window</text>
+<text class="m" x="431" y="104">one sandboxed BrowserWindow</text>
+<rect class="inner" x="340" y="120" width="344" height="26" rx="5"/>
+<text class="mono" x="350" y="137.5">src/renderer</text>
+<text class="m" x="447" y="137.5">93k · classic scripts, no framework</text>
+<text class="h" x="40" y="220">The bridge to the window</text>
+<rect class="inner" x="40" y="236" width="372" height="26" rx="5"/>
+<text class="mono" x="50" y="253.5">src/main/ipc/</text>
+<text class="m" x="154" y="253.5">8 files, 5.3k · 403 channels, 9 streams</text>
+<rect class="inner" x="500" y="236" width="184" height="26" rx="5"/>
+<text class="mono" x="510" y="253.5">preload.js</text>
+<text class="m" x="592" y="253.5">window's side</text>
+<text class="h" x="136" y="336">Features</text>
+<text class="mono" x="211" y="336">src/main/features</text>
+<text class="m" x="342" y="336">359 files, 127k</text>
+<rect class="inner" x="136" y="352" width="177" height="44" rx="5"/>
+<text class="mono" x="146" y="370">group_chat/</text>
+<text class="m" x="234" y="370">17k</text>
+<text class="m" x="146" y="388">hub: bus.ts, 12,630 lines</text>
+<rect class="inner" x="321" y="352" width="177" height="44" rx="5"/>
+<text class="mono" x="331" y="370">connectors/</text>
+<text class="m" x="419" y="370">15k</text>
+<text class="m" x="331" y="388">MCP client, OAuth, policy</text>
+<rect class="inner" x="506" y="352" width="177" height="44" rx="5"/>
+<text class="mono" x="516" y="370">local_agents/</text>
+<text class="m" x="618" y="370">12k</text>
+<text class="m" x="516" y="388">runs 12 coding CLIs</text>
+<text class="m" x="136" y="412">Also projects, to-dos, automations, memory and reflection, the Library,</text>
+<text class="m" x="136" y="429">agents and skills; quality/ and prompts/ belong to this layer.</text>
+<text class="h" x="136" y="510">Model layer</text>
+<text class="mono" x="230" y="510">src/main/model</text>
+<text class="m" x="339" y="510">68 files, 34k</text>
+<rect class="inner" x="136" y="526" width="548" height="26" rx="5"/>
+<text class="mono" x="146" y="543.5">model/core-agent/runner.ts</text>
+<text class="m" x="344" y="543.5">buildRunner: wraps the agent core, 63 host tools</text>
+<text class="h" x="40" y="626">Agent core</text>
+<text class="m" x="131" y="626">88 files, 24k · models via pi-ai</text>
+<rect class="inner" x="40" y="642" width="340" height="44" rx="5"/>
+<text class="mono" x="50" y="660">src/core-agent/src</text>
+<text class="m" x="188" y="660">no src/main, no Electron</text>
+<text class="m" x="50" y="678">imported by model/ 40, features/ 27, util/ 3 files</text>
+<text class="h" x="436" y="626">Utilities</text>
+<text class="m" x="502" y="626">util/: 106 files, 13k</text>
+<rect class="inner" x="436" y="642" width="248" height="44" rx="5"/>
+<text class="mono" x="446" y="660">paths.ts, storage.ts, util/</text>
+<text class="m" x="446" y="678">import nothing above them</text>
+<text class="m" x="776" y="92">An arrow points at what a</text>
+<text class="m" x="776" y="109">layer imports. A heavy red</text>
+<text class="m" x="776" y="126">one points up, against the</text>
+<text class="m" x="776" y="143">layers: model/, features/</text>
+<text class="m" x="776" y="160">and ipc/ import one another.</text>
+<text class="m" x="776" y="194">Dashed: crosses into another</text>
+<text class="m" x="776" y="211">process.</text>
+<text class="m" x="24" y="56">Figures: k, thousand lines of code (scc); lines, whole file (wc -l). Tests not counted, kept apart: test/ 414k, core-agent tests 32k.</text>
+<text class="h" x="792" y="336">Scripts</text>
+<text class="mono" x="852" y="336">bin/</text>
+<text class="m" x="792" y="368">94 files, 24k: MCP servers,</text>
+<text class="m" x="792" y="385">workers and API modules;</text>
+<text class="m" x="792" y="402">most run in their own</text>
+<text class="m" x="792" y="419">process; a few are loaded</text>
+<text class="m" x="792" y="436">into the main one.</text>
+<path class="arrow" d="M260,146 L260,236"/>
+<rect class="labbg" x="263" y="169" width="91" height="14"/>
+<text class="lab" x="266" y="180" text-anchor="start">ipc.register()</text>
+<path class="arrow" d="M587,146 L587,236"/>
+<rect class="labbg" x="590" y="169" width="79" height="14"/>
+<text class="lab" x="593" y="180" text-anchor="start">window.orkas</text>
+<path class="arrow dash" d="M500,249 L412,249"/>
+<rect class="labbg" x="417" y="232" width="79" height="14"/>
+<text class="lab" x="456" y="243" text-anchor="middle">orkas.invoke</text>
+<path class="arrow" d="M220,262 L220,310"/>
+<rect class="labbg" x="223" y="285" width="54" height="14"/>
+<text class="lab" x="226" y="296" text-anchor="start">handlers</text>
+<path class="arrow red" style="stroke-width:2.5" d="M330,310 L330,262"/>
+<rect class="labbg" x="339" y="285" width="115" height="14"/>
+<text class="lab" x="342" y="296" text-anchor="start">broadcast, 7 files</text>
+<path class="arrow red" style="stroke-width:2.5" d="M120,524 L56,524 L56,262"/>
+<rect class="labbg" x="65" y="285" width="115" height="14"/>
+<text class="lab" x="68" y="296" text-anchor="start">broadcast, 3 files</text>
+<path class="arrow" d="M300,448 L300,484"/>
+<rect class="labbg" x="303" y="459" width="97" height="14"/>
+<text class="lab" x="306" y="470" text-anchor="start">30 files import</text>
+<path class="arrow red" style="stroke-width:2.5" d="M460,484 L460,448"/>
+<rect class="labbg" x="471" y="459" width="97" height="14"/>
+<text class="lab" x="474" y="470" text-anchor="start">31 files import</text>
+<path class="arrow" d="M200,564 L200,600"/>
+<rect class="labbg" x="203" y="575" width="73" height="14"/>
+<text class="lab" x="206" y="586" text-anchor="start">#core-agent</text>
+<path class="arrow" d="M560,564 L560,600"/>
+<rect class="labbg" x="563" y="575" width="91" height="14"/>
+<text class="lab" x="566" y="586" text-anchor="start">paths, storage</text>
+<path class="arrow" d="M700,432 L740,432 L740,656 L700,656"/>
+<rect class="labbg" x="743" y="549" width="91" height="14"/>
+<text class="lab" x="746" y="560" text-anchor="start">paths, storage</text>
+<path class="arrow dash" d="M700,380 L776,380"/>
+<rect class="labbg" x="717" y="363" width="42" height="14"/>
+<text class="lab" x="738" y="374" text-anchor="middle">spawns</text>
+</svg>

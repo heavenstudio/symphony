@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="716" viewBox="0 0 1000 716" role="img" aria-labelledby="title desc">
+<title id="title">T3 Code today: every thread has a project; there are no tasks, roles or named agents</title>
+<desc id="desc">A paired client session, a device with a subset of 18 scopes and no person behind it, operates threads; every thread belongs to a project with a required workspace root (a one-off thread gets a real project titled No project in a scratch folder), runs on one of the server's provider instances (a harness, a display name and its config) in a run mode that defaults to full-access and that an administrator's policy can cap, and gets its instructions from the repository and user-level files the harness reads plus text T3 appends. Dashed outlines mark what it does not have: no task, no role on a piece of work, no named agent and no agent memory of its own.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="716"/>
+<rect class="card" x="24" y="64" width="240" height="144" rx="8"/>
+<rect class="card" x="24" y="290" width="240" height="134" rx="8"/>
+<rect class="card" x="24" y="441" width="240" height="70" rx="8"/>
+<rect class="card" x="335" y="290" width="250" height="176" rx="8"/>
+<rect class="card" x="666" y="290" width="310" height="144" rx="8"/>
+<rect class="card" x="24" y="524" width="561" height="134" rx="8"/>
+<text class="t" x="24" y="34">T3 Code today: every thread has a project; there are no tasks, roles or named agents</text>
+<style>.absent{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}</style>
+<text class="m" x="24" y="54">Solid cards are what the system has; dashed outlines are what it does not have.</text>
+<text class="h" x="40" y="90">Client session</text>
+<text class="m" x="40" y="110">a paired device, not a person</text>
+<rect class="inner" x="40" y="124" width="208" height="26" rx="5"/>
+<text class="b" x="50" y="141.5">Scopes</text>
+<text class="m" x="105" y="141.5">a subset of 18</text>
+<text class="m" x="40" y="172">an administrator's policy caps</text>
+<text class="m" x="40" y="189">every thread's run mode</text>
+<text class="h" x="40" y="316">Project</text>
+<text class="m" x="40" y="336">required on every thread</text>
+<rect class="inner" x="40" y="350" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="367.5">workspaceRoot</text>
+<text class="m" x="153" y="367.5">required</text>
+<rect class="inner" x="40" y="382" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="399.5">settings.json</text>
+<text class="m" x="153" y="399.5">overrides</text>
+<text class="b" x="40" y="463">“No project”</text>
+<text class="m" x="40" y="481">a real project in a scratch</text>
+<text class="m" x="40" y="498">folder, a folder per thread</text>
+<rect class="absent" x="335" y="64" width="250" height="87" rx="8"/>
+<text class="m b" x="351" y="86">No task</text>
+<text class="m" x="351" y="104">no task board: the thread is the</text>
+<text class="m" x="351" y="121">unit of work; outside issues and</text>
+<text class="m" x="351" y="138">pull requests link to a thread</text>
+<text class="h" x="351" y="316">Thread</text>
+<text class="m" x="351" y="336">the unit of work</text>
+<rect class="inner" x="351" y="350" width="218" height="26" rx="5"/>
+<text class="mono" x="361" y="367.5">projectId</text>
+<text class="m" x="435" y="367.5">required</text>
+<rect class="inner" x="351" y="382" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="399.5">Run mode</text>
+<text class="m" x="434" y="399.5">default full-access</text>
+<text class="m" x="351" y="430">may delegate a child thread;</text>
+<text class="m" x="351" y="447">its events kept in SQLite</text>
+<rect class="absent" x="666" y="64" width="310" height="87" rx="8"/>
+<text class="m b" x="682" y="86">No role</text>
+<text class="m" x="682" y="104">nothing records a role on a thread</text>
+<text class="m" x="682" y="121">(orchestrator, executor, reviewer);</text>
+<text class="m" x="682" y="138">a child thread records only its parent</text>
+<rect class="absent" x="666" y="222" width="310" height="53" rx="8"/>
+<text class="m b" x="682" y="244">No named agent</text>
+<text class="m" x="682" y="262">no instructions, memory or skills of its own</text>
+<text class="h" x="682" y="316">Provider instance</text>
+<text class="m" x="682" y="336">a harness and its account</text>
+<rect class="inner" x="682" y="350" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="367.5">driver, displayName, config</text>
+<text class="m" x="682" y="398">many per server, each usable in any</text>
+<text class="m" x="682" y="415">project; a project can only switch it off</text>
+<text class="h" x="40" y="550">Instructions</text>
+<text class="m" x="40" y="570">T3 stores none a user writes</text>
+<rect class="inner" x="40" y="584" width="529" height="26" rx="5"/>
+<text class="b" x="50" y="601.5">Repository and user files</text>
+<text class="m" x="214" y="601.5">the harness reads</text>
+<rect class="inner" x="40" y="616" width="529" height="26" rx="5"/>
+<text class="b" x="50" y="633.5">Runtime instructions</text>
+<text class="m" x="189" y="633.5">appended by T3</text>
+<rect class="absent" x="666" y="524" width="310" height="53" rx="8"/>
+<text class="m b" x="682" y="546">No agent memory of its own</text>
+<text class="m" x="682" y="564">agents keep their native memory</text>
+<path class="arrow" d="M264,150 L300,150 L300,310 L335,310"/>
+<rect class="labbg" x="241" y="242" width="54" height="14"/>
+<text class="lab" x="292" y="253" text-anchor="end">operates</text>
+<path class="arrow" d="M264,380 L335,380"/>
+<rect class="labbg" x="272" y="363" width="54" height="14"/>
+<text class="lab" x="300" y="374" text-anchor="middle">has many</text>
+<path class="arrow" d="M585,350 L666,350"/>
+<rect class="labbg" x="601" y="333" width="48" height="14"/>
+<text class="lab" x="626" y="344" text-anchor="middle">runs on</text>
+<path class="arrow" d="M470,466 L470,524"/>
+<rect class="labbg" x="473" y="488" width="85" height="14"/>
+<text class="lab" x="476" y="499" text-anchor="start">harness reads</text>
+</svg>

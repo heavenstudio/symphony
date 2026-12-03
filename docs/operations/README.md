@@ -71,3 +71,11 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   plan recorded for the GitHub integration.
 - [Tracked media privacy review](analysis/public-media-review.md) — what the tracked pictures show
   of a person or a machine.
+
+### Merger evaluation
+
+- [The store](analysis/merge-store.md) compares the existing board workload with its SQLite trial.
+- [What a merge must carry over](analysis/merge-migration.md) identifies the data and identity
+  boundaries of a migration.
+- [Licence and marks](analysis/merge-licence-and-marks.md) locates the published terms and names
+  associated with each project.

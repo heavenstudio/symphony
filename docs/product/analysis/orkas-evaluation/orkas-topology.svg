@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">Orkas today: one desktop app on one machine, its helpers as child processes, its state in files, and Orkas's own hosted service over HTTPS</title>
+<desc id="desc">Orkas is one Electron app on one machine with no server for others to connect to: its window reaches the main process, which is the backend, over Electron IPC through window.orkas, nothing listens for a browser, a phone or an outside agent, and the main process starts the agent CLIs (Claude Code, Codex and ten more over stdio, each of which starts an orkas-bridge MCP server that calls back on a per-run socket) and its other children (11 connector servers spawned with MCP on stdio, a forked embedding helper, tools). Its state is a tree of JSON, JSONL and Markdown files under ~/.orkas/data/&lt;uid&gt;/ with small SQLite files beside it (search, Library vectors, one per app) and no database server, and over HTTPS it calls model providers and connector hosts with the user's keys and Orkas's own service, orkas.ai, with no sign-in, for remote config (8 s after start and on focus, activation or resume, each skipped unless 4 h have passed), analytics, the marketplace and connector OAuth, and, with an Orkas key the user pastes, the built-in model, Composio connectors (which a local connector server also calls) and voice, whose audio stream the window opens itself as a WebSocket to orkas.ai.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}
+.absent{fill:none;stroke:var(--dislike);stroke-width:1.5;stroke-dasharray:5 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="56" width="492" height="128" rx="8"/>
+<rect class="card" x="540" y="56" width="436" height="128" rx="8"/>
+<rect class="card" x="40" y="230" width="200" height="198" rx="8"/>
+<rect class="card" x="310" y="230" width="260" height="246" rx="8"/>
+<rect class="card" x="686" y="230" width="274" height="208" rx="8"/>
+<rect class="card" x="686" y="460" width="274" height="70" rx="8"/>
+<rect class="card" x="686" y="552" width="274" height="132" rx="8"/>
+<rect class="card" x="40" y="520" width="530" height="166" rx="8"/>
+<text class="t" x="24" y="34">Orkas today: one desktop app on one machine, helpers as children, state in files, orkas.ai over HTTPS</text>
+<text class="h" x="40" y="82">Orkas's hosted service: orkas.ai</text>
+<text class="m" x="40" y="114">Remote config 8 s after start and on focus, activation or resume,</text>
+<text class="m" x="40" y="131">each skipped unless 4 h have passed. Analytics, marketplace and</text>
+<text class="m" x="40" y="148">connector OAuth. With a pasted Orkas key: the built-in model, Composio</text>
+<text class="m" x="40" y="165">(also from a local connector server), voice (the window's WebSocket).</text>
+<text class="h" x="556" y="82">Model and connector hosts</text>
+<text class="m" x="556" y="114">The in-process agent streams from model providers</text>
+<text class="m" x="556" y="131">with the user's own keys; hosted connector MCP servers</text>
+<text class="m" x="556" y="148">(Notion, Linear, GitHub, Slack…) are reached over HTTP.</text>
+<text class="h" x="56" y="256">The person's window</text>
+<text class="m" x="56" y="276">sandboxed file:// pages</text>
+<rect class="inner" x="56" y="290" width="168" height="26" rx="5"/>
+<text class="mono" x="66" y="308">index.html</text>
+<text class="m" x="148" y="308">80 scripts</text>
+<rect class="inner" x="56" y="322" width="168" height="26" rx="5"/>
+<text class="mono" x="66" y="340">window.orkas</text>
+<text class="m" x="163" y="340">preload</text>
+<rect class="inner" x="56" y="354" width="168" height="58" rx="5"/>
+<text class="b" x="66" y="371">Previews</text>
+<text class="m" x="132" y="371">same preload</text>
+<text class="m" x="66" y="388">browser view: own IPC,</text>
+<text class="m" x="66" y="405">hidden render windows</text>
+<rect class="absent" x="40" y="442" width="200" height="64" rx="8"/>
+<text class="b" x="56" y="464">No server, no port</text>
+<text class="m" x="56" y="482">for a browser, a phone</text>
+<text class="m" x="56" y="499">or an outside agent</text>
+<text class="h" x="326" y="256">Electron main process</text>
+<text class="m" x="326" y="276">the backend: no server for others</text>
+<rect class="inner" x="326" y="290" width="228" height="26" rx="5"/>
+<text class="mono" x="336" y="308">group_chat/bus.ts</text>
+<text class="m" x="469" y="308">every chat</text>
+<rect class="inner" x="326" y="322" width="228" height="26" rx="5"/>
+<text class="mono" x="336" y="340">ipc/index.ts</text>
+<text class="m" x="433" y="340">403 channels</text>
+<rect class="inner" x="326" y="354" width="228" height="26" rx="5"/>
+<text class="mono" x="336" y="372">src/core-agent</text>
+<text class="m" x="447" y="372">own agent loop</text>
+<rect class="inner" x="326" y="386" width="228" height="26" rx="5"/>
+<text class="mono" x="336" y="404">local_agents/</text>
+<text class="m" x="440" y="404">starts the CLIs</text>
+<rect class="inner" x="326" y="418" width="228" height="42" rx="5"/>
+<text class="b" x="336" y="435">Worker threads</text>
+<text class="m" x="336" y="452">search, history, per-app SQLite</text>
+<text class="h" x="702" y="256">Agent CLIs</text>
+<text class="m" x="702" y="276">its children, in the coding folder</text>
+<rect class="inner" x="702" y="290" width="242" height="26" rx="5"/>
+<text class="mono" x="712" y="308">claude</text>
+<text class="m" x="765" y="308">stream-json on stdio</text>
+<rect class="inner" x="702" y="322" width="242" height="26" rx="5"/>
+<text class="mono" x="712" y="340">codex</text>
+<text class="m" x="758" y="340">app-server, JSON-RPC</text>
+<rect class="inner" x="702" y="354" width="242" height="26" rx="5"/>
+<text class="b" x="712" y="372">Ten more</text>
+<text class="m" x="778" y="372">12 kinds in all</text>
+<text class="m" x="702" y="402">Seven use the Agent Client Protocol;</text>
+<text class="m" x="702" y="419">opencode, openclaw, zcode their own</text>
+<rect class="inner" x="702" y="474" width="242" height="42" rx="5"/>
+<text class="mono" x="712" y="491">orkas-bridge.cjs</text>
+<text class="m" x="838" y="491">per run</text>
+<text class="m" x="712" y="508">Orkas's tools for the CLI, as MCP</text>
+<text class="h" x="702" y="578">Other children</text>
+<rect class="inner" x="702" y="594" width="242" height="26" rx="5"/>
+<text class="mono" x="712" y="612">bin/*-mcp-server.cjs</text>
+<text class="m" x="867" y="612">11 servers</text>
+<rect class="inner" x="702" y="626" width="242" height="42" rx="5"/>
+<text class="b" x="712" y="643">Embedder and tools</text>
+<text class="m" x="712" y="660">ffmpeg, whisper.cpp, bash, Python</text>
+<text class="h" x="56" y="546">Its state: a tree of files, no database server</text>
+<text class="m" x="56" y="566"><tspan class="mono">~/.orkas/data/&lt;uid&gt;/</tspan>, each record written whole (tmp + rename)</text>
+<rect class="inner" x="56" y="580" width="498" height="26" rx="5"/>
+<text class="mono" x="66" y="598">cloud/</text>
+<text class="m" x="119" y="598">chats (JSONL), projects, to-dos, agents, memory (JSON, Markdown)</text>
+<rect class="inner" x="56" y="612" width="498" height="26" rx="5"/>
+<text class="mono" x="66" y="630">local/</text>
+<text class="m" x="119" y="630">this machine only: CLI run records, sealed keys, signals</text>
+<rect class="inner" x="56" y="644" width="498" height="26" rx="5"/>
+<text class="b" x="66" y="661.5">SQLite files</text>
+<text class="m" x="150" y="661.5"><tspan class="mono">chats.db</tspan> search, <tspan class="mono">vector.db</tspan> Library, <tspan class="mono">data.sqlite</tspan> per app</text>
+<path class="arrow both" d="M224,335 L326,335"/>
+<rect class="labbg" x="248" y="304" width="54" height="14"/>
+<text class="lab" x="275" y="315" text-anchor="middle">Electron</text>
+<rect class="labbg" x="263" y="318" width="24" height="14"/>
+<text class="lab" x="275" y="329" text-anchor="middle">IPC</text>
+<path class="arrow" d="M420,230 L420,184"/>
+<rect class="labbg" x="423" y="205" width="109" height="14"/>
+<text class="lab" x="426" y="216" text-anchor="start">HTTPS, no sign-in</text>
+<path class="arrow" d="M558,230 L558,184"/>
+<rect class="labbg" x="561" y="205" width="115" height="14"/>
+<text class="lab" x="564" y="216" text-anchor="start">HTTPS, user's keys</text>
+<path class="arrow" d="M554,392 L686,392"/>
+<rect class="labbg" x="581" y="375" width="85" height="14"/>
+<text class="lab" x="623" y="386" text-anchor="middle">spawns; stdio</text>
+<path class="arrow" d="M760,438 L760,460"/>
+<rect class="labbg" x="763" y="443" width="109" height="14"/>
+<text class="lab" x="766" y="454" text-anchor="start">starts; MCP stdio</text>
+<path class="arrow" d="M686,495 L640,495 L640,407 L554,407"/>
+<rect class="labbg" x="583" y="421" width="48" height="14"/>
+<text class="lab" x="628" y="432" text-anchor="end">socket,</text>
+<rect class="labbg" x="595" y="435" width="36" height="14"/>
+<text class="lab" x="628" y="446" text-anchor="end">token</text>
+<path class="arrow" d="M570,462 L600,462 L600,607 L686,607"/>
+<rect class="labbg" x="603" y="514" width="48" height="14"/>
+<text class="lab" x="606" y="525" text-anchor="start">spawns,</text>
+<rect class="labbg" x="603" y="528" width="36" height="14"/>
+<text class="lab" x="606" y="539" text-anchor="start">forks</text>
+<path class="arrow" d="M450,476 L450,520"/>
+<rect class="labbg" x="453" y="490" width="121" height="14"/>
+<text class="lab" x="456" y="501" text-anchor="start">file writes, SQLite</text>
+<path class="zone2" d="M24,198 L976,198 L976,696 L24,696 Z"/>
+<text class="m b" x="36" y="216">One machine, one user</text>
+</svg>
