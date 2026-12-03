@@ -3690,9 +3690,9 @@ tasks done per day, which its header says:
   now, once, on the day of its last close (`Stages::done_at`), so one approved,
   sent back to review by its landing and approved again counts once, at the
   second approve, and one cancelled or reopened since counts on no day. The
-  Reports page's Tasks done counts the same tasks by the same rule, by UTC
-  day (its day files' `done`, beside `entered.done`, which counts every entry
-  into done);
+  Reports page's Tasks done counts the same tasks by the same rule, by day in
+  the reader's time zone, UTC where the browser names none (its day files'
+  hourly `done`, beside `entered.done`, which counts every entry into done);
 - the ten open tasks that have held their status longest, with that status
   and how long;
 - how many tasks are blocked and how many are ready with no executor, each

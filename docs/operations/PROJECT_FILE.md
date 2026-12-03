@@ -384,7 +384,8 @@ when left out.
 Pi's switch is read from each place the others' are, and the Settings page shows it, but `init`
 reads it from the committed project file alone, since what it installs is committed, and a Pi
 launch or restore is refused in a checkout without that extension. A project file that names Pi
-its launch default turns it on itself.
+its launch default and writes no `pi = true` does not load, saying to turn it on or pick another
+default; a default the local file or the board's store names wins over Pi's switch left out.
 
 An agent turned off starts nowhere: `just tasks launch` naming it, the staffing pass and a restore
 of a closed pane of it (a reviewer's resume among them) are each refused, naming the agent and
