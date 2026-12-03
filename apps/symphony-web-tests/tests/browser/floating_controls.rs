@@ -335,8 +335,8 @@ fn a_documents_contents_pill_sits_in_the_dock_and_in_the_page_on_a_phone() {
 
 /// Whether the header, the page and any page notice end where the side surface `panel` starts,
 /// every control of theirs drawn left of it, and a click at the activity button's middle reaches
-/// it. A control in a row that scrolls across (the header's pages) is drawn as far as the row's
-/// box shows it: one scrolled out of the row is drawn nowhere.
+/// it. A control is drawn as far as the boxes that clip it show it: one scrolled out of a row that
+/// scrolls across (the header's pages), or in crumbs that have dropped out, is drawn nowhere.
 fn beside(panel: &str) -> String {
     format!(
         r#"(() => {{
@@ -344,8 +344,13 @@ fn beside(panel: &str) -> String {
         const left = panel.left + 0.5;
         const drawn = control => {{
             const box = control.getBoundingClientRect();
-            const row = control.closest('.scroll-row')?.getBoundingClientRect();
-            return row ? {{left: Math.max(box.left, row.left), right: Math.min(box.right, row.right), top: box.top, bottom: box.bottom}} : box;
+            let [from, to] = [box.left, box.right];
+            for (let up = control.parentElement; up !== null && up !== document.body; up = up.parentElement) {{
+                if (getComputedStyle(up).overflowX === 'visible') continue;
+                const clip = up.getBoundingClientRect();
+                [from, to] = [Math.max(from, clip.left), Math.min(to, clip.right)];
+            }}
+            return {{left: from, right: to, top: box.top, bottom: box.bottom}};
         }};
         const controls = [...document.querySelectorAll('.app-header a, .app-header button, .frame-page a[href], .frame-page button, #shell-notices button')]
             .filter(control => {{ const box = drawn(control); return box.right - box.left > 0 && box.bottom - box.top > 0 && box.top < innerHeight && box.bottom > 0; }});
@@ -368,27 +373,30 @@ fn beside(panel: &str) -> String {
 
 const BESIDE: &str = r#"{"fullHeight":true,"header":true,"page":true,"notice":true,"dock":true,"covered":[],"bell":true}"#;
 
+/// At 1280 wide and at 901, the narrowest a panel pushes the page aside at.
 #[test]
 fn the_open_activity_panel_pushes_the_header_and_the_page_aside() {
     let site = site();
     site.set_json("/api/pending", &pending());
     let Some(mut page) = chrome() else { return };
-    page.viewport(1280, 800, false);
-    page.open(&site.url("/"));
-    wait_for_board(&mut page);
-    page.eval("document.getElementById('bell').click()");
-    // The shell draws a loading sheet of the same id at once; the panel's own, with its close
-    // button, replaces it.
-    assert!(page.wait_for(
-        "document.querySelector('#activity-panel [aria-label=\"Close activity\"]') !== null && document.getElementById('bell').getAttribute('aria-expanded') === 'true'",
-        SHOWN
-    ));
-    page.frames();
-    assert_eq!(
-        page.eval(&beside("#activity-panel")),
-        serde_json::from_str::<Value>(BESIDE).unwrap(),
-        "the home's tiles and pills stay in view beside the activity panel"
-    );
+    for width in [1280, 901] {
+        page.viewport(width, 800, false);
+        page.open(&site.url("/"));
+        wait_for_board(&mut page);
+        page.eval("document.getElementById('bell').click()");
+        // The shell draws a loading sheet of the same id at once; the panel's own, with its close
+        // button, replaces it.
+        assert!(page.wait_for(
+            "document.querySelector('#activity-panel [aria-label=\"Close activity\"]') !== null && document.getElementById('bell').getAttribute('aria-expanded') === 'true'",
+            SHOWN
+        ));
+        page.frames();
+        assert_eq!(
+            page.eval(&beside("#activity-panel")),
+            serde_json::from_str::<Value>(BESIDE).unwrap(),
+            "{width} wide: the home's tiles and pills stay in view beside the activity panel"
+        );
+    }
     page.eval("document.querySelector('#activity-panel [aria-label=\"Close activity\"]').click()");
     assert!(page.wait_for("document.getElementById('activity-panel') === null", SHOWN));
     page.frames();
@@ -400,27 +408,30 @@ fn the_open_activity_panel_pushes_the_header_and_the_page_aside() {
     assert_eq!(right, window, "closing it gives the page its width back");
 }
 
+/// At 1280 wide and at 901, the narrowest a panel pushes the page aside at.
 #[test]
 fn the_chat_sheet_runs_from_the_top_of_the_window_beside_the_header_under_a_notice() {
     let site = site();
     let Some(mut page) = chrome() else { return };
-    page.viewport(1280, 800, false);
-    page.open(&site.url("/"));
-    wait_for_board(&mut page);
-    // A server notice above the header, as the server's own warnings draw one.
-    page.eval("document.getElementById('shell-notices').innerHTML = '<div class=\"shell-notice\" role=\"status\"><p><strong>1 Symphony process from test runs is running with no parent</strong>: nothing ends it on its own.</p><code>ps -axo pid,ppid,command</code><p>lists it; stop it by pid.</p></div>'");
-    open_panel(&mut page);
-    page.frames();
-    assert_eq!(
-        page.eval("document.querySelector('.app-header').getBoundingClientRect().top > 62"),
-        json!(true),
-        "the notice puts the header lower than the sheet's old top"
-    );
-    assert_eq!(
-        page.eval(&beside("#quick-sheet")),
-        serde_json::from_str::<Value>(BESIDE).unwrap(),
-        "the sheet is one surface from the window's top, and no header control is under it"
-    );
+    for width in [1280, 901] {
+        page.viewport(width, 800, false);
+        page.open(&site.url("/"));
+        wait_for_board(&mut page);
+        // A server notice above the header, as the server's own warnings draw one.
+        page.eval("document.getElementById('shell-notices').innerHTML = '<div class=\"shell-notice\" role=\"status\"><p><strong>1 Symphony process from test runs is running with no parent</strong>: nothing ends it on its own.</p><code>ps -axo pid,ppid,command</code><p>lists it; stop it by pid.</p></div>'");
+        open_panel(&mut page);
+        page.frames();
+        assert_eq!(
+            page.eval("document.querySelector('.app-header').getBoundingClientRect().top > 62"),
+            json!(true),
+            "{width} wide: the notice puts the header lower than the sheet's old top"
+        );
+        assert_eq!(
+            page.eval(&beside("#quick-sheet")),
+            serde_json::from_str::<Value>(BESIDE).unwrap(),
+            "{width} wide: the sheet is one surface from the window's top, and no header control is under it"
+        );
+    }
     // A real click on the activity button reaches it, and opens the activity panel.
     let bell = page.eval("(() => {const box=document.getElementById('bell').getBoundingClientRect();return {x:box.left+box.width/2,y:box.top+box.height/2};})()");
     for kind in ["mousePressed", "mouseReleased"] {

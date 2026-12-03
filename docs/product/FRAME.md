@@ -44,8 +44,11 @@ moves between the pages with it and hears from the agents without leaving the pa
 - **Activity** opens the list of recent activity, and closes it again.
 
 The header is one row and stays at the top of the window while the page scrolls. Where the row is
-too short for everything, the crumbs give way first, then the pages scroll sideways; the mark, the
-buttons and the reader's name keep their place.
+too short for everything, one thing gives way at a time, each only once the one before has given
+all it can: the crumbs shorten; the pages scroll sideways, the lit one always whole; the crumbs
+are left out; the reader's name shortens to its first letters; the project's name gives way to
+its mark. A row as narrow as one beside an open panel in a laptop's narrow window draws
+**Activity** as its bell alone. **Projects**, **Appearance** and the bell keep their place.
 
 ## Activity
 
@@ -166,8 +169,9 @@ panels over the page as a phone does, rather than pushing it aside.
   on the branch.
 - **↑ top** and the steps stay clear of an open panel: the bar, the toasts and the notices move
   left with the page.
-- With a panel open the header is narrower, and still one row: the crumbs give way, then the
-  pages scroll sideways.
+- With a panel open the header is narrower, and still one row, all of it left of the panel: in a
+  laptop's narrow window the crumbs are left out, the reader's name and the project's name
+  shorten, and **Activity** is its bell alone.
 - [A project's theme](THEMES.md#a-projects-theme) can keep the header to one row on a phone
   too, the whole row scrolling sideways where it does not fit.
 

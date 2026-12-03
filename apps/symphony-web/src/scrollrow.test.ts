@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CURRENT,
   FADE,
   followRow,
+  hold,
   mark,
   overflowSides,
   type Row,
@@ -12,14 +14,15 @@ import {
 } from "./scrollrow";
 
 // The tests run without a DOM: a row here is 300 px wide at the window's 10 px, its choices 100 px
-// wide with no gap, scrolled `left` px. The hook's layout effects run as they are called.
+// wide with no gap, scrolled `left` px. The hook's layout effects run as they are called, and its
+// ref starts empty unless a test hands it a row.
 
 vi.mock("react", async (original) => {
   const actual = await original<typeof import("react")>();
   return {
     ...actual,
     useCallback: (made: unknown) => made,
-    useRef: (current: unknown) => ({ current }),
+    useRef: vi.fn((current: unknown) => ({ current })),
     useLayoutEffect: (effect: () => void) => effect(),
   };
 });
@@ -29,9 +32,11 @@ afterEach(() => {
 });
 
 /** A row of `count` choices scrolled to `left`, its current choice the one at `current` (none
- * when null). `cut` holds the choices marked cut, by their place. */
+ * when null). `cut` holds the choices marked cut, by their place; `style` the properties said on
+ * it. */
 function row(count: number, left: number, current: number | null) {
   const cut = new Set<number>();
+  const props = new Map<string, string>();
   const choice = (at: number) => ({
     getBoundingClientRect: () => ({ left: 10 + at * 100 - made.scrollLeft, width: 100 }) as DOMRect,
     toggleAttribute(name: string, on?: boolean) {
@@ -49,6 +54,13 @@ function row(count: number, left: number, current: number | null) {
     dataset: {} as DOMStringMap,
     asked: "",
     cut,
+    style: {
+      getPropertyValue: (name: string) => props.get(name) ?? "",
+      setProperty(name: string, value: string | null) {
+        if (value === null || value === "") props.delete(name);
+        else props.set(name, value);
+      },
+    },
     children: Array.from({ length: count }, (_, at) => choice(at)),
     getBoundingClientRect: () => ({ left: 10, width: 300 }) as DOMRect,
     querySelector(selector: string) {
@@ -176,6 +188,26 @@ describe("marking a row", () => {
   });
 });
 
+describe("saying the current choice's width on the row", () => {
+  it("says it to the fraction of a pixel", () => {
+    const one = row(9, 0, 4);
+    const shown = one.querySelector(CURRENT);
+    one.querySelector = () =>
+      shown && { ...shown, getBoundingClientRect: () => ({ width: 64.25 }) as DOMRect };
+    hold(one);
+    expect(one.style.getPropertyValue("--lit")).toBe("64.25px");
+  });
+
+  it("says nothing on a row with no current choice, taking back what was said", () => {
+    const one = row(9, 0, 4);
+    hold(one);
+    expect(one.style.getPropertyValue("--lit")).toBe("100px");
+    one.querySelector = () => null;
+    hold(one);
+    expect(one.style.getPropertyValue("--lit")).toBe("");
+  });
+});
+
 describe("revealing a row's current choice", () => {
   it("asks the row for the page shown or the filter pressed", () => {
     const one = row(9, 0, 4);
@@ -299,5 +331,14 @@ describe("a scrolling row's ref", () => {
 
   it("draws with no row yet without touching one", () => {
     expect(() => useScrollRow("")).not.toThrow();
+  });
+
+  it("brings its row's choice into view, says the choice's width and marks it at each draw", () => {
+    const { node, as } = element(9, 4);
+    vi.mocked(useRef).mockReturnValueOnce({ current: as });
+    useScrollRow("review");
+    expect(node.scrollLeft).toBe(380);
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
+    expect(node.dataset.overflow).toBe("both");
   });
 });

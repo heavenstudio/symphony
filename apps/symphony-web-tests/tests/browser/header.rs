@@ -207,12 +207,15 @@ fn a_compact_header_on_a_phone_scrolls_one_row_and_never_draws_a_page_over_a_but
 }
 
 /// The folders a document three folders deep sits in, each named long.
-const THREE: &str =
+pub(super) const THREE: &str =
     "docs/product-architecture-decisions/client-rendering-strategy/navigation-and-header-layout";
 /// Two folders more, as long.
-const FIVE: &str = "docs/product-architecture-decisions/client-rendering-strategy/navigation-and-header-layout/breadcrumb-overflow-behaviour/desktop-widths-and-phones";
+pub(super) const FIVE: &str = "docs/product-architecture-decisions/client-rendering-strategy/navigation-and-header-layout/breadcrumb-overflow-behaviour/desktop-widths-and-phones";
 /// The document's own name in either.
-const LONG_NAME: &str = "header-keeps-the-readers-name-in-the-bar.md";
+pub(super) const LONG_NAME: &str = "header-keeps-the-readers-name-in-the-bar.md";
+
+/// A shown name as long as a name is shown.
+pub(super) const LONGEST: &str = "Maximiliana Wolfeschlegelsteinhausenberger-Ostrowska";
 
 /// The document at `path`, a heading and a sentence, as `/api/document` sends it.
 fn trail_document(path: &str) -> serde_json::Value {
@@ -272,7 +275,7 @@ fn a_long_trail_gives_way_and_the_reader_s_name_stays_in_the_bar() {
     site.serve_to(
         symphony_api::PersonName {
             name: "abcdefghijklmnopqrstuvwxyzabcdef".into(),
-            shown: "Maximiliana Wolfeschlegelsteinhausenberger-Ostrowska".into(),
+            shown: LONGEST.into(),
         },
         "/people#you",
     );
@@ -340,6 +343,116 @@ fn a_long_trail_gives_way_and_the_reader_s_name_stays_in_the_bar() {
     page.viewport(1440, 900, false);
     open(&mut page, &site, "/docs/lamps/notes.md", "#trail");
     assert_eq!(page.eval(HELD), held(3, 0, false, false));
+}
+
+/// What the header holds beside the side panel open on the page, the Activity panel or the chat
+/// sheet: whether it ends where the panel starts, is one row and holds every part of it in its
+/// box, the shown page whole in the pages' row; how wide the crumbs are (null with none); whether
+/// the reader's name is cut, no narrower than its least (3.5rem, with its padding and border) and
+/// at it; whether the project's name beside the mark is whole; and whether the bell is drawn
+/// alone, its name kept for a reader that is told it.
+pub(super) const BESIDE_PANEL: &str = r#"(() => {
+    const q = s => document.querySelector(s);
+    const box = e => e.getBoundingClientRect();
+    const mid = e => (box(e).top + box(e).bottom) / 2;
+    const panel = q('#activity-panel') ?? q('#quick-sheet:not([hidden])');
+    const header = box(q('.app-header'));
+    const parts = [...document.querySelectorAll('.app-brand, .app-header > a, .app-pages, #appearance, #bell')];
+    const you = q('.app-you');
+    const style = getComputedStyle(you);
+    const least = 3.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+        + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const pages = q('.app-pages');
+    const shown = q('.app-pages a[aria-current=page]');
+    const crumbs = q('.app-header .crumbs');
+    const name = q('.app-brand span');
+    return {
+        pushed: panel !== null && header.right <= box(panel).left + 0.5,
+        oneRow: parts.every(e => Math.abs(mid(e) - mid(parts[0])) < 2),
+        inBar: parts.every(e => box(e).left >= header.left - 0.5 && box(e).right <= header.right + 0.5),
+        shownWhole: !shown.hasAttribute('data-cut') && box(shown).left >= box(pages).left - 0.5 && box(shown).right <= box(pages).right + 0.5,
+        crumbs: crumbs && Math.round(box(crumbs).width),
+        nameCut: you.scrollWidth > you.clientWidth,
+        nameAtLeast: box(you).width >= least - 0.5,
+        nameAtItsLeast: Math.abs(box(you).width - least) < 1,
+        brandWhole: name.scrollWidth <= name.clientWidth,
+        bellAlone: parseFloat(getComputedStyle(q('#bell .bell-label')).fontSize) === 0,
+    };
+})()"#;
+
+/// Before a page is opened: no chat sheet kept open from the page before (its draft, kept in the
+/// browser by project), so the panel a case opens is the one open. The browser's first, blank page
+/// has no storage.
+pub(super) const NO_SHEET_KEPT: &str = "location.protocol === 'about:' || Object.keys(localStorage).filter(key => key.endsWith('review-quick-draft')).forEach(key => localStorage.removeItem(key))";
+
+/// The header beside the side panel `panel` names, opened on the page shown: the Activity panel
+/// from the bell, or the chat sheet from its button.
+pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value {
+    if panel == "#activity-panel" {
+        page.eval("document.getElementById('bell').click()");
+        assert!(page.wait_for(
+            "document.querySelector('#activity-panel [aria-label=\"Close activity\"]') !== null",
+            SHOWN
+        ));
+    } else {
+        super::components::open_panel(page);
+    }
+    page.frames();
+    page.eval(BESIDE_PANEL)
+}
+
+/// The header beside an open panel as it is held: pushed aside, one row, every part in its box,
+/// the shown page whole, the crumbs at `crumbs` wide (none: null), the reader's long name cut and
+/// at its least or more (`at_least`, at it), the project's name whole or not, the bell alone or
+/// not.
+pub(super) fn beside(
+    crumbs: Option<u64>,
+    at_least: bool,
+    brand_whole: bool,
+    bell_alone: bool,
+) -> serde_json::Value {
+    json!({"pushed":true,"oneRow":true,"inBar":true,"shownWhole":true,"crumbs":crumbs,
+        "nameCut":true,"nameAtLeast":true,"nameAtItsLeast":at_least,"brandWhole":brand_whole,
+        "bellAlone":bell_alone})
+}
+
+/// Beside an open side panel on a narrow desk, 901 wide, the narrowest a panel pushes the header
+/// aside at, and 1024, the header stays one row inside the width the panel leaves it, on a
+/// document five folders deep and on the board, read under a name as long as a name is shown:
+/// the crumbs drop out, the pages keep the shown page whole, and the reader's name shortens no
+/// further than its least. At 901 the bell is drawn alone. With no projects switch beside it the
+/// project's name keeps its room (projects.rs holds the row with the switch).
+#[test]
+fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
+    let site = site();
+    site.serve_to(
+        symphony_api::PersonName {
+            name: "abcdefghijklmnopqrstuvwxyzabcdef".into(),
+            shown: LONGEST.into(),
+        },
+        "/people#you",
+    );
+    site.set_document(&trail_document(&format!("{FIVE}/{LONG_NAME}")));
+    let document = format!("/{FIVE}/{LONG_NAME}");
+    let Some(mut page) = chrome() else { return };
+    for width in [901, 1024] {
+        page.viewport(width, 900, false);
+        for panel in ["#activity-panel", "#quick-sheet"] {
+            for (path, ready, crumbs) in [
+                (&document[..], "#trail", Some(0)),
+                ("/tasks", ".waiting-board:not(.waiting-ghost)", None),
+            ] {
+                page.eval(NO_SHEET_KEPT);
+                open(&mut page, &site, path, ready);
+                assert_eq!(
+                    beside_panel(&mut page, panel),
+                    beside(crumbs, false, true, width == 901),
+                    "{width} wide, {panel} open, {path}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
