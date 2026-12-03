@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SERVED_MARK from "../../symphony-server/src/mark/mark.svg?raw";
-import { Frame, readMetadata, type SidePanel, showPanel } from "./frame";
+import { Frame, fitHeader, readMetadata, type SidePanel, showPanel } from "./frame";
 import { MetadataReads } from "./state";
 import { memoryStorage, turn } from "./testing";
 
@@ -419,5 +419,66 @@ describe("one side panel open at a time", () => {
       expect(window.reviewPanelFocus).toBeNull();
       expect(window.reviewQuickDraft).toMatchObject({ priority: "1", text: "kept words" });
     }
+  });
+});
+
+/**
+ * The pages' row in a header as the fit reads it, `width` wide from the window's start with 20 px
+ * of padding at its end, its last part ending `needs` px from the window's start with the bell's
+ * name drawn and `alone` px with the bell alone. The header's marks are its attributes.
+ */
+function header({ width = 545, needs = 525, alone = 470 } = {}) {
+  vi.stubGlobal("getComputedStyle", () => ({ paddingRight: "20px" }));
+  const marks = new Set<string>();
+  const made = {
+    marks,
+    width,
+    getBoundingClientRect: () => ({ right: made.width }) as DOMRect,
+    lastElementChild: {
+      getBoundingClientRect: () => ({ right: marks.has("data-tight") ? alone : needs }) as DOMRect,
+    },
+    removeAttribute: (name: string) => marks.delete(name),
+    toggleAttribute(name: string, on?: boolean) {
+      if (on) marks.add(name);
+      else marks.delete(name);
+      return on === true;
+    },
+  };
+  return Object.assign(made, { row: { parentElement: made } as unknown as Element });
+}
+
+describe("marking the header tight", () => {
+  it("leaves a header whose last part ends at its padding unmarked", () => {
+    const one = header({ needs: 525 });
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(false);
+  });
+
+  it("marks a header whose parts run into its padding with the bell's name drawn", () => {
+    const one = header({ needs: 541.25 });
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(true);
+    // Measured with the name drawn again, it stays marked, though the bell alone fits.
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(true);
+  });
+
+  it("takes the mark back once the bell's name fits again", () => {
+    const one = header({ needs: 541 });
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(true);
+    // A panel closes beside it: the header widens.
+    one.width = 561;
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(false);
+  });
+
+  it("takes half a pixel of rounding for no overrun", () => {
+    const close = header({ needs: 525.5 });
+    fitHeader(close.row);
+    expect(close.marks.has("data-tight")).toBe(false);
+    const past = header({ needs: 525.75 });
+    fitHeader(past.row);
+    expect(past.marks.has("data-tight")).toBe(true);
   });
 });

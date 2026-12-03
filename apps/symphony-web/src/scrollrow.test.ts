@@ -32,8 +32,8 @@ afterEach(() => {
 });
 
 /** A row of `count` choices scrolled to `left`, its current choice the one at `current` (none
- * when null). `cut` holds the choices marked cut, by their place; `style` the properties said on
- * it. */
+ * when null), which a test may change. `cut` holds the choices marked cut, by their place; `style`
+ * the properties said on it. */
 function row(count: number, left: number, current: number | null) {
   const cut = new Set<number>();
   const props = new Map<string, string>();
@@ -62,10 +62,11 @@ function row(count: number, left: number, current: number | null) {
       },
     },
     children: Array.from({ length: count }, (_, at) => choice(at)),
+    current,
     getBoundingClientRect: () => ({ left: 10, width: 300 }) as DOMRect,
     querySelector(selector: string) {
       made.asked = selector;
-      return current === null ? null : choice(current);
+      return made.current === null ? null : (made.children[made.current] ?? null);
     },
   };
   return made;
@@ -240,20 +241,40 @@ describe("revealing a row's current choice", () => {
   });
 });
 
-/** A row as an element: its listeners and the observer made for it. */
+/** What an observer is told changed: the boxes it observes whose sizes did. */
+type Resized = (entries: { target: unknown }[]) => void;
+
+/** A row as an element in a parent of its own: its listeners, the observer made for it, with what
+ * it observes, and the frames asked for and not yet drawn, which `drawn` draws. */
 function element(count: number, current: number | null) {
   const listeners = new Map<string, (event?: unknown) => void>();
-  const watched: { resized: () => void; observed: unknown[]; disconnected: boolean }[] = [];
+  const watched: { resized: Resized; observed: unknown[]; disconnected: boolean }[] = [];
+  const frames = new Map<number, () => void>();
+  let asked = 0;
+  vi.stubGlobal("requestAnimationFrame", (next: () => void) => {
+    asked += 1;
+    frames.set(asked, next);
+    return asked;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  const drawn = () => {
+    const due = [...frames.values()];
+    frames.clear();
+    for (const next of due) next();
+  };
   vi.stubGlobal(
     "ResizeObserver",
     class {
       observed: unknown[] = [];
       disconnected = false;
-      constructor(readonly resized: () => void) {
+      constructor(readonly resized: Resized) {
         watched.push(this);
       }
       observe(node: unknown) {
         this.observed.push(node);
+      }
+      unobserve(node: unknown) {
+        this.observed = this.observed.filter((one) => one !== node);
       }
       disconnect() {
         this.disconnected = true;
@@ -262,36 +283,148 @@ function element(count: number, current: number | null) {
   );
   const node = Object.assign(row(count, 0, current), {
     isConnected: true,
+    parentElement: { header: true } as unknown,
     addEventListener: (name: string, heard: (event?: unknown) => void) =>
       listeners.set(name, heard),
     removeEventListener: (name: string) => listeners.delete(name),
   });
-  return { node, as: node as unknown as HTMLElement & Row, listeners, watched };
+  return { node, as: node as unknown as HTMLElement & Row, listeners, watched, frames, drawn };
 }
 
 describe("following a row", () => {
-  it("marks it at each scroll and reveals its choice when its width changes, until ended", () => {
-    const { node, as, listeners, watched } = element(9, 4);
-    const end = followRow(as);
-    expect(watched[0]?.observed).toEqual([node]);
-    // The observer's first call, as the row is first measured.
-    watched[0]?.resized();
+  it("marks it at each scroll and reveals its choice when its parent's width changes, until ended", () => {
+    const { node, as, listeners, watched, frames } = element(9, 4);
+    const follow = followRow(as, vi.fn());
+    expect(watched[0]?.observed).toEqual([node, node.parentElement]);
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node, node.parentElement, node.children[4]]);
+    // The parent narrows, as a panel opens beside the header the row is in.
+    watched[0]?.resized([{ target: node.parentElement }]);
     expect(node.scrollLeft).toBe(380);
     expect(node.dataset.overflow).toBe("both");
     node.scrollLeft = 600;
     listeners.get("scroll")?.();
     expect(node.dataset.overflow).toBe("start");
     expect([...node.cut].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-    end();
+    watched[0]?.resized([{ target: node.children[4] }]);
+    follow.stop();
     expect(listeners.size).toBe(0);
     expect(watched[0]?.disconnected).toBe(true);
+    expect(frames.size).toBe(0);
+  });
+
+  it("says its current choice's width again, and tells what follows, when the row's changes", () => {
+    const { node, as, watched, frames } = element(9, 4);
+    const held = vi.fn();
+    followRow(as, held);
+    watched[0]?.resized([{ target: node }]);
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
+    expect(held).toHaveBeenCalledExactlyOnceWith(node);
+    expect(frames.size).toBe(0);
+  });
+
+  it("after a draw says the choice's width, marks the row and tells what follows", () => {
+    const { node, as } = element(9, 4);
+    const held = vi.fn();
+    followRow(as, held).drawn();
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
+    expect(node.dataset.overflow).toBe("end");
+    expect(held).toHaveBeenCalledExactlyOnceWith(node);
+  });
+
+  it("measures its current choice grown with no draw a frame on, once however often told", () => {
+    const { node, as, watched, frames, drawn } = element(9, 4);
+    const held = vi.fn();
+    followRow(as, held).drawn();
+    // The shown page grows with no draw, as a theme's font loaded late widens it.
+    const shown = node.children[4];
+    if (shown === undefined) throw new Error("the row has no fifth choice");
+    shown.getBoundingClientRect = () => ({ left: 410, width: 131.5 }) as DOMRect;
+    watched[0]?.resized([{ target: shown }]);
+    watched[0]?.resized([{ target: shown }]);
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
+    expect(frames.size).toBe(1);
+    drawn();
+    expect(node.style.getPropertyValue("--lit")).toBe("131.5px");
+    expect(held).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures at once when another box's width changes too, the frame asked for given up", () => {
+    const { node, as, watched, frames, drawn } = element(9, 4);
+    const held = vi.fn();
+    followRow(as, held).drawn();
+    watched[0]?.resized([{ target: node.children[4] }]);
+    expect(frames.size).toBe(1);
+    watched[0]?.resized([{ target: node.children[4] }, { target: node }]);
+    expect(frames.size).toBe(0);
+    expect(held).toHaveBeenCalledTimes(2);
+    drawn();
+    expect(held).toHaveBeenCalledTimes(2);
+  });
+
+  it("watches the choice made current in place of the one before, and none with none", () => {
+    const { node, as, watched } = element(9, 4);
+    const follow = followRow(as, vi.fn());
+    const parent = node.parentElement;
+    follow.drawn();
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node, parent, node.children[4]]);
+    node.current = 6;
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node, parent, node.children[6]]);
+    node.current = null;
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node, parent]);
+    node.current = 2;
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node, parent, node.children[2]]);
+  });
+
+  it("given nothing to tell, watches its own box alone, as a board's strip is followed", () => {
+    const { node, as, watched } = element(9, 4);
+    const follow = followRow(as);
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node]);
+    node.current = 6;
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node]);
+    // Its own box resized, as the window turns, it brings its current choice into view.
+    watched[0]?.resized([{ target: node }]);
+    expect(node.scrollLeft).toBe(580);
+  });
+
+  it("given nothing to tell, moves no strip its reader scrolled when its board is drawn anew", () => {
+    const { node, as, listeners } = element(9, 4);
+    const follow = followRow(as);
+    follow.drawn();
+    // The reader scrolls the strip on a phone, the current chip out of view.
+    node.scrollLeft = 600;
+    listeners.get("scroll")?.();
+    // A task lands: the board draws again, its lanes taller and a count wider.
+    follow.drawn();
+    follow.drawn();
+    expect(node.scrollLeft).toBe(600);
+    expect(node.dataset.overflow).toBe("start");
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
+  });
+
+  it("reveals its current choice when asked", () => {
+    const { node, as } = element(9, 6);
+    followRow(as).shown();
+    expect(node.scrollLeft).toBe(580);
+  });
+
+  it("tells nothing where it is given nothing to tell", () => {
+    const { node, as, watched } = element(3, 0);
+    followRow(as);
+    expect(() => watched[0]?.resized([{ target: node }])).not.toThrow();
   });
 });
 
 describe("a choice that takes the focus", () => {
   it("is revealed and the row marked, whichever part of it the focus lands on", () => {
     const { node, as, listeners } = element(9, 0);
-    const end = followRow(as);
+    const follow = followRow(as);
     const inside = {};
     const choices = node.children.map((choice, at) => ({
       ...choice,
@@ -310,7 +443,7 @@ describe("a choice that takes the focus", () => {
     listeners.get("focusin")?.({ target: {} });
     listeners.get("focusin")?.({ target: null });
     expect(node.scrollLeft).toBe(600);
-    end();
+    follow.stop();
     expect(listeners.size).toBe(0);
   });
 });
@@ -318,27 +451,36 @@ describe("a choice that takes the focus", () => {
 describe("a scrolling row's ref", () => {
   it("follows the row it is given until that row goes", () => {
     const attach = useScrollRow("review");
+    const follow = vi.mocked(useRef).mock.results.at(-1)?.value as { current: unknown };
     expect(attach(null)).toBeUndefined();
     const { node, as, listeners, watched } = element(9, 6);
     const detach = attach(as);
     expect(listeners.has("scroll")).toBe(true);
-    watched[0]?.resized();
+    watched[0]?.resized([{ target: node }]);
     expect(node.scrollLeft).toBe(580);
     detach?.();
     expect(listeners.size).toBe(0);
     expect(watched[0]?.disconnected).toBe(true);
+    expect(follow.current).toBeNull();
   });
 
   it("draws with no row yet without touching one", () => {
     expect(() => useScrollRow("")).not.toThrow();
   });
 
-  it("brings its row's choice into view, says the choice's width and marks it at each draw", () => {
-    const { node, as } = element(9, 4);
-    vi.mocked(useRef).mockReturnValueOnce({ current: as });
-    useScrollRow("review");
+  it("at each draw reveals its row's choice and follows the row as drawn", () => {
+    const held = vi.fn();
+    const attach = useScrollRow("review", held);
+    const follow = vi.mocked(useRef).mock.results.at(-1)?.value;
+    const { node, as, watched } = element(9, 4);
+    attach(as);
+    // The next draw, with the row attached.
+    vi.mocked(useRef).mockReturnValueOnce(follow);
+    useScrollRow("people", held);
     expect(node.scrollLeft).toBe(380);
     expect(node.style.getPropertyValue("--lit")).toBe("100px");
     expect(node.dataset.overflow).toBe("both");
+    expect(watched[0]?.observed).toContain(node.children[4]);
+    expect(held).toHaveBeenCalledExactlyOnceWith(node);
   });
 });

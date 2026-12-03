@@ -6,13 +6,15 @@
 // window is marked cut (`data-cut`), and the sheet draws it as its empty shape, so no label is
 // ever read in part: what fades at an edge is the shape of a choice, which says there are more.
 // The current choice is brought whole into view, clear of a faded edge, when it changes and when
-// the row's width does, and so is a choice that takes the focus: the browser's own scroll to a
-// focused element stops where the row's snap moves it on from, which can cut it again. The marks
-// are written on every row and read by the sheet at every width: on a desk the header's pages
-// scroll where the window is too narrow for the header's one row, and the board's rows wrap or
-// fit, so they continue past no edge and are drawn as they were. The current choice's width is
+// the row's width, its parent's or its own does, and so is a choice that takes the focus: the
+// browser's own scroll to a focused element stops where the row's snap moves it on from, which can
+// cut it again.
+// The marks are written on every row and read by the sheet at every width: on a desk the header's
+// pages scroll where the window is too narrow for the header's one row, and the board's rows wrap
+// or fit, so they continue past no edge and are drawn as they were. The current choice's width is
 // written on the row too (`--lit`), from which the sheet makes the header's pages' least, so the
-// page shown is never cut however short the row.
+// page shown is never cut however short the row: at each draw, and whenever the choice's width
+// changes with none, as a theme's font that loads late widens it.
 
 import { useCallback, useLayoutEffect, useRef } from "react";
 
@@ -104,10 +106,23 @@ export function reveal(
   if (next !== row.scrollLeft) row.scrollLeft = next;
 }
 
-/** Follow `row` until the function returned is called: it is marked again at each scroll, its
- * current choice revealed again when its width changes, as at first, and a choice that takes the
- * focus revealed as it does. */
-export function followRow(row: HTMLElement): () => void {
+/** What follows a row: `drawn` says its current choice's width, marks the row and, for a row
+ * whose widths something follows, watches that choice anew and tells what follows, as a draw may
+ * change them all; `shown` reveals the current choice; `stop` ends it all. */
+export interface Followed {
+  drawn(): void;
+  shown(): void;
+  stop(): void;
+}
+
+/** Follow `row` until it is stopped: it is marked again at each scroll; when its width changes,
+ * its current choice's width is said again and the choice revealed; and a choice that takes the
+ * focus is revealed as it does. Given `held`, what follows its widths (the header's pages), the
+ * row's parent and its current choice are watched too, and `held` is told after each: at once,
+ * or for the choice's width alone a frame on. A row given none (the board's) watches its own box
+ * alone, so a board drawn anew, its lanes taller or a count wider, never moves a strip its reader
+ * scrolled. */
+export function followRow(row: HTMLElement, held?: (row: HTMLElement) => void): Followed {
   const again = () => mark(row);
   const focused = (event: FocusEvent) => {
     const choice = Array.from(row.children).find((one) => one.contains(event.target as Node));
@@ -116,39 +131,73 @@ export function followRow(row: HTMLElement): () => void {
   };
   row.addEventListener("scroll", again, { passive: true });
   row.addEventListener("focusin", focused);
-  const watch = new ResizeObserver(() => {
+  let lit: Element | null = null;
+  let frame = 0;
+  const measured = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    hold(row);
     reveal(row);
     again();
+    held?.(row);
+  };
+  // The current choice's width changed and no other box did: it is measured a frame on, as its
+  // new least widens the row, which an observer told within the frame it changes in hears of only
+  // in the next, reporting an error for the wait.
+  const watch = new ResizeObserver((entries) => {
+    if (entries.some((entry) => entry.target !== lit)) measured();
+    else if (frame === 0) frame = requestAnimationFrame(measured);
   });
   watch.observe(row);
-  return () => {
-    row.removeEventListener("scroll", again);
-    row.removeEventListener("focusin", focused);
-    watch.disconnect();
+  if (held !== undefined) watch.observe(row.parentElement as Element);
+  return {
+    drawn() {
+      const now = held && row.querySelector(CURRENT);
+      if (now !== undefined && now !== lit) {
+        if (lit !== null) watch.unobserve(lit);
+        if (now !== null) watch.observe(now);
+        lit = now;
+      }
+      hold(row);
+      again();
+      held?.(row);
+    },
+    shown: () => reveal(row),
+    stop() {
+      row.removeEventListener("scroll", again);
+      row.removeEventListener("focusin", focused);
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    },
   };
 }
 
 /**
  * The ref of a scrolling row whose current choice is named by `current`: the choice is revealed
- * when that changes, and after every draw its width is said and the row marked, as a count drawn
- * anew changes what it holds.
+ * when that changes, and after every draw the row is followed as drawn (`Followed`), as a count
+ * drawn anew changes what it holds; `held` is told of the row then and whenever its widths change.
  */
 export function useScrollRow(
   current: string,
+  held?: (row: HTMLElement) => void,
 ): (row: HTMLElement | null) => (() => void) | undefined {
-  const held = useRef<HTMLElement | null>(null);
-  const attach = useCallback((row: HTMLElement | null) => {
-    held.current = row;
-    return row === null ? undefined : followRow(row);
-  }, []);
+  const follow = useRef<Followed | null>(null);
+  const attach = useCallback(
+    (row: HTMLElement | null) => {
+      if (row === null) return undefined;
+      const made = followRow(row, held);
+      follow.current = made;
+      return () => {
+        made.stop();
+        follow.current = null;
+      };
+    },
+    [held],
+  );
   useLayoutEffect(() => {
     void current;
-    if (held.current?.isConnected) reveal(held.current);
+    follow.current?.shown();
   }, [current]);
-  useLayoutEffect(() => {
-    if (!held.current?.isConnected) return;
-    hold(held.current);
-    mark(held.current);
-  });
+  useLayoutEffect(() => follow.current?.drawn());
   return attach;
 }

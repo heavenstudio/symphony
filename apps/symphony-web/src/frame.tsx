@@ -317,6 +317,25 @@ export function You({ view }: { view: ProjectView }) {
   );
 }
 
+/**
+ * Mark the header the pages' `row` sits in tight (`data-tight`) where its last part, the bell's
+ * name drawn and every part given way to its least, still ends past the padding at its end, half
+ * a pixel of rounding aside, and take the mark back where it does not: a desk's sheet then draws
+ * the bell alone, the last part to give way, and what is beside it a step tighter (frame.css). The
+ * row asks after each draw and whenever its width, the header's or its lit page's changes
+ * (`useScrollRow`), and the name is drawn to be measured, so the mark follows what the header
+ * holds, whatever its lit page, switch or reader. The header's own overflow would not do: what
+ * runs into its padding alone is none.
+ */
+export function fitHeader(row: Element): void {
+  const header = row.parentElement as Element;
+  header.removeAttribute("data-tight");
+  const end =
+    header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
+  const last = (header.lastElementChild as Element).getBoundingClientRect().right;
+  header.toggleAttribute("data-tight", last > end + 0.5);
+}
+
 /** The Symphony's own pages, which stay the global view's on a branch's document. */
 const GLOBAL = ["/", "/queue", "/tasks", "/reports", "/settings", "/people", "/runs", "/agents"];
 
@@ -336,8 +355,8 @@ export function Frame({ route, children }: FrameProps) {
   const view = project();
   const links = headerLinks(view, route.path, route.document);
   const trail = crumbs(view, route.path);
-  // On a phone the pages scroll across where they do not all fit: the one shown is kept in view.
-  const pages = useScrollRow(links.find((link) => link.active)?.href ?? "");
+  // The pages scroll across where they do not all fit: the one shown is kept in view, whole.
+  const pages = useScrollRow(links.find((link) => link.active)?.href ?? "", fitHeader);
   return (
     <FrameContext.Provider value={frame}>
       <RefreshedContext.Provider value={refreshed}>
@@ -411,7 +430,8 @@ export function Frame({ route, children }: FrameProps) {
               onClick={() => showPanel(panel ? null : "activity")}
             >
               <BellIcon />
-              {/* Its name on every screen; a narrow phone draws the bell alone (frame.css). */}
+              {/* Its name on every screen; a narrow phone draws the bell alone, and so does a
+                desk's header too short for its parts with it (`fitHeader`, frame.css). */}
               <span className="bell-label"> Activity</span>
               {/* An image role names the dot: a plain span's label is no name a reader gives. */}
               {unread() && <span className="dot ok" role="img" aria-label="Unread activity" />}
