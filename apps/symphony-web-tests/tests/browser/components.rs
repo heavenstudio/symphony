@@ -441,13 +441,19 @@ fn buttons_tabs_selects_menus_and_tooltips_keep_keyboard_focus_and_drafts() {
     key(&mut page, "Escape", "Escape", 27);
     assert!(page.wait_for("document.querySelector('#quick-sheet button[aria-haspopup=listbox]')?.getAttribute('aria-expanded')==='false' && document.activeElement.matches('#quick-sheet button[aria-haspopup=listbox]')", SHOWN), "{}", page.eval("({active:document.activeElement.outerHTML.slice(0,500),trigger:document.querySelector('#quick-sheet button[aria-haspopup=listbox]').outerHTML,popup:document.querySelector('[role=listbox]')?.outerHTML.slice(0,500)})"));
 
-    // The header's Appearance panel takes focus when opened and gives it back on Escape.
+    // The header's Appearance panel takes focus when opened, closing the sheet (one panel at a
+    // time), and gives it back on Escape; the sheet opens again on its draft.
     appearance(&mut page);
+    assert_eq!(
+        page.eval("document.querySelector('#quick-sheet').hidden"),
+        json!(true)
+    );
     key(&mut page, "Escape", "Escape", 27);
     assert!(page.wait_for(
         "document.getElementById('appearance-panel') === null && document.activeElement.matches('#appearance') && document.getElementById('appearance').getAttribute('aria-expanded') === 'false'",
         SHOWN
     ));
+    open_panel(&mut page);
 
     page.eval("document.querySelector('#quick-sheet .collapse').focus()");
     assert!(page.wait_for("document.querySelector('[role=tooltip]')?.textContent==='Collapse panel; keep the conversation'", SHOWN));

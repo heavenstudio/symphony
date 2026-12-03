@@ -1201,7 +1201,7 @@ fn the_header_and_the_icons_are_the_symphonys_until_a_theme_has_its_own() {
 /// still drawn at 960; and at 901 the bell is drawn alone. At 1024 the project's name is whole.
 #[test]
 fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
-    use super::header::{FIVE, LONG_NAME, LONGEST, NO_SHEET_KEPT, beside, beside_panel};
+    use super::header::{FIVE, LONG_NAME, LONGEST, beside, beside_panel};
     let board = ScratchBoard::start();
     // The board made, as its first command makes it, so the profile has a board to be held on.
     board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
@@ -1238,7 +1238,6 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
                 (format!("/alpha/{document}"), crumbs, Some(0)),
                 ("/alpha/tasks".to_string(), board_drawn, None),
             ] {
-                browser.eval(NO_SHEET_KEPT);
                 browser.open(&server.url(&path));
                 assert!(
                     browser.wait_for(
@@ -1275,7 +1274,7 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
 /// its name does not fit beside the rest.
 #[test]
 fn beside_an_open_panel_a_lit_page_wider_than_settings_keeps_the_header_whole_at_every_width() {
-    use super::header::{LONGEST, NO_SHEET_KEPT, open_beside, sweep};
+    use super::header::{LONGEST, open_beside, sweep};
     let board = ScratchBoard::start();
     board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
     let server = OneServer::start(board.address());
@@ -1297,7 +1296,6 @@ fn beside_an_open_panel_a_lit_page_wider_than_settings_keeps_the_header_whole_at
     for panel in ["#activity-panel", "#quick-sheet"] {
         for wider in [20, 44, 66] {
             browser.viewport(901, 900, false);
-            browser.eval(NO_SHEET_KEPT);
             browser.open(&server.url("/alpha/settings"));
             assert!(
                 browser.wait_for(

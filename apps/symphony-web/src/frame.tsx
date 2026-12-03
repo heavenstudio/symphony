@@ -1,7 +1,8 @@
 // The shared header and first-paint metadata. The closed controls, the conversation and the typed
 // activity and pending views live in the persistent panel's module, which the shell loads on a
 // click or a toast: the frame reads `/api/activity` and `/api/pending` and leaves them on the
-// window for it (`reviewActivitySnapshot`, `reviewPendingSnapshot`), saying `review:frame`.
+// window for it (`reviewActivitySnapshot`, `reviewPendingSnapshot`), saying `review:frame`. Every
+// side panel opens through `showPanel` here, which closes the others: one is open at a time.
 
 import {
   createContext,
@@ -62,40 +63,55 @@ function asksMoved(moved: unknown): void {
   dispatchEvent(event);
 }
 
-/** Ask the panel's module to move focus into `which` once it shows, remembering the opener. */
-function focusOnOpen(which: "quick" | "activity"): void {
-  remember("reviewPanelOpener", document.activeElement ?? null);
-  remember("reviewPanelFocus", which);
-}
+/**
+ * The panels that open at the window's right edge, one at a time (docs/product/FRAME.md): the
+ * activity list, the `+` sheet and Appearance's panel, each said by `review:NAME`.
+ */
+const SIDE_PANELS = ["activity", "quick", "appearance"] as const;
 
-function quickOpen(): void {
-  focusOnOpen("quick");
-  let draft = snapshot("reviewQuickDraft");
-  if (typeof draft !== "object" || draft === null) {
-    try {
-      draft = JSON.parse(load("review-quick-draft") ?? "{}");
-    } catch {
-      draft = {};
-    }
-    if (typeof draft !== "object" || draft === null) draft = {};
+export type SidePanel = (typeof SIDE_PANELS)[number];
+
+/** The `+` sheet's draft as the window holds it, else as this device kept it, else none. */
+function keptDraft(): Record<string, unknown> {
+  const shared = snapshot("reviewQuickDraft");
+  if (typeof shared === "object" && shared !== null) return shared as Record<string, unknown>;
+  try {
+    return JSON.parse(load("review-quick-draft") ?? "{}") ?? {};
+  } catch {
+    return {};
   }
-  const open = draft as Record<string, unknown>;
-  open.open = true;
-  if (typeof open.priority !== "string") open.priority = "2";
-  remember("reviewQuickDraft", open);
-  remember("reviewActivityOpen", false);
-  publish("review:quick");
-  publish("review:activity");
 }
 
-/** Opens the activity panel, as the header's activity button does while it is closed. */
-export function openActivity(): void {
-  focusOnOpen("activity");
-  // Activity and Appearance share the header's right edge: one open closes the other.
-  remember("reviewAppearanceOpen", false);
-  publish("review:appearance");
-  remember("reviewActivityOpen", true);
-  publish("review:activity");
+/**
+ * Show the side panel `which`, or none, and close the others: the one rule every opener goes
+ * through, the header's Activity and Appearance, home's tile and `+`, by a click or the keyboard,
+ * and the header's buttons pressed again to close their own. It sets the window's values the shell
+ * and the panel's module read (`reviewActivityOpen`, `reviewAppearanceOpen`, the draft's `open`)
+ * and says each panel's event, the one shown last. The draft keeps its words: only its `open`
+ * changes, its priority p2 where it has none, and a draft that says it is closed is left as it is.
+ * A draft this device kept open is closed here on the window too, so the panel's module, which
+ * takes the window's draft before the device's when it loads, does not bring the sheet back over
+ * the panel just opened. The panel is asked to move the focus into Activity or the sheet, the
+ * opener remembered; Appearance takes it itself, and the request in its name, or none, clears one
+ * a sheet had not taken yet.
+ */
+export function showPanel(which: SidePanel | null): void {
+  remember("reviewPanelOpener", document.activeElement);
+  remember("reviewPanelFocus", which);
+  const draft = keptDraft();
+  const quick = which === "quick";
+  if (quick || draft.open === true) {
+    const { priority } = draft;
+    remember("reviewQuickDraft", {
+      ...draft,
+      open: quick,
+      priority: typeof priority === "string" ? priority : "2",
+    });
+  }
+  remember("reviewActivityOpen", which === "activity");
+  remember("reviewAppearanceOpen", which === "appearance");
+  for (const panel of SIDE_PANELS) if (panel !== which) publish(`review:${panel}`);
+  if (which) publish(`review:${which}`);
 }
 
 /** The activity ids this device has seen, as the panel keeps them; none before its first read. */
@@ -446,12 +462,7 @@ export function Frame({ route, children }: FrameProps) {
               title="Appearance"
               aria-expanded={appearance}
               aria-controls="appearance-panel"
-              onClick={() => {
-                remember("reviewAppearanceOpen", !appearance);
-                remember("reviewActivityOpen", false);
-                publish("review:activity");
-                publish("review:appearance");
-              }}
+              onClick={() => showPanel(appearance ? null : "appearance")}
             >
               <AppearanceIcon />
             </Button>
@@ -460,14 +471,7 @@ export function Frame({ route, children }: FrameProps) {
               type="button"
               aria-expanded={panel}
               aria-controls="activity-panel"
-              onClick={() => {
-                if (panel) {
-                  remember("reviewActivityOpen", false);
-                  publish("review:activity");
-                } else {
-                  openActivity();
-                }
-              }}
+              onClick={() => showPanel(panel ? null : "activity")}
             >
               <BellIcon />
               {/* Its name on every screen; a narrow phone draws the bell alone, and so does a
@@ -501,7 +505,7 @@ export function Frame({ route, children }: FrameProps) {
               aria-label={view.may_chat === false ? "Add a task" : "Chat or add a task"}
               aria-controls="quick-sheet"
               aria-expanded={open}
-              onClick={quickOpen}
+              onClick={() => showPanel("quick")}
             >
               +
             </Button>

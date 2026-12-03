@@ -381,13 +381,9 @@ pub(super) const BESIDE_PANEL: &str = r#"(() => {
     };
 })()"#;
 
-/// Before a page is opened: no chat sheet kept open from the page before (its draft, kept in the
-/// browser by project), so the panel a case opens is the one open. The browser's first, blank page
-/// has no storage.
-pub(super) const NO_SHEET_KEPT: &str = "location.protocol === 'about:' || Object.keys(localStorage).filter(key => key.endsWith('review-quick-draft')).forEach(key => localStorage.removeItem(key))";
-
 /// Open the side panel `panel` names on the page shown: the Activity panel from the bell, or the
-/// chat sheet from its button.
+/// chat sheet from its button. It is the one open: a chat sheet a case before left open, its draft
+/// kept in the browser, stays folded under the Activity panel opened over it.
 pub(super) fn open_beside(page: &mut Chrome, panel: &str) {
     if panel == "#activity-panel" {
         page.eval("document.getElementById('bell').click()");
@@ -491,8 +487,9 @@ pub(super) fn beside(
 /// aside at, and 1024, the header stays one row inside the width the panel leaves it, on a
 /// document five folders deep and on the board, read under a name as long as a name is shown:
 /// the crumbs drop out, the pages keep the shown page whole, and the reader's name shortens no
-/// further than its least. At 901 the bell is drawn alone. With no projects switch beside it the
-/// project's name keeps its room (projects.rs holds the row with the switch).
+/// further than its least. At 901 it is at its least and the project's name gives way; with no
+/// projects switch beside them that is room enough, and the bell keeps its name (projects.rs
+/// holds the row with the switch, where at 901 the bell is drawn alone).
 #[test]
 fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
     let site = site();
@@ -513,11 +510,10 @@ fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
                 (&document[..], "#trail", Some(0)),
                 ("/tasks", ".waiting-board:not(.waiting-ghost)", None),
             ] {
-                page.eval(NO_SHEET_KEPT);
                 open(&mut page, &site, path, ready);
                 assert_eq!(
                     beside_panel(&mut page, panel),
-                    beside(crumbs, false, true, width == 901),
+                    beside(crumbs, width == 901, width != 901, false),
                     "{width} wide, {panel} open, {path}"
                 );
             }
@@ -557,7 +553,6 @@ fn beside_an_open_panel_the_bell_keeps_its_name_wherever_the_row_holds_it() {
     ] {
         for panel in ["#activity-panel", "#quick-sheet"] {
             page.viewport(901, 900, false);
-            page.eval(NO_SHEET_KEPT);
             open(&mut page, &site, path, ready);
             assert_eq!(texts(&mut page, ".app-pages a[aria-current=page]"), [lit]);
             let width = page.eval(LIT_WIDTH).as_f64().unwrap();
@@ -660,23 +655,16 @@ fn appearance_opens_from_the_header_and_the_chat_sheet_no_longer_holds_it() {
         json!(true),
         "the chat sheet holds the chat and the new task alone"
     );
-    // The open sheet takes the window's right edge and pushes the header aside: the panel still
-    // hangs under its button, beside the sheet rather than over it.
+    // Opened over the open sheet, it closes the sheet as it closes Activity: one panel at a time,
+    // the header back at the window's width, the panel under its button and the draft kept.
     page.eval("document.getElementById('appearance').click()");
     assert!(page.wait_for(
-        "document.getElementById('appearance-panel') !== null",
+        "document.getElementById('appearance-panel') !== null && document.querySelector('#quick-root #quick-sheet').hidden && document.getElementById('quick-open').getAttribute('aria-expanded') === 'false' && getComputedStyle(document.documentElement).getPropertyValue('--side-panel').trim() === '0px'",
         SHOWN
     ));
     assert_eq!(
-        page.eval(
-            "(() => { const p = document.getElementById('appearance-panel').getBoundingClientRect(), s = document.getElementById('quick-sheet').getBoundingClientRect(); return p.right <= s.left + 0.5; })()"
-        ),
-        json!(true),
-        "beside the open sheet"
-    );
-    assert_eq!(
         page.eval(under_its_button),
         json!(true),
-        "with the sheet open"
+        "with the sheet it closed"
     );
 }
