@@ -22,8 +22,9 @@ it, in one extension of about 100 lines; what the board lacks is a third kind in
   `say … --as HANDLE` on a scratch board, and the posts reached the thread
   ([board commands](#board-commands)).
 - **A skill is its prompt**, as `/skill:work SLUG HANDLE`, from the project's `.agents/skills/`.
-  Pi refuses three of the nine shipped skills, `work`, `review-task` and `task-orchestrator`, on
-  their YAML, and never reads `.claude/skills/` ([a skill as the prompt](#a-skill-as-the-prompt)).
+  Pi refused three of the nine shipped skills, `work`, `review-task` and `task-orchestrator`, on
+  their YAML until 9db1e1ff6 quoted their descriptions, and the real trial loaded all nine; it
+  never reads `.claude/skills/` ([a skill as the prompt](#a-skill-as-the-prompt)).
 - **The heartbeat and the board's messages work through an extension**, made of Pi's public API
   alone: each tool call goes to `symphony hook tasks-beat` as a Claude Code event, and a socket
   takes the board's own Claude envelope. A message reached the model as a new turn when Pi was
@@ -214,7 +215,7 @@ location="…">` with the skill's text and `trial/pi-hello HANDLE` after it. So 
 launch prompt is `/skill:work SLUG HANDLE`.
 
 Pi parses a skill's frontmatter as strict YAML (the `yaml` package it ships), and three shipped
-skills fail it, each on a description holding `: ` unquoted:
+skills failed it, each on a description holding `: ` unquoted:
 
 ```text
 [Skill warnings]
@@ -222,11 +223,14 @@ skills fail it, each on a description holding `: ` unquoted:
     Nested mappings are not allowed in compact mappings at line 2, column 14:
 ```
 
-`work`, `review-task` and `task-orchestrator` fail; the other six parse. A refused skill is not
+`work`, `review-task` and `task-orchestrator` failed; the other six parsed. A refused skill is not
 listed, and its `/skill:` command passes to the model as plain text. With the description quoted,
-the same file loaded. A prompt typed in by `hc send` from another hc terminal arrives wrapped in
-`<hc from="…">…</hc>`, so Pi does not take it for a command, and the model is left to read the
-skill from its list; on the command line it expands at once.
+the same file loaded, and 9db1e1ff6 quoted all three, which
+`crates/symphony/tests/hooks/skill_front_matter.rs` holds: the real trial
+([below](#a-real-trial-on-a-claude-model)) loaded all nine. A prompt typed in by `hc send` from
+another hc terminal arrives wrapped in `<hc from="…">…</hc>`, so Pi does not take it for a
+command, and the model is left to read the skill from its list; on the command line it expands at
+once.
 
 A project's `.agents/skills/` is one of the resources Pi loads only for a trusted folder. With no
 saved decision, the terminal UI asks before anything runs, and the agent waits there (Herdr's
@@ -409,7 +413,7 @@ Node and a pinned Pi, a model Pi reaches (pi-claude-bridge for Claude, as
 | heartbeat | Claude Code's hooks | none | an extension (tried) |
 | board messages | Claude Code's socket | `codex queue`, or a steer | an extension's socket, in the board's envelope (tried) |
 | resumed by | `--session-id`, `--resume` | `resume THREAD` | `--session-id`, `--session` |
-| skills | `.claude/skills/`, linked | `.agents/skills/` | `.agents/skills/`; three shipped ones refused |
+| skills | `.claude/skills/`, linked | `.agents/skills/` | `.agents/skills/`; all nine shipped ones, three refused before 9db1e1ff6 |
 | tokens on the board | read from its transcript | none | read from its session file |
 | Herdr and hc | read | read | read |
 

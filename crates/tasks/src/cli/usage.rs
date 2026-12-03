@@ -508,7 +508,8 @@ longest in their status; blocked and unstaffed ready work. Done per day
 counts each top-level task done now once, on the day of its last close in
 this machine's time zone, whenever it was made: one approved again after its
 landing sent it back counts once, one cancelled or reopened since counts
-none. The Reports page's Tasks done counts the same tasks, by UTC day.
+none. The Reports page's Tasks done counts the same tasks, by day in the
+reader's time zone.
 Where tasks of the window were filed on an arm (an experiment's, or
 `create --arm`), each arm's tasks, how many are done, their median lead and
 review time, and how often review sent the arm's work back.
