@@ -129,7 +129,8 @@ screen's width.
 - A value under a name the Symphony does not use is still set, for the project's own stylesheet
   to read.
 - **Default theme** removes only what this device imported. It never changes the project's theme.
-- Opening **Appearance** closes the activity panel, and the other way round.
+- Opening **Appearance** closes the activity panel and the chat, and opening either of them
+  closes **Appearance**: one panel is open at a time.
 - The charts of [Reports](REPORTS.md) keep five colours of their own unless a theme names them.
 
 ## Related

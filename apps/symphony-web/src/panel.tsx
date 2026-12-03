@@ -12,7 +12,6 @@ import { MediaLayer, type Reach } from "./media-layer";
 import { returnFocus, takeFocus, useEscape } from "./panel-focus";
 import {
   arrive,
-  type Draft,
   dismiss,
   expire,
   frameNews,
@@ -27,7 +26,7 @@ import {
   type Toasts,
 } from "./panel-model";
 import { href } from "./project";
-import { type ChangeDraft, QuickPanel, useDraft } from "./quick";
+import { QuickPanel, useDraft } from "./quick";
 import { type Route, useRoute } from "./route";
 import { publish, remember, snapshot } from "./shared";
 import { load, save } from "./storage";
@@ -49,14 +48,8 @@ function saveSeen(seen: readonly string[]): void {
   save("docs-review-seen", JSON.stringify(seen));
 }
 
-interface ExtrasProps {
-  route: Route;
-  draft: Draft;
-  change: ChangeDraft;
-}
-
 /** The activity list, its toasts and the pending bar, as the frame's reads leave them. */
-function FrameExtras({ route, draft, change }: ExtrasProps) {
+function FrameExtras({ route }: { route: Route }) {
   // Drawn from the frame's last read at once, so the panel's first frame shows what it holds.
   const [activity, setActivity] = useState<ActivityItem[]>(
     () => readActivity(snapshot("reviewActivitySnapshot")) ?? [],
@@ -76,8 +69,6 @@ function FrameExtras({ route, draft, change }: ExtrasProps) {
     const why = snapshot("reviewFrameError");
     return typeof why === "string" ? why : null;
   });
-  const latestDraft = useRef(draft);
-  latestDraft.current = draft;
 
   const showActivity = (open: boolean) => {
     shownPanel.current = open;
@@ -98,7 +89,8 @@ function FrameExtras({ route, draft, change }: ExtrasProps) {
     setToasts(next);
   }, []);
 
-  // The list opened or closed from the header: opened, it takes the focus and closes the sheet.
+  // The list opened or closed from the header: opened, it takes the focus. Whatever opened it closed
+  // the sheet and Appearance on the window first (frame.tsx, `showPanel`).
   useEffect(() => {
     const heard = () => {
       const open = snapshot("reviewActivityOpen") === true;
@@ -107,11 +99,10 @@ function FrameExtras({ route, draft, change }: ExtrasProps) {
         setPanel(open);
         if (open) takeFocus("activity", ACTIVITY_FIRST);
       }
-      if (open && latestDraft.current.open) change(() => ({ open: false }));
     };
     addEventListener("review:activity", heard);
     return () => removeEventListener("review:activity", heard);
-  }, [change]);
+  }, []);
   useEffect(() => {
     if (snapshot("reviewActivityOpen") === true) takeFocus("activity", ACTIVITY_FIRST);
   }, []);
@@ -393,7 +384,7 @@ export function PanelApp() {
   const reach = reachOf(route);
   return (
     <div className="app-frame">
-      <FrameExtras route={route} draft={draft} change={change} />
+      <FrameExtras route={route} />
       <AppearancePanel />
       <MediaLayer owner="panel-pictures" reach={reach} />
       <QuickPanel route={route} draft={draft} change={change} />
