@@ -105,10 +105,8 @@ use site::Site;
 
 /// Home's first visit: lowered from the owner's 300,000 to 125,000 when home moved to the web
 /// client, and to 115,000 once the chat moved and no kind was left to move (112,551 bytes on the
-/// fixture then); raised to 115,500 by the orchestrator's gate on 2026-12-03, once the cut came
-/// first, for the header's bell step that follows what the row holds (a project's home 115,233
-/// bytes, 114,995 before it; `/` 114,511).
-const HOME_FIRST_VISIT_BYTES: f64 = 115_500.0;
+/// fixture then); never raised.
+const HOME_FIRST_VISIT_BYTES: f64 = 115_000.0;
 /// The task board's first-visit cap (`/tasks`): lowered from the owner's 300,000 to 150,000 when
 /// the board moved to the React client, and to 125,000 once the chat moved and no kind was left
 /// to move (121,492 bytes on the fixture then); raised to 150,000 by the owner on 2026-11-19
@@ -117,10 +115,8 @@ const TASKS_FIRST_VISIT_BYTES: f64 = 150_000.0;
 /// A task's page's first-visit cap (`/task/SLUG`), its timeline loaded after it and reported
 /// beside it: lowered from the owner's 300,000 to 160,000 when the page moved to the React client
 /// (546,351 bytes on main's Dioxus build at f56bde5), and to 145,000 once the chat moved and no
-/// kind was left to move (142,175 bytes on the fixture then); raised to 145,500 by the
-/// orchestrator's gate on 2026-12-03, once the cut came first, for the header's bell step that
-/// follows what the row holds (145,188 bytes, 144,959 before it).
-const TASK_FIRST_VISIT_BYTES: f64 = 145_500.0;
+/// kind was left to move (142,175 bytes on the fixture then); never raised.
+const TASK_FIRST_VISIT_BYTES: f64 = 145_000.0;
 const RETURN_VISIT_BYTES: f64 = 20_000.0;
 /// How long a page may take to show the board at all before a test gives up on it.
 const SHOWN: Duration = Duration::from_secs(30);
