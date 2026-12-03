@@ -525,10 +525,11 @@ four stamps (`crates/tasks/src/stamps.rs:53-136`), and the recipes that set the 
 to features of another, each link one of four kinds: both, differently (in ways one product could
 not keep side by side; `conflict` in the data), partly the same (`partial`), the same (`same`) and
 fit together (`complements`); a `depends` link joins two features of one system. The map is of
-four systems at the commits named above. Picked from the map's data file, `merge-feature-map/feature-graph.js`, with:
+four systems at the commits named above. To repeat the count from `merge-feature-map/feature-graph.json`,
+run this command in the directory containing this document.
 
 ```sh
-node -e "require('./merge-feature-map/feature-graph.js'); const g=globalThis.FEATURE_GRAPH;
+node -e "const g=require('./merge-feature-map/feature-graph.json');
   const re=/permission|approv|grant|schedul|automat|workflow|stamp|reflect|memory/i;
   const by=Object.fromEntries(g.nodes.map(n=>[n.id,n]));
   const L=g.edges.filter(e=>e.r!=='depends'&&by[e.a]&&by[e.b]&&by[e.a].s!==by[e.b].s

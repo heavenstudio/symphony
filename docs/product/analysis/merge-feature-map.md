@@ -13,7 +13,7 @@ agents](projects-sessions-agents.md#the-choice), [Orkas](orkas-evaluation.md#the
 
 ![Interactive feature map of the Symphony, T3 Code, Orkas and Paperclip](merge-feature-map/feature-map.html)
 
-[Open the feature map full size](merge-feature-map/feature-map.html) · [Read the graph data](merge-feature-map/feature-graph.js)
+[Open the feature map full size](merge-feature-map/feature-map.html) · [Read the graph data](merge-feature-map/feature-graph.json)
 
 The map records 1,619 features, 43 internal mechanisms, 2,241 dependencies within systems and 2,266
 links between systems. The Symphony's records are checked at `b67d872b2`, T3 Code's at `ec128fa4f9`,
@@ -70,7 +70,7 @@ extension points.
 
 ## The systems area by area
 
-The 21 areas below use the categories in the [graph data](merge-feature-map/feature-graph.js). The
+The 21 areas below use the categories in the [graph data](merge-feature-map/feature-graph.json). The
 first four columns count features. The last four count Symphony–T3 Code links by the area of the
 Symphony end, including links with an internal end. Counting each link once makes the totals add up
 to 588. A feature can have several links. The source readers divided each product's code at
@@ -364,13 +364,14 @@ equivalent estimate for notes across all four systems.
 
 ### Reading the data
 
-The page loads the adjacent `feature-graph.js`. Its `nodes` array gives each feature a stable
-identifier, system, product area, description, source paths, tests label and maturity label.
+The map embeds a copy of `feature-graph.json` so it also works offline. Its `nodes` array gives
+each feature a stable identifier, system, product area, description, source paths, tests label and
+maturity label.
 Internal mechanisms are marked `k` equal to `m`. In `edges`, `a` and `b` name the endpoints, `r`
 names the relation and `note` gives the reader's reasoning. The `depends` relation stays within a
 system. Separate `modules` and `seams` arrays record code structure and extension points. The tables
 above count the identities, endpoints and relations in this file. [Graph
-data](merge-feature-map/feature-graph.js)
+data](merge-feature-map/feature-graph.json)
 
 ## Not established
 
