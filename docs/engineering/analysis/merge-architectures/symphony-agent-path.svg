@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">How the Symphony starts, hears and reaches an agent: a terminal session of its own, with the board between it and everyone else</title>
+<desc id="desc">In numbered steps, an orchestrator runs tasks launch, which makes a worktree and starts Claude Code, Codex or, where a project turns it on, Pi in a Herdr terminal of its own with its work-skill prompt; the agent speaks only through tasks commands and, for Claude Code and Pi, is heard through a heartbeat hook on every tool call, and every message for it is queued in the board's PostgreSQL and sent by the dispatcher to its inbox socket (Claude Code's, or the one Pi's extension opens) or codex queue, where it starts a turn. The owner acts on the task page through the server and the board, and answers a permission prompt of Claude Code or Codex (Pi asks none) only in the terminal itself, which a pane watch observes and reports as BLOCKED; a move to review dispatches the land through symphony-github to GitHub.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="104" width="170" height="84" rx="8"/>
+<rect class="card" x="24" y="226" width="170" height="102" rx="8"/>
+<rect class="card" x="308" y="104" width="250" height="84" rx="8"/>
+<rect class="card" x="308" y="226" width="250" height="324" rx="8"/>
+<rect class="card" x="308" y="580" width="250" height="84" rx="8"/>
+<rect class="card" x="700" y="226" width="276" height="342" rx="8"/>
+<rect class="card" x="700" y="580" width="276" height="116" rx="8"/>
+<text class="t" x="24" y="34">How the Symphony starts, hears and reaches an agent:</text>
+<text class="t" x="24" y="56">a terminal session of its own, with the board between it and everyone else</text>
+<style>.num{font-weight:700;fill:var(--foreground)}</style>
+<text class="h" x="40" y="130">The owner</text>
+<rect class="inner" x="40" y="146" width="138" height="26" rx="5"/>
+<text class="b" x="50" y="163.5">task page</text>
+<text class="h" x="40" y="252">Orchestrator</text>
+<text class="m" x="40" y="272">or the owner, by hand</text>
+<rect class="inner" x="40" y="286" width="138" height="26" rx="5"/>
+<text class="mono" x="50" y="303.5">task-orchestrator</text>
+<text class="h" x="324" y="130">The server</text>
+<rect class="inner" x="324" y="146" width="218" height="26" rx="5"/>
+<text class="mono" x="334" y="163.5">symphony-server</text>
+<text class="m" x="452" y="163.5">1 s tick</text>
+<text class="h" x="324" y="252">The board</text>
+<text class="m" x="324" y="272">crates/tasks: one library, one CLI</text>
+<rect class="inner" x="324" y="286" width="218" height="26" rx="5"/>
+<text class="mono" x="334" y="303.5">launch</text>
+<text class="m" x="387" y="303.5">worktree, picks agent</text>
+<rect class="inner" x="324" y="318" width="218" height="74" rx="5"/>
+<text class="mono" x="334" y="350.5">tasks</text>
+<text class="m" x="380" y="350.5">one process a command</text>
+<text class="m" x="334" y="367.5">each write queues messages</text>
+<rect class="inner" x="324" y="398" width="218" height="66" rx="5"/>
+<text class="mono" x="334" y="426.5">dispatcher</text>
+<text class="m" x="416" y="426.5">sends the queue</text>
+<text class="m" x="334" y="443.5">per host, 3 attempts</text>
+<rect class="inner" x="324" y="470" width="218" height="32" rx="5"/>
+<text class="mono" x="334" y="490.5">pane watch</text>
+<text class="m" x="416" y="490.5">run by the server</text>
+<rect class="inner" x="324" y="508" width="218" height="26" rx="5"/>
+<text class="mono" x="334" y="525.5">land --dispatch</text>
+<text class="m" x="452" y="525.5">at review</text>
+<text class="h" x="324" y="606">PostgreSQL 18+</text>
+<rect class="inner" x="324" y="622" width="218" height="26" rx="5"/>
+<text class="mono" x="334" y="639.5">message, callback_event</text>
+<text class="h" x="716" y="252">The agent session</text>
+<text class="m" x="716" y="272">its own terminal in Herdr (CLI hc)</text>
+<rect class="inner" x="716" y="286" width="236" height="64" rx="5"/>
+<text class="mono" x="726" y="305">claude, codex, pi</text>
+<text class="m" x="859" y="305">pi: opt-in</text>
+<text class="m" x="726" y="322">interactive TUI</text>
+<text class="m" x="726" y="339">first prompt: work skill, SLUG</text>
+<rect class="inner" x="716" y="356" width="236" height="40" rx="5"/>
+<text class="mono" x="726" y="371.5">tasks-beat</text>
+<text class="m" x="808" y="371.5">hook</text>
+<text class="m" x="726" y="388.5">every tool call; Claude, Pi</text>
+<rect class="inner" x="716" y="402" width="236" height="26" rx="5"/>
+<text class="b" x="726" y="419.5">inbox socket</text>
+<text class="m" x="820" y="419.5">Claude, Pi: a turn</text>
+<rect class="inner" x="716" y="434" width="236" height="26" rx="5"/>
+<text class="mono" x="726" y="451.5">codex queue</text>
+<text class="m" x="816" y="451.5">Codex: new turn</text>
+<rect class="hot" x="716" y="466" width="236" height="40" rx="5"/>
+<text class="b" x="726" y="481.5">permission prompt</text>
+<text class="m" x="855" y="481.5">Claude, Codex</text>
+<text class="m" x="726" y="498.5">not routed: answered only here</text>
+<rect class="inner" x="716" y="512" width="236" height="40" rx="5"/>
+<text class="mono" x="726" y="527.5">&lt;repo&gt;-wt/SLUG</text>
+<text class="m" x="726" y="544.5">its worktree: edits, commits</text>
+<text class="h" x="716" y="606">Landing by pull request</text>
+<rect class="inner" x="716" y="622" width="244" height="26" rx="5"/>
+<text class="mono" x="726" y="639.5">symphony-github</text>
+<text class="m" x="844" y="639.5">push, PR, checks</text>
+<rect class="inner" x="716" y="654" width="244" height="26" rx="5"/>
+<text class="b" x="726" y="671.5">GitHub</text>
+<text class="m" x="778" y="671.5">squash auto-merge</text>
+<rect class="new" x="300" y="218" width="266" height="454" rx="7"/>
+<text class="s blue" x="300" y="210">everything passes through the board</text>
+<path class="arrow" d="M178,299 L324,299"/>
+<rect class="labbg" x="202" y="282" width="91" height="14"/>
+<text class="lab" x="247" y="293" text-anchor="middle"><tspan class="num">1</tspan> tasks launch</text>
+<path class="arrow" d="M542,299 L716,299"/>
+<rect class="labbg" x="577" y="282" width="127" height="14"/>
+<text class="lab" x="640" y="293" text-anchor="middle"><tspan class="num">2</tspan> hc run, work skill</text>
+<path class="arrow" d="M716,334 L542,334"/>
+<rect class="labbg" x="576" y="317" width="115" height="14"/>
+<text class="lab" x="633" y="328" text-anchor="middle"><tspan class="num">3</tspan> claim, say, move</text>
+<path class="arrow" d="M716,376 L542,376"/>
+<rect class="labbg" x="597" y="359" width="73" height="14"/>
+<text class="lab" x="633" y="370" text-anchor="middle"><tspan class="num">3</tspan> heartbeat</text>
+<path class="arrow" d="M542,415 L716,415"/>
+<rect class="labbg" x="591" y="398" width="85" height="14"/>
+<text class="lab" x="633" y="409" text-anchor="middle"><tspan class="num">4</tspan> a user turn</text>
+<path class="arrow" d="M542,447 L716,447"/>
+<rect class="labbg" x="588" y="430" width="91" height="14"/>
+<text class="lab" x="633" y="441" text-anchor="middle"><tspan class="num">4</tspan> message text</text>
+<path class="arrow" d="M542,486 L716,486"/>
+<rect class="labbg" x="582" y="469" width="103" height="14"/>
+<text class="lab" x="633" y="480" text-anchor="middle"><tspan class="num">5</tspan> reads the pane</text>
+<path class="arrow" d="M109,104 L109,84 L964,84 L964,486 L952,486"/>
+<rect class="labbg" x="486" y="67" width="109" height="14"/>
+<text class="lab" x="540" y="78" text-anchor="middle"><tspan class="num">5</tspan> answers prompts</text>
+<path class="arrow" d="M542,521 L580,521 L580,635 L716,635"/>
+<rect class="labbg" x="583" y="579" width="103" height="14"/>
+<text class="lab" x="586" y="590" text-anchor="start"><tspan class="num">6</tspan> PR, auto-merge</text>
+<path class="arrow both" d="M178,159 L324,159"/>
+<rect class="labbg" x="218" y="142" width="67" height="14"/>
+<text class="lab" x="251" y="153" text-anchor="middle">POST, feed</text>
+<path class="arrow" d="M530,188 L530,226"/>
+<rect class="labbg" x="533" y="199" width="85" height="14"/>
+<text class="lab" x="536" y="210" text-anchor="start">reads, writes</text>
+<path class="arrow" d="M433,550 L433,580"/>
+<rect class="labbg" x="436" y="558" width="67" height="14"/>
+<text class="lab" x="439" y="569" text-anchor="start">fenced SQL</text>
+<path class="arrow" d="M324,431 L109,431 L109,328"/>
+<rect class="labbg" x="129" y="414" width="151" height="14"/>
+<text class="lab" x="205" y="425" text-anchor="middle">BLOCKED, moved-to-review</text>
+<text class="m" x="24" y="474">Agents reach people only as</text>
+<text class="m" x="24" y="492">thread posts and card replies:</text>
+<text class="m" x="24" y="510">no transcript crosses the wire.</text>
+<text class="m" x="24" y="546">The task page can show a pane's</text>
+<text class="m" x="24" y="564">screen, read only; no page</text>
+<text class="m" x="24" y="582">ever types into a terminal.</text>
+</svg>

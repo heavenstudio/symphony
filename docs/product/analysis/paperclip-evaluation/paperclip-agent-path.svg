@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">A Paperclip agent run, from a wake through legacy REST or Runner actions to cost accounting</title>
+<desc id="desc">In numbered steps, a person's assignment or comment reaches Paperclip's REST API, which wakes the agent; the wake is queued, merged or held, and admitted against budgets, agent status and daily caps before a run row exists, and the run then takes either the legacy adapter, which starts Claude Code as a child of the one server process, or the Paperclip Runner, a Rust daemon the server spawns that dials back over a WebSocket and runs Claude. On the older runner the Claude harness calls REST with the run JWT it receives as PAPERCLIP_API_KEY. On Paperclip Runner the agent requests typed actions and the server performs them with a run JWT it mints. Either path lets the agent take a task, comment or ask a person for a decision. That decision wakes it again. For a new Claude agent the Runner is the default on supported macOS or Linux hosts, except over SSH to a Mac. On macOS that covers arm64 and x64. Linux also requires glibc 2.39 or later on arm64 or x64. These Claude paths approve the harness's own permission prompts by default. The run's events and logs reach the person's task page over the company's live socket. Usage is recorded during the run and settles into cost_events once its accounting can close. A run cancelled on the older runner's command-line engine can remain pending without a ledger row. A settled row is per run or model and is tied to the run, agent and task. The run identifies the responsible person, and the task total includes its subtasks.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-opacity:.55;stroke-dasharray:5 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="250" y="92" width="470" height="164" rx="8"/>
+<rect class="card" x="24" y="92" width="146" height="164" rx="8"/>
+<rect class="card" x="250" y="280" width="200" height="244" rx="8"/>
+<rect class="card" x="520" y="280" width="200" height="116" rx="8"/>
+<rect class="card" x="520" y="408" width="200" height="116" rx="8"/>
+<rect class="card" x="800" y="280" width="176" height="244" rx="8"/>
+<rect class="card" x="250" y="560" width="200" height="136" rx="8"/>
+<rect class="card" x="520" y="560" width="200" height="136" rx="8"/>
+<rect class="card" x="800" y="560" width="176" height="136" rx="8"/>
+<text class="t" x="24" y="34">A Paperclip agent run, from a wake to cost accounting</text>
+<text class="t" x="24" y="56">The older runner uses REST. Paperclip Runner sends typed actions to the server.</text>
+<style>.num{font-weight:700;fill:var(--foreground)}</style>
+<text class="h" x="266" y="118">The REST API and the live socket, on one port</text>
+<rect class="inner" x="266" y="134" width="438" height="26" rx="5"/>
+<text class="mono" x="276" y="151.5">/api/issues</text>
+<text class="m" x="366" y="151.5">assign, comment, checkout: people and agents</text>
+<rect class="inner" x="266" y="166" width="438" height="26" rx="5"/>
+<text class="mono" x="276" y="183.5">Company event subscription</text>
+<text class="m" x="539" y="183.5">events and logs, live</text>
+<rect class="inner" x="266" y="198" width="438" height="46" rx="5"/>
+<text class="mono" x="276" y="215">/api/approvals, /api/issues/:id/interactions</text>
+<text class="m s" x="276" y="230">approval and question cards: the agent asks, a person decides</text>
+<text class="h" x="40" y="118">The person</text>
+<rect class="inner" x="40" y="134" width="114" height="54" rx="5"/>
+<text class="b" x="50" y="151">Task page</text>
+<text class="m s" x="50" y="166">assign, comment;</text>
+<text class="m s" x="50" y="181">the live run</text>
+<rect class="inner" x="40" y="196" width="114" height="50" rx="5"/>
+<text class="b" x="50" y="213">Inbox</text>
+<text class="m s" x="50" y="228">approvals, cards</text>
+<text class="h" x="266" y="306">Wake and admission</text>
+<rect class="inner" x="266" y="322" width="168" height="68" rx="5"/>
+<text class="mono" x="276" y="339">heartbeat.wakeup</text>
+<text class="m s" x="276" y="354">(2) on assign, comment,</text>
+<text class="m s" x="276" y="369">a decision, a routine;</text>
+<text class="m s" x="276" y="384">not on an @-mention</text>
+<rect class="inner" x="266" y="396" width="168" height="41" rx="5"/>
+<text class="mono" x="276" y="413">wake-queue/</text>
+<text class="m s" x="276" y="428">merges or holds a wake</text>
+<rect class="inner" x="266" y="443" width="168" height="68" rx="5"/>
+<text class="mono" x="276" y="460">queue.ts</text>
+<text class="m s" x="276" y="475">(3) admits it: budget,</text>
+<text class="m s" x="276" y="490">agent status, daily caps;</text>
+<text class="m s" x="276" y="505">then a run row</text>
+<text class="h" x="536" y="306">Legacy adapter</text>
+<rect class="inner" x="536" y="322" width="168" height="68" rx="5"/>
+<text class="mono" x="546" y="339">claude_local</text>
+<text class="m s" x="546" y="354">in the server: starts</text>
+<text class="m s" x="546" y="369">Claude over ACP, or</text>
+<text class="m s" x="546" y="384">claude --print</text>
+<text class="h" x="536" y="434">Paperclip Runner</text>
+<rect class="inner" x="536" y="450" width="168" height="68" rx="5"/>
+<text class="mono" x="546" y="467">paperclip_runner</text>
+<text class="m s" x="546" y="482">default for new Claude</text>
+<text class="m s" x="546" y="497">on supported hosts,</text>
+<text class="m s" x="546" y="512">except SSH to a Mac</text>
+<rect class="zone2" x="245" y="86" width="480" height="444" rx="8"/>
+<text class="lab" x="721" y="80" text-anchor="end">one process: the Paperclip server (Node)</text>
+<text class="h" x="816" y="306">Agent processes</text>
+<rect class="inner" x="816" y="322" width="144" height="41" rx="5"/>
+<text class="mono" x="826" y="339">claude-agent-acp</text>
+<text class="m s" x="826" y="354">the server's child</text>
+<rect class="inner" x="816" y="375" width="144" height="68" rx="5"/>
+<rect class="hot" x="816" y="375" width="144" height="68" rx="5"/>
+<text class="b" x="826" y="392">Permission prompt</text>
+<text class="m s" x="826" y="407">approved by default:</text>
+<text class="m s" x="826" y="422">reaches no person,</text>
+<text class="m s" x="826" y="437">on either path</text>
+<rect class="inner" x="816" y="455" width="144" height="56" rx="5"/>
+<text class="mono" x="826" y="472">paperclip-runnerd</text>
+<text class="m s" x="826" y="487">dials back; runs</text>
+<text class="m s" x="826" y="502">Claude over ACP</text>
+<text class="m s" x="800" y="168">Older runner calls REST</text>
+<text class="m s" x="800" y="183">with PAPERCLIP_API_KEY,</text>
+<text class="m s" x="800" y="198">the JWT for this run.</text>
+<text class="m s" x="800" y="213">Runner sends typed actions.</text>
+<text class="m s" x="800" y="228">The server mints their JWT.</text>
+<text class="m s" x="800" y="243">A cancelled or superseded</text>
+<text class="m s" x="800" y="258">run's writes are refused.</text>
+<text class="h" x="266" y="586">Wakes and runs</text>
+<rect class="inner" x="266" y="602" width="168" height="41" rx="5"/>
+<text class="mono" x="276" y="619">agent_wakeup_requests</text>
+<text class="m s" x="276" y="634">(2) the wake, queued</text>
+<rect class="inner" x="266" y="649" width="168" height="41" rx="5"/>
+<text class="mono" x="276" y="666">heartbeat_runs</text>
+<text class="m s" x="276" y="681">(3) a run, once admitted</text>
+<text class="h" x="536" y="586">Run record</text>
+<rect class="inner" x="536" y="602" width="168" height="41" rx="5"/>
+<text class="mono" x="546" y="619">heartbeat_run_events</text>
+<text class="m s" x="546" y="634">each event, numbered</text>
+<rect class="inner" x="536" y="649" width="168" height="41" rx="5"/>
+<text class="mono" x="546" y="666">run_usage_receipts</text>
+<text class="m s" x="546" y="681">usage, as it is reported</text>
+<text class="h" x="816" y="586">Cost ledger</text>
+<text class="mono" x="816" y="610">cost_events</text>
+<text class="m s" x="816" y="626">When accounting closes,</text>
+<text class="m s" x="816" y="641">one row per run or model</text>
+<text class="m s" x="816" y="656">links the run, agent and</text>
+<text class="m s" x="816" y="671">task. The run identifies</text>
+<text class="m s" x="816" y="686">the responsible person.</text>
+<path class="arrow" d="M154,147 L266,147"/>
+<rect class="labbg" x="177" y="116" width="60" height="14"/>
+<text class="lab" x="207.5" y="127" text-anchor="middle"><tspan class="num">1</tspan> assign,</text>
+<rect class="labbg" x="183" y="130" width="48" height="14"/>
+<text class="lab" x="207.5" y="141" text-anchor="middle">comment</text>
+<path class="arrow" d="M266,179 L154,179"/>
+<rect class="labbg" x="180" y="162" width="54" height="14"/>
+<text class="lab" x="207.5" y="173" text-anchor="middle"><tspan class="num">9</tspan> events</text>
+<path class="arrow" d="M266,208 L154,208"/>
+<rect class="labbg" x="186" y="191" width="42" height="14"/>
+<text class="lab" x="207.5" y="202" text-anchor="middle"><tspan class="num">7</tspan> asks</text>
+<path class="arrow" d="M154,232 L266,232"/>
+<rect class="labbg" x="177" y="215" width="60" height="14"/>
+<text class="lab" x="207.5" y="226" text-anchor="middle"><tspan class="num">8</tspan> decides</text>
+<path class="arrow" d="M300,256 L300,280"/>
+<rect class="labbg" x="303" y="261" width="48" height="14"/>
+<text class="lab" x="306" y="272" text-anchor="start"><tspan class="num">2</tspan> wakes</text>
+<path class="arrow" d="M434,455 L470,455 L470,356 L536,356"/>
+<rect class="labbg" x="458" y="339" width="54" height="14"/>
+<text class="lab" x="485" y="350" text-anchor="middle"><tspan class="num">4</tspan> legacy</text>
+<path class="arrow" d="M434,497 L536,497"/>
+<rect class="labbg" x="458" y="480" width="54" height="14"/>
+<text class="lab" x="485" y="491" text-anchor="middle"><tspan class="num">4</tspan> Runner</text>
+<path class="arrow both" d="M704,342 L816,342"/>
+<rect class="labbg" x="732" y="311" width="60" height="14"/>
+<text class="lab" x="762.5" y="322" text-anchor="middle"><tspan class="num">5</tspan> spawns,</text>
+<rect class="labbg" x="744" y="325" width="36" height="14"/>
+<text class="lab" x="762.5" y="336" text-anchor="middle">stdio</text>
+<path class="arrow both" d="M704,488 L816,488"/>
+<rect class="labbg" x="732" y="457" width="60" height="14"/>
+<text class="lab" x="762.5" y="468" text-anchor="middle"><tspan class="num">5</tspan> spawns,</text>
+<rect class="labbg" x="732" y="471" width="60" height="14"/>
+<text class="lab" x="762.5" y="482" text-anchor="middle">WebSocket</text>
+<path class="arrow" d="M960,280 L960,147 L704,147"/>
+<rect class="labbg" x="788" y="130" width="109" height="14"/>
+<text class="lab" x="842" y="141" text-anchor="middle"><tspan class="num">6</tspan> REST or actions</text>
+<path class="arrow" d="M350,524 L350,560"/>
+<rect class="labbg" x="353" y="539" width="42" height="14"/>
+<text class="lab" x="356" y="550" text-anchor="start">writes</text>
+<path class="arrow" d="M600,524 L600,560"/>
+<rect class="labbg" x="603" y="539" width="139" height="14"/>
+<text class="lab" x="606" y="550" text-anchor="start"><tspan class="num">10</tspan> both: usage, events</text>
+<path class="arrow" d="M704,669 L800,669"/>
+<rect class="labbg" x="727" y="652" width="67" height="14"/>
+<text class="lab" x="760" y="663" text-anchor="middle"><tspan class="num">11</tspan> books</text>
+<text class="m" x="24" y="297">A routine files a task</text>
+<text class="m" x="24" y="314">assigned to its agent,</text>
+<text class="m" x="24" y="331">which then wakes as (1);</text>
+<text class="m" x="24" y="348">an @-mention wakes no one.</text>
+<text class="m" x="24" y="382">The agent does not wait</text>
+<text class="m" x="24" y="399">for an answer: a decision</text>
+<text class="m" x="24" y="416">(8) wakes it again (2), as</text>
+<text class="m" x="24" y="433">a new run.</text>
+<text class="m" x="24" y="467">Only a Runner agent set to</text>
+<text class="m" x="24" y="484">a mode other than the</text>
+<text class="m" x="24" y="501">default shows a harness's</text>
+<text class="m" x="24" y="518">prompt on a card.</text>
+<text class="m" x="24" y="546">On the older runner’s CLI engine,</text>
+<text class="m" x="24" y="562">one stub run booked its tokens</text>
+<text class="m" x="24" y="578">as included in a subscription, at $0.</text>
+<text class="m" x="24" y="604">After cancellation on the older</text>
+<text class="m" x="24" y="621">runner’s command-line engine,</text>
+<text class="m" x="24" y="638">accounting can stay pending</text>
+<text class="m" x="24" y="655">without a cost ledger row.</text>
+<text class="m" x="24" y="679">The task total includes costs</text>
+<text class="m" x="24" y="696">booked to its subtasks (11).</text>
+</svg>

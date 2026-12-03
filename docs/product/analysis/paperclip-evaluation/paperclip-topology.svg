@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">Paperclip as it runs: one Node server on one port with one PostgreSQL database, and agents that are processes only while a run lasts</title>
+<desc id="desc">One Node process, the Paperclip server, serves everything on one port (3100 by default, on 127.0.0.1 unless it is bound wider): the REST API under /api and the built React client to browsers, the paperclipai CLI and chat providers' webhooks, a live WebSocket for each company, MCP at /mcp/paperclip for outside MCP clients and the run-bound and gateway MCP endpoints for runs' tools, and the WebSocket at /api/runner/v1/connect/:runId on which its Rust host paperclip-runnerd dials back; its live events travel on an in-memory EventEmitter, so one database is served by one server process, and its state is one PostgreSQL database (an embedded PostgreSQL 18 the server starts itself when no DATABASE_URL is set, or an outside one, 353 tables) beside an instance folder. A run starts a harness (Claude Code, Codex, Gemini, OpenCode, Pi, Grok and others) in one of two ways, either an adapter inside the server spawns it as a child or the server spawns paperclip-runnerd, which dials back and starts it, and the harness calls model providers with the user's credentials. On the older runner, a supported adapter gives the harness a token for its run so it can call REST. On Paperclip Runner the agent requests typed actions, and the server performs them under a run JWT it mints. The default depends on harness and host. New Claude and Codex agents default to the Runner on macOS arm64 or x64, or on Linux arm64 or x64 with glibc 2.39 or later, except Claude over SSH to a Mac. OpenCode and Pi also exclude Linux arm64. Grok supports macOS arm64 or Linux x64 under these limits. Outside the machine are those model providers, which the server also calls for its own decisions, and the hosts it reaches by default: telemetry.paperclip.ing then an AWS endpoint (telemetry, on by default), pages.paperclip.ing (announcements, tried even with telemetry off once the client is open) and registry.npmjs.org (the CLI's update check, at most once a day).</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.zone2{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="52" width="464" height="108" rx="8"/>
+<rect class="card" x="512" y="52" width="464" height="108" rx="8"/>
+<rect class="card" x="24" y="196" width="190" height="262" rx="8"/>
+<rect class="card" x="296" y="196" width="290" height="362" rx="8"/>
+<rect class="card" x="710" y="220" width="256" height="150" rx="8"/>
+<rect class="card" x="710" y="402" width="256" height="156" rx="8"/>
+<rect class="card" x="24" y="584" width="952" height="112" rx="8"/>
+<text class="t" x="24" y="34">Paperclip as it runs: one Node server on one port, one PostgreSQL, agent processes only per run</text>
+<text class="h" x="40" y="78">Outside: hosts it reaches by default</text>
+<text class="m" x="40" y="106"><tspan class="mono">telemetry.paperclip.ing</tspan>, then AWS: telemetry, on by default</text>
+<text class="m" x="40" y="123"><tspan class="mono">pages.paperclip.ing</tspan>: announcements once the client is open,</text>
+<text class="m" x="40" y="140">telemetry or not; <tspan class="mono">registry.npmjs.org</tspan>: the CLI's update check</text>
+<text class="h" x="528" y="78">Outside: model providers</text>
+<text class="m" x="528" y="106">The harness calls them with the user's credentials.</text>
+<text class="m" x="528" y="123">The server calls them for its own decisions, quick replies,</text>
+<text class="m" x="528" y="140">injection checks and summaries, booked in the cost ledger.</text>
+<text class="h" x="40" y="222">Who reaches it</text>
+<text class="m" x="40" y="242"><tspan class="mono">127.0.0.1</tspan> by default</text>
+<rect class="inner" x="40" y="256" width="158" height="26" rx="5"/>
+<text class="mono" x="50" y="274">paperclipai</text>
+<text class="m" x="140" y="274">the CLI</text>
+<rect class="inner" x="40" y="288" width="158" height="26" rx="5"/>
+<text class="b" x="50" y="306">Chat providers</text>
+<rect class="inner" x="40" y="320" width="158" height="52" rx="5"/>
+<text class="b" x="50" y="342">Browser</text>
+<text class="m" x="108" y="342">React client</text>
+<text class="m" x="50" y="359">a socket per company</text>
+<rect class="inner" x="40" y="378" width="158" height="26" rx="5"/>
+<text class="b" x="50" y="396">MCP clients</text>
+<text class="m" x="135" y="396">outside</text>
+<text class="m" x="40" y="428">others when bound wider;</text>
+<text class="m" x="40" y="445">chat needs public HTTPS</text>
+<text class="h" x="312" y="222">The Paperclip server</text>
+<text class="m" x="312" y="242">one Node process, one port (3100)</text>
+<rect class="inner" x="312" y="256" width="258" height="84" rx="5"/>
+<text class="mono" x="322" y="286">/api</text>
+<text class="m" x="361" y="286">REST, 1,213 handlers</text>
+<text class="m" x="322" y="303">built client on the same origin</text>
+<text class="m" x="322" y="320">legacy agents use a run JWT here</text>
+<rect class="inner" x="312" y="346" width="258" height="26" rx="5"/>
+<text class="mono" x="322" y="364">/api/…/events/ws</text>
+<text class="m" x="448" y="364">live events</text>
+<rect class="inner" x="312" y="378" width="258" height="42" rx="5"/>
+<text class="mono" x="322" y="395">/mcp/paperclip</text>
+<text class="m" x="433" y="395">outside clients</text>
+<text class="m" x="322" y="412">and the runs' own tool endpoints</text>
+<rect class="inner" x="312" y="426" width="258" height="26" rx="5"/>
+<text class="mono" x="322" y="444">adapters/</text>
+<text class="m" x="397" y="444">most spawn a harness</text>
+<rect class="inner" x="312" y="458" width="258" height="42" rx="5"/>
+<text class="mono" x="322" y="475">native-runtime/</text>
+<text class="m" x="440" y="475">starts the Runner</text>
+<text class="m" x="322" y="492"><tspan class="mono">/api/runner/v1/connect</tspan>, per run</text>
+<rect class="inner" x="312" y="506" width="258" height="42" rx="5"/>
+<rect class="hot" x="312" y="506" width="258" height="42" rx="5"/>
+<text class="mono" x="322" y="523">live-events.ts</text>
+<text class="m" x="433" y="523">an in-memory bus</text>
+<text class="m" x="322" y="540">so one server for one database</text>
+<text class="h" x="726" y="246">The harness</text>
+<text class="m" x="726" y="266">a child process, one per run</text>
+<rect class="inner" x="726" y="280" width="224" height="26" rx="5"/>
+<text class="mono" x="736" y="298">claude</text>
+<text class="m" x="789" y="298">CLI or its ACP agent</text>
+<rect class="inner" x="726" y="312" width="224" height="26" rx="5"/>
+<text class="mono" x="736" y="330">codex</text>
+<text class="m" x="782" y="330">CLI, ACP or app-server</text>
+<text class="m" x="726" y="358">Gemini, OpenCode, Pi, Grok, more</text>
+<text class="h" x="726" y="428">The Runner</text>
+<text class="m" x="726" y="448"><tspan class="mono">paperclip-runnerd</tspan>, in Rust</text>
+<rect class="inner" x="726" y="462" width="224" height="42" rx="5"/>
+<text class="b" x="736" y="479">ACPX sidecar</text>
+<text class="m" x="736" y="496">a Node child, for ACP agents</text>
+<text class="m" x="726" y="524">default depends on harness and host</text>
+<text class="m" x="726" y="541">keeps events until acknowledged</text>
+<text class="h" x="40" y="610">Its state: one PostgreSQL database, and an instance folder</text>
+<rect class="inner" x="40" y="626" width="448" height="26" rx="5"/>
+<text class="mono" x="50" y="644">embedded-postgres</text>
+<text class="m" x="183" y="644">PostgreSQL 18 the server starts itself</text>
+<rect class="inner" x="40" y="658" width="448" height="26" rx="5"/>
+<text class="b" x="50" y="676">Or an outside PostgreSQL</text>
+<text class="m" x="223" y="676">named by <tspan class="mono">DATABASE_URL</tspan></text>
+<rect class="inner" x="512" y="626" width="448" height="26" rx="5"/>
+<text class="b" x="522" y="644">353 tables</text>
+<text class="m" x="600" y="644">512 migrations, checked at every start</text>
+<rect class="inner" x="512" y="658" width="448" height="26" rx="5"/>
+<text class="mono" x="522" y="676">~/.paperclip/instances/default/</text>
+<text class="m" x="756" y="676">config, keys, files, backups</text>
+<path class="arrow" d="M198,269 L296,269"/>
+<rect class="labbg" x="240" y="252" width="30" height="14"/>
+<text class="lab" x="255" y="263" text-anchor="middle">REST</text>
+<path class="arrow" d="M198,301 L296,301"/>
+<rect class="labbg" x="228" y="284" width="54" height="14"/>
+<text class="lab" x="255" y="295" text-anchor="middle">webhooks</text>
+<path class="arrow" d="M198,333 L296,333"/>
+<rect class="labbg" x="240" y="316" width="30" height="14"/>
+<text class="lab" x="255" y="327" text-anchor="middle">REST</text>
+<path class="arrow" d="M198,359 L296,359"/>
+<rect class="labbg" x="225" y="342" width="60" height="14"/>
+<text class="lab" x="255" y="353" text-anchor="middle">WebSocket</text>
+<path class="arrow" d="M198,391 L296,391"/>
+<rect class="labbg" x="222" y="374" width="67" height="14"/>
+<text class="lab" x="255" y="385" text-anchor="middle">MCP, OAuth</text>
+<path class="arrow" d="M710,290 L586,290"/>
+<rect class="labbg" x="598" y="257" width="92" height="30"/>
+<text class="lab" x="644" y="269" text-anchor="middle">Legacy REST</text>
+<text class="lab" x="644" y="284" text-anchor="middle">Runner actions</text>
+<path class="arrow" d="M586,439 L652,439 L652,345 L710,345"/>
+<rect class="labbg" x="601" y="369" width="48" height="14"/>
+<text class="lab" x="646" y="380" text-anchor="end">spawns;</text>
+<rect class="labbg" x="613" y="383" width="36" height="14"/>
+<text class="lab" x="646" y="394" text-anchor="end">stdio</text>
+<path class="arrow" d="M586,469 L710,469"/>
+<rect class="labbg" x="651" y="452" width="42" height="14"/>
+<text class="lab" x="672" y="463" text-anchor="middle">spawns</text>
+<path class="arrow" d="M710,491 L586,491"/>
+<rect class="labbg" x="615" y="499" width="67" height="14"/>
+<text class="lab" x="648" y="510" text-anchor="middle">WebSocket,</text>
+<rect class="labbg" x="615" y="513" width="67" height="14"/>
+<text class="lab" x="648" y="524" text-anchor="middle">dials back</text>
+<path class="arrow" d="M860,402 L860,370"/>
+<rect class="labbg" x="863" y="380" width="85" height="14"/>
+<text class="lab" x="866" y="391" text-anchor="start">starts; stdio</text>
+<path class="arrow" d="M400,196 L400,160"/>
+<rect class="labbg" x="403" y="170" width="109" height="14"/>
+<text class="lab" x="406" y="181" text-anchor="start">HTTPS, by default</text>
+<path class="arrow" d="M560,196 L560,160"/>
+<rect class="labbg" x="563" y="170" width="97" height="14"/>
+<text class="lab" x="566" y="181" text-anchor="start">own model calls</text>
+<path class="arrow" d="M930,220 L930,160"/>
+<rect class="labbg" x="854" y="167" width="73" height="14"/>
+<text class="lab" x="924" y="178" text-anchor="end">model calls</text>
+<path class="arrow" d="M440,558 L440,584"/>
+<rect class="labbg" x="443" y="564" width="91" height="14"/>
+<text class="lab" x="446" y="575" text-anchor="start">starts it; SQL</text>
+<path class="zone2" d="M700,188 L976,188 L976,568 L700,568 Z"/>
+<text class="m b" x="712" y="206">Processes only during a run</text>
+</svg>

@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature map</title>
+<style>
+:root {
+  color-scheme: light;
+  --plane: #fbfaf7;
+  --surface: #ffffff;
+  --ink: #1d1c1a;
+  --ink2: #6b6862;
+  --hair: #e4e0d8;
+  --axis: #c2c2c2;
+  --ring: rgba(11, 11, 11, 0.10);
+  --wash: rgba(11, 11, 11, 0.05);
+  --c-conflict: #f47230;
+  --c-partial: #84b9f3;
+  --c-same: #257de0;
+  --c-complements: #00b894;
+  --c-only: #c2c2c2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --plane: #161513;
+    --surface: #1d1c19;
+    --ink: #e8e4dc;
+    --ink2: #a19c93;
+    --hair: #2c2a26;
+    --axis: #474747;
+    --ring: rgba(255, 255, 255, 0.10);
+    --wash: rgba(255, 255, 255, 0.07);
+    --c-conflict: #e76624;
+    --c-partial: #1757ac;
+    --c-same: #338ced;
+    --c-complements: #00a888;
+    --c-only: #474747;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --plane: #161513;
+  --surface: #1d1c19;
+  --ink: #e8e4dc;
+  --ink2: #a19c93;
+  --hair: #2c2a26;
+  --axis: #474747;
+  --ring: rgba(255, 255, 255, 0.10);
+  --wash: rgba(255, 255, 255, 0.07);
+  --c-conflict: #e76624;
+  --c-partial: #1757ac;
+  --c-same: #338ced;
+  --c-complements: #00a888;
+  --c-only: #474747;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--plane);
+  color: var(--ink);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--c-same); outline-offset: 1px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+
+.top { display: flex; align-items: center; gap: 16px; padding: 12px 20px 8px; }
+.top h1 { margin: 0; font-size: 16px; font-weight: 600; }
+.top p { margin: 2px 0 0; color: var(--ink2); font-size: 12px; }
+.top .grow { flex: 1; min-width: 0; }
+.flag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--c-conflict); color: #ffffff; font-size: 11px; font-weight: 600; }
+.views { display: flex; padding: 2px; border-radius: 8px; background: var(--wash); }
+.views button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; color: var(--ink2); }
+.views button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ring); }
+.search input { width: 220px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--ring); background: var(--surface); }
+
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 0 20px 10px; color: var(--ink2); font-size: 12px; border-bottom: 1px solid var(--hair); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.sw.line { height: 0; width: 18px; border-radius: 0; border-top: 2px solid; background: none; }
+.sw.line.dash { border-top-style: dashed; }
+.legend .pairs { margin-left: auto; gap: 6px; color: var(--ink2); }
+.pairs button { border: 0; background: none; padding: 3px 10px; border-radius: 6px; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--ring); }
+.pairs button:hover { background: var(--wash); }
+.pairs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink2); }
+.glyph { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--wash); color: var(--ink2); font-size: 11px; font-weight: 600; flex: none; }
+
+main { min-height: 0; }
+
+/* Overview: mirrored bars, one row an area. */
+.ov { height: 100%; overflow: auto; padding: 14px 20px 24px; }
+.ov-card { max-width: 1240px; margin: 0 auto; padding: 14px 20px 16px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--ring); }
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr); row-gap: 5px; align-items: center; max-width: 1200px; margin: 0 auto; }
+.ov-head { font-size: 12px; color: var(--ink2); padding-bottom: 6px; }
+.ov-head strong { color: var(--ink); font-weight: 600; }
+.ov-head.l { text-align: right; padding-right: 2px; }
+.ov-head.c { text-align: center; }
+.barwrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.barwrap.l { justify-content: flex-end; }
+.tot { color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 24px; }
+.barwrap.l .tot { text-align: right; }
+.bar { display: flex; gap: 2px; height: 18px; min-width: 0; }
+.bar.l { flex-direction: row-reverse; }
+.seg { border: 0; padding: 0; height: 18px; min-width: 3px; }
+.bar.l .seg:last-child { border-radius: 4px 0 0 4px; }
+.bar.r .seg:last-child { border-radius: 0 4px 4px 0; }
+.seg:hover, .seg:focus-visible { filter: brightness(1.12); }
+.area-name { border: 0; background: none; padding: 3px 8px; border-radius: 6px; text-align: center; font-weight: 500; border-left: 1px solid var(--axis); border-right: 1px solid var(--axis); border-radius: 0; }
+.area-name:hover { background: var(--wash); }
+.ov-foot { max-width: 1240px; margin: 14px auto 0; }
+.linkish { border: 0; background: none; padding: 0; color: var(--ink2); text-decoration: underline; }
+.counts { border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.counts th, .counts td { padding: 3px 10px; border-bottom: 1px solid var(--hair); text-align: right; font-weight: 400; }
+.counts th:first-child, .counts td:first-child { text-align: left; }
+.counts thead th { color: var(--ink2); font-size: 12px; }
+.counts th:first-child, .counts td:first-child { position: sticky; left: 0; background: var(--plane); }
+
+/* Side by side: areas, matched features, details. */
+.sbs { height: 100%; display: grid; grid-template-columns: 208px minmax(0, 1fr) 330px; }
+.nav { overflow: auto; padding: 10px 8px; border-right: 1px solid var(--hair); }
+.nav button { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: 6px; text-align: left; }
+.nav button:hover { background: var(--wash); }
+.nav button[aria-current="true"] { background: var(--surface); box-shadow: 0 0 0 1px var(--ring); font-weight: 600; }
+.nav small { color: var(--ink2); font-variant-numeric: tabular-nums; font-weight: 400; white-space: nowrap; }
+.match { overflow: auto; padding: 12px 16px 28px; background: var(--surface); }
+.match h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.match .blurb { margin: 2px 0 10px; color: var(--ink2); font-size: 12px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); font-size: 12px; color: var(--ink2); padding-bottom: 6px; position: sticky; top: -12px; background: var(--surface); z-index: 1; padding-top: 6px; }
+.cols b { color: var(--ink); font-weight: 600; }
+.cols .r { text-align: left; }
+.blk { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); margin-bottom: 8px; }
+.blk svg { display: block; width: 96px; overflow: visible; }
+.blk path.ln { fill: none; stroke-width: 2; stroke-linecap: round; }
+.blk path.hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.blk text { font-size: 10.5px; fill: var(--ink2); text-anchor: middle; dominant-baseline: central; }
+.blk rect.pad { fill: var(--surface); }
+.dim path.ln { opacity: 0.18; }
+.dim path.ln.on { opacity: 1; stroke-width: 2.5; }
+.chip { display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; margin: 1px 0; padding: 0 8px; border: 0; border-radius: 6px; background: var(--plane); box-shadow: inset 0 0 0 1px var(--ring); text-align: left; font-size: 12.5px; min-width: 0; }
+.chip span.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chip.l { box-shadow: inset 0 0 0 1px var(--ring), inset -3px 0 0 var(--k, transparent); flex-direction: row-reverse; }
+.chip.r { box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--k, transparent); }
+.chip:hover { background: var(--wash); }
+.chip[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: -1px; }
+.chip.near { background: var(--wash); }
+.chip .tag { color: var(--ink2); font-size: 10.5px; white-space: nowrap; flex: none; }
+.chip .tag.also { padding: 0 5px; border-radius: 4px; background: var(--wash); }
+.chip .txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.chip .meta { display: flex; gap: 6px; min-width: 0; line-height: 14px; overflow: hidden; }
+/* The area gives way first, then the other systems: the second line stays inside the chip. */
+.chip .meta .tag:not(.also) { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
+.chip .meta .tag.also { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.chip .meta .tag.own { color: var(--ink); font-weight: 600; flex: none; }
+.two .chip { height: 36px; }
+.sub { height: 28px; display: flex; align-items: flex-end; padding: 0 2px 4px; font-size: 11px; font-weight: 600; color: var(--ink2); }
+.sec { margin: 16px 0 4px; font-size: 12px; font-weight: 600; }
+.sec small { font-weight: 400; color: var(--ink2); }
+.empty { color: var(--ink2); padding: 6px 2px; font-size: 12px; }
+
+.det { overflow: auto; overflow-wrap: anywhere; padding: 12px 16px 28px; border-left: 1px solid var(--hair); background: var(--plane); }
+.det h3 { margin: 4px 0 6px; font-size: 14px; font-weight: 600; }
+.det .kicker { color: var(--ink2); font-size: 12px; }
+.det p { margin: 0 0 10px; }
+.det h4 { margin: 14px 0 4px; font-size: 11px; font-weight: 600; color: var(--ink2); }
+.det code { font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; display: block; }
+.det ul { list-style: none; margin: 0; padding: 0; }
+.det li { margin: 0 0 6px; }
+.det li .to { display: flex; gap: 6px; align-items: baseline; border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--axis); }
+.det li .note { color: var(--ink2); font-size: 12px; margin: 1px 0 0 22px; }
+.det dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.det dt { color: var(--ink2); }
+.det dd { margin: 0; }
+
+/* Table. */
+.tv { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+.tv .left { min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--surface); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; color: var(--ink2); font-size: 12px; }
+.filters select { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--ring); background: var(--surface); }
+.tscroll { overflow: auto; padding: 0 16px 24px; }
+table.feat { border-collapse: collapse; width: 100%; font-size: 12.5px; table-layout: fixed; }
+table.feat td { overflow-wrap: anywhere; }
+table.feat th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 600; font-size: 12px; color: var(--ink2); padding: 6px 8px; border-bottom: 1px solid var(--axis); }
+table.feat td { padding: 5px 8px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+table.feat tr[aria-selected="true"] td { background: var(--wash); }
+table.feat td.nm button { border: 0; background: none; padding: 0; text-align: left; font-weight: 500; }
+table.feat td.k { white-space: normal; }
+table.feat td.w { color: var(--ink2); }
+table.feat td.own { background: var(--wash); }
+table.feat td .none { color: var(--ink2); }
+
+.det table.mini { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.det table.mini th, .det table.mini td { padding: 2px 12px 2px 0; text-align: right; font-weight: 400; }
+.det table.mini th { color: var(--ink2); font-size: 12px; }
+.det table.mini td:first-child, .det table.mini th:first-child { text-align: left; }
+table.feat td .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Rests on: what a feature needs, layer by layer. */
+.rest { overflow: auto; padding: 12px 16px 28px; background: var(--surface); }
+.rest h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.rest .blurb { margin: 2px 0 12px; color: var(--ink2); font-size: 12px; max-width: 78ch; }
+.layers { display: grid; align-items: start; }
+.layers .head { font-size: 12px; font-weight: 600; padding-bottom: 6px; }
+.layers .head small { font-weight: 400; color: var(--ink2); }
+.layers svg { display: block; width: 44px; overflow: visible; }
+.layers path { fill: none; stroke: var(--axis); stroke-width: 1.5; }
+.layers path.on { stroke: var(--c-same); stroke-width: 2; }
+.more { height: 28px; display: flex; align-items: center; padding: 0 8px; color: var(--ink2); font-size: 12px; }
+.chip.mod { box-shadow: inset 0 0 0 1px var(--ring); border-radius: 2px; }
+.hubs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; max-width: 980px; }
+.hubs h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+.hub { display: grid; grid-template-columns: minmax(0, 1fr) 120px 34px; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 3px 4px; border-radius: 6px; text-align: left; font-size: 12.5px; }
+.hub:hover { background: var(--wash); }
+.hub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--c-same); }
+.hub b { font-weight: 400; color: var(--ink2); font-variant-numeric: tabular-nums; text-align: right; }
+
+.tip { position: fixed; z-index: 5; max-width: 320px; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--plane); font-size: 12px; pointer-events: none; }
+.tip strong { display: block; font-weight: 600; }
+.pairs select, .pick select { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--ring); background: var(--surface); }
+.det .close { display: none; }
+.only-narrow { display: none; }
+
+/* Narrow windows (a phone, a tablet either way up): one column, the page scrolls as a whole,
+   every control a thumb's height. The script reads the same width (NARROW). */
+@media (max-width: 1100px) {
+  .app { height: auto; display: block; }
+  main { min-height: 0; }
+  .ov, .match, .rest, .det, .tscroll { height: auto; overflow: visible; }
+  .counts-box { overflow-x: auto; }
+  .only-narrow { display: block; }
+  .top { flex-wrap: wrap; gap: 10px 12px; padding: 12px 16px 10px; }
+  .top .grow { flex: 1 0 100%; }
+  .views { flex: 1 1 320px; }
+  .views button { flex: 1; min-height: 40px; padding: 4px 6px; }
+  .search { flex: 1 1 220px; }
+  .search input { width: 100%; min-height: 40px; font-size: 16px; }
+  .legend { gap: 4px 14px; padding: 0 16px 10px; }
+  .legend .pairs { flex: 1 0 100%; margin: 6px 0 0; }
+  .pairs select, .pick select, .filters select { min-height: 40px; flex: 1; min-width: 0; font-size: 15px; }
+  .pick { display: flex; align-items: center; gap: 8px; }
+  .legend .pairs { display: flex; align-items: center; gap: 10px; }
+  .ov { padding: 12px 12px 24px; }
+  .ov-card { padding: 10px 12px 8px; }
+  .ov-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; padding-bottom: 4px; border-bottom: 1px solid var(--hair); }
+  .ov-pair .ov-head.l { text-align: right; }
+  .ov-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "n n" "l r"; row-gap: 4px; width: 100%; min-height: 52px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--hair); background: none; text-align: left; }
+  .ov-row:hover { background: var(--wash); }
+  .ov-row .ov-name { grid-area: n; text-align: center; font-weight: 500; }
+  .ov-row .barwrap.l { grid-area: l; padding-right: 1px; border-right: 1px solid var(--axis); }
+  .ov-row .barwrap.r { grid-area: r; }
+  .ov-row .seg { height: 14px; }
+  .ov-row .bar { height: 14px; }
+  .linkish { min-height: 40px; }
+  .sbs, .tv { display: block; height: auto; }
+  .area-pick { padding: 10px 16px; border-bottom: 1px solid var(--hair); color: var(--ink2); }
+  .match { padding: 12px 16px 24px; }
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: static; gap: 12px; }
+  .cols > div:nth-child(2) { display: none; }
+  .cols > div:first-child { text-align: left !important; }
+  .blk.stack, .blk.only { display: block; }
+  .blk.stack { padding: 6px 0 8px; border-top: 1px solid var(--hair); margin: 0; }
+  .blk.stack .meet { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; }
+  .rel { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-right: 8px; padding-bottom: 2px; border-bottom: 2px solid var(--k); color: var(--ink2); font-size: 11px; white-space: nowrap; }
+  .rel.dash { border-bottom-style: dashed; }
+  .chip .meta { flex-wrap: wrap; }
+  .match .chip, .rest .chip, .two .chip { height: auto; min-height: 44px; padding: 4px 10px; margin: 3px 0; }
+  .chip.l { flex-direction: row; box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--k, transparent); }
+  .chip span.nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .side-h { margin: 12px 0 2px; font-size: 12px; font-weight: 600; }
+  .det { border-left: 0; border-top: 1px solid var(--hair); padding: 12px 16px 28px; }
+  .det.idle { display: none; }
+  .det.sheet { position: fixed; z-index: 4; top: 0; right: 0; bottom: 0; width: min(100%, 460px); overflow: auto; overscroll-behavior: contain; border: 0; box-shadow: 0 0 0 1px var(--ring), -8px 0 32px rgba(0, 0, 0, 0.18); padding-top: 0; }
+  .det .close { display: block; position: sticky; top: 0; z-index: 1; width: calc(100% + 32px); min-height: 48px; margin: 0 -16px 8px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--hair); background: var(--plane); text-align: left; font-weight: 600; }
+  .det li .to { min-height: 40px; align-items: center; }
+  .det:not(.sheet) .close { position: static; margin-top: -12px; }
+  .rest { padding: 12px 16px 24px; }
+  .layers { display: block; }
+  .layers .head { padding: 14px 0 4px; }
+  .hubs { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .hub { min-height: 40px; grid-template-columns: minmax(0, 1fr) 96px 34px; }
+  .hub span { white-space: normal; overflow: visible; }
+  .filters { padding: 10px 16px; }
+  .filters label { display: flex; align-items: center; gap: 6px; flex: 1 1 160px; }
+  table.feat td.nm button { display: flex; align-items: flex-start; width: 100%; min-height: 40px; }
+  /* Each row of a table is a card: every value carries its column's name. */
+  table.feat, table.feat tbody { display: block; }
+  table.feat colgroup, table.feat thead { display: none; }
+  table.feat tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+  table.feat tr[aria-selected="true"] { background: var(--wash); }
+  table.feat td { display: block; padding: 0; border: 0; overflow-wrap: normal; }
+  table.feat td.nm code { overflow-wrap: anywhere; }
+  table.feat td.nm, table.feat td.w { grid-column: 1 / -1; }
+  table.feat td.nm button { align-items: center; }
+  table.feat td.own, table.feat td.k:empty { display: none; }
+  table.feat td.n { text-align: left; }
+  table.feat td[data-label]::before { content: attr(data-label) ": "; color: var(--ink2); }
+}
+@media (min-width: 600px) and (max-width: 1100px) {
+  .hubs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* A wider touch screen keeps the wide layout, with targets a thumb can press. */
+@media (pointer: coarse) and (min-width: 1101px) {
+  .views button, .search input, .pairs button, .nav button, .hub, .filters select { min-height: 40px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="grow">
+      <h1>Feature map<span id="flag"></span></h1>
+      <p id="meta"></p>
+    </div>
+    <div class="views" role="tablist" aria-label="Views">
+      <button role="tab" data-view="overview">By area</button>
+      <button role="tab" data-view="area">Side by side</button>
+      <button role="tab" data-view="rests">Rests on</button>
+      <button role="tab" data-view="table">Table</button>
+    </div>
+    <label class="search"><span class="sr">Search features</span><input id="q" type="search" placeholder="Search features" autocomplete="off"></label>
+  </header>
+  <div class="legend" id="legend"></div>
+  <main id="view"></main>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script src="feature-graph.js"></script>
+<script>
+(() => {
+  "use strict";
+  const G = globalThis.FEATURE_GRAPH;
+  const view = document.getElementById("view");
+  if (!G) {
+    view.textContent = "The data file feature-graph.js did not load.";
+    return;
+  }
+
+  const SYSTEMS = G.systems && G.systems.length ? G.systems : [{ id: "sym", name: "The Symphony", short: "Symphony" }, { id: "t3", name: "T3 Code", short: "T3 Code" }];
+  const SYS = Object.fromEntries(SYSTEMS.map((x) => [x.id, x.name]));
+  const SYS_SHORT = Object.fromEntries(SYSTEMS.map((x) => [x.id, x.short || x.name]));
+  // A system's name inside a sentence ("the Symphony"), where its heading form would be capitalised.
+  const IN = Object.fromEntries(SYSTEMS.map((x) => [x.id, x.prose || x.name]));
+  const PAIRS = SYSTEMS.flatMap((a, i) => SYSTEMS.slice(i + 1).map((b) => `${a.id}-${b.id}`));
+  const KINDS = [
+    { k: "conflict", name: "Both, differently", short: "differs", glyph: "≠", hint: "Both systems do this, in ways that do not agree" },
+    { k: "partial", name: "Partly the same", short: "partly", glyph: "≈", hint: "One covers part of what the other does" },
+    { k: "same", name: "The same", short: "same", glyph: "=", hint: "Both do the same thing" },
+    { k: "complements", name: "Fit together", short: "fits", glyph: "+", hint: "One completes the other" },
+    { k: "only", name: "Only in one", short: "only", glyph: "·", hint: "The other system has no counterpart" },
+  ];
+  const KIND = Object.fromEntries(KINDS.map((kind, i) => [kind.k, { ...kind, i }]));
+  const ROW = 28;
+  // A window as narrow as the style's one-column layout (max-width: 1100px) is drawn for a thumb.
+  const NARROW = matchMedia("(max-width: 1100px)");
+  const narrow = () => NARROW.matches;
+
+  // ---- the graph, indexed -----------------------------------------------------------------
+  const MODS = (G.modules || []).map((m) => ({ ...m, mod: true }));
+  const SEAMS = G.seams || [];
+  const byId = new Map([...G.nodes, ...MODS].map((n) => [n.id, n]));
+  // A node marked "m" is an internal: how the product does a thing, with no surface of its own.
+  // The counts and the side-by-side view are of features; internals are listed in the table.
+  const FEATS = G.nodes.filter((n) => n.k !== "m");
+  const INTERNALS = G.nodes.filter((n) => n.k === "m");
+  const domainOf = new Map(G.domains.map((d) => [d.id, d]));
+  const cross = new Map();
+  const deps = new Map();
+  const needed = new Map();
+  const stand = new Map();
+  const add = (map, key, value) => {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(value);
+  };
+  const strengthen = (id, other, r) => {
+    if (!stand.has(id)) stand.set(id, {});
+    const slot = stand.get(id);
+    if (!slot[other] || KIND[r].i < KIND[slot[other]].i) slot[other] = r;
+  };
+  for (const e of G.edges) {
+    const a = byId.get(e.a);
+    const b = byId.get(e.b);
+    if (!a || !b) continue;
+    if (e.r === "depends") {
+      add(deps, e.a, e.b);
+      add(needed, e.b, e.a);
+    } else if (KIND[e.r]) {
+      add(cross, e.a, { id: e.b, r: e.r, note: e.note || "" });
+      add(cross, e.b, { id: e.a, r: e.r, note: e.note || "" });
+      strengthen(e.a, b.s, e.r);
+      strengthen(e.b, a.s, e.r);
+    }
+  }
+  for (const m of MODS) {
+    for (const id of m.deps || []) {
+      if (!byId.has(id)) continue;
+      add(deps, m.id, id);
+      add(needed, id, m.id);
+    }
+  }
+  // A feature's standing is always against one other system.
+  const against = (n, other) => (stand.get(n.id) || {})[other] || "only";
+  const meets = (n, other) => (cross.get(n.id) || []).filter((c) => byId.get(c.id).s === other);
+  const number = (value) => Number(value || 0).toLocaleString("en-US");
+  // A code area the data does not name is read from its id, without the system's prefix.
+  const PREFIX = new RegExp(`^(${SYSTEMS.map((x) => x.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})-`);
+  const areaName = (n) => {
+    const named = (G.areas || []).find((a) => a.id === n.area);
+    if (named) return named.name;
+    const words = String(n.area || "").replace(PREFIX, "").replace(/-/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+  const zero = () => Object.fromEntries(KINDS.map((kind) => [kind.k, 0]));
+  const sum = (o) => KINDS.reduce((total, kind) => total + o[kind.k], 0);
+  const tallies = new Map();
+  const tally = (pair) => {
+    if (tallies.has(pair)) return tallies.get(pair);
+    const [l, r] = pair.split("-");
+    const out = new Map();
+    for (const d of G.domains) out.set(d.id, { [l]: zero(), [r]: zero() });
+    for (const n of FEATS) {
+      const slot = out.get(n.d);
+      if (!slot || !slot[n.s]) continue;
+      slot[n.s][against(n, n.s === l ? r : l)] += 1;
+    }
+    tallies.set(pair, out);
+    return out;
+  };
+
+  // ---- small helpers ----------------------------------------------------------------------
+  const h = (tag, attrs, ...kids) => make(document.createElement(tag), attrs, kids);
+  const s = (tag, attrs, ...kids) => make(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, kids);
+  function make(node, attrs, kids) {
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value === false || value == null) continue;
+      if (key === "text") node.textContent = value;
+      else if (key === "class") node.setAttribute("class", value);
+      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? "" : String(value));
+    }
+    for (const kid of kids.flat(3)) if (kid != null && kid !== false) node.append(kid);
+    return node;
+  }
+  const tip = document.getElementById("tip");
+  function showTip(target, lines) {
+    tip.replaceChildren(...lines.filter(Boolean).map((line, i) => h(i ? "div" : "strong", { text: line })));
+    tip.hidden = false;
+    const box = target.getBoundingClientRect();
+    const own = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(8, box.left + box.width / 2 - own.width / 2), innerWidth - own.width - 8);
+    const above = box.top - own.height - 8;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${above < 8 ? box.bottom + 8 : above}px`;
+  }
+  const hideTip = () => {
+    tip.hidden = true;
+  };
+  const tipOn = (node, lines) => {
+    node.addEventListener("pointerenter", () => showTip(node, lines()));
+    node.addEventListener("pointerleave", hideTip);
+    node.addEventListener("focus", () => showTip(node, lines()));
+    node.addEventListener("blur", hideTip);
+    return node;
+  };
+
+  // ---- state ------------------------------------------------------------------------------
+  const state = { view: "overview", pair: PAIRS[0], domain: G.domains[0].id, sel: null, q: "", sys: "", kind: "", dom: "", what: "features", countsTable: false };
+  const L = () => state.pair.split("-")[0];
+  const R = () => state.pair.split("-")[1];
+  const inPair = (sys) => sys === L() || sys === R();
+  // The pair to show a feature of `sys` in: the one on screen when it holds that system, or the
+  // pair of that system with the one the reader came from.
+  const pairFor = (sys, from) => {
+    if (inPair(sys)) return state.pair;
+    const wanted = PAIRS.find((p) => p === `${from}-${sys}` || p === `${sys}-${from}`);
+    return wanted || PAIRS.find((p) => p.split("-").includes(sys)) || state.pair;
+  };
+  function readHash() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (["overview", "area", "rests", "table"].includes(params.get("v"))) state.view = params.get("v");
+    if (PAIRS.includes(params.get("p"))) state.pair = params.get("p");
+    if (domainOf.has(params.get("d"))) state.domain = params.get("d");
+    if (byId.has(params.get("f"))) {
+      state.sel = params.get("f");
+      const n = byId.get(state.sel);
+      if (n.d) state.domain = n.d;
+      state.pair = pairFor(n.s, L());
+    } else state.sel = null;
+  }
+  // On a narrow window the details open over the page like a screen of their own, so opening them
+  // adds an entry to the history and the browser's back closes them.
+  function writeHash(push) {
+    const params = new URLSearchParams({ v: state.view, d: state.domain });
+    if (PAIRS.length > 1) params.set("p", state.pair);
+    if (state.sel) params.set("f", state.sel);
+    try {
+      if (push) history.pushState({ sheet: true }, "", `#${params}`);
+      else history.replaceState(history.state, "", `#${params}`);
+    } catch {
+      // A page framed without an origin of its own may not rewrite its address.
+    }
+  }
+  const sheetOpen = () => narrow() && Boolean(view.querySelector(".det.sheet"));
+  // What to show once the entry the details added is gone (set while going back to close them).
+  let closing = null;
+  const keyOf = (el) => (el && el.dataset ? el.dataset.key || el.dataset.id || "" : "");
+  function go(change) {
+    const was = state.sel;
+    const focused = keyOf(document.activeElement);
+    Object.assign(state, change);
+    if (was && !state.sel && sheetOpen() && history.state && history.state.sheet) {
+      closing = { state: { ...state }, was };
+      history.back();
+      return;
+    }
+    render();
+    writeHash(!was && Boolean(state.sel) && sheetOpen());
+    place(was, focused);
+  }
+  function place(was, focused) {
+    if (narrow() && was !== state.sel) {
+      // Focus goes into the details when they open over the page, and back to the chosen part
+      // when they close. In Rests on the details stay under the layers of the new choice.
+      const close = view.querySelector(".det.sheet .close");
+      if (state.sel && close) {
+        close.focus();
+        return;
+      }
+      if (state.sel) {
+        const top = view.getBoundingClientRect().top + scrollY;
+        if (scrollY > top) scrollTo(0, top);
+        const chosen = view.querySelector(`.rest [data-id="${CSS.escape(state.sel)}"]`);
+        if (chosen) chosen.focus({ preventScroll: true });
+        return;
+      }
+      const back = was && view.querySelector(`[data-id="${CSS.escape(was)}"]`);
+      const to = back || document.querySelector('.views [aria-selected="true"]');
+      if (!to) return;
+      to.focus({ preventScroll: true });
+      // After a move to another area the chosen part may lie outside the window.
+      const box = to.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) to.scrollIntoView({ block: "center" });
+      return;
+    }
+    // A control drawn again keeps the focus it had.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost && focused) {
+      const again = document.querySelector(`[data-key="${CSS.escape(focused)}"]`) || view.querySelector(`[data-id="${CSS.escape(focused)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
+  // ---- header and legend ------------------------------------------------------------------
+  const total = Object.fromEntries(SYSTEMS.map((x) => [x.id, 0]));
+  for (const n of FEATS) total[n.s] += 1;
+  // When the systems were read on different days, each says its own; otherwise one date ends the
+  // sentence. A system with no date of its own was read when the map was made.
+  const readOn = SYSTEMS.map((x) => x.read_at || G.meta.made);
+  const oneDay = new Set(readOn).size <= 1;
+  const listed = SYSTEMS.map((x, i) => {
+    const said = [x.commit ? `commit ${x.commit}` : "", oneDay ? "" : `read ${readOn[i]}`].filter(Boolean).join(", ");
+    return `${number(total[x.id])} features of ${x.prose || x.name}${said ? ` (${said})` : ""}`;
+  });
+  document.title = `Feature map: ${SYSTEMS.map((x) => x.prose || x.name).join(", ").replace(/, ([^,]*)$/, " and $1")}`;
+  document.getElementById("meta").textContent =
+    `${listed.slice(0, -1).join(", ")}${listed.length > 1 ? " and " : ""}${listed[listed.length - 1]}${oneDay ? `, read ${readOn[0]}` : ""}.` +
+    (INTERNALS.length ? ` ${INTERNALS.length} internals, which no one uses directly, are listed in the table.` : "");
+  if (G.meta.test) document.getElementById("flag").append(h("span", { class: "flag", text: "test data" }));
+  const pairName = (pair) => pair.split("-").map((id) => SYS_SHORT[id]).join(" and ");
+  function drawLegend() {
+    const comparing = PAIRS.length > 1 && (state.view === "overview" || state.view === "area");
+    const marks = KINDS.map((kind) =>
+      h("span", { title: kind.hint },
+        h("i", { class: "sw", style: `background:var(--c-${kind.k})` }),
+        h("i", { class: "glyph", text: kind.glyph }),
+        kind.name));
+    const pairs = !comparing ? []
+      : narrow()
+        ? [h("label", { class: "pairs" }, "Comparing",
+            h("select", { "data-key": "pairs", onchange: (event) => go({ pair: event.target.value, sel: null }) },
+              PAIRS.map((pair) => h("option", { value: pair, selected: pair === state.pair, text: pairName(pair) }))))]
+        : [h("span", { class: "pairs", role: "group", "aria-label": "Systems compared" }, "Comparing",
+            PAIRS.map((pair) => h("button", { "data-key": `pair:${pair}`, "aria-pressed": pair === state.pair ? "true" : "false", text: pairName(pair), onclick: () => go({ pair, sel: null }) })))];
+    document.getElementById("legend").replaceChildren(...marks, ...pairs);
+  }
+  for (const tab of document.querySelectorAll(".views button")) {
+    tab.addEventListener("click", () => go({ view: tab.dataset.view }));
+  }
+  const search = document.getElementById("q");
+  let typing = 0;
+  search.addEventListener("input", () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => go({ q: search.value.trim(), view: "table" }), 140);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.sel) go({ sel: null });
+    if (event.key !== "Tab" || !sheetOpen()) return;
+    // While the details cover the page, the keyboard goes round inside them.
+    const sheet = view.querySelector(".det.sheet");
+    const stops = [...sheet.querySelectorAll("button, a[href], select, input, [tabindex]:not([tabindex='-1'])")];
+    if (!stops.length) return;
+    const at = document.activeElement;
+    const inside = sheet.contains(at);
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (!inside || at === edge) {
+      event.preventDefault();
+      (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+    }
+  });
+
+  // ---- view: by area (mirrored bars) ------------------------------------------------------
+  const shownDomains = () => {
+    const counts = tally(state.pair);
+    return G.domains.filter((d) => sum(counts.get(d.id)[L()]) + sum(counts.get(d.id)[R()]) > 0);
+  };
+  function renderOverview() {
+    const counts = tally(state.pair);
+    const rows = shownDomains();
+    const most = Math.max(1, ...rows.flatMap((d) => [sum(counts.get(d.id)[L()]), sum(counts.get(d.id)[R()])]));
+    const met = (sys, other) => FEATS.filter((n) => n.s === sys && against(n, other) !== "only").length;
+    const grid = h("div", { class: "ov-grid" },
+      h("div", { class: "ov-head l" }, h("strong", { text: SYS[L()] }), ` · ${number(total[L()])} features, ${number(met(L(), R()))} with a counterpart`),
+      h("div", { class: "ov-head c", text: "Area" }),
+      h("div", { class: "ov-head r" }, h("strong", { text: SYS[R()] }), ` · ${number(total[R()])} features, ${number(met(R(), L()))} with a counterpart`),
+    );
+    for (const d of rows) {
+      const c = counts.get(d.id);
+      grid.append(bar(d, L(), c[L()], most, "l"));
+      grid.append(tipOn(h("button", { class: "area-name", text: d.name, onclick: () => go({ view: "area", domain: d.id, sel: null }) }), () => [d.name, d.blurb]));
+      grid.append(bar(d, R(), c[R()], most, "r"));
+    }
+    const foot = h("div", { class: "ov-foot" },
+      h("button", { class: "linkish", "data-key": "counts", text: state.countsTable ? "Hide the table of counts" : "Show the counts as a table", onclick: () => go({ countsTable: !state.countsTable }) }),
+      state.countsTable ? h("div", { class: "counts-box" }, countsTable(rows, counts)) : null,
+    );
+    return h("div", { class: "ov" }, h("div", { class: "ov-card" }, narrow() ? stackedOverview(rows, counts, most, met) : grid), foot);
+  }
+  // On a narrow window each area is one row a thumb can press: its name above its two bars.
+  function stackedOverview(rows, counts, most, met) {
+    const head = (sys, other, side) => h("div", { class: `ov-head ${side}` }, h("strong", { text: SYS[sys] }), h("br"), `${number(total[sys])} features, ${number(met(sys, other))} with a counterpart`);
+    return h("div", { class: "ov-stack" },
+      h("div", { class: "ov-pair" }, head(L(), R(), "l"), head(R(), L(), "r")),
+      rows.map((d) => {
+        const c = counts.get(d.id);
+        return h("button", { class: "ov-row", "aria-label": `${d.name}: ${SYS[L()]} ${sum(c[L()])}, ${SYS[R()]} ${sum(c[R()])}`, onclick: () => go({ view: "area", domain: d.id, sel: null }) },
+          h("span", { class: "ov-name", text: d.name }),
+          bar(d, L(), c[L()], most, "l", true),
+          bar(d, R(), c[R()], most, "r", true));
+      }));
+  }
+  function bar(d, sys, c, most, side, still) {
+    const all = sum(c);
+    const segs = KINDS.filter((kind) => c[kind.k] > 0).map((kind) => still
+      ? h("span", { class: "seg", style: `flex:${c[kind.k]} 0 0;background:var(--c-${kind.k})` })
+      : tipOn(
+        h("button", {
+          class: "seg",
+          style: `flex:${c[kind.k]} 0 0;background:var(--c-${kind.k})`,
+          "aria-label": `${d.name}, ${SYS[sys]}: ${c[kind.k]} ${kind.name.toLowerCase()}`,
+          onclick: () => go({ view: "area", domain: d.id, sel: null }),
+        }),
+        () => [`${c[kind.k]} of ${all}`, `${kind.name} · ${SYS[sys]} · ${d.name}`],
+      ),
+    );
+    const tag = still ? "span" : "div";
+    // A short bar is never narrower than its segments, so its count keeps its gap.
+    const track = h(tag, { class: `bar ${side}`, style: `width:${(all / most) * 100}%;min-width:${Math.max(0, segs.length * 5 - 2)}px` }, segs);
+    const count = h("span", { class: "tot", text: String(all) });
+    return h(tag, { class: `barwrap ${side}` }, side === "l" ? [count, track] : [track, count]);
+  }
+  function countsTable(rows, counts) {
+    const sides = [L(), R()];
+    const head = h("tr", {}, h("th", { text: "Area" }), ...sides.flatMap((sys) => KINDS.map((kind) => h("th", { text: `${SYS_SHORT[sys]}: ${kind.short}` }))));
+    const body = rows.map((d) => {
+      const c = counts.get(d.id);
+      return h("tr", {}, h("td", { text: d.name }), ...sides.flatMap((sys) => KINDS.map((kind) => h("td", { text: String(c[sys][kind.k]) }))));
+    });
+    return h("table", { class: "counts" }, h("thead", {}, head), h("tbody", {}, body));
+  }
+
+  // ---- view: side by side -----------------------------------------------------------------
+  function groupsOf(domainId) {
+    const l = L();
+    const r = R();
+    const own = FEATS.filter((n) => n.d === domainId && inPair(n.s));
+    const parent = new Map();
+    const find = (id) => {
+      while (parent.get(id) !== id) {
+        parent.set(id, parent.get(parent.get(id)));
+        id = parent.get(id);
+      }
+      return id;
+    };
+    const seen = new Set();
+    const edges = [];
+    for (const n of own) {
+      for (const c of meets(n, n.s === l ? r : l)) {
+        if (byId.get(c.id).k === "m") continue;
+        const key = n.id < c.id ? `${n.id}|${c.id}` : `${c.id}|${n.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        for (const id of [n.id, c.id]) if (!parent.has(id)) parent.set(id, id);
+        parent.set(find(n.id), find(c.id));
+        edges.push({ a: n.id, b: c.id, r: c.r, note: c.note });
+      }
+    }
+    const groups = new Map();
+    for (const id of parent.keys()) {
+      const root = find(id);
+      if (!groups.has(root)) groups.set(root, { l: [], r: [], edges: [] });
+      const n = byId.get(id);
+      groups.get(root)[n.s === l ? "l" : "r"].push(n);
+    }
+    for (const e of edges) groups.get(find(e.a)).edges.push(e);
+    const list = [...groups.values()];
+    for (const g of list) {
+      g.rank = Math.min(...g.edges.map((e) => KIND[e.r].i));
+      g.l.sort((x, y) => x.name.localeCompare(y.name));
+      const place = (from, to) => {
+        const at = new Map(from.map((n, i) => [n.id, i]));
+        const mean = (n) => {
+          const linkedTo = g.edges.filter((e) => e.a === n.id || e.b === n.id).map((e) => at.get(e.a === n.id ? e.b : e.a)).filter((i) => i != null);
+          return linkedTo.length ? linkedTo.reduce((x, y) => x + y, 0) / linkedTo.length : 1e6;
+        };
+        const keyed = to.map((n) => [mean(n), n]);
+        keyed.sort((x, y) => x[0] - y[0] || x[1].name.localeCompare(y[1].name));
+        return keyed.map((entry) => entry[1]);
+      };
+      g.r = place(g.l, g.r);
+      g.l = place(g.r, g.l);
+      g.r = place(g.l, g.r);
+    }
+    list.sort((x, y) => x.rank - y.rank || y.edges.length - x.edges.length || (x.l[0] || x.r[0]).name.localeCompare((y.l[0] || y.r[0]).name));
+    const single = own.filter((n) => !parent.has(n.id));
+    return { groups: list, single };
+  }
+
+  // The systems outside the pair on screen in which this feature also has a counterpart.
+  const alsoIn = (n) => SYSTEMS.filter((x) => x.id !== n.s && !inPair(x.id) && against(n, x.id) !== "only").map((x) => x.id);
+  const awayFrom = (n, domainId) => (n.d !== domainId ? (domainOf.get(n.d) || { name: n.d }).name : "");
+  // A chip carries a second line when it names another area or other systems it meets, so the
+  // name keeps the whole first line.
+  const tagged = (n, domainId) => Boolean(awayFrom(n, domainId) || alsoIn(n).length);
+  function chip(n, side, domainId) {
+    const other = n.s === L() ? R() : n.s === R() ? L() : null;
+    const st = other ? against(n, other) : "only";
+    const kind = KIND[st];
+    const away = awayFrom(n, domainId);
+    const also = alsoIn(n);
+    const own = narrow() ? SYS_SHORT[n.s] : "";
+    return h("button", {
+      class: `chip ${side}`,
+      style: st === "only" ? null : `--k:var(--c-${st})`,
+      "data-id": n.id,
+      "aria-pressed": state.sel === n.id ? "true" : "false",
+      title: [n.name, away ? `Area: ${away}` : "", also.length ? `Also meets features of ${also.map((id) => SYS[id]).join(" and ")}` : ""].filter(Boolean).join("\n"),
+      "aria-label": `${n.name}. ${SYS[n.s]}. ${other ? kind.name : ""}.${away ? ` Area: ${away}.` : ""}${also.length ? ` Also in ${also.map((id) => IN[id]).join(" and ")}.` : ""}`,
+      onclick: () => go({ sel: state.sel === n.id ? null : n.id }),
+    },
+      h("i", { class: "glyph", text: kind.glyph }),
+      h("span", { class: "txt" },
+        h("span", { class: "nm", text: n.name }),
+        own || away || also.length
+          ? h("span", { class: "meta" },
+            own ? h("span", { class: "tag own", text: own }) : null,
+            away ? h("span", { class: "tag", text: away }) : null,
+            also.length ? h("span", { class: "tag also", text: `+ ${also.map((id) => SYS_SHORT[id]).join(", ")}` }) : null)
+          : null),
+    );
+  }
+
+  function block(g, domainId, ROW) {
+    // On a narrow window, where no lines are drawn, each feature of the left system is followed by
+    // the ones it meets, each with how they stand.
+    if (narrow()) {
+      const at = new Map(g.r.map((n, i) => [n.id, i]));
+      return h("div", { class: "blk stack" }, g.l.map((n) => {
+        const mine = g.edges.filter((e) => e.a === n.id || e.b === n.id)
+          .map((e) => ({ e, other: byId.get(e.a === n.id ? e.b : e.a) }))
+          .sort((x, y) => at.get(x.other.id) - at.get(y.other.id));
+        return h("div", { class: "lead" }, chip(n, "l", domainId),
+          mine.map(({ e, other }) => h("div", { class: "meet" },
+            h("span", { class: `rel${e.r === "partial" ? " dash" : ""}`, style: `--k:var(--c-${e.r === "partial" ? "same" : e.r})`, title: e.note || null },
+              h("i", { class: "glyph", text: KIND[e.r].glyph }), KIND[e.r].short),
+            chip(other, "r", domainId))));
+      }));
+    }
+    const rows = Math.max(g.l.length, g.r.length);
+    const height = rows * ROW;
+    const li = new Map(g.l.map((n, i) => [n.id, i]));
+    const ri = new Map(g.r.map((n, i) => [n.id, i]));
+    const svg = s("svg", { width: 96, height, viewBox: `0 0 96 ${height}`, role: "presentation" });
+    for (const e of g.edges) {
+      const left = li.has(e.a) ? e.a : e.b;
+      const right = left === e.a ? e.b : e.a;
+      if (!li.has(left) || !ri.has(right)) continue;
+      const y1 = (li.get(left) + 0.5) * ROW;
+      const y2 = (ri.get(right) + 0.5) * ROW;
+      const d = `M2,${y1} C48,${y1} 48,${y2} 94,${y2}`;
+      const on = state.sel && (state.sel === left || state.sel === right);
+      svg.append(s("path", { class: `ln${on ? " on" : ""}`, d, stroke: `var(--c-${e.r === "partial" ? "same" : e.r})`, "stroke-dasharray": e.r === "partial" ? "5 4" : null }));
+      const hit = s("path", { class: "hit", d, tabindex: -1 });
+      const a = byId.get(left);
+      const b = byId.get(right);
+      hit.addEventListener("pointerenter", () => showTip(hit, [KIND[e.r].name, `${a.name}  ↔  ${b.name}`, e.note]));
+      hit.addEventListener("pointerleave", hideTip);
+      svg.append(hit);
+    }
+    if (g.l.length === 1 && g.r.length === 1 && g.edges.length === 1) {
+      const label = KIND[g.edges[0].r].short;
+      svg.append(s("rect", { class: "pad", x: 48 - label.length * 3.4 - 5, y: ROW / 2 - 8, width: label.length * 6.8 + 10, height: 16, rx: 4 }));
+      svg.append(s("text", { x: 48, y: ROW / 2, text: label }));
+    }
+    return h("div", { class: `blk${state.sel ? " dim" : ""}` },
+      h("div", {}, g.l.map((n) => chip(n, "l", domainId))),
+      svg,
+      h("div", {}, g.r.map((n) => chip(n, "r", domainId))),
+    );
+  }
+
+  function onlyList(nodes, side, domainId, sys) {
+    const named = h("div", { class: "side-h only-narrow", text: SYS[sys] });
+    if (!nodes.length) return h("div", {}, named, h("div", { class: "empty", text: "None." }));
+    const byArea = new Map();
+    for (const n of nodes) add(byArea, areaName(n), n);
+    return h("div", {}, named,
+      [...byArea.entries()].sort((x, y) => x[0].localeCompare(y[0])).flatMap(([area, list]) => [
+        h("div", { class: "sub", text: area }),
+        ...list.sort((x, y) => x.name.localeCompare(y.name)).map((n) => chip(n, side, domainId)),
+      ]),
+    );
+  }
+
+  function renderArea() {
+    const counts = tally(state.pair);
+    const rows = shownDomains();
+    const d = rows.find((x) => x.id === state.domain) || rows[0] || G.domains[0];
+    const { groups, single } = groupsOf(d.id);
+    const c = counts.get(d.id);
+    const nav = narrow()
+      ? h("label", { class: "pick area-pick" }, "Area",
+        h("select", { "data-key": "area", onchange: (event) => go({ domain: event.target.value, sel: null }) },
+          rows.map((x) => {
+            const cx = counts.get(x.id);
+            return h("option", { value: x.id, selected: x.id === d.id, text: `${x.name} (${sum(cx[L()])} · ${sum(cx[R()])})` });
+          })))
+      : h("nav", { class: "nav", "aria-label": "Areas" },
+        rows.map((x) => {
+          const cx = counts.get(x.id);
+          return h("button", { "data-key": `area:${x.id}`, "aria-current": x.id === d.id ? "true" : "false", onclick: () => go({ domain: x.id, sel: null }) },
+            h("span", { text: x.name }), h("small", { text: `${sum(cx[L()])} · ${sum(cx[R()])}`, title: `Features: ${SYS[L()]} · ${SYS[R()]}` }));
+        }),
+      );
+    const onlyL = single.filter((n) => n.s === L());
+    const onlyR = single.filter((n) => n.s === R());
+    // Rows are taller in an area where some chip carries a second line.
+    const two = [...single, ...groups.flatMap((g) => [...g.l, ...g.r])].some((n) => tagged(n, d.id));
+    const ROW_HERE = two ? 38 : ROW;
+    const main = h("section", { class: `match${two ? " two" : ""}`, "aria-label": d.name },
+      h("h2", { text: d.name }),
+      h("p", { class: "blurb", text: d.blurb }),
+      h("div", { class: "cols" },
+        h("div", { style: "text-align:right" }, h("b", { text: SYS[L()] }), ` · ${sum(c[L()])}`),
+        h("div", {}),
+        h("div", { class: "r" }, h("b", { text: SYS[R()] }), ` · ${sum(c[R()])}`)),
+      h("div", { class: "sec" }, "In both ", h("small", { text: `${groups.length} group${groups.length === 1 ? "" : "s"} of features that meet` })),
+      groups.length ? groups.map((g) => block(g, d.id, ROW_HERE)) : h("div", { class: "empty", text: "Nothing in this area exists in both systems." }),
+      h("div", { class: "sec" }, "In one only ", h("small", { text: `${onlyL.length} in ${IN[L()]}, ${onlyR.length} in ${IN[R()]}` })),
+      h("div", { class: "blk only" }, onlyList(onlyL, "l", d.id, L()), h("div", {}), onlyList(onlyR, "r", d.id, R())),
+    );
+    const out = h("div", { class: "sbs" }, nav, main, details(d));
+    queueMicrotask(() => {
+      const pressed = out.querySelector('.chip[aria-pressed="true"]');
+      if (pressed) pressed.scrollIntoView({ block: "nearest" });
+      const sel = state.sel;
+      if (!sel) return;
+      const near = new Set([...(cross.get(sel) || []).map((x) => x.id), ...(deps.get(sel) || []), ...(needed.get(sel) || [])]);
+      for (const node of out.querySelectorAll(".chip")) if (near.has(node.dataset.id)) node.classList.add("near");
+    });
+    return out;
+  }
+
+  // ---- the details of one feature ---------------------------------------------------------
+  function jump(id, from) {
+    const n = byId.get(id);
+    const stay = state.view === "table" || state.view === "rests";
+    const to = n.mod
+      ? { view: stay ? state.view : "rests", sel: id }
+      : { view: stay ? state.view : "area", domain: n.d, sel: id, pair: pairFor(n.s, from || L()) };
+    const other = from && from !== n.s ? from : null;
+    const glyph = n.mod ? "▫" : other ? KIND[against(n, other)].glyph : "·";
+    return h("button", { class: "to", onclick: () => go(to) },
+      h("i", { class: "glyph", text: glyph }), h("span", { text: `${n.name} (${n.mod ? "module, " : ""}${SYS[n.s]})` }));
+  }
+  // Drawn on a narrow window only, where the details cover the page.
+  const closer = () => h("button", { class: "close", text: "Close", onclick: () => go({ sel: null }) });
+  function moduleDetails(m, inFlow) {
+    const list = (ids) => h("ul", {}, [...new Set(ids)].map((id) => h("li", {}, jump(id))));
+    return h("aside", { class: inFlow ? "det" : "det sheet", "aria-label": "Details" },
+      closer(),
+      h("div", { class: "kicker", text: `${SYS[m.s]} · module · ${areaName(m)}` }),
+      h("h3", { text: m.name }),
+      h("p", { text: m.role }),
+      h("dl", {},
+        h("dt", { text: "Code" }), h("dd", { text: `${number(m.lines)} lines` }),
+        h("dt", { text: "Changed" }), h("dd", { text: `${number(m.churn)} commits in four weeks` }),
+        m.needs && m.needs.length ? [h("dt", { text: "Also needs" }), h("dd", { text: m.needs.join(", ") })] : null),
+      m.path ? [h("h4", { text: "Where" }), h("code", { text: m.path })] : null,
+      (deps.get(m.id) || []).length ? [h("h4", { text: "Depends on" }), list(deps.get(m.id))] : null,
+      (needed.get(m.id) || []).length ? [h("h4", { text: "Needed by" }), list(needed.get(m.id))] : null,
+    );
+  }
+  function details(d, inFlow) {
+    const n = state.sel && byId.get(state.sel);
+    if (!n) {
+      const c = d ? tally(state.pair).get(d.id) : null;
+      return h("aside", { class: d ? "det" : "det idle", "aria-label": "Details" },
+        h("div", { class: "kicker", text: d ? "Area" : "Feature" }),
+        h("h3", { text: d ? d.name : "Nothing chosen" }),
+        d ? h("p", { text: d.blurb }) : null,
+        c ? h("table", { class: "mini" },
+          h("thead", {}, h("tr", {}, h("th", { text: "Features" }), h("th", { text: SYS_SHORT[L()] }), h("th", { text: SYS_SHORT[R()] }))),
+          h("tbody", {}, KINDS.map((kind) => h("tr", {}, h("td", { text: kind.name }), h("td", { text: String(c[L()][kind.k]) }), h("td", { text: String(c[R()][kind.k]) }))))) : null,
+        h("h4", { text: "Reading it" }),
+        h("p", { text: "Choose a feature to read what it does, where its code is, how well it is tested, what it meets in each other system and what it depends on." }),
+      );
+    }
+    if (n.mod) return moduleDetails(n, inFlow);
+    const others = SYSTEMS.filter((x) => x.id !== n.s);
+    const list = (ids) => h("ul", {}, [...new Set(ids)].map((id) => h("li", {}, jump(id))));
+    return h("aside", { class: inFlow ? "det" : "det sheet", "aria-label": "Details" },
+      closer(),
+      h("div", { class: "kicker", text: `${SYS[n.s]} · ${(domainOf.get(n.d) || { name: n.d }).name} · ${areaName(n)}${n.k === "m" ? " · internal" : ""}` }),
+      h("h3", { text: n.name }),
+      h("p", { text: n.what }),
+      h("dl", {},
+        others.map((x) => [h("dt", { text: `Against ${x.short || x.name}` }), h("dd", { text: against(n, x.id) === "only" ? "No counterpart" : KIND[against(n, x.id)].name })]),
+        n.maturity ? [h("dt", { text: "Maturity" }), h("dd", { text: n.maturity })] : null,
+        n.tests ? [h("dt", { text: "Tests" }), h("dd", { text: n.tests })] : null,
+        n.surfaces && n.surfaces.length ? [h("dt", { text: "Reached from" }), h("dd", { text: n.surfaces.join(", ") })] : null,
+        n.open ? [h("dt", { text: "Public source" }), h("dd", { text: n.open === "absent" ? "Not in it: the packaged app only" : "In part: the rest is in the packaged app only" })] : null,
+      ),
+      n.where && n.where.length ? [h("h4", { text: "Code" }), ...n.where.map((path) => h("code", { text: path }))] : null,
+      others.map((x) => {
+        const found = meets(n, x.id).slice().sort((p, q) => KIND[p.r].i - KIND[q.r].i);
+        return [
+          h("h4", { text: `Meets in ${x.name}` }),
+          found.length
+            ? h("ul", {}, found.map((m) => h("li", {}, jump(m.id, n.s), h("div", { class: "note", text: `${KIND[m.r].name}. ${m.note}` }))))
+            : h("p", { class: "kicker", text: "Nothing: it has no counterpart there." }),
+        ];
+      }),
+      (deps.get(n.id) || []).length ? [h("h4", { text: "Depends on" }), list(deps.get(n.id))] : null,
+      (needed.get(n.id) || []).length ? [h("h4", { text: "Needed by" }), list(needed.get(n.id))] : null,
+    );
+  }
+
+  // ---- view: rests on (dependencies, layer by layer) ---------------------------------------
+  const CAP = 18;
+  function restChip(n, chosen) {
+    if (!n.mod) {
+      const node = h("button", { class: "chip r", "data-id": n.id, "aria-pressed": chosen ? "true" : "false", title: n.name, "aria-label": `${n.name}. ${SYS[n.s]}.`, onclick: () => go({ sel: n.id }) },
+        h("i", { class: "glyph", text: n.k === "m" ? "▫" : "·" }), h("span", { class: "nm", text: n.name }));
+      return node;
+    }
+    return h("button", { class: "chip mod", "data-id": n.id, "aria-pressed": chosen ? "true" : "false", title: `${n.name}: ${n.path || ""}`, "aria-label": `Module ${n.name}, ${number(n.lines)} lines`, onclick: () => go({ sel: n.id }) },
+      h("i", { class: "glyph", text: "▫" }), h("span", { class: "nm", text: n.name }), h("span", { class: "tag", text: `${number(n.lines)} lines` }));
+  }
+  function reach(id) {
+    const seen = new Set([id]);
+    const queue = [id];
+    while (queue.length) for (const next of deps.get(queue.shift()) || []) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+    seen.delete(id);
+    return [...seen].map((x) => byId.get(x));
+  }
+  function renderRests() {
+    const n = state.sel && byId.get(state.sel);
+    if (!n) return h("div", { class: "tv" }, restsHome(), details(null));
+    const users = [...new Set(needed.get(n.id) || [])].map((id) => byId.get(id));
+    const first = [...new Set(deps.get(n.id) || [])].map((id) => byId.get(id));
+    const placed = new Set([n.id, ...first.map((x) => x.id)]);
+    const second = [];
+    for (const x of first) for (const id of deps.get(x.id) || []) if (!placed.has(id)) { placed.add(id); second.push(byId.get(id)); }
+    const all = reach(n.id);
+    const mods = all.filter((x) => x.mod);
+    const cols = [
+      { head: "Needed by", list: users, hint: "what would lose it" },
+      { head: "Chosen", list: [n], hint: n.mod ? "module" : "feature" },
+      { head: "Needs", list: first, hint: "directly" },
+      { head: "Which need", list: second, hint: "one step further" },
+    ];
+    const rows = Math.max(...cols.map((c) => Math.min(c.list.length, CAP) + (c.list.length > CAP ? 1 : 0)), 1);
+    const grid = h("div", { class: "layers", style: narrow() ? null : "grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,1fr)" });
+    // On a narrow window the four layers are read one under the other, without the lines.
+    if (narrow()) cols.forEach((c) => {
+      grid.append(h("div", { class: "head" }, c.head, " ", h("small", { text: `${c.list.length} · ${c.hint}` })));
+      grid.append(h("div", { class: "layer" }, c.list.slice(0, CAP).map((x) => restChip(x, x.id === n.id)),
+        c.list.length > CAP ? h("div", { class: "more", text: `and ${c.list.length - CAP} more: see the details` }) : null,
+        c.list.length ? null : h("div", { class: "more", text: "Nothing." })));
+    });
+    else cols.forEach((c, i) => {
+      grid.append(h("div", { class: "head" }, c.head, " ", h("small", { text: `${c.list.length} · ${c.hint}` })));
+      if (i < cols.length - 1) grid.append(h("div", {}));
+    });
+    if (!narrow()) cols.forEach((c, i) => {
+      const shown = c.list.slice(0, CAP);
+      grid.append(h("div", {}, shown.map((x) => restChip(x, x.id === n.id)), c.list.length > CAP ? h("div", { class: "more", text: `and ${c.list.length - CAP} more: see the details` }) : null,
+        c.list.length ? null : h("div", { class: "more", text: "Nothing." })));
+      if (i === cols.length - 1) return;
+      const next = cols[i + 1].list.slice(0, CAP);
+      const at = new Map(next.map((x, j) => [x.id, j]));
+      const svg = s("svg", { width: 44, height: rows * ROW, viewBox: `0 0 44 ${rows * ROW}`, role: "presentation" });
+      shown.forEach((x, j) => {
+        for (const id of deps.get(x.id) || []) {
+          if (!at.has(id)) continue;
+          const y1 = (j + 0.5) * ROW;
+          const y2 = (at.get(id) + 0.5) * ROW;
+          svg.append(s("path", { class: x.id === n.id || id === n.id ? "on" : "", d: `M1,${y1} C22,${y1} 22,${y2} 43,${y2}` }));
+        }
+      });
+      grid.append(svg);
+    });
+    const lines = mods.reduce((sumOf, m) => sumOf + (m.lines || 0), 0);
+    const churn = mods.reduce((sumOf, m) => sumOf + (m.churn || 0), 0);
+    const main = h("section", { class: "rest", "aria-label": "What it rests on" },
+      h("h2", { text: n.name }),
+      h("p", { class: "blurb", text: all.length
+        ? `Following every dependency to its end, this rests on ${all.length - mods.length} other feature${all.length - mods.length === 1 ? "" : "s"} and ${mods.length} module${mods.length === 1 ? "" : "s"} of ${IN[n.s]}: ${number(lines)} lines of code in those modules, changed by ${number(churn)} commits in four weeks. Two steps are drawn; choose a part to go on from it.`
+        : "Nothing is recorded as needed by this part." }),
+      grid);
+    return h("div", { class: "tv" }, main, details(null, true));
+  }
+  function restsHome() {
+    const top = (sys) => [...needed.entries()].map(([id, by]) => [byId.get(id), new Set(by).size]).filter(([x]) => x && x.s === sys).sort((x, y) => y[1] - x[1]).slice(0, 14);
+    const most = Math.max(1, ...SYSTEMS.flatMap((x) => top(x.id).map((entry) => entry[1])));
+    const column = (sys) => h("div", {}, h("h3", { text: SYS[sys] }),
+      top(sys).map(([x, count]) => h("button", { class: "hub", "data-id": x.id, onclick: () => go({ sel: x.id }), title: x.name },
+        h("span", { text: x.mod ? `${x.name} (module)` : x.name }), h("i", { style: `width:${(count / most) * 100}%` }), h("b", { text: String(count) }))));
+    return h("section", { class: "rest" },
+      h("h2", { text: "What rests on what" }),
+      h("p", { class: "blurb", text: "Choose a feature, here or in another view, to see what it needs and what needs it. These are the parts the most others need: the count is how many features and modules depend on each directly." }),
+      h("div", { class: "hubs", style: narrow() ? null : `grid-template-columns: repeat(${SYSTEMS.length}, minmax(0, 1fr)); max-width: ${SYSTEMS.length * 490}px` }, SYSTEMS.map((x) => column(x.id))));
+  }
+
+  // ---- view: table ------------------------------------------------------------------------
+  function renderParts() {
+    const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const isMods = state.what === "modules";
+    const rows = (isMods ? MODS : SEAMS).filter((x) => {
+      if (state.sys && x.s !== state.sys) return false;
+      if (!words.length) return true;
+      const text = `${x.name} ${x.role || x.how || ""} ${x.path || ""} ${x.area}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    }).sort((x, y) => (isMods ? (y.lines || 0) - (x.lines || 0) : (y.churn || 0) - (x.churn || 0)));
+    const shown = rows.slice(0, 400);
+    const heads = isMods ? ["Module", "System", "Code area", "Lines", "Commits, four weeks", "What it does"] : ["Extension point", "System", "Code area", "Kind", "Commits, four weeks", "How it is extended"];
+    const widths = isMods ? [30, 10, 12, 9, 10, 29] : [26, 10, 12, 9, 10, 33];
+    const table = h("table", { class: "feat" },
+      h("colgroup", {}, widths.map((w) => h("col", { style: `width:${w}%` }))),
+      h("thead", {}, h("tr", {}, heads.map((text) => h("th", { text })))),
+      h("tbody", {}, shown.map((x) => h("tr", { "aria-selected": state.sel === x.id ? "true" : "false" },
+        h("td", { class: "nm" }, isMods ? h("button", { "data-id": x.id, text: x.name, onclick: () => go({ sel: x.id }) }) : h("span", { text: x.name }), h("code", { text: x.path || "", style: "display:block;color:var(--ink2);font-size:11px" })),
+        h("td", { class: "k", text: SYS_SHORT[x.s] }),
+        h("td", { class: "k", text: areaName(x) }),
+        isMods ? h("td", { class: "n", text: number(x.lines) }) : h("td", { class: "k", text: x.kind || "" }),
+        h("td", { class: "n", text: number(x.churn) }),
+        h("td", { class: "w" }, h("div", { class: isMods ? "clamp" : "", text: x.role || x.how || "" }))))));
+    return { rows, shown, table: labelled(table, heads) };
+  }
+  // Each cell between the name and the description carries its column's name, which a narrow
+  // window shows beside the value, where a row is drawn as a card.
+  function labelled(table, heads) {
+    for (const row of table.tBodies[0].rows) {
+      [...row.cells].forEach((cell, i) => {
+        if (i && !cell.classList.contains("w")) cell.dataset.label = heads[i];
+      });
+    }
+    return table;
+  }
+  // A feature matches a standing when it stands so against some other system; "only in one"
+  // means it has no counterpart in any.
+  const stands = (n, kind) => {
+    const all = SYSTEMS.filter((x) => x.id !== n.s).map((x) => against(n, x.id));
+    return kind === "only" ? all.every((st) => st === "only") : all.includes(kind);
+  };
+  function renderTable() {
+    const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = (state.what === "internals" ? INTERNALS : FEATS).filter((n) => {
+      if (state.sys && n.s !== state.sys) return false;
+      if (state.kind && !stands(n, state.kind)) return false;
+      if (state.dom && n.d !== state.dom) return false;
+      if (!words.length) return true;
+      const text = `${n.name} ${n.what} ${(n.where || []).join(" ")} ${n.area}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+    const pick = (label, key, options) =>
+      h("label", {}, `${label} `,
+        h("select", { "data-key": `filter:${key}`, onchange: (event) => go({ [key]: event.target.value }) },
+          [["", "All"], ...options].map(([value, text]) => h("option", { value, selected: state[key] === value, text }))));
+    const parts = state.what === "features" || state.what === "internals" ? null : renderParts();
+    const shown = parts ? parts.shown : rows.slice(0, 400);
+    const count = parts ? parts.rows.length : rows.length;
+    const each = SYSTEMS.length > 2 ? 8 : 12;
+    const widths = [21, 8, 12, ...SYSTEMS.map(() => each), 9, 50 - each * SYSTEMS.length];
+    const heads = [state.what === "internals" ? "Internal" : "Feature", "System", "Area", ...SYSTEMS.map((x) => `Against ${x.short || x.name}`), "Tests", "What it does"];
+    const table = parts ? parts.table : labelled(h("table", { class: "feat" },
+      h("colgroup", {}, widths.map((w) => h("col", { style: `width:${w}%` }))),
+      h("thead", {}, h("tr", {}, heads.map((text) => h("th", { text })))),
+      h("tbody", {}, shown.map((n) => h("tr", { "aria-selected": state.sel === n.id ? "true" : "false" },
+        h("td", { class: "nm" }, h("button", { "data-id": n.id, text: n.name, onclick: () => go({ sel: n.id }) })),
+        h("td", { class: "k", text: SYS_SHORT[n.s] }),
+        h("td", { class: "k", text: (domainOf.get(n.d) || { name: n.d }).name }),
+        SYSTEMS.map((x) => {
+          if (x.id === n.s) return h("td", { class: "k own", text: "" });
+          const st = against(n, x.id);
+          const names = meets(n, x.id).map((m) => byId.get(m.id).name);
+          return h("td", { class: "k", title: names.join("; ") }, st === "only" ? h("span", { class: "none", text: "none" }) : [h("i", { class: "glyph", text: KIND[st].glyph }), ` ${KIND[st].short}`]);
+        }),
+        h("td", { class: "k", text: n.tests || "" }),
+        h("td", { class: "w" }, h("div", { class: "clamp", text: n.what })))))), heads);
+    const left = h("div", { class: "left" },
+      h("div", { class: "filters" },
+        h("label", {}, "Show ",
+          h("select", { "data-key": "filter:what", onchange: (event) => go({ what: event.target.value, sel: null }) },
+            [["features", "Features"], ...(INTERNALS.length ? [["internals", "Internals"]] : []), ["modules", "Modules"], ["seams", "Extension points"]].map(([value, text]) => h("option", { value, selected: state.what === value, text })))),
+        pick("System", "sys", SYSTEMS.map((x) => [x.id, x.name])),
+        parts ? null : pick("Area", "dom", G.domains.map((d) => [d.id, d.name])),
+        parts ? null : pick("Standing", "kind", KINDS.map((kind) => [kind.k, kind.k === "only" ? "No counterpart anywhere" : `${kind.name}, against any`])),
+        h("span", { text: `${number(count)} row${count === 1 ? "" : "s"}${count > shown.length ? `, the first ${shown.length} shown: narrow the filters to see the rest` : ""}` })),
+      h("div", { class: "tscroll" }, table));
+    return h("div", { class: "tv" }, left, details(null));
+  }
+
+  // ---- draw -------------------------------------------------------------------------------
+  function render() {
+    hideTip();
+    drawLegend();
+    for (const tab of document.querySelectorAll(".views button")) tab.setAttribute("aria-selected", tab.dataset.view === state.view ? "true" : "false");
+    const keep = view.querySelector(".match, .tscroll, .ov, .rest");
+    const key = `${state.view}:${state.pair}:${state.domain}`;
+    const scroll = keep && keep.dataset.key === key ? keep.scrollTop : 0;
+    const next = state.view === "overview" ? renderOverview() : state.view === "area" ? renderArea() : state.view === "rests" ? renderRests() : renderTable();
+    view.replaceChildren(next);
+    const pane = view.querySelector(".match, .tscroll, .ov, .rest");
+    if (pane) {
+      pane.dataset.key = key;
+      pane.scrollTop = scroll;
+    }
+    // On a narrow window the page itself scrolls: another view or area starts at its top.
+    if (narrow() && keep && keep.dataset.key !== key) {
+      const top = view.getBoundingClientRect().top + scrollY;
+      if (scrollY > top) scrollTo(0, top);
+    }
+  }
+  readHash();
+  addEventListener("hashchange", () => {
+    let was = state.sel;
+    if (closing) {
+      // The details were closed by going back: the page stays where the reader had gone.
+      Object.assign(state, closing.state);
+      was = closing.was;
+      closing = null;
+      render();
+      writeHash(false);
+    } else {
+      readHash();
+      render();
+    }
+    place(was, "");
+  });
+  NARROW.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

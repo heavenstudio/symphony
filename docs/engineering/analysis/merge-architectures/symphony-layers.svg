@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="714" viewBox="0 0 1000 714" role="img" aria-labelledby="title desc">
+<title id="title">The Symphony's crates in layers: what a consumer builds on, and what the server adds</title>
+<desc id="desc">Bottom to top, with arrows pointing down at what each part links: six leaf utility crates; the wire types in symphony-api, which re-export the block vocabulary and from which the web client's wire.ts is generated, beside the kit a consumer's plugin builds on (symphony-plugin, symphony-docs, symphony-blocks, outlined in blue); the Chrome driver beside the board in crates/tasks, the largest crate at 278 thousand lines; the app library in crates/symphony; and on top the Mac app (which links only the wire types), the web client, the release tool and the server, which adds the live feed, the access gate and notices and embeds the web client. At the right, the sign-in service, the notice senders and symphony-github link none of the server's crates (the first two only symphony-notice) and reach the server or the board across a process boundary, drawn as dashed arrows.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="714"/>
+<rect class="card" x="24" y="56" width="648" height="100" rx="8"/>
+<rect class="card" x="244" y="190" width="428" height="100" rx="8"/>
+<rect class="card" x="244" y="324" width="160" height="98" rx="8"/>
+<rect class="card" x="416" y="324" width="256" height="98" rx="8"/>
+<rect class="card" x="24" y="458" width="196" height="132" rx="8"/>
+<rect class="card" x="244" y="458" width="428" height="132" rx="8"/>
+<rect class="card" x="24" y="624" width="648" height="66" rx="8"/>
+<rect class="card" x="784" y="56" width="184" height="100" rx="8"/>
+<rect class="card" x="784" y="190" width="184" height="100" rx="8"/>
+<rect class="card" x="784" y="324" width="184" height="98" rx="8"/>
+<text class="t" x="24" y="34">The Symphony's crates in layers: what a consumer builds on, and what the server adds</text>
+<text class="h" x="40" y="82">The apps</text>
+<text class="m" x="118" y="82">symphony-server embeds the web client's bundle; symphony-build links the board too.</text>
+<rect class="inner" x="40" y="98" width="136" height="44" rx="5"/>
+<text class="mono" x="50" y="116">symphony-desktop</text>
+<text class="m" x="50" y="134">2.9k · Mac shell</text>
+<rect class="inner" x="184" y="98" width="112" height="44" rx="5"/>
+<text class="mono" x="194" y="116">symphony-web</text>
+<text class="m" x="194" y="134">90k · TypeScript</text>
+<rect class="inner" x="304" y="98" width="122" height="44" rx="5"/>
+<text class="mono" x="314" y="116">symphony-build</text>
+<text class="m" x="314" y="134">48k · release run</text>
+<rect class="inner" x="434" y="98" width="222" height="44" rx="5"/>
+<text class="mono" x="444" y="116">symphony-server</text>
+<text class="m" x="560" y="116">83k</text>
+<text class="m" x="444" y="134">live feed, access gate, notices</text>
+<text class="h" x="260" y="216">The app library</text>
+<rect class="inner" x="260" y="232" width="396" height="44" rx="5"/>
+<text class="mono" x="270" y="250">crates/symphony</text>
+<text class="m" x="386" y="250">symphony-app · 118k</text>
+<text class="m" x="270" y="268">documents, saves, commits, plugin host, init</text>
+<text class="h" x="260" y="350">Chrome driver</text>
+<rect class="inner" x="260" y="366" width="128" height="44" rx="5"/>
+<text class="mono" x="270" y="384">symphony-chrome</text>
+<text class="m" x="270" y="402">7.2k · screenshots</text>
+<text class="h" x="432" y="350">The board</text>
+<text class="mono" x="522" y="350">crates/tasks</text>
+<rect class="inner" x="432" y="366" width="224" height="44" rx="5"/>
+<text class="mono" x="442" y="384">symphony-board</text>
+<text class="m" x="551" y="384">278k</text>
+<text class="m" x="442" y="402">store, CLI, launch, land, recorder</text>
+<text class="h" x="40" y="484">The wire types</text>
+<rect class="inner" x="40" y="500" width="164" height="44" rx="5"/>
+<text class="mono" x="50" y="518">symphony-api</text>
+<text class="m" x="50" y="536">11.7k · re-exports blocks</text>
+<text class="m" x="40" y="566">also linked by board, app,</text>
+<text class="m" x="40" y="583">server, build, Chrome driver</text>
+<text class="h" x="260" y="484">The kit a consumer's plugin builds on</text>
+<rect class="new" x="244" y="458" width="428" height="132" rx="8"/>
+<rect class="inner" x="260" y="500" width="132" height="44" rx="5"/>
+<text class="mono" x="270" y="518">symphony-plugin</text>
+<text class="m" x="270" y="536">7.5k · plugin trait</text>
+<rect class="inner" x="400" y="500" width="116" height="44" rx="5"/>
+<text class="mono" x="410" y="518">symphony-docs</text>
+<text class="m" x="410" y="536">3.7k · Markdown</text>
+<rect class="inner" x="524" y="500" width="132" height="44" rx="5"/>
+<text class="mono" x="534" y="518">symphony-blocks</text>
+<text class="m" x="534" y="536">1.2k · 22 blocks</text>
+<text class="m" x="260" y="566">symphony-plugin links the other two; the kit links</text>
+<text class="m" x="260" y="583">nothing else of the workspace.</text>
+<text class="h" x="40" y="650">Leaf utilities, 6.6k</text>
+<text class="m" x="180" y="650">test-time and repository-read: for tests only</text>
+<text class="mono" x="40" y="674">process-cwd</text>
+<text class="mono" x="134" y="674">symphony-env</text>
+<text class="mono" x="236" y="674">symphony-args</text>
+<text class="mono" x="345" y="674">symphony-schema</text>
+<text class="mono" x="468" y="674">test-time</text>
+<text class="mono" x="548" y="674">repository-read</text>
+<text class="h" x="800" y="82">Sign-in service</text>
+<rect class="inner" x="800" y="98" width="152" height="44" rx="5"/>
+<text class="mono" x="810" y="116">symphony-sign-in</text>
+<text class="m" x="810" y="134">5.2k · signing proxy</text>
+<text class="h" x="800" y="216">Notices, 6.3k</text>
+<rect class="inner" x="800" y="232" width="152" height="44" rx="5"/>
+<text class="mono" x="810" y="250">symphony-notice</text>
+<text class="m" x="810" y="268">message + 3 senders</text>
+<text class="h" x="800" y="350">Pull-request delivery</text>
+<rect class="inner" x="800" y="366" width="152" height="44" rx="5"/>
+<text class="mono" x="810" y="384">symphony-github</text>
+<text class="m" x="810" y="402">20.6k · pull requests</text>
+<rect class="zone" x="776" y="48" width="200" height="446" rx="7"/>
+<text class="m" x="784" y="446">Link no server crate (only</text>
+<text class="m" x="784" y="463">symphony-notice); they speak</text>
+<text class="m" x="784" y="480">across a process boundary.</text>
+<text class="m" x="776" y="534">An arrow points down at what</text>
+<text class="m" x="776" y="551">a crate links; a dashed one</text>
+<text class="m" x="776" y="568">crosses into another process.</text>
+<text class="m" x="776" y="602">k: thousand lines of code,</text>
+<text class="m" x="776" y="619">tests included.</text>
+<path class="arrow dash" d="M800,110 L656,110"/>
+<rect class="labbg" x="704" y="79" width="48" height="14"/>
+<text class="lab" x="728" y="90" text-anchor="middle">proxied</text>
+<rect class="labbg" x="713" y="93" width="30" height="14"/>
+<text class="lab" x="728" y="104" text-anchor="middle">HTTP</text>
+<path class="arrow dash" d="M656,132 L764,132 L764,254 L800,254"/>
+<rect class="labbg" x="711" y="189" width="42" height="14"/>
+<text class="lab" x="750" y="200" text-anchor="end">notice</text>
+<rect class="labbg" x="699" y="203" width="54" height="14"/>
+<text class="lab" x="750" y="214" text-anchor="end">on stdin</text>
+<path class="arrow dash both" d="M656,400 L800,400"/>
+<rect class="labbg" x="698" y="369" width="60" height="14"/>
+<text class="lab" x="728" y="380" text-anchor="middle">delivery,</text>
+<rect class="labbg" x="698" y="383" width="60" height="14"/>
+<text class="lab" x="728" y="394" text-anchor="middle">tasks api</text>
+<path class="arrow" d="M930,142 L930,232"/>
+<rect class="labbg" x="794" y="166" width="127" height="14"/>
+<text class="lab" x="918" y="177" text-anchor="end">finds machine folder</text>
+<path class="arrow" d="M88,142 L88,458"/>
+<rect class="labbg" x="91" y="300" width="97" height="14"/>
+<text class="lab" x="94" y="311" text-anchor="start">only dependency</text>
+<path class="arrow" d="M200,142 L200,458"/>
+<rect class="labbg" x="203" y="166" width="109" height="14"/>
+<text class="lab" x="206" y="177" text-anchor="start">wire.ts generated</text>
+<path class="arrow" d="M400,142 L400,232"/>
+<rect class="labbg" x="403" y="166" width="60" height="14"/>
+<text class="lab" x="406" y="177" text-anchor="start">links app</text>
+<path class="arrow" d="M500,142 L500,232"/>
+<rect class="labbg" x="503" y="166" width="85" height="14"/>
+<text class="lab" x="506" y="177" text-anchor="start">saves, render</text>
+<path class="arrow" d="M630,142 L630,172 L688,172 L688,378 L656,378"/>
+<rect class="labbg" x="691" y="300" width="73" height="14"/>
+<text class="lab" x="694" y="311" text-anchor="start">board reads</text>
+<path class="arrow" d="M380,276 L380,366"/>
+<rect class="labbg" x="383" y="300" width="73" height="14"/>
+<text class="lab" x="386" y="311" text-anchor="start">screenshots</text>
+<path class="arrow" d="M620,276 L620,366"/>
+<rect class="labbg" x="502" y="300" width="115" height="14"/>
+<text class="lab" x="614" y="311" text-anchor="end">task store, launch</text>
+<path class="arrow" d="M490,410 L490,458"/>
+<rect class="labbg" x="493" y="434" width="79" height="14"/>
+<text class="lab" x="496" y="445" text-anchor="start">plugin, docs</text>
+<path class="arrow" d="M450,410 L450,440 L232,440 L232,624"/>
+<rect class="labbg" x="235" y="600" width="91" height="14"/>
+<text class="lab" x="238" y="611" text-anchor="start">env, args, cwd</text>
+</svg>

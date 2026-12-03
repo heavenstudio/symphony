@@ -122,3 +122,35 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   app.
 - [Product documentation review, November 2026](analysis/product-docs-review-2026-11.md) — what a
   person using the Symphony can read about it, and the form of a spec.
+
+### Merger evaluation
+
+- [The evaluation and decision order](analysis/merge-evaluation.md) and
+  [the four-system feature map](analysis/merge-feature-map.md).
+- Working with agents involves [session lifetimes](analysis/merge-agent-sessions.md),
+  [Claude Code inside T3 Code](analysis/merge-claude-code-parity.md),
+  [chat and threads](analysis/merge-threads-and-chat.md) and
+  [diffs and pull requests](analysis/merge-code-changes.md).
+- The product comparisons cover [settings](analysis/merge-settings.md),
+  [desktop apps](analysis/merge-desktop.md),
+  [remote access and identity](analysis/merge-access-and-identity.md) and
+  [notices](analysis/merge-notices.md).
+- [Projects, sessions and named agents](analysis/projects-sessions-agents.md) and
+  [permissions and pipelines](analysis/permissions-and-pipelines.md) describe how people and agents
+  share work.
+- [Orkas](analysis/orkas-evaluation.md) and [Paperclip](analysis/paperclip-evaluation.md) each have
+  a source inventory, local trials and a decision about what to incorporate.
+- [Other open-source projects](analysis/orchestration-landscape.md) covers the field and the choice
+  of projects for full evaluation.
+- The survey catalogues [task boards](analysis/orchestration-landscape-boards.md),
+  [agent companies](analysis/orchestration-landscape-companies.md),
+  [session managers](analysis/orchestration-landscape-sessions.md) and
+  [factories and pipelines](analysis/orchestration-landscape-factories.md).
+- Its other families cover [named agents](analysis/orchestration-landscape-named-agents.md),
+  [memory and decisions](analysis/orchestration-landscape-memory.md),
+  [frameworks](analysis/orchestration-landscape-frameworks.md),
+  [cloud runtimes](analysis/orchestration-landscape-cloud.md) and
+  [forks of the systems compared](analysis/orchestration-landscape-forks.md).
+- [Ideas grouped by need](analysis/orchestration-landscape-ideas.md) and
+  [names outside the tables](analysis/orchestration-landscape-left-out.md) record smaller leads and
+  the limits of the catalogue.

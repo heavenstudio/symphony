@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" role="img" aria-labelledby="title desc">
+<title id="title">Today: T3 Code drives each coding agent through a driver of its own, and the Symphony's agents run apart in terminals</title>
+<desc id="desc">At the top, T3 Code's server starts Claude Code through its Claude driver, Codex through its Codex driver, pi in RPC mode with an extension T3 generates through its pi driver (off until pi is added in Settings), and oh-my-pi or a registry agent through its ACP driver; it also has its own MCP endpoint, 81 of its tools reached the model in the trials (as tools in pi, and as bash commands oh-my-pi listed and never called), and every harness calls the model at the right. At the bottom, the Symphony's server and board start Claude Code, Codex and, where a project turns it on, pi (pi --approve, a different start from T3's) in terminals of hc, the board's terminal runner; Claude hooks carry Claude Code's heartbeat and guard on writes, the Symphony's extension carries pi's heartbeat and no guard, and messages reach Claude Code's inbox socket, the extension's socket in pi or Codex's queue; no arrow joins the two systems.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+.retired{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:5 4}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="720"/>
+<rect class="card" x="24" y="92" width="340" height="216" rx="8"/>
+<rect class="card" x="440" y="92" width="260" height="216" rx="8"/>
+<rect class="card" x="776" y="92" width="200" height="84" rx="8"/>
+<rect class="card" x="24" y="490" width="340" height="206" rx="8"/>
+<rect class="card" x="440" y="490" width="260" height="206" rx="8"/>
+<text class="t" x="24" y="34">Today: T3 Code drives each coding agent through a driver of its own,</text><text class="t" x="24" y="56">and the Symphony's agents run apart in terminals</text>
+<text class="m" x="24" y="78">The agent loop: each harness itself. The board's duties: Claude Code hooks, a pi extension, the inbox socket and the board's terminals.</text>
+<text class="h" x="40" y="118">T3 Code's server</text>
+<rect class="inner" x="40" y="134" width="308" height="24" rx="5"/>
+<text class="mono" x="50" y="151">ClaudeDriver</text>
+<text class="m" x="147" y="151">the Claude driver</text>
+<rect class="inner" x="40" y="162" width="308" height="24" rx="5"/>
+<text class="mono" x="50" y="179">CodexDriver</text>
+<text class="m" x="140" y="179">the Codex driver</text>
+<rect class="inner" x="40" y="190" width="308" height="38" rx="5"/>
+<text class="mono" x="50" y="206">PiDriver</text>
+<text class="m" x="118" y="206">the pi driver</text>
+<text class="m" x="50" y="222">off until pi is added in Settings</text>
+<rect class="inner" x="40" y="232" width="308" height="38" rx="5"/>
+<text class="mono" x="50" y="248">AcpRegistryDriver</text>
+<text class="m" x="183" y="248">the ACP driver</text>
+<text class="m" x="50" y="264">registry agents, or a Local ACP command</text>
+<rect class="inner" x="40" y="274" width="308" height="24" rx="5"/>
+<text class="mono" x="50" y="291">/mcp</text>
+<text class="m" x="89" y="291">its own MCP endpoint</text>
+<text class="h" x="456" y="118">What each driver starts</text>
+<rect class="inner" x="456" y="134" width="228" height="24" rx="5"/>
+<text class="mono" x="466" y="151">claude</text>
+<text class="m" x="519" y="151">Claude Code</text>
+<rect class="inner" x="456" y="162" width="228" height="24" rx="5"/>
+<text class="mono" x="466" y="179">codex app-server</text>
+<text class="m" x="592" y="179">Codex</text>
+<rect class="inner" x="456" y="190" width="228" height="38" rx="5"/>
+<text class="mono" x="466" y="206">pi --mode rpc</text>
+<text class="m" x="570" y="206">pi</text>
+<text class="m" x="466" y="222">with an extension T3 generates</text>
+<rect class="inner" x="456" y="232" width="228" height="38" rx="5"/>
+<text class="mono" x="466" y="248">omp acp</text>
+<text class="m" x="527" y="248">oh-my-pi</text>
+<text class="m" x="466" y="264">or an agent from the registry</text>
+<text class="m s" x="456" y="284">Trials: T3's 81 tools reached the model</text>
+<text class="m s" x="456" y="299">as tools in pi; in omp as bash commands</text>
+<text class="h" x="792" y="118">The model</text>
+<text class="m s" x="792" y="140">the provider's API, which</text>
+<text class="m s" x="792" y="155">every harness here calls</text>
+<text class="h" x="40" y="516">The Symphony's server and board</text>
+<text class="m" x="40" y="536">what each board agent's session owes it</text>
+<rect class="inner" x="40" y="550" width="308" height="24" rx="5"/>
+<text class="b" x="50" y="567">Heartbeat</text>
+<text class="m s" x="123" y="567">Claude hook or pi extension per call</text>
+<rect class="inner" x="40" y="578" width="308" height="24" rx="5"/>
+<text class="b" x="50" y="595">Guard on writes</text>
+<text class="m s" x="165" y="595">a Claude hook before a write</text>
+<rect class="inner" x="40" y="606" width="308" height="24" rx="5"/>
+<text class="b" x="50" y="623">Messages in</text>
+<text class="m s" x="137" y="623">Claude, pi sockets; codex queue</text>
+<rect class="inner" x="40" y="634" width="308" height="24" rx="5"/>
+<text class="b" x="50" y="651">Waiting state</text>
+<text class="m s" x="151" y="651">pane watch: waiting on a person</text>
+<rect class="inner" x="40" y="662" width="308" height="24" rx="5"/>
+<text class="b" x="50" y="679">Launch and reap</text>
+<text class="m s" x="165" y="679"><tspan class="mono">tasks launch</tspan> into <tspan class="mono">hc</tspan></text>
+<text class="h" x="456" y="516">Board agents in terminals</text>
+<text class="m" x="456" y="536">in <tspan class="mono">hc</tspan>, the board's terminal runner</text>
+<rect class="inner" x="456" y="550" width="228" height="24" rx="5"/>
+<text class="mono" x="466" y="567">claude</text>
+<text class="m" x="519" y="567">Claude Code</text>
+<rect class="inner" x="456" y="578" width="228" height="24" rx="5"/>
+<text class="mono" x="466" y="595">codex</text>
+<text class="m" x="512" y="595">Codex</text>
+<rect class="inner" x="456" y="606" width="228" height="38" rx="5"/>
+<text class="mono" x="466" y="622">pi --approve</text>
+<text class="m" x="563" y="622">pi, opt-in</text>
+<text class="m" x="466" y="638">with the Symphony's extension</text>
+<text class="m s" x="456" y="662">with the project's hooks, skills</text>
+<text class="m s" x="456" y="677">and Claude's inbox socket</text>
+<path class="arrow" d="M364,146 L440,146"/>
+<rect class="labbg" x="372" y="129" width="60" height="14"/>
+<text class="lab" x="402" y="140" text-anchor="middle">Agent SDK</text>
+<path class="arrow" d="M364,174 L440,174"/>
+<rect class="labbg" x="375" y="157" width="54" height="14"/>
+<text class="lab" x="402" y="168" text-anchor="middle">JSON-RPC</text>
+<path class="arrow" d="M364,209 L440,209"/>
+<rect class="labbg" x="381" y="192" width="42" height="14"/>
+<text class="lab" x="402" y="203" text-anchor="middle">pi RPC</text>
+<path class="arrow" d="M364,251 L440,251"/>
+<rect class="labbg" x="390" y="234" width="24" height="14"/>
+<text class="lab" x="402" y="245" text-anchor="middle">ACP</text>
+<path class="arrow" d="M700,114 L776,114"/>
+<rect class="labbg" x="708" y="97" width="60" height="14"/>
+<text class="lab" x="738" y="108" text-anchor="middle">API calls</text>
+<path class="arrow" d="M364,514 L440,514"/>
+<rect class="labbg" x="375" y="497" width="54" height="14"/>
+<text class="lab" x="402" y="508" text-anchor="middle">launches</text>
+<path class="arrow" d="M440,598 L364,598"/>
+<rect class="labbg" x="381" y="567" width="42" height="14"/>
+<text class="lab" x="402" y="578" text-anchor="middle">hooks,</text>
+<rect class="labbg" x="375" y="581" width="54" height="14"/>
+<text class="lab" x="402" y="592" text-anchor="middle">commands</text>
+<path class="arrow" d="M700,514 L876,514 L876,176"/>
+<rect class="labbg" x="879" y="338" width="60" height="14"/>
+<text class="lab" x="882" y="349" text-anchor="start">API calls</text>
+<text class="m" x="440" y="402">No arrow joins the two systems.</text>
+</svg>

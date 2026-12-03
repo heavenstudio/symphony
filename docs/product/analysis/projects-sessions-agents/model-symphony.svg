@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="716" viewBox="0 0 1000 716" role="img" aria-labelledby="title desc">
+<title id="title">The Symphony today: a project is a repository, and an agent is a session with a role on a task</title>
+<desc id="desc">A person has five powers on each project's board; a project is a git repository with symphony.toml and a PostgreSQL board whose tasks move through nine statuses, each task has roles (orchestrator, executor, reviewer), each role is held by an agent session with a random handle that runs the role's skill and model, and rules, decision cards and memory are files committed in the repository. Dashed outlines mark what it does not have: no session, chat or task outside a registered repository, and no named agent: no identity outlives a registration, as a handle is drawn fresh each time.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted-foreground:#6b6862;--border:#e4e0d8;--primary:#2f5d9e;--dislike:#b3392b;--question:#946a00;--like:#2e7d4f;--card:#ffffff;--muted:rgba(127,127,127,.07)}
+@media (prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted-foreground:#a19c93;--border:#2c2a26;--primary:#7fa7e0;--dislike:#e57a6a;--question:#e0b84c;--like:#7cc79a;--card:#1d1c19;--muted:rgba(255,255,255,.04)}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px;fill:var(--foreground)}
+.page{fill:var(--background)}
+.card{fill:var(--card);stroke:var(--border)}
+.inner{fill:var(--muted);stroke:var(--border)}
+.zone{fill:none;stroke:var(--border);stroke-dasharray:5 4}
+.hot{fill:none;stroke:var(--dislike);stroke-width:1.5}
+.new{fill:none;stroke:var(--primary);stroke-width:1.5}
+.keep{fill:none;stroke:var(--like);stroke-width:1.5}
+.m{fill:var(--muted-foreground)}
+.b{font-weight:600}
+.h{font-size:15px;font-weight:600}
+.t{font-size:17px;font-weight:600}
+.s{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.red{fill:var(--dislike)}
+.blue{fill:var(--primary)}
+.green{fill:var(--like)}
+.arrow{stroke:var(--muted-foreground);stroke-width:1.5;fill:none;marker-end:url(#tip)}
+.arrow.both{marker-start:url(#tail)}
+.arrow.dash{stroke-dasharray:5 4}
+.arrow.blue{stroke:var(--primary);marker-end:url(#tipb)}
+.arrow.blue.both{marker-start:url(#tailb)}
+.arrow.red{stroke:var(--dislike);marker-end:url(#tipr)}
+.tipfill{fill:var(--muted-foreground)}
+.tipb{fill:var(--primary)}
+.tipr{fill:var(--dislike)}
+.lab{font-size:12px;fill:var(--muted-foreground)}
+.labbg{fill:var(--background)}
+.labbg.oncard{fill:var(--card)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tail" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipfill" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="tailb" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipb" d="M10,0 L0,5 L10,10 z"/></marker><marker id="tipr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tipr" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="page" width="1000" height="716"/>
+<rect class="card" x="24" y="64" width="240" height="144" rx="8"/>
+<rect class="card" x="24" y="290" width="240" height="134" rx="8"/>
+<rect class="card" x="335" y="64" width="250" height="166" rx="8"/>
+<rect class="card" x="335" y="290" width="250" height="193" rx="8"/>
+<rect class="card" x="666" y="64" width="310" height="144" rx="8"/>
+<rect class="card" x="666" y="290" width="310" height="134" rx="8"/>
+<rect class="card" x="24" y="524" width="561" height="166" rx="8"/>
+<rect class="card" x="666" y="524" width="310" height="134" rx="8"/>
+<text class="t" x="24" y="34">The Symphony today: a project is a repository, and an agent is a session with a role on a task</text>
+<style>.absent{fill:none;stroke:var(--muted-foreground);stroke-width:1.2;stroke-dasharray:6 4}</style>
+<text class="m" x="24" y="54">Solid cards are what the system has; dashed outlines are what it does not have.</text>
+<text class="h" x="40" y="90">Person</text>
+<text class="m" x="40" y="110">five powers on each board</text>
+<rect class="inner" x="40" y="124" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="141.5">people.json</text>
+<text class="m" x="139" y="141.5">the profile</text>
+<text class="m" x="40" y="172">read, speak, decide,</text>
+<text class="m" x="40" y="189">direct agents, administer</text>
+<text class="h" x="40" y="316">Project</text>
+<text class="m" x="40" y="336">a git repository</text>
+<rect class="inner" x="40" y="350" width="208" height="26" rx="5"/>
+<text class="mono" x="50" y="367.5">symphony.toml</text>
+<text class="m" x="153" y="367.5">its settings</text>
+<rect class="inner" x="40" y="382" width="208" height="26" rx="5"/>
+<text class="b" x="50" y="399.5">Board</text>
+<text class="m" x="97" y="399.5">in git's common dir</text>
+<rect class="absent" x="24" y="441" width="240" height="70" rx="8"/>
+<text class="m b" x="40" y="463">No session outside a project</text>
+<text class="m" x="40" y="481">chats, tasks and sessions all</text>
+<text class="m" x="40" y="498">sit on one repository's board</text>
+<text class="h" x="351" y="90">Task</text>
+<text class="m" x="351" y="110">on the project's board</text>
+<rect class="inner" x="351" y="124" width="218" height="26" rx="5"/>
+<text class="mono" x="361" y="141.5">task</text>
+<text class="m" x="399" y="141.5">slug, brief, priority</text>
+<rect class="inner" x="351" y="156" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="173.5">9 statuses</text>
+<text class="m" x="434" y="173.5">stages and gates</text>
+<rect class="inner" x="351" y="188" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="205.5">Thread</text>
+<text class="m" x="413" y="205.5">messages, verdicts</text>
+<text class="h" x="351" y="316">Agent session</text>
+<text class="m" x="351" y="336">registered on one board</text>
+<rect class="inner" x="351" y="350" width="218" height="26" rx="5"/>
+<text class="b" x="361" y="367.5">Handle</text>
+<text class="m" x="413" y="367.5">random at registration</text>
+<rect class="inner" x="351" y="382" width="218" height="26" rx="5"/>
+<text class="mono" x="361" y="399.5">ask</text>
+<text class="m" x="392" y="399.5">what the owner waits on</text>
+<text class="m" x="351" y="430">Claude in auto mode, Codex writes</text>
+<text class="m" x="351" y="447">only its workspace; commands run</text>
+<text class="m" x="351" y="464">unasked write only in its checkout</text>
+<text class="h" x="682" y="90">Role on a task</text>
+<text class="m" x="682" y="110">orchestrator, executor, reviewer</text>
+<rect class="inner" x="682" y="124" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="141.5">role</text>
+<text class="m" x="730" y="141.5">one session holds it</text>
+<text class="m" x="682" y="172">a reviewer never executed, filed</text>
+<text class="m" x="682" y="189">or orchestrated the task</text>
+<rect class="absent" x="666" y="222" width="310" height="53" rx="8"/>
+<text class="m b" x="682" y="244">No named agent</text>
+<text class="m" x="682" y="262">no identity outlives its registration</text>
+<text class="h" x="682" y="316">Role skill</text>
+<text class="m" x="682" y="336">what lasts between sessions</text>
+<rect class="inner" x="682" y="350" width="278" height="26" rx="5"/>
+<text class="b" x="692" y="367.5">Skill</text>
+<text class="m" x="728" y="367.5">9 shipped, plus project.md</text>
+<rect class="inner" x="682" y="382" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="399.5">[agents.models]</text>
+<text class="m" x="809" y="399.5">a model per role</text>
+<text class="h" x="40" y="550">Rules and decisions</text>
+<text class="m" x="40" y="570">committed in the repository</text>
+<rect class="inner" x="40" y="584" width="529" height="26" rx="5"/>
+<text class="mono" x="50" y="601.5">RULES.md</text>
+<text class="m" x="117" y="601.5">44 rules every agent follows</text>
+<rect class="inner" x="40" y="616" width="529" height="26" rx="5"/>
+<text class="mono" x="50" y="633.5">AGENTS.md</text>
+<text class="m" x="124" y="633.5">guides to each part</text>
+<rect class="inner" x="40" y="648" width="529" height="26" rx="5"/>
+<text class="b" x="50" y="665.5">Decision cards</text>
+<text class="m" x="151" y="665.5">in Markdown: a person decides, a task may wait on one</text>
+<text class="h" x="682" y="550">Memory</text>
+<text class="m" x="682" y="570">in the repository, by rule</text>
+<rect class="inner" x="682" y="584" width="278" height="26" rx="5"/>
+<text class="mono" x="692" y="601.5">memory-lives-in-the-repo</text>
+<text class="m" x="875" y="601.5">a rule</text>
+<rect class="inner" x="682" y="616" width="278" height="26" rx="5"/>
+<text class="b" x="692" y="633.5">Memory guard</text>
+<text class="m" x="791" y="633.5">refuses Claude's memory</text>
+<path class="arrow" d="M144,208 L144,290"/>
+<rect class="labbg" x="147" y="250" width="85" height="14"/>
+<text class="lab" x="150" y="261" text-anchor="start">has powers on</text>
+<path class="arrow" d="M264,320 L300,320 L300,150 L335,150"/>
+<rect class="labbg" x="305" y="253" width="54" height="14"/>
+<text class="lab" x="308" y="264" text-anchor="start">has many</text>
+<path class="arrow" d="M585,110 L666,110"/>
+<rect class="labbg" x="598" y="93" width="54" height="14"/>
+<text class="lab" x="626" y="104" text-anchor="middle">has many</text>
+<path class="arrow" d="M666,180 L626,180 L626,310 L585,310"/>
+<rect class="labbg" x="575" y="253" width="48" height="14"/>
+<text class="lab" x="620" y="264" text-anchor="end">held by</text>
+<path class="arrow" d="M585,350 L666,350"/>
+<rect class="labbg" x="610" y="333" width="30" height="14"/>
+<text class="lab" x="626" y="344" text-anchor="middle">runs</text>
+<path class="arrow" d="M470,483 L470,524"/>
+<rect class="labbg" x="473" y="497" width="36" height="14"/>
+<text class="lab" x="476" y="508" text-anchor="start">reads</text>
+</svg>

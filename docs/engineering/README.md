@@ -60,3 +60,15 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   pointers to the current naming rules and state paths.
 - [Publication code boundary review](analysis/public-code-boundaries.md) — a bounded review of
   server request, file and process boundaries.
+
+### Merger evaluation
+
+- [The architectures](analysis/merge-architectures.md) and
+  [one backend](analysis/merge-one-backend.md) compare process boundaries and what a port would
+  have to carry.
+- [The client](analysis/merge-client.md) and
+  [rules and budgets](analysis/merge-rules-and-budgets.md) cover the client base and the measured
+  cost of opening its pages.
+- [Keeping up with upstream](analysis/merge-upstream-tracking.md) examines what happens to changes
+  during later merges. [Harnesses as the seam](analysis/merge-harness-seam.md) compares direct
+  adapters, extensions and the Agent Client Protocol.

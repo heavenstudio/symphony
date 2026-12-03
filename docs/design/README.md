@@ -25,3 +25,10 @@ The pictures beside them that no analysis shows are the ones a card in the
   orchestrated a task and which way its messages went, on the timeline's clock.
 - [A task's cost on its card, its page and its timeline](analysis/token-cost.md) — a task's
   estimated cost after its time on its board card, its page and each stretch of its timeline.
+
+### Merger evaluation
+
+- [A redesign in T3 Code’s visual language](analysis/merge-redesign.md) maps the Symphony’s pages
+  to the candidate components.
+- [The product’s name](analysis/product-name.md) compares naming directions for the product and its
+  roles.
