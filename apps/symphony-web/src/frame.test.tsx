@@ -1,16 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SERVED_MARK from "../../symphony-server/src/mark/mark.svg?raw";
-import {
-  Frame,
-  fit,
-  followHeader,
-  headerFit,
-  overrun,
-  readMetadata,
-  type SidePanel,
-  showPanel,
-} from "./frame";
+import { Frame, fitHeader, readMetadata, type SidePanel, showPanel } from "./frame";
 import { MetadataReads } from "./state";
 import { memoryStorage, turn } from "./testing";
 
@@ -432,31 +423,20 @@ describe("one side panel open at a time", () => {
 });
 
 /**
- * A header as the fit reads it, `width` wide with 20 px of padding each side and `border` px of
- * border, its first part starting inside its padding and its last ending `needs` px after that
- * with the bell's name drawn and `alone` px after it with the bell alone; `parts` false draws
- * none. Its marks are its attributes.
+ * The pages' row in a header as the fit reads it, `width` wide from the window's start with 20 px
+ * of padding at its end, its last part ending `needs` px from the window's start with the bell's
+ * name drawn and `alone` px with the bell alone. The header's marks are its attributes.
  */
-function header({ width = 545, border = 0, needs = 505, alone = 450, parts = true } = {}) {
-  vi.stubGlobal("getComputedStyle", () => ({
-    paddingLeft: "20px",
-    paddingRight: "20px",
-    borderLeftWidth: `${border}px`,
-    borderRightWidth: `${border}px`,
-  }));
+function header({ width = 545, needs = 525, alone = 470 } = {}) {
+  vi.stubGlobal("getComputedStyle", () => ({ paddingRight: "20px" }));
   const marks = new Set<string>();
-  const start = 20 + border;
   const made = {
     marks,
     width,
-    getBoundingClientRect: () => ({ left: 0, width: made.width }) as DOMRect,
-    firstElementChild: parts ? { getBoundingClientRect: () => ({ left: start }) as DOMRect } : null,
-    lastElementChild: parts
-      ? {
-          getBoundingClientRect: () =>
-            ({ right: start + (marks.has("data-tight") ? alone : needs) }) as DOMRect,
-        }
-      : null,
+    getBoundingClientRect: () => ({ right: made.width }) as DOMRect,
+    lastElementChild: {
+      getBoundingClientRect: () => ({ right: marks.has("data-tight") ? alone : needs }) as DOMRect,
+    },
     removeAttribute: (name: string) => marks.delete(name),
     toggleAttribute(name: string, on?: boolean) {
       if (on) marks.add(name);
@@ -464,119 +444,41 @@ function header({ width = 545, border = 0, needs = 505, alone = 450, parts = tru
       return on === true;
     },
   };
-  return made;
+  return Object.assign(made, { row: { parentElement: made } as unknown as Element });
 }
 
-const element = (made: ReturnType<typeof header>) => made as unknown as Element;
-
-describe("how far the header's parts run past its room", () => {
-  it("is none where they end at its padding, and what they run past it by", () => {
-    expect(overrun(element(header({ needs: 505 })))).toBe(0);
-    expect(overrun(element(header({ needs: 521.25 })))).toBe(16.25);
-    expect(overrun(element(header({ needs: 400 })))).toBe(-105);
-  });
-
-  it("takes a border off its room as well as its padding", () => {
-    expect(overrun(element(header({ border: 1, needs: 505 })))).toBe(2);
-  });
-
-  it("is none for a header with no parts", () => {
-    expect(overrun(element(header({ parts: false })))).toBe(0);
-  });
-});
-
 describe("marking the header tight", () => {
-  it("marks a header whose parts run past it with the bell's name drawn", () => {
-    const one = header({ needs: 521 });
-    fit(element(one));
+  it("leaves a header whose last part ends at its padding unmarked", () => {
+    const one = header({ needs: 525 });
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(false);
+  });
+
+  it("marks a header whose parts run into its padding with the bell's name drawn", () => {
+    const one = header({ needs: 541.25 });
+    fitHeader(one.row);
     expect(one.marks.has("data-tight")).toBe(true);
     // Measured with the name drawn again, it stays marked, though the bell alone fits.
-    fit(element(one));
+    fitHeader(one.row);
     expect(one.marks.has("data-tight")).toBe(true);
   });
 
   it("takes the mark back once the bell's name fits again", () => {
-    const one = header({ needs: 521 });
-    fit(element(one));
+    const one = header({ needs: 541 });
+    fitHeader(one.row);
+    expect(one.marks.has("data-tight")).toBe(true);
+    // A panel closes beside it: the header widens.
     one.width = 561;
-    fit(element(one));
+    fitHeader(one.row);
     expect(one.marks.has("data-tight")).toBe(false);
   });
 
   it("takes half a pixel of rounding for no overrun", () => {
-    const close = header({ needs: 505.5 });
-    fit(element(close));
+    const close = header({ needs: 525.5 });
+    fitHeader(close.row);
     expect(close.marks.has("data-tight")).toBe(false);
-    const past = header({ needs: 505.75 });
-    fit(element(past));
+    const past = header({ needs: 525.75 });
+    fitHeader(past.row);
     expect(past.marks.has("data-tight")).toBe(true);
-  });
-
-  it("leaves a header with no parts unmarked", () => {
-    const none = header({ parts: false });
-    fit(element(none));
-    expect(none.marks.size).toBe(0);
-  });
-});
-
-/** The observers made, each with what it observes and whether it was ended. */
-function observers() {
-  const watched: { resized: () => void; observed: unknown[]; disconnected: boolean }[] = [];
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observed: unknown[] = [];
-      disconnected = false;
-      constructor(readonly resized: () => void) {
-        watched.push(this);
-      }
-      observe(node: unknown) {
-        this.observed.push(node);
-      }
-      disconnect() {
-        this.disconnected = true;
-      }
-    },
-  );
-  return watched;
-}
-
-describe("following the header", () => {
-  it("marks it anew whenever its width changes, until ended", () => {
-    const watched = observers();
-    const one = header({ needs: 521 });
-    const end = followHeader(element(one));
-    expect(watched[0]?.observed).toEqual([one]);
-    watched[0]?.resized();
-    expect(one.marks.has("data-tight")).toBe(true);
-    // A panel closes beside it: the header widens.
-    one.width = 945;
-    watched[0]?.resized();
-    expect(one.marks.has("data-tight")).toBe(false);
-    end();
-    expect(watched[0]?.disconnected).toBe(true);
-  });
-
-  it("follows the header its ref is given, marked anew when the row asks, until it goes", () => {
-    const watched = observers();
-    const fitted = headerFit();
-    // Asked before any header is drawn, or once it is gone from the page, it marks nothing.
-    expect(() => fitted.again()).not.toThrow();
-    const one = Object.assign(header({ needs: 521 }), { isConnected: true });
-    const as = one as unknown as HTMLElement;
-    const end = fitted.attach(as);
-    expect(watched[0]?.observed).toEqual([one]);
-    fitted.again();
-    expect(one.marks.has("data-tight")).toBe(true);
-    one.isConnected = false;
-    one.width = 945;
-    fitted.again();
-    expect(one.marks.has("data-tight")).toBe(true);
-    end?.();
-    expect(watched[0]?.disconnected).toBe(true);
-    expect(fitted.attach(null)).toBeUndefined();
-    one.isConnected = true;
-    fitted.again();
-    expect(one.marks.has("data-tight")).toBe(true);
   });
 });

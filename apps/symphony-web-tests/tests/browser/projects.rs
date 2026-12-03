@@ -1198,7 +1198,8 @@ fn the_header_and_the_icons_are_the_symphonys_until_a_theme_has_its_own() {
 /// board, read by the person at the machine under a name as long as a name is shown. One part
 /// gives way at a time: the crumbs drop out and the pages keep the shown page whole; the reader's
 /// name shortens to its least; then the project's name beside the mark gives way, the bell's name
-/// still drawn at 960; and at 901 the bell is drawn alone. At 1024 the project's name is whole.
+/// still drawn at 960; and at 901 the bell is drawn alone, beside the chat sheet the room that
+/// frees the project's name whole again. At 1024 the project's name is whole.
 #[test]
 fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
     use super::header::{FIVE, LONG_NAME, LONGEST, beside, beside_panel};
@@ -1252,6 +1253,7 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
                     json!(LONGEST)
                 );
                 let expected = match width {
+                    901 if panel == "#quick-sheet" => beside(trail, false, true, true),
                     901 => beside(trail, true, false, true),
                     960 => beside(trail, true, false, false),
                     _ => beside(trail, false, true, false),

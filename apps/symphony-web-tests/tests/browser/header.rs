@@ -406,8 +406,9 @@ pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value 
 /// What the header holds beside the open side panel: whether it ends where the panel starts, is
 /// one row, holds every part of it inside its padding and the lit page whole, and whether the bell
 /// is drawn alone, with whether its name fits beside the rest: drawn again for the measure, the
-/// header made no container of the step's for it and made one again before anything is painted,
-/// the row then runs past the header's padding or not (null where the name was not drawn).
+/// step's mark taken off the header for it (`data-tight`, the name and the mark a step tighter with
+/// it) and put back before anything is painted, the row then runs past the header's padding or not
+/// (null where the name was not drawn).
 const SWEPT: &str = r#"(() => {
     const q = s => document.querySelector(s);
     const box = e => e.getBoundingClientRect();
@@ -431,10 +432,10 @@ const SWEPT: &str = r#"(() => {
     };
     let nameFits = held.inside;
     if (alone) {
-        header.style.setProperty('container', 'none');
+        header.removeAttribute('data-tight');
         const drawn = parseFloat(getComputedStyle(q('#bell .bell-label')).fontSize) > 0;
         nameFits = drawn ? inside() : null;
-        header.style.removeProperty('container');
+        header.setAttribute('data-tight', '');
     }
     return {...held, nameFits};
 })()"#;
@@ -522,7 +523,7 @@ fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
 }
 
 /// A project's own page under a label far wider than Settings, the widest of the Symphony's own.
-pub(super) const LONG_LABEL: &str = "⬡ lamps, shades and their bulbs";
+const LONG_LABEL: &str = "⬡ lamps, shades and bulbs";
 
 /// The width of the lit page.
 const LIT_WIDTH: &str =
@@ -559,7 +560,10 @@ fn beside_an_open_panel_the_bell_keeps_its_name_wherever_the_row_holds_it() {
             if lit == "Settings" {
                 settings = width;
             } else {
-                assert!(width > settings + 66.0, "{width} against Settings' {settings}");
+                assert!(
+                    width > settings + 66.0,
+                    "{width} against Settings' {settings}"
+                );
             }
             open_beside(&mut page, panel);
             let (wrong, alone) = sweep(&mut page, 901..=1120);

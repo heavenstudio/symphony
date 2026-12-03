@@ -145,14 +145,18 @@ html { scroll-padding-bottom:calc(var(--dock) + 8px); }
    header that is the bell container. A narrow phone's is, so its first row has room for the
    project's name beside the reader's initial; from 420 wide that row has room for the bell's name
    too. A desk's is where its parts, each down to its least, still run past it with the bell's
-   name: the frame marks it so (data-tight, frame.tsx's fit), measured with the name drawn, so the
-   step follows what the row holds, whatever its lit page, switch and reader. A compact header
-   keeps its parts' widths and scrolls instead, so its mark draws nothing. */
+   name and nothing tighter: the frame marks it so (data-tight, frame.tsx's fitHeader), measured
+   with the step off, so the step follows what the row holds, whatever its lit page, switch and
+   reader. There the reader's name is a step tighter too, as the switch, and the mark's room, so a
+   lit page as wide as a project's own beside the switch still fits. A compact header keeps its
+   parts' widths and scrolls instead, so its mark draws nothing. */
 @media (max-width:419px) {
   .app-header { container:bell / inline-size; }
 }
 @media (min-width:761px) {
   html:not([data-layout-header=compact]) .app-header[data-tight] { container:bell / inline-size; }
+  html:not([data-layout-header=compact]) .app-header[data-tight] > .app-you { padding:4px 6px; }
+  html:not([data-layout-header=compact]) .app-header[data-tight] > .app-brand { margin-right:4px; }
 }
 @container bell (width >= 0px) {
   #bell { padding:0 8px; gap:0; }
