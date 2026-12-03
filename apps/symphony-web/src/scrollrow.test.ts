@@ -294,7 +294,7 @@ function element(count: number, current: number | null) {
 describe("following a row", () => {
   it("marks it at each scroll and reveals its choice when its parent's width changes, until ended", () => {
     const { node, as, listeners, watched, frames } = element(9, 4);
-    const follow = followRow(as);
+    const follow = followRow(as, vi.fn());
     expect(watched[0]?.observed).toEqual([node, node.parentElement]);
     follow.drawn();
     expect(watched[0]?.observed).toEqual([node, node.parentElement, node.children[4]]);
@@ -364,7 +364,7 @@ describe("following a row", () => {
 
   it("watches the choice made current in place of the one before, and none with none", () => {
     const { node, as, watched } = element(9, 4);
-    const follow = followRow(as);
+    const follow = followRow(as, vi.fn());
     const parent = node.parentElement;
     follow.drawn();
     follow.drawn();
@@ -378,6 +378,34 @@ describe("following a row", () => {
     node.current = 2;
     follow.drawn();
     expect(watched[0]?.observed).toEqual([node, parent, node.children[2]]);
+  });
+
+  it("given nothing to tell, watches its own box alone, as a board's strip is followed", () => {
+    const { node, as, watched } = element(9, 4);
+    const follow = followRow(as);
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node]);
+    node.current = 6;
+    follow.drawn();
+    expect(watched[0]?.observed).toEqual([node]);
+    // Its own box resized, as the window turns, it brings its current choice into view.
+    watched[0]?.resized([{ target: node }]);
+    expect(node.scrollLeft).toBe(580);
+  });
+
+  it("given nothing to tell, moves no strip its reader scrolled when its board is drawn anew", () => {
+    const { node, as, listeners } = element(9, 4);
+    const follow = followRow(as);
+    follow.drawn();
+    // The reader scrolls the strip on a phone, the current chip out of view.
+    node.scrollLeft = 600;
+    listeners.get("scroll")?.();
+    // A task lands: the board draws again, its lanes taller and a count wider.
+    follow.drawn();
+    follow.drawn();
+    expect(node.scrollLeft).toBe(600);
+    expect(node.dataset.overflow).toBe("start");
+    expect(node.style.getPropertyValue("--lit")).toBe("100px");
   });
 
   it("reveals its current choice when asked", () => {

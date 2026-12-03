@@ -106,19 +106,22 @@ export function reveal(
   if (next !== row.scrollLeft) row.scrollLeft = next;
 }
 
-/** What follows a row: `drawn` watches its current choice anew, says its width, marks the row
- * and tells what follows, as a draw may change them all; `shown` reveals the current choice;
- * `stop` ends it all. */
+/** What follows a row: `drawn` says its current choice's width, marks the row and, for a row
+ * whose widths something follows, watches that choice anew and tells what follows, as a draw may
+ * change them all; `shown` reveals the current choice; `stop` ends it all. */
 export interface Followed {
   drawn(): void;
   shown(): void;
   stop(): void;
 }
 
-/** Follow `row` until it is stopped: it is marked again at each scroll; when its width, its
- * parent's or its current choice's changes, that choice's width is said again, the choice
- * revealed and `held` told, at once or, for the choice's width alone, a frame on; and a choice
- * that takes the focus is revealed as it does. */
+/** Follow `row` until it is stopped: it is marked again at each scroll; when its width changes,
+ * its current choice's width is said again and the choice revealed; and a choice that takes the
+ * focus is revealed as it does. Given `held`, what follows its widths (the header's pages), the
+ * row's parent and its current choice are watched too, and `held` is told after each: at once,
+ * or for the choice's width alone a frame on. A row given none (the board's) watches its own box
+ * alone, so a board drawn anew, its lanes taller or a count wider, never moves a strip its reader
+ * scrolled. */
 export function followRow(row: HTMLElement, held?: (row: HTMLElement) => void): Followed {
   const again = () => mark(row);
   const focused = (event: FocusEvent) => {
@@ -146,11 +149,11 @@ export function followRow(row: HTMLElement, held?: (row: HTMLElement) => void): 
     else if (frame === 0) frame = requestAnimationFrame(measured);
   });
   watch.observe(row);
-  watch.observe(row.parentElement as Element);
+  if (held !== undefined) watch.observe(row.parentElement as Element);
   return {
     drawn() {
-      const now = row.querySelector(CURRENT);
-      if (now !== lit) {
+      const now = held && row.querySelector(CURRENT);
+      if (now !== undefined && now !== lit) {
         if (lit !== null) watch.unobserve(lit);
         if (now !== null) watch.observe(now);
         lit = now;
