@@ -144,9 +144,25 @@ describe("the frame", () => {
       '<a href="/@proposal~x/docs/" class="active" aria-current="page">Docs</a>',
     );
     expect(markup).toContain(
-      '<nav class="crumbs" aria-label="Breadcrumbs"><a href="/@proposal~x/docs/">docs</a> / ' +
-        '<a href="/@proposal~x/docs/a/">a</a> / <span>B.md</span></nav>',
+      '<nav class="crumbs" aria-label="Breadcrumbs"><div class="crumbs-up">' +
+        '<a href="/@proposal~x/docs/">docs</a> / <a href="/@proposal~x/docs/a/">a</a></div>' +
+        " / <span>B.md</span></nav>",
     );
+  });
+
+  it("draws a trail of one crumb, a task's slug, with no folders above it", () => {
+    page();
+    expect(draw("task/visual/in-progress")).toContain(
+      '<nav class="crumbs" aria-label="Breadcrumbs"><span>visual/in-progress</span></nav>',
+    );
+  });
+
+  it("draws a document's folders above it, each a link, and no crumbs where none are said", () => {
+    page();
+    expect(draw("docs/B.md")).toContain(
+      '<div class="crumbs-up"><a href="/docs/">docs</a></div> / <span>B.md</span>',
+    );
+    expect(draw("queue")).not.toContain('class="crumbs"');
   });
 
   it("marks unread activity, the open sheet and the pending steps", () => {

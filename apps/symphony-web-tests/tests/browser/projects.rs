@@ -1193,6 +1193,80 @@ fn the_header_and_the_icons_are_the_symphonys_until_a_theme_has_its_own() {
     }
 }
 
+/// Beside an open side panel on a narrow desk the one server's header, the projects switch in it,
+/// stays one row inside the width the panel leaves it, on a document five folders deep and on the
+/// board, read by the person at the machine under a name as long as a name is shown. One part
+/// gives way at a time: the crumbs drop out and the pages keep the shown page whole; the reader's
+/// name shortens to its least; then the project's name beside the mark gives way, the bell's name
+/// still drawn at 960; and at 901 the bell is drawn alone. At 1024 the project's name is whole.
+#[test]
+fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
+    use super::header::{FIVE, LONG_NAME, LONGEST, NO_SHEET_KEPT, beside, beside_panel};
+    let board = ScratchBoard::start();
+    // The board made, as its first command makes it, so the profile has a board to be held on.
+    board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
+    let server = OneServer::start(board.address());
+    let document = format!("{FIVE}/{LONG_NAME}");
+    let file = server.root("alpha").join(&document);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "# Trail\n\nA document deep in its folders.\n").unwrap();
+    let Some(mut browser) = chrome() else { return };
+    browser.viewport(1024, 900, false);
+    browser.open(&server.url("/alpha/"));
+    assert!(
+        browser.wait_for(READY, SHOWN),
+        "{}",
+        observed_page(&mut browser)
+    );
+    // The person at the machine gives themself a name, as the profile's form sends it.
+    let written = browser.eval(&format!(
+        "fetch('/alpha/api/people-profile', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, \
+         body: JSON.stringify({{name: 'maximiliana', display: {}, machine: true}})}}).then(async answer => [answer.status, await answer.text()])",
+        json!(LONGEST)
+    ));
+    assert_eq!(written[0], json!(200), "the name is written: {written}");
+    let crumbs = "document.querySelector('.app-header .crumbs') !== null";
+    let board_drawn = "document.querySelector('.waiting-board:not(.waiting-ghost)') !== null";
+    for (width, panels) in [
+        (901, &["#activity-panel", "#quick-sheet"][..]),
+        (960, &["#activity-panel"][..]),
+        (1024, &["#activity-panel", "#quick-sheet"][..]),
+    ] {
+        browser.viewport(width, 900, false);
+        for &panel in panels {
+            for (path, drawn, trail) in [
+                (format!("/alpha/{document}"), crumbs, Some(0)),
+                ("/alpha/tasks".to_string(), board_drawn, None),
+            ] {
+                browser.eval(NO_SHEET_KEPT);
+                browser.open(&server.url(&path));
+                assert!(
+                    browser.wait_for(
+                        &format!("{READY} && {drawn} && document.querySelector('.project-switch') !== null"),
+                        SHOWN
+                    ),
+                    "{path}: {}",
+                    observed_page(&mut browser)
+                );
+                assert_eq!(
+                    browser.eval("document.querySelector('.app-you').textContent"),
+                    json!(LONGEST)
+                );
+                let expected = match width {
+                    901 => beside(trail, true, false, true),
+                    960 => beside(trail, true, false, false),
+                    _ => beside(trail, false, true, false),
+                };
+                assert_eq!(
+                    beside_panel(&mut browser, panel),
+                    expected,
+                    "{width} wide, {panel} open, {path}"
+                );
+            }
+        }
+    }
+}
+
 /// Projects share an origin, but the phone's board stage is the project's own saved choice.
 #[test]
 fn a_phone_keeps_its_selected_board_stage_only_for_that_project() {
