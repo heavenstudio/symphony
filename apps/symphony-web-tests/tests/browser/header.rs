@@ -1,6 +1,7 @@
 //! The header: one name for each of the Symphony's pages, the shown page lit and never named again
-//! by a crumb, Appearance opened from it rather than from the chat sheet, and on a phone two rows
-//! with the pages on one row that scrolls across what a phone 390 wide does not hold.
+//! by a crumb, Appearance opened from it rather than from the chat sheet, one row on a desk however
+//! long the crumbs, and on a phone two rows with the pages on one row that scrolls across what a
+//! phone 390 wide does not hold.
 use super::{READY, SHOWN, chrome, chrome::Chrome, look_parity, site, site::Site, texts};
 use serde_json::json;
 
@@ -203,6 +204,142 @@ fn a_compact_header_on_a_phone_scrolls_one_row_and_never_draws_a_page_over_a_but
             );
         }
     }
+}
+
+/// The folders a document three folders deep sits in, each named long.
+const THREE: &str =
+    "docs/product-architecture-decisions/client-rendering-strategy/navigation-and-header-layout";
+/// Two folders more, as long.
+const FIVE: &str = "docs/product-architecture-decisions/client-rendering-strategy/navigation-and-header-layout/breadcrumb-overflow-behaviour/desktop-widths-and-phones";
+/// The document's own name in either.
+const LONG_NAME: &str = "header-keeps-the-readers-name-in-the-bar.md";
+
+/// The document at `path`, a heading and a sentence, as `/api/document` sends it.
+fn trail_document(path: &str) -> serde_json::Value {
+    let text = |words: &str| json!({"type": "text", "text": words});
+    json!({
+        "version": 3, "path": path, "title": "Trail", "waiting": [], "crumbs": [], "tasks": [],
+        "cards": [], "threads": {},
+        "headings": [{"level": 2, "anchor": "trail", "text": "Trail"}],
+        "sections": [{"start": 1, "end": 2, "key": "trail", "hash": "trail", "part": 0,
+            "blocks": [
+                {"type": "heading", "level": 2, "anchor": "trail", "spans": [text("Trail")]},
+                {"type": "paragraph", "spans": [text("A document deep in its folders.")]},
+            ]}],
+    })
+}
+
+/// What the header holds on the page shown: whether it is one row (a phone's first row, the pages
+/// below it), the reader's name inside the bar and the window, the shown page whole in the pages'
+/// row, nothing wider than the window, the crumbs each on one line, how many crumbs are cut at an
+/// ellipsis and whether the page's own crumb is, and whether the pages scroll.
+const HELD: &str = r#"(() => {
+    const box = e => e.getBoundingClientRect();
+    const mid = e => (box(e).top + box(e).bottom) / 2;
+    const header = box(document.querySelector('.app-header'));
+    const phone = innerWidth < 761;
+    const first = [...document.querySelectorAll('.app-brand, #appearance, #bell, .app-you' + (phone ? '' : ', .app-pages, .crumbs'))];
+    const you = box(document.querySelector('.app-you'));
+    const pages = document.querySelector('.app-pages');
+    const shown = document.querySelector('.app-pages a[aria-current=page]');
+    const crumbs = document.querySelector('.app-header .crumbs');
+    const drawn = crumbs !== null && crumbs.getClientRects().length > 0;
+    const parts = drawn ? [...crumbs.children] : [];
+    const line = drawn ? parseFloat(getComputedStyle(crumbs).lineHeight) : 0;
+    const cut = e => e.scrollWidth > e.clientWidth;
+    return {
+        oneRow: first.every(e => Math.abs(mid(e) - mid(first[0])) < 2),
+        nameInBar: you.width > 0 && you.top >= header.top && you.bottom <= header.bottom && you.left >= header.left && you.right <= Math.min(header.right, innerWidth),
+        shownWhole: !shown.hasAttribute('data-cut') && box(shown).left >= box(pages).left - 0.5 && box(shown).right <= box(pages).right + 0.5,
+        fits: document.documentElement.scrollWidth <= innerWidth,
+        crumbsOnOneLine: parts.every(e => box(e).height < line * 1.5 + 8),
+        crumbs: drawn ? (parts.length === 1 ? 1 : document.querySelectorAll('.app-header .crumbs a').length + 1) : 0,
+        cut: parts.filter(cut).length,
+        pageCrumbCut: drawn && cut(parts.at(-1)),
+        pageCrumbShows: !drawn || box(parts.at(-1)).width >= 40,
+        pagesScroll: pages.scrollWidth > pages.clientWidth,
+    };
+})()"#;
+
+/// At 1920, 1440, 1280 and 1024 wide and on a phone, a document three and five folders deep
+/// with long names keeps the header one row (a phone's first row), the reader's name in the bar
+/// even when it is as long as a name is shown: the crumbs give way, the folders above the page
+/// shortened at their end before the page's own name, and below their least the pages scroll.
+/// A short trail keeps every crumb whole, the pages whole beside it.
+#[test]
+fn a_long_trail_gives_way_and_the_reader_s_name_stays_in_the_bar() {
+    let site = site();
+    site.serve_to(
+        symphony_api::PersonName {
+            name: "abcdefghijklmnopqrstuvwxyzabcdef".into(),
+            shown: "Maximiliana Wolfeschlegelsteinhausenberger-Ostrowska".into(),
+        },
+        "/people#you",
+    );
+    for folders in [THREE, FIVE] {
+        site.set_document(&trail_document(&format!("{folders}/{LONG_NAME}")));
+    }
+    site.set_document(&trail_document("docs/lamps/notes.md"));
+    let Some(mut page) = chrome() else { return };
+    // Each shown page, its trail cut where it cannot be whole, its name kept in the bar.
+    let held = |crumbs: u64, cut: u64, page_crumb_cut: bool, pages_scroll: bool| {
+        json!({"oneRow":true,"nameInBar":true,"shownWhole":true,"fits":true,"crumbsOnOneLine":true,
+            "crumbs":crumbs,"cut":cut,"pageCrumbCut":page_crumb_cut,"pageCrumbShows":true,"pagesScroll":pages_scroll})
+    };
+    for (width, mobile) in [
+        (1920, false),
+        (1440, false),
+        (1280, false),
+        (1024, false),
+        (390, true),
+    ] {
+        page.viewport(width, 900, mobile);
+        for (folders, crumbs) in [(THREE, 5), (FIVE, 7)] {
+            open(
+                &mut page,
+                &site,
+                &format!("/{folders}/{LONG_NAME}"),
+                "#trail",
+            );
+            let shown = page.eval(HELD);
+            let expected = match width {
+                // The page's name whole, the folders above it shortened at their end.
+                1920 => held(crumbs, 1, false, false),
+                // The page's name shortened too, and the pages whole beside them.
+                1440 => held(crumbs, 2, true, false),
+                // The pages scroll once the crumbs are down to their least.
+                1024 => held(crumbs, 2, true, true),
+                // A phone draws no crumbs, and its pages scroll on their own row.
+                390 => held(0, 0, false, true),
+                // Whether the pages scroll at 1280 is the fonts' to say, so the rest is held.
+                _ => {
+                    let mut at = held(crumbs, 2, true, false);
+                    at["pagesScroll"] = shown["pagesScroll"].clone();
+                    at
+                }
+            };
+            assert_eq!(shown, expected, "{width} wide, {crumbs} crumbs");
+            assert_eq!(
+                texts(&mut page, "header .crumbs a, header .crumbs span"),
+                format!("{folders}/{LONG_NAME}")
+                    .split('/')
+                    .collect::<Vec<_>>(),
+                "{width} wide: every crumb keeps its whole name, cut or not"
+            );
+        }
+    }
+    // A short trail at 1440, read under a name of a usual length, looks as it did: every crumb
+    // whole, the pages whole beside them.
+    site.serve_to(
+        symphony_api::PersonName {
+            name: "owner".into(),
+            shown: "owner".into(),
+        },
+        "/people#you",
+    );
+    page.viewport(1440, 900, false);
+    open(&mut page, &site, "/docs/lamps/notes.md", "#trail");
+    assert_eq!(page.eval(HELD), held(3, 0, false, false));
 }
 
 #[test]

@@ -8,8 +8,9 @@
 // The current choice is brought whole into view, clear of a faded edge, when it changes and when
 // the row's width does, and so is a choice that takes the focus: the browser's own scroll to a
 // focused element stops where the row's snap moves it on from, which can cut it again. The marks
-// are written on every row and read by the sheet on a phone alone: a desk's row wraps or fits,
-// scrolls nowhere, and is drawn as it was.
+// are written on every row and read by the sheet at every width: on a desk the header's pages
+// scroll where the window is too narrow for the header's one row, and the board's rows wrap or
+// fit, so they continue past no edge and are drawn as they were.
 
 import { useCallback, useLayoutEffect, useRef } from "react";
 

@@ -334,14 +334,21 @@ fn a_documents_contents_pill_sits_in_the_dock_and_in_the_page_on_a_phone() {
 }
 
 /// Whether the header, the page and any page notice end where the side surface `panel` starts,
-/// every control of theirs left of it, and a click at the activity button's middle reaches it.
+/// every control of theirs drawn left of it, and a click at the activity button's middle reaches
+/// it. A control in a row that scrolls across (the header's pages) is drawn as far as the row's
+/// box shows it: one scrolled out of the row is drawn nowhere.
 fn beside(panel: &str) -> String {
     format!(
         r#"(() => {{
         const panel = document.querySelector({panel}).getBoundingClientRect();
         const left = panel.left + 0.5;
+        const drawn = control => {{
+            const box = control.getBoundingClientRect();
+            const row = control.closest('.scroll-row')?.getBoundingClientRect();
+            return row ? {{left: Math.max(box.left, row.left), right: Math.min(box.right, row.right), top: box.top, bottom: box.bottom}} : box;
+        }};
         const controls = [...document.querySelectorAll('.app-header a, .app-header button, .frame-page a[href], .frame-page button, #shell-notices button')]
-            .filter(control => {{ const box = control.getBoundingClientRect(); return box.width > 0 && box.height > 0 && box.top < innerHeight && box.bottom > 0; }});
+            .filter(control => {{ const box = drawn(control); return box.right - box.left > 0 && box.bottom - box.top > 0 && box.top < innerHeight && box.bottom > 0; }});
         const bell = document.getElementById('bell').getBoundingClientRect();
         const notice = document.querySelector('#shell-notices .shell-notice')?.getBoundingClientRect();
         const dock = document.querySelector('.frame-dock')?.getBoundingClientRect();
@@ -351,7 +358,7 @@ fn beside(panel: &str) -> String {
             page: document.querySelector('.frame-page').getBoundingClientRect().right <= left,
             notice: !notice || notice.right <= left,
             dock: !!dock && dock.right <= left,
-            covered: controls.filter(control => control.getBoundingClientRect().right > left).map(control => control.id || control.textContent.trim()),
+            covered: controls.filter(control => drawn(control).right > left).map(control => control.id || control.textContent.trim()),
             bell: document.getElementById('bell').contains(document.elementFromPoint(bell.left + bell.width / 2, bell.top + bell.height / 2)),
         }};
     }})()"#,

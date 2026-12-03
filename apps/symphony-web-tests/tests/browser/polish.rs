@@ -16,9 +16,10 @@ fn bare_site() -> Site {
     crate::site()
 }
 
-/// The page's breadcrumbs, as `[text, href]`, `href` null for the page itself.
+/// The page's breadcrumbs, as `[text, href]`, `href` null for the page itself: the folders' links
+/// in the box above it, then its own.
 fn crumbs(page: &mut Chrome) -> Value {
-    page.eval("[...document.querySelectorAll('nav.crumbs > a, nav.crumbs > span')].map(e => [e.textContent, e.getAttribute('href')])")
+    page.eval("[...document.querySelectorAll('nav.crumbs a, nav.crumbs > span')].map(e => [e.textContent, e.getAttribute('href')])")
 }
 
 /// The card colour of each scheme's default theme: the surface every popup draws on.

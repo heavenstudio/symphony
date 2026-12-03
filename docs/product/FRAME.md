@@ -37,12 +37,15 @@ moves between the pages with it and hears from the agents without leaving the pa
   **Settings**, **Runs**, **Agents**, then any page the project adds of its own. The one shown is
   lit. A task's page lights **Board**, and a document or a folder lights **Docs**.
 - **The crumbs** say what the lit page does not: a document's folders and its name, each folder a
-  link, or a task's slug.
+  link, or a task's slug. They stay on one line: where the row is short the folders shorten to an
+  ellipsis first, then the name.
 - **Appearance** (the half-filled circle) opens [a small panel](THEMES.md#appearance) that
   changes the project's look on this device, from a theme file, or puts back the project's own.
 - **Activity** opens the list of recent activity, and closes it again.
 
-The header stays at the top of the window while the page scrolls.
+The header is one row and stays at the top of the window while the page scrolls. Where the row is
+too short for everything, the crumbs give way first, then the pages scroll sideways; the mark, the
+buttons and the reader's name keep their place.
 
 ## Activity
 
@@ -163,10 +166,10 @@ panels over the page as a phone does, rather than pushing it aside.
   on the branch.
 - **↑ top** and the steps stay clear of an open panel: the bar, the toasts and the notices move
   left with the page.
-- With a panel open the header is narrower, and what does not fit its row, **Activity** first,
-  goes to a second.
-- [A project's theme](THEMES.md#a-projects-theme) can keep the header to one row at every
-  width, scrolling sideways where it does not fit.
+- With a panel open the header is narrower, and still one row: the crumbs give way, then the
+  pages scroll sideways.
+- [A project's theme](THEMES.md#a-projects-theme) can keep the header to one row on a phone
+  too, the whole row scrolling sideways where it does not fit.
 
 ## Related
 
