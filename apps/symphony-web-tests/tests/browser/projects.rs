@@ -1267,6 +1267,73 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
     }
 }
 
+/// Beside an open side panel at every width from 901 to 1120, the one server's header, the
+/// projects switch in it, read under a name as long as a name is shown, with Settings lit and grown
+/// 20, 44 or 66 px wider once drawn, as a project's own page of a longer label is, or a theme's
+/// font that loads late widens it: the row keeps the lit page's room as it grows, and at every
+/// width is one row, every part inside it and the lit page whole, the bell drawn alone only where
+/// its name does not fit beside the rest.
+#[test]
+fn beside_an_open_panel_a_lit_page_wider_than_settings_keeps_the_header_whole_at_every_width() {
+    use super::header::{LONGEST, NO_SHEET_KEPT, open_beside, sweep};
+    let board = ScratchBoard::start();
+    board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
+    let server = OneServer::start(board.address());
+    let Some(mut browser) = chrome() else { return };
+    browser.viewport(901, 900, false);
+    browser.open(&server.url("/alpha/"));
+    assert!(
+        browser.wait_for(READY, SHOWN),
+        "{}",
+        observed_page(&mut browser)
+    );
+    let written = browser.eval(&format!(
+        "fetch('/alpha/api/people-profile', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, \
+         body: JSON.stringify({{name: 'maximiliana', display: {}, machine: true}})}}).then(async answer => [answer.status, await answer.text()])",
+        json!(LONGEST)
+    ));
+    assert_eq!(written[0], json!(200), "the name is written: {written}");
+    let lit = "document.querySelector('.app-pages a[aria-current=page]')";
+    for panel in ["#activity-panel", "#quick-sheet"] {
+        for wider in [20, 44, 66] {
+            browser.viewport(901, 900, false);
+            browser.eval(NO_SHEET_KEPT);
+            browser.open(&server.url("/alpha/settings"));
+            assert!(
+                browser.wait_for(
+                    &format!(
+                        "{READY} && document.querySelector('.project-switch') !== null && {lit}?.textContent === 'Settings' && document.querySelector('.app-you')?.textContent === {}",
+                        json!(LONGEST)
+                    ),
+                    SHOWN
+                ),
+                "{}",
+                observed_page(&mut browser)
+            );
+            open_beside(&mut browser, panel);
+            // Settings grows with no draw of the page: the row says its new width as it changes.
+            let grown = browser.eval(&format!(
+                "(() => {{ const lit = {lit}; const width = lit.getBoundingClientRect().width + {wider}; \
+                 lit.style.boxSizing = 'border-box'; lit.style.minWidth = width + 'px'; return width; }})()"
+            ));
+            assert!(
+                browser.wait_for(
+                    &format!(
+                        "document.querySelector('.app-pages').style.getPropertyValue('--lit') === {}",
+                        json!(format!("{grown}px"))
+                    ),
+                    SHOWN
+                ),
+                "{wider} px wider: {}",
+                browser.eval("document.querySelector('.app-pages').style.getPropertyValue('--lit')")
+            );
+            let (wrong, alone) = sweep(&mut browser, 901..=1120);
+            assert_eq!(wrong, [], "{panel} open, Settings {wider} px wider");
+            assert_eq!(alone.first(), Some(&901), "{panel} open, {wider} px wider");
+        }
+    }
+}
+
 /// Projects share an origin, but the phone's board stage is the project's own saved choice.
 #[test]
 fn a_phone_keeps_its_selected_board_stage_only_for_that_project() {

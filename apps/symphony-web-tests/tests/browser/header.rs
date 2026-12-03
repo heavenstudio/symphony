@@ -386,9 +386,9 @@ pub(super) const BESIDE_PANEL: &str = r#"(() => {
 /// has no storage.
 pub(super) const NO_SHEET_KEPT: &str = "location.protocol === 'about:' || Object.keys(localStorage).filter(key => key.endsWith('review-quick-draft')).forEach(key => localStorage.removeItem(key))";
 
-/// The header beside the side panel `panel` names, opened on the page shown: the Activity panel
-/// from the bell, or the chat sheet from its button.
-pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value {
+/// Open the side panel `panel` names on the page shown: the Activity panel from the bell, or the
+/// chat sheet from its button.
+pub(super) fn open_beside(page: &mut Chrome, panel: &str) {
     if panel == "#activity-panel" {
         page.eval("document.getElementById('bell').click()");
         assert!(page.wait_for(
@@ -399,7 +399,77 @@ pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value 
         super::components::open_panel(page);
     }
     page.frames();
+}
+
+/// The header beside the side panel `panel` names, opened on the page shown (`open_beside`).
+pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value {
+    open_beside(page, panel);
     page.eval(BESIDE_PANEL)
+}
+
+/// What the header holds beside the open side panel: whether it ends where the panel starts, is
+/// one row, holds every part of it inside its padding and the lit page whole, and whether the bell
+/// is drawn alone, with whether its name fits beside the rest: drawn again for the measure, the
+/// header made no container of the step's for it and made one again before anything is painted,
+/// the row then runs past the header's padding or not (null where the name was not drawn).
+const SWEPT: &str = r#"(() => {
+    const q = s => document.querySelector(s);
+    const box = e => e.getBoundingClientRect();
+    const mid = e => (box(e).top + box(e).bottom) / 2;
+    const header = q('.app-header');
+    const style = getComputedStyle(header);
+    const start = box(header).left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+    const end = box(header).right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    const parts = [...header.children].filter(e => e.getClientRects().length > 0);
+    const inside = () => parts.every(e => box(e).left >= start - 0.5 && box(e).right <= end + 0.5);
+    const panel = q('#activity-panel') ?? q('#quick-sheet:not([hidden])');
+    const pages = q('.app-pages');
+    const lit = q('.app-pages a[aria-current=page]');
+    const alone = parseFloat(getComputedStyle(q('#bell .bell-label')).fontSize) === 0;
+    const held = {
+        pushed: panel !== null && box(header).right <= box(panel).left + 0.5,
+        oneRow: parts.every(e => Math.abs(mid(e) - mid(parts[0])) < 2),
+        inside: inside(),
+        litWhole: !lit.hasAttribute('data-cut') && box(lit).left >= box(pages).left - 0.5 && box(lit).right <= box(pages).right + 0.5,
+        alone,
+    };
+    let nameFits = held.inside;
+    if (alone) {
+        header.style.setProperty('container', 'none');
+        const drawn = parseFloat(getComputedStyle(q('#bell .bell-label')).fontSize) > 0;
+        nameFits = drawn ? inside() : null;
+        header.style.removeProperty('container');
+    }
+    return {...held, nameFits};
+})()"#;
+
+/// The header beside the open side panel at each width of `widths`, read two frames after the
+/// window is set to it: the widths where it does not end at the panel, keep one row with every
+/// part inside its padding and the lit page whole, or draws the bell alone where its name fits
+/// beside the rest, or with its name where it does not, each with what it held; then the widths
+/// where the bell is drawn alone.
+pub(super) fn sweep(
+    page: &mut Chrome,
+    widths: std::ops::RangeInclusive<u32>,
+) -> (Vec<(u32, serde_json::Value)>, Vec<u32>) {
+    let (mut wrong, mut alone) = (Vec::new(), Vec::new());
+    for width in widths {
+        page.viewport(width, 900, false);
+        let held = page.eval(&format!(
+            "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve({SWEPT}))))"
+        ));
+        let bell_alone = held["alone"] == json!(true);
+        let whole = ["pushed", "oneRow", "inside", "litWhole"]
+            .iter()
+            .all(|key| held[key] == json!(true));
+        if !whole || held["nameFits"] != json!(!bell_alone) {
+            wrong.push((width, held));
+        }
+        if bell_alone {
+            alone.push(width);
+        }
+    }
+    (wrong, alone)
 }
 
 /// The header beside an open panel as it is held: pushed aside, one row, every part in its box,
@@ -449,6 +519,62 @@ fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
                     beside_panel(&mut page, panel),
                     beside(crumbs, false, true, width == 901),
                     "{width} wide, {panel} open, {path}"
+                );
+            }
+        }
+    }
+}
+
+/// A project's own page under a label far wider than Settings, the widest of the Symphony's own.
+pub(super) const LONG_LABEL: &str = "⬡ lamps, shades and their bulbs";
+
+/// The width of the lit page.
+const LIT_WIDTH: &str =
+    "document.querySelector('.app-pages a[aria-current=page]').getBoundingClientRect().width";
+
+/// Beside an open side panel at every width from 901 to 1120, with no projects switch, read under
+/// a name as long as a name is shown, the header is one row, every part inside it and the lit page
+/// whole, and the bell is drawn alone only where its name does not fit beside the rest: never with
+/// Settings lit, and with a project's own page of a long label lit only at the narrowest.
+#[test]
+fn beside_an_open_panel_the_bell_keeps_its_name_wherever_the_row_holds_it() {
+    let site = site();
+    site.serve_to_with(
+        symphony_api::PersonName {
+            name: "abcdefghijklmnopqrstuvwxyzabcdef".into(),
+            shown: LONGEST.into(),
+        },
+        "/people#you",
+        |view| view.nav[0].label = LONG_LABEL.into(),
+    );
+    // The project's own page, which its plugin's link lights.
+    site.set_document(&trail_document("docs/lamps/LAMPS.md"));
+    let Some(mut page) = chrome() else { return };
+    let mut settings = 0.0;
+    for (path, ready, lit) in [
+        ("/settings", "[data-ready=settings]", "Settings"),
+        ("/docs/lamps/LAMPS.md", "#trail", LONG_LABEL),
+    ] {
+        for panel in ["#activity-panel", "#quick-sheet"] {
+            page.viewport(901, 900, false);
+            page.eval(NO_SHEET_KEPT);
+            open(&mut page, &site, path, ready);
+            assert_eq!(texts(&mut page, ".app-pages a[aria-current=page]"), [lit]);
+            let width = page.eval(LIT_WIDTH).as_f64().unwrap();
+            if lit == "Settings" {
+                settings = width;
+            } else {
+                assert!(width > settings + 66.0, "{width} against Settings' {settings}");
+            }
+            open_beside(&mut page, panel);
+            let (wrong, alone) = sweep(&mut page, 901..=1120);
+            assert_eq!(wrong, [], "{panel} open, {path}");
+            if lit == "Settings" {
+                assert_eq!(alone, [] as [u32; 0], "{panel} open, {path}");
+            } else {
+                assert!(
+                    alone.first() == Some(&901) && alone.len() < 220,
+                    "{panel} open, {path}: alone at {alone:?}"
                 );
             }
         }

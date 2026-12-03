@@ -4,8 +4,8 @@
    only once the one before is down to its least: the crumbs shorten to theirs (117px); the pages
    scroll across (.scroll-row) down to the room their lit page takes whole (--lit, scrollrow.ts);
    the crumbs drop out; the reader's name shortens at its ellipsis to 3.5rem; the project's name
-   beside the mark gives way down to the mark; last, a header too narrow for the rest draws the
-   bell alone (the container query below). The switch and the buttons keep their width: their
+   beside the mark gives way down to the mark; last, a header still too short for the rest draws
+   the bell alone (the bell container below). The switch and the buttons keep their width: their
    content holds them, and Appearance, wider than its icon, is flex:none. Where the parts shrink,
    each shrinks ten thousand times as fast as the next to give way, or more (the crumbs', the
    name's, the brand's flex-shrink), so the next moves by less than the layout's least step, and
@@ -141,16 +141,20 @@ html { scroll-padding-bottom:calc(var(--dock) + 8px); }
   .app-pages > a { flex:1 0 auto; text-align:center; padding:6px 2.5px; font-size:clamp(.71875rem,3.6vw,.8125rem); }
   .app-pages > a:only-child { flex:none; }
 }
-/* A header too narrow for its parts draws the bell alone, its name kept for a reader that is told
-   it, and the switch a step tighter: a narrow phone's first row, so it has room for the project's
-   name beside the reader's initial, and a desk's row beside an open panel, once all else in it is
-   down to its least. That is 481px with the switch and the widest of the Symphony's pages lit
-   (Settings) beside a long name; 490 leaves a system's wider font the room. A phone's first row
-   has room for the bell's name from 420 wide, so there its header is no container. */
-@media (min-width:761px), (max-width:419px) {
-  .app-header { container:header / inline-size; }
+/* The bell alone, its name kept for a reader that is told it, and the switch a step tighter, in a
+   header that is the bell container. A narrow phone's is, so its first row has room for the
+   project's name beside the reader's initial; from 420 wide that row has room for the bell's name
+   too. A desk's is where its parts, each down to its least, still run past it with the bell's
+   name: the frame marks it so (data-tight, frame.tsx's fit), measured with the name drawn, so the
+   step follows what the row holds, whatever its lit page, switch and reader. A compact header
+   keeps its parts' widths and scrolls instead, so its mark draws nothing. */
+@media (max-width:419px) {
+  .app-header { container:bell / inline-size; }
 }
-@container header (max-width:490px) {
+@media (min-width:761px) {
+  html:not([data-layout-header=compact]) .app-header[data-tight] { container:bell / inline-size; }
+}
+@container bell (width >= 0px) {
   #bell { padding:0 8px; gap:0; }
   #bell .bell-label { font-size:0; }
   .app-header > a.project-switch { padding:4px 6px; margin-right:0; }

@@ -301,6 +301,68 @@ export function You({ view }: { view: ProjectView }) {
   );
 }
 
+/**
+ * How far `header`'s parts run past the room inside its padding and border, from the first's start
+ * to the last's end: zero or less where they fit.
+ */
+export function overrun(header: Element): number {
+  const first = header.firstElementChild;
+  const last = header.lastElementChild;
+  if (first === null || last === null) return 0;
+  const style = getComputedStyle(header);
+  const inset =
+    parseFloat(style.paddingLeft) +
+    parseFloat(style.paddingRight) +
+    parseFloat(style.borderLeftWidth) +
+    parseFloat(style.borderRightWidth);
+  const room = header.getBoundingClientRect().width - inset;
+  return last.getBoundingClientRect().right - first.getBoundingClientRect().left - room;
+}
+
+/**
+ * Mark `header` tight (`data-tight`) where its parts, each given way to its least, still run past
+ * its room with the bell's name drawn, and take the mark back where they fit: a desk's sheet then
+ * draws the bell alone, the last part to give way (frame.css). The name is drawn to be measured,
+ * so the mark follows what the row holds, whatever its lit page, its switch or its reader's name.
+ * Half a pixel of rounding is no overrun.
+ */
+export function fit(header: Element): void {
+  header.removeAttribute("data-tight");
+  header.toggleAttribute("data-tight", overrun(header) > 0.5);
+}
+
+/** Mark `header` anew (`fit`) whenever its width changes, as a panel opens beside it or the
+ * window narrows, until the function returned is called. */
+export function followHeader(header: Element): () => void {
+  const watch = new ResizeObserver(() => fit(header));
+  watch.observe(header);
+  return () => watch.disconnect();
+}
+
+/** The header's ref and what marks it anew (`headerFit`). */
+export interface HeaderFit {
+  attach(header: HTMLElement | null): (() => void) | undefined;
+  again(): void;
+}
+
+/**
+ * The header's ref, which follows it (`followHeader`), and what marks it anew, which the pages'
+ * row calls after each draw and whenever its lit page's width changes (`useScrollRow`): what the
+ * row holds moves its parts' least where the header's width does not.
+ */
+export function headerFit(): HeaderFit {
+  let held: HTMLElement | null = null;
+  return {
+    attach(header) {
+      held = header;
+      return header === null ? undefined : followHeader(header);
+    },
+    again() {
+      if (held?.isConnected) fit(held);
+    },
+  };
+}
+
 /** The Symphony's own pages, which stay the global view's on a branch's document. */
 const GLOBAL = ["/", "/queue", "/tasks", "/reports", "/settings", "/people", "/runs", "/agents"];
 
@@ -320,13 +382,14 @@ export function Frame({ route, children }: FrameProps) {
   const view = project();
   const links = headerLinks(view, route.path, route.document);
   const trail = crumbs(view, route.path);
-  // On a phone the pages scroll across where they do not all fit: the one shown is kept in view.
-  const pages = useScrollRow(links.find((link) => link.active)?.href ?? "");
+  // The pages scroll across where they do not all fit: the one shown is kept in view, whole.
+  const [header] = useState(headerFit);
+  const pages = useScrollRow(links.find((link) => link.active)?.href ?? "", header.again);
   return (
     <FrameContext.Provider value={frame}>
       <RefreshedContext.Provider value={refreshed}>
         <div className={open ? "app-frame quick-expanded" : "app-frame"}>
-          <header className="app-header" id="top">
+          <header ref={header.attach} className="app-header" id="top">
             <Brand view={view} />
             {(view.base ?? "") !== "" && (
               <a href="/" data-native="true" className="project-switch">
@@ -407,7 +470,8 @@ export function Frame({ route, children }: FrameProps) {
               }}
             >
               <BellIcon />
-              {/* Its name on every screen; a narrow phone draws the bell alone (frame.css). */}
+              {/* Its name on every screen; a narrow phone draws the bell alone, and so does a
+                desk's header too short for its parts with it (`fit`, frame.css). */}
               <span className="bell-label"> Activity</span>
               {/* An image role names the dot: a plain span's label is no name a reader gives. */}
               {unread() && <span className="dot ok" role="img" aria-label="Unread activity" />}
