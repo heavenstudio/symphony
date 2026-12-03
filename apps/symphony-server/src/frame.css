@@ -1,6 +1,21 @@
 /* Shared review chrome, matching the legacy page's tokens and spacing. */
-.app-header { position:sticky; top:0; z-index:4; display:flex; gap:4px; align-items:center; flex-wrap:wrap; padding:10px 20px; background:color-mix(in srgb,var(--background) 84%,transparent); backdrop-filter:saturate(1.4) blur(10px); border-bottom:1px solid var(--border); }
-.app-pages { display:flex; gap:4px; align-items:center; min-width:0; }
+/* The header is one row: the mark and the name, Projects, the pages, the crumbs, the buttons and
+   the reader's name. Where the row is short for them all, one thing gives way at a time, the next
+   only once the one before is down to its least: the crumbs shorten to theirs (117px); the pages
+   scroll across (.scroll-row) down to the room their lit page takes whole (--lit, scrollrow.ts);
+   the crumbs drop out; the reader's name shortens at its ellipsis to 3.5rem; the project's name
+   beside the mark gives way down to the mark; last, a header too narrow for the rest draws the
+   bell alone (the container query below). The switch and the buttons keep their width: their
+   content holds them, and Appearance, wider than its icon, is flex:none. Where the parts shrink,
+   each shrinks ten thousand times as fast as the next to give way, or more (the crumbs', the
+   name's, the brand's flex-shrink), so the next moves by less than the layout's least step, and
+   draws no ellipsis, until the one before is down to its least. */
+.app-header { position:sticky; top:0; z-index:4; display:flex; gap:4px; align-items:center; padding:10px 20px; background:color-mix(in srgb,var(--background) 84%,transparent); backdrop-filter:saturate(1.4) blur(10px); border-bottom:1px solid var(--border); }
+/* The pages take the room first, up to their own width (a grow a thousand times the crumbs'), and
+   never less than the lit page's and a fade each side less the row's padding (32px), so it shows
+   whole wherever the row scrolls it to. The row's own padding is the room a focused page's
+   outline needs (2px, 2px off it), taken back from the header around it. */
+.app-pages { flex:1000; max-width:max-content; min-width:calc(var(--lit) + 32px); display:flex; gap:4px; align-items:center; overflow-x:auto; padding:4px; margin:-4px; }
 .app-header > a, .app-pages > a { color:var(--foreground); text-decoration:none; font-size:var(--fs-sm); font-weight:600; padding:5px 12px; border-radius:var(--r-pill); border:1px solid transparent; white-space:nowrap; }
 .app-header > a:hover, .app-pages > a:hover, .app-pages > a.active { background:var(--card); border-color:var(--border); }
 .app-pages > a.active { color:var(--primary); box-shadow:var(--shadow-1); }
@@ -8,11 +23,29 @@
 /* The header opens with a mark and a name: the Symphony's fermata in the theme's primary and its
    wordmark in a serif the system has, so no font is loaded; a theme's own icon and name take
    their places. */
-.app-brand { flex:none; display:inline-flex; align-items:center; gap:8px; margin-right:12px; font-size:1.125rem; font-weight:600; white-space:nowrap; color:var(--foreground); }
+.app-brand { min-width:26px; display:inline-flex; align-items:center; gap:8px; margin-right:12px; font-size:1.125rem; font-weight:600; white-space:nowrap; color:var(--foreground); }
 .app-brand .app-mark { flex:none; width:26px; height:16px; fill:var(--primary); }
 .app-brand img.app-mark { width:22px; height:22px; border-radius:5px; }
+/* The project's name gives way last of all the row's parts, down to the mark. */
+.app-brand span { overflow:hidden; text-overflow:ellipsis; }
 .app-brand .app-wordmark { font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; font-weight:500; letter-spacing:.01em; }
-.app-header .crumbs { display:block; margin:0 0 0 8px; padding-left:12px; border-left:1px solid var(--border); min-width:0; font-size:var(--fs-sm); overflow-wrap:anywhere; color:var(--muted-foreground); }
+/* The crumbs take what the pages leave, down to 96px beside their divider, and give way within it
+   on one line: the folders above the page (.crumbs-up) shorten at their end to an ellipsis, then
+   the page's own name does once they are down to theirs. Below the pages' least they drop out:
+   narrower than their least (their own container's query) their divider (::before) stands a
+   whole width in, past their clip with all after it, the " / " between them too, and no crumb is
+   reached; the room they keep goes as the row narrows. They clip across alone, so a focused
+   folder's outline shows above and below them. */
+.app-header .crumbs { flex:1 1e9 117px; display:flex; align-items:baseline; overflow-x:clip; font-size:var(--fs-sm); white-space:pre; color:var(--muted-foreground); container:crumbs / inline-size; }
+/* The divider, 21px with its room each side. */
+.app-header .crumbs::before { content:""; align-self:stretch; margin:0 12px 0 8px; border-left:1px solid var(--border); }
+@container crumbs (width < 117px) {
+  .app-header .crumbs::before { margin-left:100cqw; }
+  .app-header .crumbs > * { visibility:hidden; }
+}
+.app-header .crumbs > * { overflow:hidden; text-overflow:ellipsis; }
+/* Its padding is a focused folder's outline, taken back from the trail around it. */
+.app-header .crumbs-up { flex:1 1 0; max-width:max-content; min-width:2em; padding:4px; margin:-4px; }
 .app-header .crumbs a { color:var(--muted-foreground); text-decoration:none; }
 .app-header .crumbs span { font-weight:600; color:var(--foreground); }
 :where(.app-frame) button { font:inherit; font-size:var(--fs-sm); font-weight:500; color:var(--foreground); background:var(--card); box-sizing:border-box; min-height:2.25rem; padding:0 1rem; border:1px solid var(--border); border-radius:var(--radius); cursor:pointer; }
@@ -20,9 +53,12 @@
 :where(.app-frame) button.primary { background:var(--primary); border-color:var(--primary); color:var(--primary-foreground); font-weight:600; }
 :where(.app-frame) button:disabled { opacity:.45; cursor:default; }
 :where(.app-frame) button:focus-visible, .app-frame a:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
-#appearance { margin-left:auto; width:36px; padding:0; border-color:transparent; background:none; }
-/* Who reads the page, at the row's end: a long name is cut at its ellipsis. */
-.app-you { max-width:12rem; overflow:hidden; text-overflow:ellipsis; }
+#appearance { flex:none; margin-left:auto; width:36px; padding:0; border-color:transparent; background:none; }
+/* Who reads the page, at the row's end: a long name is cut at its ellipsis, at 12rem and, where
+   the row is short, down to 3.5rem. Its width is that least alone: the flex basis is the name's
+   own, and a box that clips without scrolling shrinks to the smaller of the two, so a shorter
+   name never widens. */
+.app-you { flex:0 1e4 content; width:3.5rem; max-width:12rem; overflow:clip; text-overflow:ellipsis; }
 #bell { display:inline-flex; gap:6px; align-items:center; border-color:transparent; background:none; font-weight:600; }
 #activity-panel { position:fixed; right:0; top:0; bottom:0; z-index:7; width:min(400px,100vw); overflow:auto; box-sizing:border-box; padding:14px 16px; background:var(--card); border-left:1px solid var(--border); box-shadow:var(--shadow-2); }
 .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -62,20 +98,27 @@ html { scroll-padding-bottom:calc(var(--dock) + 8px); }
   #quick-sheet { top:auto; left:0; width:auto; max-height:78dvh; height:640px; border:1px solid var(--border); border-radius:var(--r-lg) var(--r-lg) 0 0; padding-bottom:max(16px,env(safe-area-inset-bottom)); }
 }
 /* A row of choices that scrolls across where its window is too narrow for it (scrollrow.ts): the
-   header's pages, the board's wait strip and stage tabs on a phone. No scrollbar: an edge the row
-   continues past fades, the row itself and no colour drawn over it, so the cue shows on whatever
-   surface is behind, and only while there is something beyond that edge (data-overflow, read from
-   the row). A scroll rests on a choice's start, and the scroll padding is the fade's width, so a
-   choice snapped to, focused or shown as current sits whole, clear of the fade. One that is not
-   whole in the row's window (data-cut) is its empty shape, which takes no tap: no label is read
-   in part, and the shape fading at the edge says there are more. */
+   header's pages, and on a phone the board's wait strip and stage tabs. No scrollbar: an edge the
+   row continues past fades, the row itself and no colour drawn over it, so the cue shows on
+   whatever surface is behind, and only while there is something beyond that edge (data-overflow,
+   read from the row). A scroll rests on a choice's start, and the scroll padding is the fade's
+   width, so a choice snapped to, focused or shown as current sits whole, clear of the fade. One
+   that is not whole in the row's window (data-cut) is its empty shape, which takes no tap: no
+   label is read in part, and the shape fading at the edge says there are more. */
 .scroll-row { --fade:20px; scrollbar-width:none; scroll-snap-type:x mandatory; scroll-padding-inline:var(--fade); }
 .scroll-row > * { scroll-snap-align:start; }
+/* The marks, on a phone's rows and on a desk's header pages, the one desk row that scrolls: a
+   desk's other rows wrap or fit, and are marked as continuing past no edge. */
+.scroll-row[data-overflow]:not([data-overflow=none]) { mask-image:linear-gradient(90deg,var(--s,#000),#000 var(--fade),#000 calc(100% - var(--fade)),var(--e,#000)); }
+.scroll-row:not([data-overflow=end]) { --s:transparent; }
+.scroll-row:not([data-overflow=start]) { --e:transparent; }
+.scroll-row > [data-cut] { color:transparent !important; border-color:var(--border) !important; pointer-events:none; }
+.scroll-row > [data-cut] *, .scroll-row > [data-cut]::before { visibility:hidden; }
 /* A phone's header is two rows that never wrap further: the project's name, the switch and the
    buttons, then the pages spread across the width. Pages that do not fit scroll (.scroll-row). A
    page's own head names where it is, so the crumbs give way. */
 @media (max-width:760px) {
-  .app-header { position:static; padding:8px 12px; row-gap:2px; }
+  .app-header { position:static; flex-wrap:wrap; padding:8px 12px; row-gap:2px; }
   .app-header > a { padding:4px 10px; }
   /* The mark and the name a step smaller. The brand asks the row for its mark alone and takes
      what the switch and the buttons leave, up to its own width, so the first row stays one down
@@ -84,31 +127,30 @@ html { scroll-padding-bottom:calc(var(--dock) + 8px); }
   .app-brand { flex:1 1 22px; min-width:22px; max-width:max-content; margin-right:6px; font-size:1rem; white-space:normal; }
   .app-brand .app-mark { width:22px; height:14px; }
   .app-brand img.app-mark { width:20px; height:20px; }
-  .app-brand span { min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.1; overflow-wrap:anywhere; }
+  .app-brand span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.1; overflow-wrap:anywhere; }
   .app-header > a.project-switch { margin-right:4px; }
   .app-header .crumbs { display:none; }
   #appearance { width:32px; height:32px; }
   /* A round initial, 32px with its border: a flex item takes its first letter as a block does. */
-  .app-header .app-you { width:30px; height:30px; padding:0; border-color:var(--border); border-radius:50%; font-size:0; line-height:30px; text-align:center; }
+  .app-header .app-you { flex:none; width:30px; height:30px; padding:0; border-color:var(--border); border-radius:50%; font-size:0; line-height:30px; text-align:center; }
   .app-you::first-letter { font-size:var(--fs-sm); }
-  /* The row's own padding is the room a focused page's outline needs (2px, 2px off it), taken
-     back from the header around it. */
-  .app-pages { order:10; flex-basis:100%; gap:0; overflow-x:auto; padding:4px; margin:0 -4px; }
+  .app-pages { order:10; flex-basis:100%; max-width:none; gap:0; margin:0 -4px; }
   /* The narrowest padding, which the spread widens with whatever room the row has, and a size
      that follows the window from 390 wide down to 320, so seven of the Symphony's eight pages
      show whole at both; the eighth and a project's own beyond them scroll. */
   .app-pages > a { flex:1 0 auto; text-align:center; padding:6px 2.5px; font-size:clamp(.71875rem,3.6vw,.8125rem); }
   .app-pages > a:only-child { flex:none; }
-  /* The marks are read here alone: a desk's row scrolls nowhere. */
-  .scroll-row[data-overflow]:not([data-overflow=none]) { mask-image:linear-gradient(90deg,var(--s,#000),#000 var(--fade),#000 calc(100% - var(--fade)),var(--e,#000)); }
-  .scroll-row:not([data-overflow=end]) { --s:transparent; }
-  .scroll-row:not([data-overflow=start]) { --e:transparent; }
-  .scroll-row > [data-cut] { color:transparent !important; border-color:var(--border) !important; pointer-events:none; }
-  .scroll-row > [data-cut] *, .scroll-row > [data-cut]::before { visibility:hidden; }
 }
-/* A narrow phone draws the bell alone, its name kept for a reader that is told it, and the switch
-   a step tighter, so the first row has room for the project's name beside the reader's initial. */
-@media (max-width:419px) {
+/* A header too narrow for its parts draws the bell alone, its name kept for a reader that is told
+   it, and the switch a step tighter: a narrow phone's first row, so it has room for the project's
+   name beside the reader's initial, and a desk's row beside an open panel, once all else in it is
+   down to its least. That is 481px with the switch and the widest of the Symphony's pages lit
+   (Settings) beside a long name; 490 leaves a system's wider font the room. A phone's first row
+   has room for the bell's name from 420 wide, so there its header is no container. */
+@media (min-width:761px), (max-width:419px) {
+  .app-header { container:header / inline-size; }
+}
+@container header (max-width:490px) {
   #bell { padding:0 8px; gap:0; }
   #bell .bell-label { font-size:0; }
   .app-header > a.project-switch { padding:4px 6px; margin-right:0; }
@@ -118,9 +160,9 @@ html { scroll-padding-bottom:calc(var(--dock) + 8px); }
 /* Layout variants a theme package selects on the page (symphony::theme::LAYOUTS). Compact keeps
    one row at every width, scrolling across. */
 html[data-layout-header=compact] .app-header { padding:4px 12px; flex-wrap:nowrap; overflow-x:auto; }
-html[data-layout-header=compact] .app-header > a, html[data-layout-header=compact] .app-pages > a { flex:none; padding:3px 8px; }
+html[data-layout-header=compact] .app-header > a, html[data-layout-header=compact] .app-pages > a { flex-shrink:0; padding:3px 8px; }
 html[data-layout-header=compact] .app-brand { flex:none; }
-/* The pages keep their width there, so a row too long for the window scrolls rather than drawing
-   them over the buttons. */
+/* The pages keep their width there, and the crumbs their least, so a row too long for the window
+   scrolls rather than drawing them over the buttons. */
 html[data-layout-header=compact] .app-pages { order:0; flex:none; overflow:visible; padding:0; margin:0; }
-html[data-layout-header=compact] .app-header .crumbs { flex-basis:auto; }
+html[data-layout-header=compact] .app-header .crumbs { min-width:117px; }

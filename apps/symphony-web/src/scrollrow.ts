@@ -8,8 +8,11 @@
 // The current choice is brought whole into view, clear of a faded edge, when it changes and when
 // the row's width does, and so is a choice that takes the focus: the browser's own scroll to a
 // focused element stops where the row's snap moves it on from, which can cut it again. The marks
-// are written on every row and read by the sheet on a phone alone: a desk's row wraps or fits,
-// scrolls nowhere, and is drawn as it was.
+// are written on every row and read by the sheet at every width: on a desk the header's pages
+// scroll where the window is too narrow for the header's one row, and the board's rows wrap or
+// fit, so they continue past no edge and are drawn as they were. The current choice's width is
+// written on the row too (`--lit`), from which the sheet makes the header's pages' least, so the
+// page shown is never cut however short the row.
 
 import { useCallback, useLayoutEffect, useRef } from "react";
 
@@ -58,6 +61,7 @@ export type Row = Pick<
 > & {
   children: ArrayLike<Choice>;
   querySelector(selector: string): Pick<Element, "getBoundingClientRect"> | null;
+  style: Pick<CSSStyleDeclaration, "setProperty">;
 };
 
 /** The row's current choice: the page or the stage shown, or the filter pressed. */
@@ -78,6 +82,13 @@ export function mark(row: Row): void {
     const box = choice.getBoundingClientRect();
     choice.toggleAttribute("data-cut", box.left < from || box.left + box.width > to);
   }
+}
+
+/** Say on `row` its current choice's width (`--lit`), and nothing on a row with none: the sheet
+ * keeps the header's pages no narrower than it and a fade each side (frame.css). */
+export function hold(row: Row): void {
+  const item = row.querySelector(CURRENT);
+  row.style.setProperty("--lit", item && `${item.getBoundingClientRect().width}px`);
 }
 
 /** Bring `item`, `row`'s current choice unless another is given, whole into view; a row with
@@ -119,8 +130,8 @@ export function followRow(row: HTMLElement): () => void {
 
 /**
  * The ref of a scrolling row whose current choice is named by `current`: the choice is revealed
- * when that changes, and the row is marked after every draw, as a count drawn anew changes what
- * it holds.
+ * when that changes, and after every draw its width is said and the row marked, as a count drawn
+ * anew changes what it holds.
  */
 export function useScrollRow(
   current: string,
@@ -135,7 +146,9 @@ export function useScrollRow(
     if (held.current?.isConnected) reveal(held.current);
   }, [current]);
   useLayoutEffect(() => {
-    if (held.current?.isConnected) mark(held.current);
+    if (!held.current?.isConnected) return;
+    hold(held.current);
+    mark(held.current);
   });
   return attach;
 }

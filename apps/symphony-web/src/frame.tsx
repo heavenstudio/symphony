@@ -349,19 +349,29 @@ export function Frame({ route, children }: FrameProps) {
             </nav>
             {trail.length > 0 && (
               <nav className="crumbs" aria-label="Breadcrumbs">
-                {trail.map((crumb, at) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a crumb is its place in the trail
-                  <Fragment key={at}>
-                    {at > 0 && " / "}
-                    {at + 1 < trail.length ? (
-                      <a href={href(scoped(route.scope, `/${trail.slice(0, at + 1).join("/")}/`))}>
-                        {crumb}
-                      </a>
-                    ) : (
-                      <span>{crumb}</span>
-                    )}
-                  </Fragment>
-                ))}
+                {/* The folders above the page are one box, which shortens at its end before the
+                  page's own name does where the row is short (frame.css). */}
+                {trail.length > 1 && (
+                  <>
+                    <div className="crumbs-up">
+                      {trail.slice(0, -1).map((crumb, at) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a crumb is its place in the trail
+                        <Fragment key={at}>
+                          {at > 0 && " / "}
+                          <a
+                            href={href(
+                              scoped(route.scope, `/${trail.slice(0, at + 1).join("/")}/`),
+                            )}
+                          >
+                            {crumb}
+                          </a>
+                        </Fragment>
+                      ))}
+                    </div>
+                    {" / "}
+                  </>
+                )}
+                <span>{trail.at(-1)}</span>
               </nav>
             )}
             {/* Appearance is a setting of this project on this device: its panel is the persistent
