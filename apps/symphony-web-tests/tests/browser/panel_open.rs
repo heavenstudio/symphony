@@ -801,10 +801,7 @@ fn focus_in(open: &str) -> String {
         "quick" => "#quick-root #quick-sheet",
         _ => "#appearance-panel",
     };
-    format!(
-        "document.activeElement?.closest({}) != null",
-        json!(panel)
-    )
+    format!("document.activeElement?.closest({}) != null", json!(panel))
 }
 
 /// What [`SIDE_PANELS`] says with `open` the one side panel open, at desktop width.
@@ -848,7 +845,10 @@ fn the_keyboard_and_a_kept_draft_leave_one_side_panel_open() {
         wait_for_board(&mut browser);
         let press = |browser: &mut Chrome, opener: &str| {
             assert!(browser.wait_for(&super::visible(opener), SHOWN), "{opener}");
-            browser.eval(&format!("document.querySelector({}).focus()", json!(opener)));
+            browser.eval(&format!(
+                "document.querySelector({}).focus()",
+                json!(opener)
+            ));
             super::components::key(browser, "Enter", "Enter", 13);
         };
         press(&mut browser, first);
