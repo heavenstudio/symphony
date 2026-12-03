@@ -5,7 +5,7 @@
 // (home-board.ts); each region draws again only when the event changed its own part of the board.
 
 import { memo, useEffect, useState } from "react";
-import { openActivity } from "./frame";
+import { openPanel } from "./frame";
 import { PictureView } from "./media-picture";
 import { documentsHref, href, project } from "./project";
 import { TaskTag } from "./task-tag";
@@ -307,7 +307,7 @@ const Tiles = memo(function Tiles({ counts }: { counts: Counts }) {
         type="button"
         className="tile card tone-answered"
         aria-controls="activity-panel"
-        onClick={openActivity}
+        onClick={() => openPanel("activity")}
       >
         <b>{counts.answered_today}</b>
         <span>answered by agents today</span>

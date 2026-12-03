@@ -1,7 +1,8 @@
 // The shared header and first-paint metadata. The closed controls, the conversation and the typed
 // activity and pending views live in the persistent panel's module, which the shell loads on a
 // click or a toast: the frame reads `/api/activity` and `/api/pending` and leaves them on the
-// window for it (`reviewActivitySnapshot`, `reviewPendingSnapshot`), saying `review:frame`.
+// window for it (`reviewActivitySnapshot`, `reviewPendingSnapshot`), saying `review:frame`. Every
+// side panel opens through `openPanel` here, which closes the others: one is open at a time.
 
 import {
   createContext,
@@ -62,40 +63,75 @@ function asksMoved(moved: unknown): void {
   dispatchEvent(event);
 }
 
-/** Ask the panel's module to move focus into `which` once it shows, remembering the opener. */
-function focusOnOpen(which: "quick" | "activity"): void {
-  remember("reviewPanelOpener", document.activeElement ?? null);
-  remember("reviewPanelFocus", which);
-}
+/**
+ * The panels that open at the window's right edge, one at a time (docs/product/FRAME.md): the
+ * activity list, the `+` sheet and Appearance's panel, each by the event that says it moved.
+ */
+const SIDE_PANELS = {
+  activity: "review:activity",
+  quick: "review:quick",
+  appearance: "review:appearance",
+} as const;
 
-function quickOpen(): void {
-  focusOnOpen("quick");
-  let draft = snapshot("reviewQuickDraft");
-  if (typeof draft !== "object" || draft === null) {
-    try {
-      draft = JSON.parse(load("review-quick-draft") ?? "{}");
-    } catch {
-      draft = {};
-    }
-    if (typeof draft !== "object" || draft === null) draft = {};
+export type SidePanel = keyof typeof SIDE_PANELS;
+
+/** The `+` sheet's draft as the window holds it, else as this device kept it, else none. */
+function keptDraft(): Record<string, unknown> {
+  const record = (value: unknown) =>
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  const shared = record(snapshot("reviewQuickDraft"));
+  if (shared !== null) return shared;
+  try {
+    return record(JSON.parse(load("review-quick-draft") ?? "null")) ?? {};
+  } catch {
+    return {};
   }
-  const open = draft as Record<string, unknown>;
-  open.open = true;
-  if (typeof open.priority !== "string") open.priority = "2";
-  remember("reviewQuickDraft", open);
-  remember("reviewActivityOpen", false);
-  publish("review:quick");
-  publish("review:activity");
 }
 
-/** Opens the activity panel, as the header's activity button does while it is closed. */
-export function openActivity(): void {
-  focusOnOpen("activity");
-  // Activity and Appearance share the header's right edge: one open closes the other.
-  remember("reviewAppearanceOpen", false);
-  publish("review:appearance");
-  remember("reviewActivityOpen", true);
-  publish("review:activity");
+/**
+ * Open the side panel `which` and close the other two, the one rule every opener goes through:
+ * the header's Activity and Appearance, home's tile and `+`, by a click or the keyboard. It sets
+ * the window's values the shell and the panel's module read (`reviewActivityOpen`,
+ * `reviewAppearanceOpen`, the draft's `open`) and says each panel's event, the one opened last.
+ * The draft keeps its words: only its `open` changes, and a draft that says it is closed is left as
+ * it is. A draft this device kept open is closed here on the window too, so the panel's module,
+ * which takes the window's draft before the device's when it loads, does not bring the sheet back
+ * over the panel just opened. Activity and the sheet ask the panel to take the focus, remembering
+ * the opener; Appearance takes it itself.
+ */
+export function openPanel(which: SidePanel): void {
+  remember("reviewPanelFocus", which === "appearance" ? null : which);
+  if (which !== "appearance") remember("reviewPanelOpener", document.activeElement ?? null);
+  const draft = keptDraft();
+  if (which === "quick") {
+    remember("reviewQuickDraft", {
+      ...draft,
+      open: true,
+      priority: typeof draft.priority === "string" ? draft.priority : "2",
+    });
+  } else if (draft.open === true) {
+    remember("reviewQuickDraft", { ...draft, open: false });
+  }
+  remember("reviewActivityOpen", which === "activity");
+  remember("reviewAppearanceOpen", which === "appearance");
+  for (const panel of Object.keys(SIDE_PANELS) as SidePanel[]) {
+    if (panel !== which) publish(SIDE_PANELS[panel]);
+  }
+  publish(SIDE_PANELS[which]);
+}
+
+/** What the header's Activity and Appearance buttons do: close their panel while it is open, and
+ * open it otherwise (`openPanel`). */
+export function pressPanel(which: "activity" | "appearance"): void {
+  const open = which === "activity" ? "reviewActivityOpen" : "reviewAppearanceOpen";
+  if (snapshot(open) !== true) {
+    openPanel(which);
+    return;
+  }
+  remember(open, false);
+  publish(SIDE_PANELS[which]);
 }
 
 /** The activity ids this device has seen, as the panel keeps them; none before its first read. */
@@ -373,12 +409,7 @@ export function Frame({ route, children }: FrameProps) {
               title="Appearance"
               aria-expanded={appearance}
               aria-controls="appearance-panel"
-              onClick={() => {
-                remember("reviewAppearanceOpen", !appearance);
-                remember("reviewActivityOpen", false);
-                publish("review:activity");
-                publish("review:appearance");
-              }}
+              onClick={() => pressPanel("appearance")}
             >
               <AppearanceIcon />
             </Button>
@@ -387,14 +418,7 @@ export function Frame({ route, children }: FrameProps) {
               type="button"
               aria-expanded={panel}
               aria-controls="activity-panel"
-              onClick={() => {
-                if (panel) {
-                  remember("reviewActivityOpen", false);
-                  publish("review:activity");
-                } else {
-                  openActivity();
-                }
-              }}
+              onClick={() => pressPanel("activity")}
             >
               <BellIcon />
               {/* Its name on every screen; a narrow phone draws the bell alone (frame.css). */}
@@ -427,7 +451,7 @@ export function Frame({ route, children }: FrameProps) {
               aria-label={view.may_chat === false ? "Add a task" : "Chat or add a task"}
               aria-controls="quick-sheet"
               aria-expanded={open}
-              onClick={quickOpen}
+              onClick={() => openPanel("quick")}
             >
               +
             </Button>
