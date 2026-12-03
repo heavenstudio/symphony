@@ -90,7 +90,7 @@ function FrameExtras({ route }: { route: Route }) {
   }, []);
 
   // The list opened or closed from the header: opened, it takes the focus. Whatever opened it closed
-  // the sheet and Appearance on the window first (frame.tsx, `openPanel`).
+  // the sheet and Appearance on the window first (frame.tsx, `showPanel`).
   useEffect(() => {
     const heard = () => {
       const open = snapshot("reviewActivityOpen") === true;

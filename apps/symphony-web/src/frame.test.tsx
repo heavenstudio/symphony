@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SERVED_MARK from "../../symphony-server/src/mark/mark.svg?raw";
-import { Frame, openPanel, pressPanel, readMetadata, type SidePanel } from "./frame";
+import { Frame, readMetadata, type SidePanel, showPanel } from "./frame";
 import { MetadataReads } from "./state";
 import { memoryStorage, turn } from "./testing";
 
@@ -165,22 +165,27 @@ describe("the frame", () => {
     expect(draw("queue")).not.toContain('class="crumbs"');
   });
 
-  it("marks unread activity, the open sheet and the pending steps", () => {
-    page({
-      reviewActivitySnapshot: { items: [{ id: "a", answered: false }] },
-      reviewPendingSnapshot: { items: [{}] },
-      reviewQuickDraft: { open: true },
-      reviewActivityOpen: true,
-    });
-    const markup = draw("");
-    expect(markup).toMatch(/^<div class="app-frame quick-expanded">/);
-    expect(markup).toContain(
-      '<span class="dot ok" role="img" aria-label="Unread activity"></span>',
-    );
-    expect(markup).toContain('id="bell" type="button" aria-expanded="true"');
-    expect(markup).toContain(
-      '<nav class="pending-nav frame-pending" aria-label="Cards waiting on you">',
-    );
+  it("marks unread activity, the open sheet or the open list, and the pending steps", () => {
+    for (const sheet of [true, false]) {
+      page({
+        reviewActivitySnapshot: { items: [{ id: "a", answered: false }] },
+        reviewPendingSnapshot: { items: [{}] },
+        reviewQuickDraft: { open: sheet },
+        reviewActivityOpen: !sheet,
+      });
+      const markup = draw("");
+      expect(markup).toMatch(
+        sheet ? /^<div class="app-frame quick-expanded">/ : /^<div class="app-frame">/,
+      );
+      expect(markup).toContain(
+        '<span class="dot ok" role="img" aria-label="Unread activity"></span>',
+      );
+      expect(markup).toContain(`id="bell" type="button" aria-expanded="${!sheet}"`);
+      expect(markup).toContain(`aria-controls="quick-sheet" aria-expanded="${sheet}"`);
+      expect(markup).toContain(
+        '<nav class="pending-nav frame-pending" aria-label="Cards waiting on you">',
+      );
+    }
   });
 
   it("marks nothing unread that this device has seen or that was answered", () => {
@@ -289,7 +294,7 @@ describe("one side panel open at a time", () => {
     for (const which of PANELS) {
       for (const before of [null, ...PANELS]) {
         const { window, said } = opened(before);
-        openPanel(which);
+        showPanel(which);
         expect(shown(window), `${which} over ${before}`).toEqual([which]);
         expect(said, `${which} over ${before}`).toEqual([
           ...EVENTS.filter((event) => event !== `review:${which}`),
@@ -308,7 +313,7 @@ describe("one side panel open at a time", () => {
     for (const which of ["activity", "appearance"] as const) {
       const { window } = opened("quick", draft);
       const before = window.reviewQuickDraft;
-      openPanel(which);
+      showPanel(which);
       expect(window.reviewQuickDraft).toEqual({ priority: "1", ...draft, open: false });
       expect(window.reviewQuickDraft).not.toBe(before);
     }
@@ -322,7 +327,7 @@ describe("one side panel open at a time", () => {
         JSON.stringify({ open: true, task: false, text: "kept on the device", priority: "3" }),
       );
       vi.stubGlobal("document", { activeElement: null });
-      openPanel(which);
+      showPanel(which);
       expect(window.reviewQuickDraft, which).toEqual({
         open: false,
         task: false,
@@ -335,24 +340,31 @@ describe("one side panel open at a time", () => {
   });
 
   it("leaves a draft that says it is closed as it is, and writes none where there is none", () => {
-    for (const kept of [null, "{", "[1]", "7", JSON.stringify({ open: false, text: "folded" })]) {
+    for (const kept of [
+      null,
+      "null",
+      "{",
+      "[1]",
+      "7",
+      JSON.stringify({ open: false, text: "folded" }),
+    ]) {
       const window = page({ reviewActivityOpen: false });
       if (kept !== null) localStorage.setItem("review-quick-draft", kept);
       vi.stubGlobal("document", { activeElement: null });
-      openPanel("activity");
+      showPanel("activity");
       expect(window.reviewQuickDraft, String(kept)).toBeUndefined();
       expect(window.reviewActivityOpen).toBe(true);
     }
     const { window } = opened(null, { text: "folded" });
     const before = window.reviewQuickDraft;
-    openPanel("appearance");
+    showPanel("appearance");
     expect(window.reviewQuickDraft).toBe(before);
   });
 
   it("opens the sheet on the window's draft, else the device's, else a new one at p2", () => {
     const window = page({ reviewQuickDraft: { text: "on the window" } });
     vi.stubGlobal("document", { activeElement: null });
-    openPanel("quick");
+    showPanel("quick");
     expect(window.reviewQuickDraft).toEqual({ text: "on the window", open: true, priority: "2" });
     for (const [kept, draft] of [
       [
@@ -367,36 +379,45 @@ describe("one side panel open at a time", () => {
       const fresh = page({ reviewQuickDraft: kept === null ? undefined : "not a draft" });
       if (kept !== null) localStorage.setItem("review-quick-draft", kept);
       vi.stubGlobal("document", { activeElement: null });
-      openPanel("quick");
+      showPanel("quick");
       expect(fresh.reviewQuickDraft, String(kept)).toEqual({ ...draft, open: true });
     }
   });
 
-  it("asks the panel to focus Activity or the sheet and remembers the opener; Appearance asks none", () => {
-    for (const which of ["activity", "quick"] as const) {
+  it("remembers the opener and asks for the focus by the panel's name, clearing one not taken", () => {
+    for (const which of PANELS) {
       const { window } = opened(null);
-      openPanel(which);
+      window.reviewPanelFocus = "quick";
+      showPanel(which);
       expect(window.reviewPanelFocus).toBe(which);
       expect(window.reviewPanelOpener).toBe("the opener");
     }
     const { window } = opened(null);
-    window.reviewPanelFocus = "quick";
-    openPanel("appearance");
-    expect(window.reviewPanelFocus).toBeNull();
-    expect(window.reviewPanelOpener).toBeUndefined();
+    vi.stubGlobal("document", { activeElement: null });
+    showPanel("activity");
+    expect(window.reviewPanelOpener).toBeNull();
   });
 
-  it("presses the header's Activity and Appearance closed while they are open, and opens them by the rule", () => {
-    for (const which of ["activity", "appearance"] as const) {
-      const { window, said } = opened(which);
-      pressPanel(which);
-      expect(shown(window), which).toEqual([]);
-      expect(said).toEqual([`review:${which}`]);
-      for (const before of [null, ...PANELS.filter((panel) => panel !== which)]) {
-        const other = opened(before);
-        pressPanel(which);
-        expect(shown(other.window), `${which} over ${before}`).toEqual([which]);
-      }
+  it("gives a draft it closes with no priority, or one of another type, p2", () => {
+    for (const priority of [undefined, 4, null]) {
+      const { window } = opened("quick", { priority });
+      showPanel("activity");
+      expect(window.reviewQuickDraft, String(priority)).toEqual({
+        text: "kept words",
+        open: false,
+        priority: "2",
+      });
+    }
+  });
+
+  it("shows none, closing the one open, as the header's buttons pressed again do", () => {
+    for (const before of [null, ...PANELS]) {
+      const { window, said } = opened(before);
+      showPanel(null);
+      expect(shown(window), String(before)).toEqual([]);
+      expect(said, String(before)).toEqual(EVENTS);
+      expect(window.reviewPanelFocus).toBeNull();
+      expect(window.reviewQuickDraft).toMatchObject({ priority: "1", text: "kept words" });
     }
   });
 });

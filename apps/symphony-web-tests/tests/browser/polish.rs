@@ -1162,30 +1162,42 @@ fn buttons_share_one_shape_and_one_focus_ring_and_pages_one_heading() {
         "document.querySelector('.board-filters-toggle') !== null",
         SHOWN
     ));
-    open_panel(&mut page);
-    appearance(&mut page);
-    let looks = page.eval("(() => {const look=e=>{const s=getComputedStyle(e),box=e.getBoundingClientRect();return {radius:s.borderRadius,height:box.height,cursor:s.cursor,weight:s.fontWeight};};\
-        return {component:look(document.querySelector('.board-filters-toggle')),plain:look(document.querySelector('#quick-sheet button.collapse')),\
-        theme:look(document.querySelector('#appearance-panel [data-theme-action=import]'))};})()");
-    assert_eq!(looks["component"]["cursor"], json!("pointer"), "{looks}");
-    assert_eq!(
-        looks["plain"], looks["component"],
-        "a plain button is a component button's shape and size: {looks}"
-    );
-    assert_eq!(
-        looks["theme"], looks["component"],
-        "so is the Appearance panel's: {looks}"
-    );
-    for control in [
-        ".board-filters-toggle",
-        "#appearance-panel [data-theme-action=import]",
-        "#quick-sheet button.collapse",
-    ] {
-        let rings = page.eval(&format!(
+    // One panel is open at a time: the sheet's button is measured while the sheet is open, and the
+    // Appearance panel's once it opens and closes the sheet.
+    let look = |page: &mut Chrome, control: &str| {
+        page.eval(&format!(
+            "(() => {{const e=document.querySelector({}),s=getComputedStyle(e),box=e.getBoundingClientRect();\
+             return {{radius:s.borderRadius,height:box.height,cursor:s.cursor,weight:s.fontWeight}};}})()",
+            json!(control)
+        ))
+    };
+    let ring = |page: &mut Chrome, control: &str| {
+        page.eval(&format!(
             "(() => {{const e=document.querySelector({}),before=getComputedStyle(e).boxShadow;e.focus();const s=getComputedStyle(e);\
              return {{visible:e.matches(':focus-visible'),outline:s.outlineStyle,shadow:s.boxShadow===before}};}})()",
             json!(control)
-        ));
+        ))
+    };
+    const COMPONENT: &str = ".board-filters-toggle";
+    const PLAIN: &str = "#quick-sheet button.collapse";
+    const THEME: &str = "#appearance-panel [data-theme-action=import]";
+    open_panel(&mut page);
+    let component = look(&mut page, COMPONENT);
+    let plain = look(&mut page, PLAIN);
+    let mut rings = vec![
+        (COMPONENT, ring(&mut page, COMPONENT)),
+        (PLAIN, ring(&mut page, PLAIN)),
+    ];
+    appearance(&mut page);
+    let theme = look(&mut page, THEME);
+    rings.push((THEME, ring(&mut page, THEME)));
+    assert_eq!(component["cursor"], json!("pointer"), "{component}");
+    assert_eq!(
+        plain, component,
+        "a plain button is a component button's shape and size"
+    );
+    assert_eq!(theme, component, "so is the Appearance panel's");
+    for (control, rings) in rings {
         assert_eq!(
             rings,
             json!({"visible":true,"outline":"solid","shadow":true}),

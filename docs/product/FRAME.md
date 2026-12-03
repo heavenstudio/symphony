@@ -41,6 +41,7 @@ moves between the pages with it and hears from the agents without leaving the pa
   ellipsis first, then the name.
 - **Appearance** (the half-filled circle) opens [a small panel](THEMES.md#appearance) that
   changes the project's look on this device, from a theme file, or puts back the project's own.
+  Opening it closes the chat and **Recent activity**.
 - **Activity** opens the list of recent activity, and closes it again.
 
 The header is one row and stays at the top of the window while the page scrolls. Where the row is
@@ -88,8 +89,11 @@ sees no **+** ([REVIEW](../workflow/REVIEW.md#asking)).
 - **Attach** takes pictures or documents: picked, pasted or dropped on the sheet.
 - The button with the down arrow folds the sheet away and keeps the conversation. The Escape key
   does the same.
+- Opening it closes **Recent activity** and **Appearance**, and opening either of them folds the
+  sheet away, keeping what is typed.
 - What is typed is kept on this device, for this project, as it is typed: the sheet, its tab and
-  its words are the same on the next page and after a reload.
+  its words are the same on the next page and after a reload. A sheet left open comes back folded
+  when **Recent activity** or **Appearance** is the panel opened.
 - An agent's answer arrives in the open sheet by itself.
 
 ## The bar of waiting cards

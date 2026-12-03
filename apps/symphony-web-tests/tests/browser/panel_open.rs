@@ -4,7 +4,8 @@
 //! cache, outside the first visit's transfer, each once and none the page has; an open chat reads
 //! its thread when the page's feed says it moved, never on a timer. On the board, whose page has
 //! no media layer, the chat's own takes its thread's media up, from the files the chat came with,
-//! and on the queue, Reports and Runs, which have none either, it scales the chat's mockup.
+//! and on the queue, Reports and Runs, which have none either, it scales the chat's mockup. One
+//! side panel is open at a time, however it opens: the keyboard, or a draft kept open.
 
 use super::{
     READY, SHOWN, assets::module, chrome, chrome::Chrome, completed_requests, dist, needed_bytes,
@@ -782,6 +783,115 @@ fn escape_closes_a_loading_sheet_and_gives_the_focus_back_to_its_opener() {
             json!(true),
             "{opener}: the panel that loads after Escape stays closed"
         );
+    }
+}
+
+/// Which side panels the panel's module draws open, and `--side-panel`, as JSON, its keys in the
+/// order `serde_json` writes them, so [`one_open`]'s text is the same.
+const SIDE_PANELS: &str = "JSON.stringify({\
+    activity: document.querySelector('#quick-root #activity-panel') !== null, \
+    appearance: document.getElementById('appearance-panel') !== null, \
+    quick: document.querySelector('#quick-root #quick-sheet')?.hidden === false, \
+    side: getComputedStyle(document.documentElement).getPropertyValue('--side-panel').trim()})";
+
+/// A script true once the side panel `open` names holds the focus, which it takes as it opens.
+fn focus_in(open: &str) -> String {
+    let panel = match open {
+        "activity" => "#quick-root #activity-panel",
+        "quick" => "#quick-root #quick-sheet",
+        _ => "#appearance-panel",
+    };
+    format!(
+        "document.activeElement?.closest({}) != null",
+        json!(panel)
+    )
+}
+
+/// What [`SIDE_PANELS`] says with `open` the one side panel open, at desktop width.
+fn one_open(open: &str) -> String {
+    let side = match open {
+        "activity" => "400px",
+        "quick" => "390px",
+        _ => "0px",
+    };
+    json!({"activity": open == "activity", "quick": open == "quick",
+           "appearance": open == "appearance", "side": side})
+    .to_string()
+}
+
+/// One side panel is open at a time, however it opens (docs/product/FRAME.md, "Activity"). A draft
+/// this device kept open, at a load where the keyboard opens Activity or Appearance and with it the
+/// panel's module, comes back folded under it with its words; then each opener pressed from the
+/// keyboard over each other panel leaves its own panel alone open and `--side-panel` its width,
+/// the chat's words still there each time it opens again. Before, the sheet came back open over
+/// Activity, `--side-panel` 390px under its 400 px list, and over Appearance.
+#[test]
+fn the_keyboard_and_a_kept_draft_leave_one_side_panel_open() {
+    // Each opener after the first, so that each panel is opened over each of the other two.
+    const PRESSES: [(&str, &str); 6] = [
+        ("#quick-open", "quick"),
+        ("#appearance", "appearance"),
+        ("#bell", "activity"),
+        ("#appearance", "appearance"),
+        ("#quick-open", "quick"),
+        ("#bell", "activity"),
+    ];
+    for (first, opened) in [("#bell", "activity"), ("#appearance", "appearance")] {
+        let site = site();
+        let Some(mut browser) = chrome() else { return };
+        browser.viewport(1280, 800, false);
+        browser.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({"source": "localStorage.setItem('review-quick-draft', JSON.stringify({open: true, task: false, text: 'Kept words', priority: '2'}));"}),
+        );
+        browser.open(&site.url("/"));
+        wait_for_board(&mut browser);
+        let press = |browser: &mut Chrome, opener: &str| {
+            assert!(browser.wait_for(&super::visible(opener), SHOWN), "{opener}");
+            browser.eval(&format!("document.querySelector({}).focus()", json!(opener)));
+            super::components::key(browser, "Enter", "Enter", 13);
+        };
+        press(&mut browser, first);
+        // The panel keeps the draft it loaded once it is up: folded, its words kept.
+        assert!(
+            browser.wait_for(
+                "window.reviewPanelReady === true && (d => d.open === false && d.text === 'Kept words')(JSON.parse(localStorage.getItem('review-quick-draft')))",
+                SHOWN
+            ),
+            "{first}: the kept draft folded and kept: {}",
+            browser.eval("localStorage.getItem('review-quick-draft')")
+        );
+        assert_eq!(
+            browser.eval(SIDE_PANELS),
+            json!(one_open(opened)),
+            "{first} at the load that restores an open draft"
+        );
+        let mut before = opened;
+        for (opener, opens) in PRESSES {
+            // The panel open takes the focus as it opens: the next opener is focused after it.
+            assert!(
+                browser.wait_for(&focus_in(before), SHOWN),
+                "{before} takes the focus: {}",
+                browser.eval("document.activeElement?.outerHTML.slice(0, 200)")
+            );
+            press(&mut browser, opener);
+            assert!(
+                browser.wait_for(
+                    &format!("{SIDE_PANELS} === {}", json!(one_open(opens))),
+                    SHOWN
+                ),
+                "{opener} over {before}: {}",
+                browser.eval(SIDE_PANELS)
+            );
+            if opens == "quick" {
+                assert_eq!(
+                    browser.eval("document.getElementById('quick-text').value"),
+                    json!("Kept words"),
+                    "{opener} over {before}: the chat's words"
+                );
+            }
+            before = opens;
+        }
     }
 }
 
