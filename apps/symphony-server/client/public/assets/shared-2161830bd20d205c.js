@@ -1,0 +1,1 @@
+import{Gt as e,ht as t,mt as n}from"./shared-9b7167a2599f0f3f.js";function r({children:r}){return t(`p`,{className:`first-steps`,children:[r,` `,n(`a`,{href:e,target:`_blank`,rel:`noopener noreferrer`,children:`Getting started`})]})}function i(e){return e.every(([,e])=>e===0)}export{i as n,r as t};
