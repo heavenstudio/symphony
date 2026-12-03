@@ -43,6 +43,7 @@ mod document_gallery;
 mod document_landing;
 mod document_moved;
 mod document_references;
+mod feature_map;
 mod feed_deltas;
 #[path = "../../../../tools/test-support/script_std.rs"]
 mod fixture_script;

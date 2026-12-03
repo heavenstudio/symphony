@@ -545,10 +545,12 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
       if (box.bottom < 0 || box.top > innerHeight) to.scrollIntoView({ block: "center" });
       return;
     }
-    // A control drawn again keeps the focus it had.
+    // A control drawn again keeps the focus it had. A link inside the old details is gone
+    // after following it, so continue on the newly chosen feature in the map.
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (lost && focused) {
-      const again = document.querySelector(`[data-key="${CSS.escape(focused)}"]`) || view.querySelector(`[data-id="${CSS.escape(focused)}"]`);
+    const target = focused || (was !== state.sel && (state.sel || was));
+    if (lost && target) {
+      const again = document.querySelector(`[data-key="${CSS.escape(target)}"]`) || view.querySelector(`[data-id="${CSS.escape(target)}"]`);
       if (again) again.focus({ preventScroll: true });
     }
   }
@@ -997,7 +999,7 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
     // On a narrow window the four layers are read one under the other, without the lines.
     if (narrow()) cols.forEach((c) => {
       grid.append(h("div", { class: "head" }, c.head, " ", h("small", { text: `${c.list.length} · ${c.hint}` })));
-      grid.append(h("div", { class: "layer" }, c.list.slice(0, CAP).map((x) => restChip(x, x.id === n.id)),
+      grid.append(h("div", { class: "layer", role: "group", "aria-label": c.head }, c.list.slice(0, CAP).map((x) => restChip(x, x.id === n.id)),
         c.list.length > CAP ? h("div", { class: "more", text: `and ${c.list.length - CAP} more: see the details` }) : null,
         c.list.length ? null : h("div", { class: "more", text: "Nothing." })));
     });
@@ -1007,7 +1009,7 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
     });
     if (!narrow()) cols.forEach((c, i) => {
       const shown = c.list.slice(0, CAP);
-      grid.append(h("div", {}, shown.map((x) => restChip(x, x.id === n.id)), c.list.length > CAP ? h("div", { class: "more", text: `and ${c.list.length - CAP} more: see the details` }) : null,
+      grid.append(h("div", { role: "group", "aria-label": c.head }, shown.map((x) => restChip(x, x.id === n.id)), c.list.length > CAP ? h("div", { class: "more", text: `and ${c.list.length - CAP} more: see the details` }) : null,
         c.list.length ? null : h("div", { class: "more", text: "Nothing." })));
       if (i === cols.length - 1) return;
       const next = cols[i + 1].list.slice(0, CAP);
@@ -1173,6 +1175,7 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
   });
   NARROW.addEventListener("change", render);
   render();
+  if (sheetOpen()) place(null, "");
 })();
 </script>
 </body>
