@@ -117,9 +117,43 @@ fn html(root: Node<'_>, options: &Options<'_>, taken: HashSet<String>) -> String
 
 /// `text` as HTML. Raw HTML in it passes through, as it did; the headings are numbered per call.
 pub(crate) fn convert(text: &str) -> String {
+    convert_document(text, None)
+}
+
+/// A Markdown document can turn a link with the reserved title into an interactive view. Only a
+/// link that is the entire paragraph qualifies; its formatted label becomes the frame's name.
+pub(super) fn convert_document(text: &str, ctx: Option<&super::Ctx<'_>>) -> String {
     let options = options();
     let arena = Arena::new();
     let root = parse_document(&arena, &spaced_headings(text, &options), &options);
+    if let Some(ctx) = ctx
+        && text.contains("symphony-")
+    {
+        for paragraph in root.descendants() {
+            if !matches!(paragraph.data().value, NodeValue::Paragraph) {
+                continue;
+            }
+            let Some(link) = paragraph
+                .first_child()
+                .filter(|n| n.next_sibling().is_none())
+            else {
+                continue;
+            };
+            let replacement = match &link.data().value {
+                NodeValue::Link(target) if target.title == "symphony-interactive" => {
+                    super::media::interactive(ctx, &target.url, &link.collect_text(), false)
+                }
+                NodeValue::Link(target) if target.title == "symphony-feature" => {
+                    super::media::interactive(ctx, &target.url, &link.collect_text(), true)
+                }
+                _ => continue,
+            };
+            while let Some(child) = link.first_child() {
+                child.detach();
+            }
+            link.data_mut().value = NodeValue::Raw(replacement);
+        }
+    }
     html(root, &options, HashSet::new())
 }
 

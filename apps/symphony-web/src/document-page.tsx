@@ -1127,10 +1127,24 @@ export const SANDBOX = "allow-scripts";
  * feed (docs/operations/PROJECT_FILE.md, "HTML documents"). The frame loads the file's own address, the route
  * with the file's query (`fileAddress`), which the server answers with the file itself under a
  * policy that keeps it to its entrypoint's files and opens no connection
- * (`apps/symphony-server/src/media_files.rs`, `html_document`).
+ * (`apps/symphony-server/src/media_files.rs`, `html_document`). The route's fragment is passed
+ * through unchanged, so a document's own chapter or feature links also work through its viewer.
+ * Navigation within the opaque frame remains the frame's own; it cannot rewrite the app's URL.
  */
 export function HtmlPage({ path, scope }: { path: string; scope: string }) {
-  const src = fileAddress(href(scoped(scope, `/${path}`)));
+  const [fragment, setFragment] = useState(() =>
+    typeof location === "undefined" ? "" : location.hash,
+  );
+  useEffect(() => {
+    // useAnchor decodes a Markdown anchor; an HTML document owns its fragment's encoding.
+    const moved = () => setFragment(location.hash);
+    for (const name of ["hashchange", "review:navigate"]) addEventListener(name, moved);
+    moved();
+    return () => {
+      for (const name of ["hashchange", "review:navigate"]) removeEventListener(name, moved);
+    };
+  }, []);
+  const src = `${fileAddress(href(scoped(scope, `/${path}`)))}${fragment}`;
   const name = path.split("/").at(-1) ?? path;
   return (
     <div className="document-page html-document" data-ready="html">

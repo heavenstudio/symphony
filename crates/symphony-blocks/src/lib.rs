@@ -41,6 +41,8 @@
 //! fn kind(media: &Media) -> &str {
 //!     match media {
 //!         Media::Mockup { .. } => "mockup",
+//!         Media::Interactive { .. } => "interactive",
+//!         Media::Feature { .. } => "feature",
 //!         Media::Viewer { .. } => "viewer",
 //!         Media::Gallery { .. } => "gallery",
 //!     }

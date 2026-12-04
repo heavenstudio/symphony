@@ -26,6 +26,21 @@ pub fn legacy_html(fragment: &Fragment) -> String {
                     crate::markup::escape(&symphony_api::file_address(src))
                 ),
             ),
+            // Readers of legacy markup can open the same document at its native route.
+            Media::Interactive { src, label } | Media::Feature { src, label, .. } => {
+                let kind = if matches!(item, Media::Feature { .. }) {
+                    "feature"
+                } else {
+                    "interactive"
+                };
+                let label = crate::markup::escape(label);
+                let link = if symphony_api::app_path(src) && crate::render::is_mockup(src) {
+                    format!("<a href=\"{}\">{label}</a>", crate::markup::escape(src))
+                } else {
+                    format!("Interactive view unavailable: {label}")
+                };
+                (kind, link)
+            }
             Media::Gallery { items, .. } => (
                 "gallery",
                 items
@@ -93,6 +108,31 @@ fn viewer_html(
 #[cfg(test)]
 mod tests {
     use symphony_api::{Fragment, Media};
+
+    #[test]
+    fn legacy_interactive_views_link_to_a_local_document_or_show_the_label() {
+        for (src, expected) in [
+            (
+                "/docs/plot.html",
+                "<a href=\"/docs/plot.html\">A &amp; B</a>",
+            ),
+            (
+                "https://elsewhere/plot.html",
+                "Interactive view unavailable: A &amp; B",
+            ),
+        ] {
+            let fragment = Fragment {
+                blocks: Vec::new(),
+                html: "<span class=\"media\" data-media=\"0\" data-kind=\"interactive\"></span>"
+                    .into(),
+                media: vec![Media::Interactive {
+                    src: src.into(),
+                    label: "A & B".into(),
+                }],
+            };
+            assert_eq!(super::legacy_html(&fragment), expected);
+        }
+    }
 
     /// A mockup's frame loads its file's address, its links its route, as the client draws it.
     #[test]

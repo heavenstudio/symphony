@@ -287,6 +287,8 @@ impl Writer<'_> {
     fn media(&mut self, media: &Media) {
         let kind = match media {
             Media::Mockup { .. } => "mockup",
+            Media::Interactive { .. } => "interactive",
+            Media::Feature { .. } => "feature",
             Media::Viewer { .. } => "viewer",
             Media::Gallery { .. } => "gallery",
             _ => "unknown",

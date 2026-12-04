@@ -54,9 +54,9 @@ fn overview_changes_comparison_pair_and_opens_an_area_on_desktop_and_phone() {
     for (width, height, phone) in SCREENS {
         page.fresh_context();
         page.viewport(width, height, phone);
-        page.open(&site.url(MAP_ROUTE));
+        page.open(&site.url(&format!("{MAP_ROUTE}#v=overview")));
         page.until(
-            "the default overview and its counts control",
+            "the linked overview and its counts control",
             "document.querySelector('[data-view=overview][aria-selected=true]') !== null &&
              document.querySelector('button[data-key=counts]') !== null",
         );
@@ -122,7 +122,7 @@ fn search_and_table_filters_intersect_and_clear_on_desktop_and_phone() {
     for (width, height, phone) in SCREENS {
         page.fresh_context();
         page.viewport(width, height, phone);
-        page.open(&site.url(MAP_ROUTE));
+        page.open(&site.url(&format!("{MAP_ROUTE}#v=overview")));
         search(&mut page, "CoAcH ReFlEcTiOn");
         expect_rows(&mut page, &["pc:agents-org.built-in-agents", COACH]);
         assert_eq!(

@@ -127,6 +127,9 @@ An analysis holds a proposal and its evidence: an approved design can still awai
 
 - [The evaluation and decision order](analysis/merge-evaluation.md) and
   [the four-system feature map](analysis/merge-feature-map.md).
+- [Interactive report](analysis/merge-evaluation/presentation.html),
+  [feature graph](analysis/merge-feature-map/feature-map.html) and
+  [complete offline HTML](analysis/merge-evaluation/merge-evaluation.html?raw).
 - Working with agents involves [session lifetimes](analysis/merge-agent-sessions.md),
   [Claude Code inside T3 Code](analysis/merge-claude-code-parity.md),
   [chat and threads](analysis/merge-threads-and-chat.md) and

@@ -1,4 +1,225 @@
-# Merging T3 Code and the Symphony
+# Coding agents in T3 Code, Orkas, Symphony and Paperclip
+
+Suppose an agent needs to fix a failing test. Who takes the work, where can you steer it,
+and what makes the result ready to ship? The four apps give different answers.
+
+**[Read the interactive report](merge-evaluation/presentation.html)** ·
+**[Explore the feature graph](merge-feature-map/feature-map.html)** ·
+**[Browse feature recommendations](merge-feature-map/feature-map.html?raw#v=recommendations)** ·
+**[Open the complete offline HTML](merge-evaluation/merge-evaluation.html?raw)**
+
+| App | How you give it the work | How you follow up |
+| --- | --- | --- |
+| **T3 Code** | Start a conversation in a repository thread. You can queue a follow-up or steer an active turn. | Inspect the diff and send the agent a comment attached to a particular line. [Chat and change review](merge-code-changes.md#commenting-on-a-change) |
+| **Orkas** | Ask the Commander to handle the request or delegate it to a named specialist with saved instructions and tools. | Follow the work in the conversation’s run board. The specialist can serve another project, while the project keeps its own notes. [Orkas agents and work](projects-sessions-agents.md#orkas) |
+| **Symphony** | Put the change on the project board. A session takes the executor role for that task. | Follow its shared thread, inspect checks bound to the submitted revision, and have an independent reviewer accept it or request changes. Project decisions live in the documents. [Symphony tasks and roles](projects-sessions-agents.md#the-symphony) |
+| **Paperclip** | Assign a company issue to a person or a named agent. An agent can claim it for one run. | Follow the issue’s activity, approvals and recorded spending. The ledger distinguishes reported, estimated and unpriced use. [Paperclip work and decisions](paperclip-evaluation.md#work-decisions-and-memory-beside-the-other-three) |
+
+The evaluation compares these workflows at the four pinned revisions. It also asks a narrower
+architecture question about bringing Symphony and T3 Code together. The presentation and the
+downloadable HTML contain the comparison, feature graph and published screenshots.
+
+## Explore features
+
+[Explore the feature graph](merge-feature-map/feature-map.html "symphony-interactive")
+
+Expand the network to full screen. Begin with one of 11 neighborhoods. For example, open **Code and
+workspaces**, then **Branches and worktrees**, then **Isolate concurrent work in Git worktrees**
+to compare T3 Code, Orkas, Symphony and Paperclip. Zooming in reveals topics and then individual
+feature concepts. Search jumps directly to a feature. Open an implementation to read its evidence
+and recommendation. **Connections** shows the relationships recorded by source readers.
+To find candidates to add, select **Missing** under **Symphony coverage** and **Adopt or adapt**
+under **Recommendation**. Select one or more apps to narrow the results. Each matching feature
+opens a comparison with the reasoning for each app’s recommendation. [Map guide](merge-feature-map.md#how-to-read-the-page)
+
+### A four-app feature comparison
+
+Open the Git worktree comparison to see which products isolate concurrent changes, how their
+implementations differ, and the evidence behind each source record.
+
+[Isolate concurrent work in Git worktrees](merge-feature-map/feature-map.html#v=card&f=f-8f2415ba59be "symphony-feature")
+
+### Individual feature cards
+
+Open a card to read what the feature does and see its evidence. Use **Copy Markdown** to put
+the same feature and its current status in another Symphony document.
+
+[Background thread notifications and announcements](merge-feature-map/feature-map.html#v=card&f=t3%3At3-web-shell.thread-notifications "symphony-feature")
+
+[Project memory on the project page](merge-feature-map/feature-map.html#v=card&f=ork%3Amemory-reflection.project-memory-panel "symphony-feature")
+
+[Task gates on the task page](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-landing-gates.task-gates-view "symphony-feature")
+
+[Reporting lines and chain of command](merge-feature-map/feature-map.html#v=card&f=pc%3Aagents-org.reporting-lines "symphony-feature")
+
+## What to take from each app
+
+The product assessment covers every mapped capability of T3 Code, Orkas, Symphony and
+Paperclip. It considers 1,619 features people can use and 43 internal mechanisms.
+
+<!-- product-strategy:start -->
+
+Independent review covers all 1,662 records.
+
+### Product strategy
+
+Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.
+
+Paperclip contributes two especially valuable patterns: name the run before starting it, and record who must acknowledge or act on an outcome. Rebuild those patterns against board-specific membership. Orkas contributes the ability to inspect what a named worker knows, what it can use and which output came from its reply. Take these as interaction designs. The Orkas trial did not execute a model, and Paperclip's exercised runs used stubs. No evidence here warrants installing either product's whole runtime to obtain these behaviors.
+
+The 21 reviewed studies cover 1,619 user-facing features and 43 internal mechanisms. Of the 1,662 decisions, 325 preserve a working contract, 245 take a behavior substantially as designed, 855 adapt it, 175 defer it pending evidence and 62 omit it. These counts describe individual choices. They do not estimate how much code can be reused.
+
+The comparison starts with the commitments Symphony already makes to its users. Of its 360 user-facing features, 303 keep their contract and 57 need adaptation. None received defer or omit. Keeping the job can require replacing the implementation. For instance, Symphony's Mac host suppresses page notifications while its own sender writes to stderr. Keep the obligation to notify the right person, replace that delivery path with T3's working alerts, and suppress page delivery only after a selected sender can deliver the event. The distribution reflects the decision to preserve existing board and project obligations. It cannot establish that Symphony has the better implementation in every case.
+
+#### 1. Establish ownership
+
+Keep external sign-in, a board-specific grant and an attributable person or delegated run on every consequential action. Give two boards pointing at the same folder distinct members, tasks, settings and decision queues. Keep the project route and existing recipe names.
+
+With two people, two boards and a paired device, check authorization on reads, writes, subscriptions, reconnect and revocation. Verify actor attribution comes from the authenticated request. In Paperclip's two-browser trial all 28 cross-company HTTP requests were refused, yet a nonmember instance administrator received company events in both checks. The evaluated app also accepted substituted activity attribution. Symphony separately exercised two fixture identities on loopback. After revocation it denied new requests in three of three checks for each identity; removal from a board and loss of decision power were tested separately. Whether an already open Symphony event feed ends was untested. [Access and revocation](merge-access-and-identity.md#taking-access-away) · [Paperclip trials](paperclip-evaluation.md#what-running-it-showed)
+
+[Board people, groups and five powers](merge-feature-map/feature-map.html#v=card&f=sym%3Adesktop-identity-notices.board-people-powers "symphony-feature")
+
+[Companies as tenants](merge-feature-map/feature-map.html#v=card&f=pc%3Apc-access-multiuser.company-tenancy "symphony-feature")
+
+[One-time pairing links](merge-feature-map/feature-map.html#v=card&f=t3%3At3-auth-remote.pairing-links "symphony-feature")
+
+#### 2. Deliver one change end to end
+
+Try a T3 personal thread and line comment alongside a Symphony task claimed by a separate worker. Use a focused test at the submitted revision, independent review, and the repository's delivery receipt. Show task phase, live run step and pending document decision as separately named destinations. A personal thread can receive board work subject to its board powers.
+
+Change the submitted head after a review, close a PR without merging, and deliver an addressed message after idle release. Check that the new head needs its own evidence, the closed PR leaves the task outstanding, and the intended worker receives the message once. A three-change trial exercised diff review. A released personal thread missed one addressed wake in a separate trial. [Changes and review](merge-code-changes.md) · [Agent hosting](merge-agent-sessions.md#merge-agent-hosting)
+
+[Diff viewer](merge-feature-map/feature-map.html#v=card&f=t3%3At3-git-changes.diff-viewer "symphony-feature")
+
+[Land delivered by a hosted pull request](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-landing-gates.pr-delivery "symphony-feature")
+
+[Task gates on the task page](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-landing-gates.task-gates-view "symphony-feature")
+
+#### 3. Test a representative product page and service boundary
+
+If the owner chooses a T3 fork, start by serving the board through its existing authority and forwarding selected calls. Port one complete board or review flow into the T3 client, retaining document routes, focus, touch navigation, assets, stale-write recovery and plugin contributions. Compare keeping the board program and PostgreSQL behind the service with each later migration step.
+
+Record total and incremental cold transfer, repeat navigation, live message bytes and actual time to resolve conflicts as separate quantities. The three-visit cold HTTP medians were 3,678,392 bytes for the T3 landing and 118,753 for Symphony home. A small board slice touched 12 integration files and conflicted in four of four weekly merges. Neither result sizes all missing pages. Sixty-two rewritten SQL statements agreed on tested results; separately exercise concurrent claims, backups and the network owner for a multi-machine board. Keep the two-server boundary if it already satisfies the chosen objective. [Client measurement](../../engineering/analysis/merge-client.md) · [Weekly fork trial](../../engineering/analysis/merge-upstream-tracking.md) · [Store trial](../../operations/analysis/merge-store.md)
+
+[One board database per repository, shared by all worktrees](merge-feature-map/feature-map.html#v=card&f=sym%3Aboard-store.repo-board-database "symphony-feature")
+
+[First-visit, return-visit and distribution size budgets](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-web.budgets "symphony-feature")
+
+[Capability negotiation in both directions](merge-feature-map/feature-map.html#v=card&f=t3%3At3-wire-runtime.capability-negotiation "symphony-feature")
+
+#### 4. Make interruptions and costs explainable
+
+Keep board workers in independent terminals for now. Borrow Paperclip's run-bound usage receipts, durable deadlines and delivery status, plus Symphony's task, role, round and separate cache-write counts. Surface the provider's quota separately from recorded task use. Give an operator a drain and show whether each worker continued, resumed or retried.
+
+With at least six active board workers, restart the service while an approval and an addressed message are pending. Inspect process identity, side effects and receipt replay before considering moving board workers into server-hosted threads. T3's active agent stopped in two shutdown trials. In 11 matched stub scenarios Paperclip's opt-in CLI got whole totals onto the right task in ten, Symphony in seven. Symphony preserved separate cache writes in five comparable complete cases where Paperclip folded them into input. Both mishandled an unreleased task switch. Repeat with task switching, late usage and missing prices before using results for spending decisions. [Work continuity](merge-agent-sessions.md) · [Comparable token scenarios](paperclip-evaluation.md#cost-compare)
+
+[Tokens recorded per agent, task, role and round](merge-feature-map/feature-map.html#v=card&f=sym%3Aboard-agents.token-usage "symphony-feature")
+
+[Per-run usage and cost ledger](merge-feature-map/feature-map.html#v=card&f=pc%3Apc-costs-budgets.run-cost-ledger "symphony-feature")
+
+[Steer a running turn](merge-feature-map/feature-map.html#v=card&f=t3%3At3-orch-exec.steering "symphony-feature")
+
+#### 5. Add capabilities that depend on the first four stages
+
+Expose reusable workers with inspectable instructions and run-limited grants. Add a shared attention list with a distinct action for each item. Let a person inspect a memory proposal or revised artifact at its origin. Offer enabled connectors and tools through an enforcing host. Keep a user's temporary preview, notes, unread marks and settings separate from shared policy and approved evidence.
+
+Reassign one named worker across two boards, revoke its access mid-run and open the same thread as two people. Check grants, pins, drafts, prompts and receipts independently. Replay a plugin delivery twice and verify its effect once. Compare a proposed memory change with the previous project instructions on a later task. Two episode trials derived the same records from 86 closes; neither measured a future learning benefit. [Named workers and projects](projects-sessions-agents.md) · [Memory experiments](../../workflow/analysis/memory-layer.md)
+
+[Named agent definition (agent.json)](merge-feature-map/feature-map.html#v=card&f=ork%3Aagents-commander.agent-spec "symphony-feature")
+
+[Plugin manifest with declared capabilities](merge-feature-map/feature-map.html#v=card&f=pc%3Apc-plugins-mcp-tools.plugin-manifest-capabilities "symphony-feature")
+
+[Dreams: closed work read on a count](merge-feature-map/feature-map.html#v=card&f=sym%3Aboard-core.dreams-on-a-count "symphony-feature")
+
+#### Desktop host
+
+The desktop choice follows the client and backend. A renamed local T3 Mac build is the first candidate on the fork path because it already carries the native bridge. Demonstrate two server windows, their origin boundaries and the pending count while windows are closed. The thin Mac host already supplies these behaviors and remains useful when the server renders its own pages. Both desktop options begin with a local unsigned build. Signing, installers and other platforms require a subsequent distribution decision. [Desktop tradeoffs](merge-desktop.md#merge-desktop-app)
+
+[Electron desktop shell with sandboxed renderer](merge-feature-map/feature-map.html#v=card&f=t3%3Adesktop.electron-shell "symphony-feature")
+
+[Mac app window per server](merge-feature-map/feature-map.html#v=card&f=sym%3Adesktop-identity-notices.mac-server-windows "symphony-feature")
+
+#### Route each review to the record it can change
+
+Keep documents addressable and revision-checked. Link a decision inbox to the actual document card, a workflow request to its waiting step and a reviewer to the exact submitted head. T3's enabled Workflows showed two waiting runs in one trial. Orkas to-do review offers no enforceable independent reviewer record. Neither is a reason to replace the project decision ledger.
+
+[Card verdicts, comments and messages in documents](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-web.card-verdicts "symphony-feature")
+
+[Workflows page and run feed](merge-feature-map/feature-map.html#v=card&f=t3%3Aautomation-mcp.workflows-ui "symphony-feature")
+
+#### Review changes to shared memory
+
+Keep a project's reviewed instructions and counted improvement work. Borrow Orkas's visible memory panels and Paperclip's change proposals. Leave silently written shared memory out. The Orkas trial saved a local project entry but established no improvement in recall. Reusing a named agent should carry recognizable instructions, with fresh board grants on assignment.
+
+[Project memory on the project page](merge-feature-map/feature-map.html#v=card&f=ork%3Amemory-reflection.project-memory-panel "symphony-feature")
+
+[Dreams: closed work read on a count](merge-feature-map/feature-map.html#v=card&f=sym%3Aboard-core.dreams-on-a-count "symphony-feature")
+
+#### Track attention separately from resolution
+
+Design notifications around a recipient and an action. Use a working foreground or native sender, persist whether the person read an item, and resolve it at its owner. A native stub that only writes to stderr cannot justify suppressing a working page alert. Group repeated alerts without marking the decision answered.
+
+[Background thread notifications and announcements](merge-feature-map/feature-map.html#v=card&f=t3%3At3-web-shell.thread-notifications "symphony-feature")
+
+[Pages never notify inside the app](merge-feature-map/feature-map.html#v=card&f=sym%3Adesktop-identity-notices.page-notification-stub "symphony-feature")
+
+#### Keep specialist production tools optional
+
+Keep generated documents or media as revisioned task outputs, with a viewer and an accountable producing run. Meter expensive tools when enabled. Defer dedicated editing suites, trading workflows, hosted devices and vendor marketplaces until a specific project demonstrates demand, acceptable quality and an operator for the dependency. A no-model Orkas trial and a stub Paperclip trial establish neither output quality nor willingness to pay.
+
+[Image generation tool for native agents](merge-feature-map/feature-map.html#v=card&f=pc%3Anative-runner.image-generation-tool "symphony-feature")
+
+[ImageStudio agent](merge-feature-map/feature-map.html#v=card&f=ork%3Aconnectors-media-apps.image-studio "symphony-feature")
+
+#### Enforce grants when a plugin runs
+
+Keep project plugins behind the existing contribution boundary. Borrow Paperclip's host-enforced capability checks and T3's provider negotiation. Test an actual board or document navigator before betting the client on fork-supplied pages. Pult's source demonstrates a shelf entry, Markdown turns and replies. Mixed-version behavior, restore, cloud failover, native mobile ergonomics and ongoing fork maintenance each need their own evidence.
+
+[Plugin manifest with declared capabilities](merge-feature-map/feature-map.html#v=card&f=pc%3Apc-plugins-mcp-tools.plugin-manifest-capabilities "symphony-feature")
+
+[Plugin trait with 18 seams](merge-feature-map/feature-map.html#v=card&f=sym%3Aplugins-api.plugin-seams "symphony-feature")
+
+#### Show where settings take effect
+
+Preserve inspectable project policy, live board settings, device preferences and machine overrides. Show which writer owns a setting and what effective value reaches a run. Expose setup or recovery diagnostics without exposing credentials. Start with responsive board and review flows before committing to a native phone release.
+
+[Per-machine overrides in symphony.local.toml](merge-feature-map/feature-map.html#v=card&f=sym%3Asym-gap-project-binary-resolution.local-settings-file "symphony-feature")
+
+[Default permission mode](merge-feature-map/feature-map.html#v=card&f=t3%3Aweb-settings.permission-defaults "symphony-feature")
+
+#### The 16 owner decisions remain open
+
+The dependencies below follow the published decision table. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.
+
+Six decisions can be made independently. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.
+
+After the backend choice, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion govern the client, board store, worker lifetime and extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.
+
+After the choices of concept model, backend and lesson home, orkas-fusion determines how heavily to depend on Orkas. Its visible profiles and memory editing can inform a design even if no upstream code is taken.
+
+After the naming direction, role-names chooses the human-facing role terms. Keep stable task and eligibility contracts through any rename.
+
+After the client and backend choices, merge-desktop-app, merge-fork-holding, merge-rules-kept and merge-page-budgets govern the desktop host, ownership of integration code, rules for downstream code and which bytes count. Measure the actual combined page before deciding that an incremental budget satisfies the owner's existing total-byte expectation.
+
+### Domain comparisons
+
+[Agent sessions](merge-feature-map/feature-map.html?raw#v=recommendations&dom=agent-sessions) · [Agents as roles](merge-feature-map/feature-map.html?raw#v=recommendations&dom=agent-roles) · [Knowledge and memory](merge-feature-map/feature-map.html?raw#v=recommendations&dom=knowledge-memory) · [Conversation](merge-feature-map/feature-map.html?raw#v=recommendations&dom=conversation) · [Work tracking](merge-feature-map/feature-map.html?raw#v=recommendations&dom=work-tracking) · [Review and decisions](merge-feature-map/feature-map.html?raw#v=recommendations&dom=review-decisions) · [Documents](merge-feature-map/feature-map.html?raw#v=recommendations&dom=documents) · [Code changes](merge-feature-map/feature-map.html?raw#v=recommendations&dom=code-changes) · [Verification](merge-feature-map/feature-map.html?raw#v=recommendations&dom=verification) · [Observability](merge-feature-map/feature-map.html?raw#v=recommendations&dom=observability) · [Settings](merge-feature-map/feature-map.html?raw#v=recommendations&dom=settings) · [Identity and access](merge-feature-map/feature-map.html?raw#v=recommendations&dom=identity-access) · [Notifications](merge-feature-map/feature-map.html?raw#v=recommendations&dom=notifications) · [Terminals and processes](merge-feature-map/feature-map.html?raw#v=recommendations&dom=terminals-processes) · [Projects and workspaces](merge-feature-map/feature-map.html?raw#v=recommendations&dom=projects-workspaces) · [Extensibility](merge-feature-map/feature-map.html?raw#v=recommendations&dom=extensibility) · [Platform shell](merge-feature-map/feature-map.html?raw#v=recommendations&dom=platform-shell) · [Persistence and sync](merge-feature-map/feature-map.html?raw#v=recommendations&dom=persistence-sync) · [Development infrastructure](merge-feature-map/feature-map.html?raw#v=recommendations&dom=dev-infrastructure) · [Content production](merge-feature-map/feature-map.html?raw#v=recommendations&dom=content-production) · [Other](merge-feature-map/feature-map.html?raw#v=recommendations&dom=other)
+
+<!-- product-strategy:end -->
+
+[Browse feature recommendations](merge-feature-map/feature-map.html#v=recommendations "symphony-interactive")
+
+Filter by app, domain or decision. **Inventory** separates the 1,619 user features from the
+43 underlying mechanisms. A selected feature shows the exact reviewed rationale, source
+features, evidence and any recorded trade-off. **Review pending** means no accepted recommendation
+has been published for that record; it is not an inferred verdict. Recommendations do not answer
+the owner's decision cards.
+
+## Read the presentation
+
+[Read the interactive report](merge-evaluation/presentation.html "symphony-interactive")
+
+## Evaluation
 
 This evaluation compares the Symphony, T3 Code, Orkas and Paperclip at fixed commits, alongside a
 survey of open-source orchestration projects. The 38 documents include 16 decision cards.

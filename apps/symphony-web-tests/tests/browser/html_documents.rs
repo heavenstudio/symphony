@@ -8,6 +8,9 @@
 use super::{SHOWN, chrome, chrome::Chrome, restored::Native, site};
 use serde_json::{Value, json};
 
+mod markdown;
+mod task;
+
 /// The document's route, under the convention's `/docs/`.
 const ROUTE: &str = "/docs/analysis/probe.html";
 

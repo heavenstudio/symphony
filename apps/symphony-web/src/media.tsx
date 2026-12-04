@@ -1,101 +1,30 @@
-// What the blocks draw that markup cannot: a mockup in its frame, a file in the viewer its plugin's
-// renderer names, a gallery of such files, and a document's picture; a board's picture and a
-// mockup's frame are media-picture.tsx's, which home draws too. Each keeps its own box until it
-// comes into view (`useVisibility`), then says `review:media`, which starts the page's media layer:
-// the frames scaled to their width, a viewer's script loaded and its buttons, the picture viewer.
-// The Dioxus client's media.rs and viewer.rs, drawn alike.
-//
-// A viewer is data (symphony_api::Viewer): its element's markup is written here from it, every
-// value escaped, as crates/symphony-blocks writes it (`elementHtml`, held to the Rust by the cases
-// it writes), and the client holds no viewer's code.
+// Render document media in place. HTML views and plugin viewers load their controls only when
+// the document actually has a matching block. The opened feature dialog has its own module.
+// A board picture and its mockup frame live in media-picture.tsx; file-viewer.tsx draws a
+// plugin's custom element with the same escaping rules as symphony-blocks.
 
-import { useMemo, useState } from "react";
-import { Button } from "./button";
-import { isName, label, localAsset, MockupFrame, useMediaShown, WAITING } from "./media-picture";
+import { useMemo } from "react";
+import { chunkFailed, useChunk } from "./chunk";
+import { FeatureCard } from "./feature-card";
+import type { FileMediaBlock } from "./file-viewer";
+import { interactiveAddress } from "./interactive-address";
+import { MockupFrame, useMediaShown, WAITING } from "./media-picture";
 import { href } from "./project";
 import { useVisibility } from "./viewport";
-import type { GalleryItem, Image, Media, View, Viewer } from "./wire";
-
-/** Whether `name` is a custom element's: an attribute's name holding a hyphen. */
-function isElement(name: string): boolean {
-  return isName(name) && name.includes("-");
-}
-
-const ESCAPES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#x27;",
-};
-
-function escapeText(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
-}
-
-/**
- * The viewer's element for the file at `src`, captioned `label`, with `poster` shown before it
- * loads: its markup, every value escaped, or null when the viewer names no custom element. An
- * attribute whose name is not an attribute's is left out.
- */
-export function elementHtml(
-  viewer: Viewer,
-  src: string,
-  label: string,
-  poster: string | null,
-): string | null {
-  if (!isElement(viewer.element)) return null;
-  const given: [string, string][] = [
-    ["src", src],
-    ["alt", label],
-    ...viewer.attributes,
-    ...(poster == null ? [] : [["poster", poster] as [string, string]]),
-  ];
-  const attributes = given
-    .filter(([name]) => isName(name))
-    .map(([name, value]) => ` ${name}="${escapeText(value)}"`)
-    .join("");
-  return `<${viewer.element}${attributes}></${viewer.element}>`;
-}
-
-/**
- * A view's attributes as one attribute's value: a line `name=value` for each, leaving out a name
- * that is not an attribute's and a value holding a line break.
- */
-export function encoded(view: View): string {
-  return view.set
-    .filter(([name, value]) => isName(name) && !/[\n\r]/.test(value))
-    .map(([name, value]) => `${name}=${value}`)
-    .join("\n");
-}
-
-/** The viewer a gallery sent without one, as Rust's serde reads it: one that draws nothing. */
-const NO_VIEWER: Viewer = {
-  element: "",
-  script: "",
-  attributes: [],
-  views: [],
-  download: null,
-  open_label: null,
-  close_label: null,
-};
+import type { Image, Media } from "./wire";
 
 /** A piece of media as the blocks hold it: a mockup, a file in its viewer, or a gallery. */
 export function MediaView({ media }: { media: Media }) {
   switch (media.kind) {
     case "mockup":
       return <MockupFrame src={media.src} caption={media.label} />;
+    case "feature":
+      return <FeatureCard src={media.src} title={media.label} status={media.status} />;
+    case "interactive":
+      return <InlineHtml src={media.src} caption={media.label} />;
     case "viewer":
-      return (
-        <FileViewer
-          src={media.src}
-          caption={media.label}
-          viewer={media.viewer}
-          poster={media.poster ?? null}
-        />
-      );
     case "gallery":
-      return <Gallery items={media.items} viewer={media.viewer ?? NO_VIEWER} />;
+      return <FileMedia media={media} />;
     default:
       return (
         <span className="unknown-block" role="alert">
@@ -103,6 +32,45 @@ export function MediaView({ media }: { media: Media }) {
         </span>
       );
   }
+}
+
+let interactive: typeof import("./interactive-view").InteractiveView | null = null;
+export const loadHtmlView = () =>
+  import("./interactive-view").then((chunk) => (interactive = chunk.InteractiveView));
+
+/** Keep the view's full-size link available while its frame and controls load. */
+function InlineHtml({ src, caption }: { src: string; caption: string }) {
+  const [View, failed, retry] = useChunk(loadHtmlView, () => interactive);
+  if (View) return <View src={src} caption={caption} />;
+  const address = interactiveAddress(src);
+  if (!address || !caption.trim())
+    return <span>Interactive view unavailable: {caption || src}</span>;
+  return (
+    <span className="interactive-view-slot" aria-busy={!failed}>
+      <a href={address}>Open {caption} full size</a>
+      {failed && chunkFailed("The interactive view", retry, true)}
+    </span>
+  );
+}
+
+let fileViewer: typeof import("./file-viewer").FileMedia | null = null;
+export const loadFileViewer = () =>
+  import("./file-viewer").then((chunk) => (fileViewer = chunk.FileMedia));
+
+/** Plugin and gallery controls load where a page actually has either. Keep the viewer's box
+ * or the gallery's grid reserved while the module comes. */
+function FileMedia({ media }: { media: FileMediaBlock }) {
+  const [View, failed, retry] = useChunk(loadFileViewer, () => fileViewer);
+  if (View) return <View media={media} />;
+  if (failed) return chunkFailed("The file viewer", retry, true);
+  if (media.kind === "viewer") return <span className="viewer-shell" aria-busy="true" />;
+  return (
+    <div className="gallery-grid" aria-busy="true">
+      {media.items.map((item) => (
+        <article className="gallery-card" key={item.name} />
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -229,135 +197,4 @@ export function writtenStyle(css: string): StyleRef {
     STYLE_REFS.set(css, ref);
   }
   return ref;
-}
-
-/** Files to pick from: a card each, one open at a time, in `viewer`. */
-function Gallery({ items, viewer }: { items: GalleryItem[]; viewer: Viewer }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  return (
-    <div className="gallery-grid">
-      {items.map((item) => (
-        <GalleryRow
-          key={item.name}
-          item={item}
-          viewer={viewer}
-          open={selected === item.name}
-          onSelect={(name) => setSelected((now) => (now === name ? null : name))}
-        />
-      ))}
-    </div>
-  );
-}
-
-interface GalleryRowProps {
-  item: GalleryItem;
-  viewer: Viewer;
-  open: boolean;
-  onSelect: (name: string) => void;
-}
-
-function GalleryRow({ item, viewer, open, onSelect }: GalleryRowProps) {
-  const [shown, watch] = useVisibility();
-  const says = open ? (viewer.close_label ?? "Close") : (viewer.open_label ?? "Open");
-  return (
-    <article
-      className={open ? "gallery-card gallery-open" : "gallery-card"}
-      data-busy={open}
-      ref={watch}
-    >
-      {shown && (
-        <>
-          <Button
-            className="gallery-pick"
-            type="button"
-            aria-expanded={open}
-            aria-controls={`viewer-${item.name}`}
-            onClick={() => onSelect(item.name)}
-          >
-            {item.poster != null && (
-              <img
-                src={item.poster}
-                width="80"
-                height="80"
-                alt={item.name}
-                loading="lazy"
-                data-no-lightbox="true"
-              />
-            )}
-            <span>
-              <strong>{item.name}</strong>
-              <small>{says}</small>
-            </span>
-          </Button>
-          {open && (
-            <div id={`viewer-${item.name}`}>
-              <FileViewer src={item.src} caption={item.name} viewer={viewer} />
-            </div>
-          )}
-        </>
-      )}
-    </article>
-  );
-}
-
-export interface FileViewerProps {
-  src: string;
-  caption: string;
-  viewer: Viewer;
-  poster?: string | null;
-}
-
-/**
- * A file in the viewer its plugin's renderer names: the custom element a project's script
- * defines, drawn from the viewer's data alone, with its caption, a button per view and the
- * download link. The media layer loads the element's script once, when the first stage naming it
- * shows, and a view's button sets the attributes it lists on the element and calls its method.
- * Only a project's own file, script and poster are drawn.
- */
-export function FileViewer({ src, caption, viewer, poster = null }: FileViewerProps) {
-  const [shown, watch] = useVisibility();
-  useMediaShown(shown);
-  if (!localAsset(src) || !localAsset(viewer.script)) return null;
-  const named = label(src, caption);
-  const element = elementHtml(
-    viewer,
-    src,
-    named,
-    poster != null && localAsset(poster) ? poster : null,
-  );
-  if (element === null) return null;
-  return (
-    <span className="viewer-shell" ref={watch}>
-      {shown && (
-        <span className="media-viewer">
-          <span
-            className="viewer-stage"
-            data-viewer-script={viewer.script}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: the viewer's element, written from its data with every value escaped (elementHtml)
-            dangerouslySetInnerHTML={{ __html: element }}
-          />
-          <span className="viewer-bar">
-            <span>{named}</span>
-            {(viewer.views ?? []).map((view, at) => (
-              <Button
-                // biome-ignore lint/suspicious/noArrayIndexKey: the views are the viewer's, in its order
-                key={at}
-                type="button"
-                title={view.title ?? undefined}
-                data-viewer-set={encoded(view)}
-                data-viewer-call={view.call ?? undefined}
-              >
-                {view.label}
-              </Button>
-            ))}
-            {viewer.download != null && (
-              <a href={href(src)} download={label(src, "")}>
-                {viewer.download}
-              </a>
-            )}
-          </span>
-        </span>
-      )}
-    </span>
-  );
 }

@@ -84,6 +84,20 @@ describe("an HTML document", () => {
     }
     expect(SANDBOX).toBe("allow-scripts");
   });
+
+  it.each(["#backend", "#v=graph&f=ork%3Aagent&query=one%26two", "#bad%ZZ"])(
+    "passes its author's fragment %s through without decoding it",
+    (hash) => {
+      vi.stubGlobal("location", { hash });
+      const html = renderToStaticMarkup(
+        <HtmlPage path="docs/analysis/readout.html" scope="feature-x" />,
+      );
+      expect(html).toContain(
+        `src="/@feature-x/docs/analysis/readout.html?raw${hash.replaceAll("&", "&amp;")}"`,
+      );
+      expect(html).toContain('sandbox="allow-scripts"');
+    },
+  );
 });
 
 describe("a document before its read", () => {

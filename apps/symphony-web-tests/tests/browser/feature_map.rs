@@ -2,8 +2,16 @@
 use super::{Site, chrome, chrome::Chrome, components::key, site, visible};
 use std::path::Path;
 
+mod atlas;
+mod card;
 mod filters;
+mod graph;
+mod graph_recommendations;
 mod navigation;
+mod recommendations;
+mod report;
+mod sandbox;
+mod screenshot_catalog;
 
 const MAP_ROUTE: &str = "/docs/product/analysis/merge-feature-map/feature-map.html?raw";
 const SCREENS: [(u32, u32, bool); 2] = [(1440, 900, false), (390, 844, true)];
@@ -24,6 +32,12 @@ fn map_site() -> Site {
     site.set_html_page(
         html,
         &std::fs::read_to_string(folder.join(&html[1..])).expect("read the published feature map"),
+    );
+    let report = "/docs/product/analysis/merge-evaluation/presentation.html";
+    site.set_html_page(
+        report,
+        &std::fs::read_to_string(folder.join(&report[1..]))
+            .expect("read the published evaluation presentation"),
     );
     let graph = "/docs/product/analysis/merge-feature-map/feature-graph.json";
     site.set_file(

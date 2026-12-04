@@ -116,6 +116,7 @@ impl Native {
         std::os::unix::fs::symlink(root.join("private.html"), root.join("ui/inside.html")).unwrap();
         std::os::unix::fs::symlink(&outside, root.join("ui/outside.html")).unwrap();
         for (path, text) in documents {
+            std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
             std::fs::write(root.join(path), text).unwrap();
         }
         let git = |at: &std::path::Path, args: &[&str]| {

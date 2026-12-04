@@ -1,0 +1,111 @@
+{
+  "summary": "Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.\n\nPaperclip contributes two especially valuable patterns: name the run before starting it, and record who must acknowledge or act on an outcome. Rebuild those patterns against board-specific membership. Orkas contributes the ability to inspect what a named worker knows, what it can use and which output came from its reply. Take these as interaction designs. The Orkas trial did not execute a model, and Paperclip's exercised runs used stubs. No evidence here warrants installing either product's whole runtime to obtain these behaviors.\n\nThe 21 reviewed studies cover 1,619 user-facing features and 43 internal mechanisms. Of the 1,662 decisions, 325 preserve a working contract, 245 take a behavior substantially as designed, 855 adapt it, 175 defer it pending evidence and 62 omit it. These counts describe individual choices. They do not estimate how much code can be reused.\n\nThe comparison starts with the commitments Symphony already makes to its users. Of its 360 user-facing features, 303 keep their contract and 57 need adaptation. None received defer or omit. Keeping the job can require replacing the implementation. For instance, Symphony's Mac host suppresses page notifications while its own sender writes to stderr. Keep the obligation to notify the right person, replace that delivery path with T3's working alerts, and suppress page delivery only after a selected sender can deliver the event. The distribution reflects the decision to preserve existing board and project obligations. It cannot establish that Symphony has the better implementation in every case.",
+  "sections": [
+    {
+      "title": "1. Establish ownership",
+      "rationale": "Keep external sign-in, a board-specific grant and an attributable person or delegated run on every consequential action. Give two boards pointing at the same folder distinct members, tasks, settings and decision queues. Keep the project route and existing recipe names.\n\nWith two people, two boards and a paired device, check authorization on reads, writes, subscriptions, reconnect and revocation. Verify actor attribution comes from the authenticated request. In Paperclip's two-browser trial all 28 cross-company HTTP requests were refused, yet a nonmember instance administrator received company events in both checks. The evaluated app also accepted substituted activity attribution. Symphony separately exercised two fixture identities on loopback. After revocation it denied new requests in three of three checks for each identity; removal from a board and loss of decision power were tested separately. Whether an already open Symphony event feed ends was untested. [Access and revocation](merge-access-and-identity.md#taking-access-away) · [Paperclip trials](paperclip-evaluation.md#what-running-it-showed)",
+      "features": [
+        "sym:desktop-identity-notices.board-people-powers",
+        "pc:pc-access-multiuser.company-tenancy",
+        "t3:t3-auth-remote.pairing-links"
+      ]
+    },
+    {
+      "title": "2. Deliver one change end to end",
+      "rationale": "Try a T3 personal thread and line comment alongside a Symphony task claimed by a separate worker. Use a focused test at the submitted revision, independent review, and the repository's delivery receipt. Show task phase, live run step and pending document decision as separately named destinations. A personal thread can receive board work subject to its board powers.\n\nChange the submitted head after a review, close a PR without merging, and deliver an addressed message after idle release. Check that the new head needs its own evidence, the closed PR leaves the task outstanding, and the intended worker receives the message once. A three-change trial exercised diff review. A released personal thread missed one addressed wake in a separate trial. [Changes and review](merge-code-changes.md) · [Agent hosting](merge-agent-sessions.md#merge-agent-hosting)",
+      "features": [
+        "t3:t3-git-changes.diff-viewer",
+        "sym:sym-landing-gates.pr-delivery",
+        "sym:sym-landing-gates.task-gates-view"
+      ]
+    },
+    {
+      "title": "3. Test a representative product page and service boundary",
+      "rationale": "If the owner chooses a T3 fork, start by serving the board through its existing authority and forwarding selected calls. Port one complete board or review flow into the T3 client, retaining document routes, focus, touch navigation, assets, stale-write recovery and plugin contributions. Compare keeping the board program and PostgreSQL behind the service with each later migration step.\n\nRecord total and incremental cold transfer, repeat navigation, live message bytes and actual time to resolve conflicts as separate quantities. The three-visit cold HTTP medians were 3,678,392 bytes for the T3 landing and 118,753 for Symphony home. A small board slice touched 12 integration files and conflicted in four of four weekly merges. Neither result sizes all missing pages. Sixty-two rewritten SQL statements agreed on tested results; separately exercise concurrent claims, backups and the network owner for a multi-machine board. Keep the two-server boundary if it already satisfies the chosen objective. [Client measurement](../../engineering/analysis/merge-client.md) · [Weekly fork trial](../../engineering/analysis/merge-upstream-tracking.md) · [Store trial](../../operations/analysis/merge-store.md)",
+      "features": [
+        "sym:board-store.repo-board-database",
+        "sym:sym-web.budgets",
+        "t3:t3-wire-runtime.capability-negotiation"
+      ]
+    },
+    {
+      "title": "4. Make interruptions and costs explainable",
+      "rationale": "Keep board workers in independent terminals for now. Borrow Paperclip's run-bound usage receipts, durable deadlines and delivery status, plus Symphony's task, role, round and separate cache-write counts. Surface the provider's quota separately from recorded task use. Give an operator a drain and show whether each worker continued, resumed or retried.\n\nWith at least six active board workers, restart the service while an approval and an addressed message are pending. Inspect process identity, side effects and receipt replay before considering moving board workers into server-hosted threads. T3's active agent stopped in two shutdown trials. In 11 matched stub scenarios Paperclip's opt-in CLI got whole totals onto the right task in ten, Symphony in seven. Symphony preserved separate cache writes in five comparable complete cases where Paperclip folded them into input. Both mishandled an unreleased task switch. Repeat with task switching, late usage and missing prices before using results for spending decisions. [Work continuity](merge-agent-sessions.md) · [Comparable token scenarios](paperclip-evaluation.md#cost-compare)",
+      "features": [
+        "sym:board-agents.token-usage",
+        "pc:pc-costs-budgets.run-cost-ledger",
+        "t3:t3-orch-exec.steering"
+      ]
+    },
+    {
+      "title": "5. Add capabilities that depend on the first four stages",
+      "rationale": "Expose reusable workers with inspectable instructions and run-limited grants. Add a shared attention list with a distinct action for each item. Let a person inspect a memory proposal or revised artifact at its origin. Offer enabled connectors and tools through an enforcing host. Keep a user's temporary preview, notes, unread marks and settings separate from shared policy and approved evidence.\n\nReassign one named worker across two boards, revoke its access mid-run and open the same thread as two people. Check grants, pins, drafts, prompts and receipts independently. Replay a plugin delivery twice and verify its effect once. Compare a proposed memory change with the previous project instructions on a later task. Two episode trials derived the same records from 86 closes; neither measured a future learning benefit. [Named workers and projects](projects-sessions-agents.md) · [Memory experiments](../../workflow/analysis/memory-layer.md)",
+      "features": [
+        "ork:agents-commander.agent-spec",
+        "pc:pc-plugins-mcp-tools.plugin-manifest-capabilities",
+        "sym:board-core.dreams-on-a-count"
+      ]
+    },
+    {
+      "title": "Desktop host",
+      "rationale": "The desktop choice follows the client and backend. A renamed local T3 Mac build is the first candidate on the fork path because it already carries the native bridge. Demonstrate two server windows, their origin boundaries and the pending count while windows are closed. The thin Mac host already supplies these behaviors and remains useful when the server renders its own pages. Both desktop options begin with a local unsigned build. Signing, installers and other platforms require a subsequent distribution decision. [Desktop tradeoffs](merge-desktop.md#merge-desktop-app)",
+      "features": [
+        "t3:desktop.electron-shell",
+        "sym:desktop-identity-notices.mac-server-windows"
+      ]
+    },
+    {
+      "title": "Route each review to the record it can change",
+      "rationale": "Keep documents addressable and revision-checked. Link a decision inbox to the actual document card, a workflow request to its waiting step and a reviewer to the exact submitted head. T3's enabled Workflows showed two waiting runs in one trial. Orkas to-do review offers no enforceable independent reviewer record. Neither is a reason to replace the project decision ledger.",
+      "features": [
+        "sym:sym-web.card-verdicts",
+        "t3:automation-mcp.workflows-ui"
+      ]
+    },
+    {
+      "title": "Review changes to shared memory",
+      "rationale": "Keep a project's reviewed instructions and counted improvement work. Borrow Orkas's visible memory panels and Paperclip's change proposals. Leave silently written shared memory out. The Orkas trial saved a local project entry but established no improvement in recall. Reusing a named agent should carry recognizable instructions, with fresh board grants on assignment.",
+      "features": [
+        "ork:memory-reflection.project-memory-panel",
+        "sym:board-core.dreams-on-a-count"
+      ]
+    },
+    {
+      "title": "Track attention separately from resolution",
+      "rationale": "Design notifications around a recipient and an action. Use a working foreground or native sender, persist whether the person read an item, and resolve it at its owner. A native stub that only writes to stderr cannot justify suppressing a working page alert. Group repeated alerts without marking the decision answered.",
+      "features": [
+        "t3:t3-web-shell.thread-notifications",
+        "sym:desktop-identity-notices.page-notification-stub"
+      ]
+    },
+    {
+      "title": "Keep specialist production tools optional",
+      "rationale": "Keep generated documents or media as revisioned task outputs, with a viewer and an accountable producing run. Meter expensive tools when enabled. Defer dedicated editing suites, trading workflows, hosted devices and vendor marketplaces until a specific project demonstrates demand, acceptable quality and an operator for the dependency. A no-model Orkas trial and a stub Paperclip trial establish neither output quality nor willingness to pay.",
+      "features": [
+        "pc:native-runner.image-generation-tool",
+        "ork:connectors-media-apps.image-studio"
+      ]
+    },
+    {
+      "title": "Enforce grants when a plugin runs",
+      "rationale": "Keep project plugins behind the existing contribution boundary. Borrow Paperclip's host-enforced capability checks and T3's provider negotiation. Test an actual board or document navigator before betting the client on fork-supplied pages. Pult's source demonstrates a shelf entry, Markdown turns and replies. Mixed-version behavior, restore, cloud failover, native mobile ergonomics and ongoing fork maintenance each need their own evidence.",
+      "features": [
+        "pc:pc-plugins-mcp-tools.plugin-manifest-capabilities",
+        "sym:plugins-api.plugin-seams"
+      ]
+    },
+    {
+      "title": "Show where settings take effect",
+      "rationale": "Preserve inspectable project policy, live board settings, device preferences and machine overrides. Show which writer owns a setting and what effective value reaches a run. Expose setup or recovery diagnostics without exposing credentials. Start with responsive board and review flows before committing to a native phone release.",
+      "features": [
+        "sym:sym-gap-project-binary-resolution.local-settings-file",
+        "t3:web-settings.permission-defaults"
+      ]
+    },
+    {
+      "title": "The 16 owner decisions remain open",
+      "rationale": "The dependencies below follow the published decision table. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.\n\nSix decisions can be made independently. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.\n\nAfter the backend choice, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion govern the client, board store, worker lifetime and extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.\n\nAfter the choices of concept model, backend and lesson home, orkas-fusion determines how heavily to depend on Orkas. Its visible profiles and memory editing can inform a design even if no upstream code is taken.\n\nAfter the naming direction, role-names chooses the human-facing role terms. Keep stable task and eligibility contracts through any rename.\n\nAfter the client and backend choices, merge-desktop-app, merge-fork-holding, merge-rules-kept and merge-page-budgets govern the desktop host, ownership of integration code, rules for downstream code and which bytes count. Measure the actual combined page before deciding that an incremental budget satisfies the owner's existing total-byte expectation.",
+      "features": []
+    }
+  ]
+}

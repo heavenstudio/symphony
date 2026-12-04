@@ -207,6 +207,18 @@ describe("a span or media read alone", () => {
     expect(isSpan(null)).toBe(false);
     expect(isMedia({ kind: "mockup", src: "/a.html", label: "" })).toBe(true);
     expect(isMedia({ kind: "mockup", src: "/a.html" })).toBe(false);
+    expect(isMedia({ kind: "interactive", src: "/docs/chart.html", label: "Chart" })).toBe(true);
+    expect(isMedia({ kind: "interactive", src: "/docs/chart.html" })).toBe(false);
+    expect(isMedia({ kind: "interactive", src: 42, label: "Chart" })).toBe(false);
+    const feature = {
+      kind: "feature",
+      src: "/docs/chart.html#v=card&f=x",
+      label: "Chart",
+      status: "Available",
+    };
+    expect(isMedia(feature)).toBe(true);
+    for (const field of ["src", "label", "status"])
+      expect(isMedia({ ...feature, [field]: 42 })).toBe(false);
     expect(isMedia([])).toBe(false);
   });
 });

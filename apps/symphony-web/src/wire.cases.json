@@ -5266,6 +5266,23 @@
       {
         "type": "media",
         "media": {
+          "kind": "feature",
+          "src": "/docs/charts/usage.html#v=card&f=line-notes",
+          "label": "Line notes",
+          "status": "Available"
+        }
+      },
+      {
+        "type": "media",
+        "media": {
+          "kind": "interactive",
+          "src": "/docs/charts/usage.html#allocation",
+          "label": "Usage by team"
+        }
+      },
+      {
+        "type": "media",
+        "media": {
           "kind": "viewer",
           "src": "/models/a.item",
           "label": "Model",
@@ -6252,7 +6269,7 @@
     },
     {
       "rust": "crates/symphony-blocks/src/media.rs element_html",
-      "typescript": "elementHtml, src/media.tsx",
+      "typescript": "elementHtml, src/file-viewer.tsx",
       "source": [
         "    pub fn element_html(&self, src: &str, label: &str, poster: Option<&str>) -> Option<String> {",
         "        if !is_element(&self.element) {",
@@ -6279,7 +6296,7 @@
     },
     {
       "rust": "crates/symphony-blocks/src/media.rs encoded",
-      "typescript": "encoded, src/media.tsx",
+      "typescript": "encoded, src/file-viewer.tsx",
       "source": [
         "    pub fn encoded(&self) -> String {",
         "        self.set",
@@ -6317,7 +6334,7 @@
     },
     {
       "rust": "crates/symphony-blocks/src/media.rs is_element",
-      "typescript": "isElement, src/media.tsx",
+      "typescript": "isElement, src/file-viewer.tsx",
       "source": [
         "fn is_element(name: &str) -> bool {",
         "    is_name(name) && name.contains('-')",
@@ -6326,7 +6343,7 @@
     },
     {
       "rust": "crates/symphony-blocks/src/media.rs escape",
-      "typescript": "escapeText, src/media.tsx",
+      "typescript": "escapeText, src/file-viewer.tsx",
       "source": [
         "fn escape(text: &str) -> String {",
         "    let mut out = String::with_capacity(text.len());",

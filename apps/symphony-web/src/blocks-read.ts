@@ -188,6 +188,8 @@ const isVerdict = shaped({
 /** The fields each media kind draws. */
 const MEDIA: Record<Media["kind"], Record<string, Check>> = {
   mockup: { src: isText, label: isText },
+  interactive: { src: isText, label: isText },
+  feature: { src: isText, label: isText, status: isText },
   viewer: { src: isText, label: isText, poster: maybe(isText), viewer: isViewer },
   gallery: { items: listOf(isItem), viewer: absentOr(isViewer) },
 };

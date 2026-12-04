@@ -154,6 +154,7 @@ pub(crate) struct Ctx<'a> {
     cards: OnceCell<Arc<HashMap<String, String>>>,
     shared: &'a CardCache,
     media: RefCell<Vec<Media>>,
+    features: RefCell<HashMap<String, Option<media::FeatureManifest>>>,
     detached_threads: bool,
     typed: bool,
 }
@@ -208,7 +209,7 @@ impl Ctx<'_> {
     /// Markdown to HTML with its components and document links: the one path prose, cards and replies share.
     pub(crate) fn convert(&self, text: &str) -> String {
         let (linked, stash) = self.prepared(text, false);
-        let body = markdown::convert(&linked);
+        let body = markdown::convert_document(&linked, Some(self));
         let restored = links::restore(body.trim_end_matches('\n'), &stash);
         media::embed(&restored, self)
     }
@@ -380,6 +381,7 @@ impl Render {
             cards: OnceCell::new(),
             shared: &self.card_cache,
             media: RefCell::new(Vec::new()),
+            features: RefCell::default(),
             detached_threads: false,
             typed: false,
         }

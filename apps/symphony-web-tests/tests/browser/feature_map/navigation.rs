@@ -51,7 +51,7 @@ fn selection_and_dependency_links_open_the_same_feature_from_its_url() {
         activate(&mut page, &format!(".match [data-id='{CREATE}']"));
         expect_selection(&mut page, "area", CREATE, CREATE_NAME);
         assert_eq!(
-            page.eval("Array.from(document.querySelectorAll('.det code'), e => e.textContent)"),
+            page.eval("Array.from(document.querySelectorAll('.det .implementation-code code'), e => e.textContent)"),
             json!([
                 "src/main/features/agents.ts",
                 "src/renderer/modules/agents.js"

@@ -1,5 +1,6 @@
-//! What a page draws that markup cannot: an `.html` mockup, a file a plugin's renderer shows in a
-//! viewer of its own, and a gallery of such files. A [`Viewer`] is data, the custom element a
+//! What a page draws that markup cannot: an `.html` mockup, an interactive document, a feature
+//! card, a file a plugin's renderer shows in a viewer of its own, and a gallery of such files.
+//! A [`Viewer`] is data, the custom element a
 //! project's script defines with its attributes and the buttons under it, so the client draws every
 //! viewer with one component and holds no project's code.
 
@@ -30,6 +31,17 @@ pub enum Media {
         items: Vec<GalleryItem>,
         #[serde(default)]
         viewer: Viewer,
+    },
+    /// A project HTML document drawn at reading size and operated directly in the page.
+    Interactive {
+        src: String,
+        label: String,
+    },
+    /// A compact feature card. Opening it loads the feature at its stable fragment in a dialog.
+    Feature {
+        src: String,
+        label: String,
+        status: String,
     },
 }
 

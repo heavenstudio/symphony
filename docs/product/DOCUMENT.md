@@ -55,6 +55,51 @@ durable; see the [picture](../workflow/REVIEW.md#writing-a-card) and
 [attachment rules](../workflow/REVIEW.md#attaching-files). Media show the supplied version, not proof
 that proposed behavior is implemented.
 
+## Interactive views
+
+To put an interactive HTML file inside a Markdown section, write a link in a paragraph of its
+own and give it the title `symphony-interactive`. Its label names the frame for screen readers.
+
+```markdown
+[Explore the feature graph](merge-feature-map/feature-map.html "symphony-interactive")
+```
+
+**Expand to full screen** fills the browser window with the same interactive view, keeping the
+reader's current selection and zoom. **Exit full screen** or Escape returns to the document.
+**Open … full size** opens the HTML document on its own page. Each such link
+opens its own view. The path resolves from the Markdown document and stays on the same checkout.
+The file must be an HTML page served by a project entrypoint. An unavailable target displays its
+label. The frame uses the [HTML document sandbox](../operations/PROJECT_FILE.md#entrypoints).
+
+## Feature cards
+
+A standalone link with the title `symphony-feature` draws the feature's title and current
+status. Its fragment selects the feature by a stable ID. Encode punctuation in the ID as
+in the example below.
+
+```markdown
+[Line comments](/docs/views/features.html#v=card&f=review%3Aline-comments "symphony-feature")
+```
+
+Place a JSON file beside the viewer using the same filename stem, in this example
+`features.cards.json`. Use one entry per ID, keyed by the decoded ID.
+
+```json
+{"review:line-comments":{"title":"Line comments","status":"Partly implemented"}}
+```
+
+A press opens that feature's HTML detail in a modal. The viewer supplies the description,
+comparison, recommendation and available pictures at the selected fragment. **Close** or Escape
+returns to the card. **Copy link** shares the selected feature in this checkout.
+**Copy Markdown** produces a project-root link that can be pasted in any document. Multiple
+cards can share one viewer and manifest. A missing record or unavailable viewer displays the
+author's link label. Project-relative and document-relative paths follow the interactive view's
+entrypoint and checkout rules. For an Escape shortcut implemented inside the sandboxed viewer,
+send `{type: "symphony:close-feature"}` to the parent window. The native feature frame has the
+name `symphony-feature-dialog`. When a reader follows a related feature or uses Back or Forward,
+the viewer can post `{type: "symphony:feature-selected", id: "review:line-comments"}` to the
+parent. The native title and both copy controls follow the ID in that viewer's own manifest.
+
 ## Versions and branch pages
 
 **Versions and diffs** lists the document's commits by date and subject. Choosing one opens
