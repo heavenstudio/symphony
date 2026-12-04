@@ -1,12 +1,13 @@
 # What Obsidian contributes to document navigation
 
 **Open “Links to this document” in the reader to find the pages a change might affect.**
-An owner reviewing *Reading a document* can see that *Concept review* and *Getting started* both
-cite it, then open the relevant source on the same branch. These links appeared in the private
-preview on 4 December 2026. This is the smallest adaptation recommended here. It brings an
-answer the graph already knows beside the text, works without an embedding index and loads on
-request. The branch's browser test verifies opening and reopening the list and following a
-referring document in the same checkout.
+An owner reviewing *Reading a document* can expand the list to see that
+[Concept review](../../workflow/REVIEW.md) and [Getting started](../../operations/GETTING_STARTED.md)
+both cite it, then open the relevant source in the same checkout. This is the smallest adaptation
+recommended here. It brings an answer the graph already knows beside the text, works without
+an embedding index and loads on request. The browser test verifies that the list starts closed
+without a graph read, opening and reopening it uses one read, and following a referring document
+stays in the same checkout.
 [Reading a document](../DOCUMENT.md) · [Browser test](../../../apps/symphony-web-tests/tests/browser/document_graph.rs) · [Obsidian backlinks](https://obsidian.md/help/plugins/backlinks)
 
 ## What a reader can do
@@ -21,7 +22,7 @@ referring document in the same checkout.
 
 ## When a topic crosses a folder boundary
 
-Obsidian lets a reader color graph groups by a search expression. Symphony's first branch index
+Obsidian lets a reader color graph groups by a search expression. Symphony's first measured index
 grouped 158 documents into 21 topics, 12 of which had members in more than one directory.
 The product analysis *Reports and monitoring* led to the workflow guide *Runs* with a cosine
 similarity of 0.946. A reader can follow the design question to the operating details while
@@ -60,12 +61,12 @@ available to study or reuse under each repository's own license.
 
 ## Priorities and acceptance
 
-1. **Referring documents in the reader, implemented on the branch.** Opening a document issues zero graph reads. Expanding
-   the list on branch B shows a visible cross-folder source once, even if two headings link
-   here. Its link opens on B. A main-only source, an excluded file and a page related only by
-   similarity each stay out. Empty results and a failed read have distinct states. The current
-   graph response suffices for a first version. It contains the collection, so measure request
-   size and latency on larger projects before making it an automatic read.
+1. **Referring documents in the reader.** Opening a document issues zero graph reads. Expanding
+   the list shows a visible cross-folder source once, even if two headings link here. Its link
+   opens in the selected checkout. A source found only in another checkout, an excluded file and
+   a page related only by similarity each stay out. Empty results and a failed read have distinct
+   states. The current graph response suffices for a first version. It contains the collection,
+   so measure request size and latency on larger projects before making it an automatic read.
 2. **Citing passages if readers still hunt through long sources.** Ask a reviewer to find the
    sentence that depends on a changed rule using the source list. If locating it is the sticking
    point, retain occurrence locations during the existing Markdown pass and fetch context on
@@ -79,9 +80,9 @@ available to study or reuse under each repository's own license.
    drops out and opening the link changes no Markdown or verdict. Decide whether the saved
    query deserves a project file only after this can be shown with a recurring review question.
 
-This comparison used the branch reader, graph endpoint, index code and fixtures, along with
-published Obsidian documentation and repository source. The preview demonstrated authored
-references, and the first index supplied the cross-directory examples above.
+This comparison draws on the reader, graph endpoint, index code and fixtures, along with
+published Obsidian documentation and repository source. The reader exposes authored
+references, and the first measured index supplied the cross-directory examples above.
 Neither establishes how often owners need a second hop, whether they trust a title match, or
 which folder will help them find a document. Those are questions for observed reading tasks.
 [Host visibility and branch fixtures](../../../apps/symphony-server/tests/after_http.rs) · [Index freshness fixtures](../../../crates/symphony/src/docview/graph/tests.rs)
