@@ -26,7 +26,7 @@ const HEAD: &str = "usage: symphony-build COMMAND [ARGS]...\n\n\
 const LISTED: &str = "`symphony-build help`";
 
 /// Its commands, in the order its usage names them, each with what it does.
-const COMMANDS: [(&str, &str); 8] = [
+const COMMANDS: [(&str, &str); 9] = [
     (
         "publish-client",
         "publish a built client into the server's embedded copy",
@@ -51,6 +51,7 @@ const COMMANDS: [(&str, &str); 8] = [
         "test-stalls",
         "annotate nextest stalls with their backstop and load",
     ),
+    ("docs-index", "index served documents for the topic graph"),
     (
         "consumer-notes",
         "show release notes for projects, or check a branch",
@@ -63,7 +64,7 @@ const COMMANDS: [(&str, &str); 8] = [
 
 /// The usage of its commands that read no options of their own, and what their help says after
 /// their line: what `--help` or `-h` anywhere on their command line prints ([`plain_help`]).
-const PLAIN: [(&str, &str, &str); 4] = [
+const PLAIN: [(&str, &str, &str); 5] = [
     (
         "publish-client",
         "usage: symphony-build publish-client STAGE PUBLIC",
@@ -89,6 +90,11 @@ const PLAIN: [(&str, &str, &str); 4] = [
          checkout changes since it left the default branch, and reads nothing for a\n\
          branch that changes none; a crates.io that gives it no answer is said on\n\
          stderr, the packages named as not checked, and is exit 0.\n",
+    ),
+    (
+        "docs-index",
+        crate::docs_index::USAGE,
+        crate::docs_index::HELP,
     ),
     (
         "consumer-notes",
@@ -121,6 +127,7 @@ pub(crate) fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) ->
         Some("synced") => synced::main(rest, out, err),
         Some("exec-test-binary") => exec_test::main(rest, out, err),
         Some("test-stalls") => test_stalls::main(rest, &mut std::io::stdin().lock(), out, err),
+        Some("docs-index") => crate::docs_index::main(rest, out, err),
         Some("consumer-notes") => crate::release::consumer::main(rest, out, err),
         Some("release") => crate::release::main(rest, out, err),
         Some(name) => {
@@ -302,6 +309,7 @@ mod tests {
                 "synced",
                 "exec-test-binary",
                 "test-stalls",
+                "docs-index",
                 "consumer-notes",
                 "release",
             ]

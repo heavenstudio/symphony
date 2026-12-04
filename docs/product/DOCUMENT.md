@@ -11,6 +11,12 @@ another documents address.
 - **Reads and finds a section.** Follow **On this page**, a heading link or a link from another
   document, which may name the heading by its text, as a task's link does (`#The order`).
   **All docs** returns to the document list.
+- **Explores linked documents.** Press **Graph** on a document or folder. Product's README
+  opens its product collection; the Docs folder opens all its documents. Search titles and paths,
+  open a folder or select a document to see its authored links and backlinks. **Open document**
+  returns to reading; browser Back restores the graph's selected document.
+- **Finds incoming references.** Open **Links to this document** beside the document tools for
+  pages that cite it, without leaving the reader. Its list loads when expanded.
 - **Comments on a block.** Press **+ comment** beside the paragraph, heading or table. Choose
   comment, question or decision, write the first line as its title, then **Save comment**.
 - **Asks a question.** The document's [ask conversation](../workflow/REVIEW.md#asking) is a chat;
@@ -22,10 +28,19 @@ another documents address.
 
 ## What it shows
 
-The head gives the path, title, Home, All docs and **Versions and diffs**. With at least three
+The head gives the path, title, Home, All docs, **Graph** and **Versions and diffs**. With at least three
 headings there is **On this page**. The body holds prose, lists, tables, code, pictures, review
 callouts and project components. Related tasks appear beside it; finished work folds under its
 count.
+
+The graph loads when opened. Folder groups show physical locations; lines show authored
+references between documents, with repeated heading links counted once. Select a document for
+its incoming and outgoing pages, including linked pages outside the starting folder. Use the
+buttons or keyboard to choose pages, zoom, pan, fit or expand the graph; the list remains
+available on a phone. **Close graph** returns to the reader at the same project and branch.
+When a current [semantic index](../operations/DOCUMENT_GRAPH.md) is available, **Topics** groups
+related documents and **Similar documents** lists model suggestions separately from authored
+links. **Folders** returns to physical groupings. Stale or unindexed documents remain reachable.
 
 These pictures show Orchard, the fictional fixture project, in the current reader. They are
 examples, not historical captures or real project decisions.

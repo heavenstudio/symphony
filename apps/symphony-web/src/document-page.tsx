@@ -28,6 +28,7 @@ import { type Item, shown } from "./cache";
 import { documentItem } from "./cache-document";
 import { watchContents } from "./contents";
 import { folderPill, isSettled, partEdges, partForm } from "./document";
+import { DocumentBacklinks } from "./document-backlinks";
 import { HeldContext, HeldUnder, useHeld } from "./document-held";
 import { api, DocumentLive, documentLive, FolderLive, followFolder, named } from "./document-live";
 import { readDiff, readFragment, readVersions } from "./document-read";
@@ -513,7 +514,13 @@ export const DocumentBody = memo(function DocumentBody({
             <nav className="doc-tools" aria-label="Document tools">
               <a href={href("/")}>{PAGE_NAMES.HOME}</a>
               <a href={href(scoped(scope, documentsHref(project())))}>All docs</a>
+              <a
+                href={`${href(scoped(scope, `/${unscoped(path, scope).split("/").map(encodeURIComponent).join("/")}`))}?view=graph`}
+              >
+                Graph
+              </a>
               <Versions path={path} scope={scope} />
+              <DocumentBacklinks path={unscoped(path, scope)} scope={scope} />
             </nav>
           </div>
         )}
@@ -1023,6 +1030,13 @@ export function FolderPage({ path, scope }: { path: string; scope: string }) {
             {"/"}
           </p>
           <h1>{folder.title}</h1>
+          <nav className="doc-tools" aria-label="Folder tools">
+            <a
+              href={`${href(scoped(scope, `/${path === "" ? "" : `${path.split("/").map(encodeURIComponent).join("/")}/`}`))}?view=graph`}
+            >
+              Graph
+            </a>
+          </nav>
           <p className="doc-meta">
             <span className="pill">{folderPill(folder)}</span>
           </p>

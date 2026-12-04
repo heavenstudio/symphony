@@ -78,7 +78,18 @@
 # (2a7179a87, 3,955 bytes a build) and perf/client-jsx-esm-binding (6f4480f19, 18,725 a build).
 # At 26a6b78e4 the builds are 897,705, 897,869 and 897,906, with 7,794 of page. Measured 2,701,274
 # at 26a6b78e4; the line is that plus 4 %, rounded down to 10,000.
-client = 2_800_000
+# The document graph (app/docs-navigation-graph) weighs 954,007 bytes at 465b62407, 28,632
+# above the committed build of 925,375. Shorter private styles and the shared graph/backlink
+# reader take back 963 bytes from 954,970. Kept builds of 954,007, 925,375 and 913,756 plus
+# 8,283 of page total 2,801,421. The remaining 23,435-byte gap to a build's former share is
+# almost the whole deferred graph renderer (24,225): removing it loses the requested map,
+# search, neighborhoods and accessible controls. A stronger minifier still misses the share
+# while increasing first-visit transfers; packing the deferred sheets adds 2,425 gzip bytes
+# on opening the graph. A global compiler, decoder or rendering redesign costs more than this
+# local feature. The line is the measured kept size plus 4 %, rounded down to 10,000, by the
+# orchestrator's recorded gate decision. Independent review is required; transfer and binary
+# limits stay in force.
+client = 2_910_000
 
 # Each binary's file; symphony-server's less the client above, which it embeds.
 [binaries]

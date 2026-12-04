@@ -375,6 +375,11 @@ fn document_declarations(cfg: &Config) -> Vec<Declared> {
         declared::<api::View>(cfg),
         // A document's and a folder's pages: their reads, the feed's changes and the asks.
         declared::<api::Document>(cfg),
+        declared::<api::DocumentGraph>(cfg),
+        declared::<api::DocumentGraphNode>(cfg),
+        declared::<api::DocumentGraphEdge>(cfg),
+        declared::<api::DocumentTopic>(cfg),
+        declared::<api::DocumentSimilarity>(cfg),
         declared::<api::DocumentComparison>(cfg),
         declared::<api::DocumentOutline>(cfg),
         declared::<api::DocumentSections>(cfg),

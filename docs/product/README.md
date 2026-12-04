@@ -98,6 +98,7 @@ first.
 
 An analysis holds a proposal and its evidence: an approved design can still await implementation, and its approval alone does not make it current behavior.
 
+- [Exploring linked documents](analysis/document-navigation-obsidian.md) — how Obsidian handles local graphs and backlinks, and which reading tools fit Symphony.
 - [The agents page, orchestrator-first](analysis/agents-page.md) — three layouts of an Agents page
   that opens on the orchestrators.
 - [Blueprints](analysis/blueprints.md) — a concept: a ready-made setup a project starts from and

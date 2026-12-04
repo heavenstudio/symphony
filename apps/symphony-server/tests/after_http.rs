@@ -319,6 +319,63 @@ fn native_routes_media_and_persistence() {
     run("native_routes_media_and_persistence", contracts);
 }
 
+#[test]
+fn document_graph_reads_the_selected_checkout_and_refuses_metadata() {
+    run(
+        "document_graph_reads_the_selected_checkout_and_refuses_metadata",
+        |f| {
+            let branch = f.root.parent().unwrap().join("branch");
+            write(
+                &branch,
+                "docs/BRANCH.md",
+                "# Branch only\n\n[Topic](TOPIC.md)\n",
+            );
+            let main = f.get("/api/document-graph?path=docs").status(200).json();
+            assert!(
+                main["nodes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|node| node["path"] != "docs/METADATA.md"
+                        && node["path"] != "docs/BRANCH.md")
+            );
+            assert!(
+                main["edges"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!({"source":"docs/TOPIC.md","target":"docs/OTHER.md"}))
+            );
+            let selected = f
+                .get(&format!("{SCOPE}/api/document-graph?path=docs"))
+                .status(200)
+                .json();
+            assert!(
+                selected["nodes"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!({"path":"docs/BRANCH.md","title":"Branch only"}))
+            );
+            assert!(
+                selected["edges"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!({"source":"docs/BRANCH.md","target":"docs/TOPIC.md"}))
+            );
+            for route in [
+                "/api/document-graph?path=docs/METADATA.md",
+                "/api/document-graph?path=../outside.md",
+                "/api/document-graph?path=docs/missing",
+                "/@unknown/api/document-graph?path=docs",
+            ] {
+                f.get(route).status(404);
+            }
+            f.get("/api/document-graph").status(400);
+            f.get(&format!("{SCOPE}/api/document-graph?path=%40other%2Fdocs"))
+                .status(400);
+        },
+    );
+}
+
 /// A project whose documents are in `manual/`, beside a stray `docs/` folder that is no document.
 fn manual_fixture() -> tree::Tree {
     let mut tree = tree::Tree::new();

@@ -87,6 +87,8 @@ pub struct Shared {
     /// given to the hub as it starts ([`crate::api::start`]).
     pub(crate) board_wakers: Arc<Wakers>,
     pub(crate) api: tokio::sync::OnceCell<Arc<crate::live::Hub>>,
+    /// On-demand authored graphs, isolated by checkout and revalidated before every reuse.
+    pub(crate) document_graph: symphony::docview::graph::Cache,
     /// When this server generation's hubs record, the one gate of every project it serves and of
     /// both their recorders, the agents' and the board's health hours: a replacement's opens once
     /// its hand-off commits, the generation it replaces closes just before it commits
@@ -205,6 +207,7 @@ impl Shared {
             handover_wakers: Wakers::default(),
             board_wakers: Arc::default(),
             api: tokio::sync::OnceCell::new(),
+            document_graph: symphony::docview::graph::Cache::default(),
             saves: std::sync::OnceLock::new(),
             recording,
             maintenance: Mutex::new(Vec::new()),

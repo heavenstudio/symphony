@@ -22,6 +22,32 @@ pub fn parse(html: &str, media: &[Media], doc_path: &str) -> Vec<Block> {
     parse_mode(html, media, doc_path, true)
 }
 
+/// Actual anchors in a Markdown rendering, resolved by the typed reader's own link resolver.
+/// Code and images alone produce no anchors; nested formatting and raw HTML anchors do.
+pub(crate) fn document_links(markup: &str, doc_path: &str) -> Vec<LinkTarget> {
+    fn visit(nodes: &[Node], parser: &Parser<'_>, found: &mut Vec<LinkTarget>) {
+        for node in nodes {
+            if node.tag == "a"
+                && let Some(target) = parser.link_target(node.attr("href"))
+            {
+                found.push(target);
+            }
+            visit(&node.children, parser, found);
+        }
+    }
+    let mut found = Vec::new();
+    visit(
+        &html::parse(markup),
+        &Parser {
+            media: &[],
+            doc_path,
+            semantic: false,
+        },
+        &mut found,
+    );
+    found
+}
+
 /// The shapes of an SVG's markup (`<path d="…"/>…`), the vocabulary's [`VectorShape`]s: what a
 /// catalogue written as SVG text holds, for a [`Span::Icon`] or a [`Span::Graphic`].
 pub fn vector_shapes(markup: &str) -> Vec<VectorShape> {

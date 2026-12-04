@@ -654,4 +654,20 @@ impl Render {
     pub fn markdown(&self, text: &str, doc_path: &str) -> String {
         markdown::convert(&self.linked(text, doc_path))
     }
+
+    /// The graph's batch rendering shares one document walk and one card lookup across every
+    /// page. The converter and link expansion are the ordinary reader's, without components.
+    pub(crate) fn markdown_each(
+        &self,
+        pages: &BTreeMap<String, String>,
+        mut each: impl FnMut(&str, String),
+    ) {
+        let paths = links::doc_paths(&self.root);
+        let cards = links::card_docs(&self.root, &paths, &self.card_cache);
+        for (path, text) in pages {
+            let linked =
+                links::card_links(&links::wikilinks(text, path, &paths), &cards, false, None);
+            each(path, markdown::convert(&linked));
+        }
+    }
 }
