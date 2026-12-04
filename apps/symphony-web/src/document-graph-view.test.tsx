@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DocumentGraphView } from "./document-graph-view";
-import { labelVisibility, moveGesture } from "./document-graph-view-canvas";
+import { GraphCanvas, labelVisibility, moveGesture } from "./document-graph-view-canvas";
 import {
   byTitle,
   collectionPath,
@@ -149,15 +149,27 @@ describe("document graph projections", () => {
     expect(topicGroups([], members).buckets.size).toBe(0);
     expect(topicGroups(topics, [cards], true).buckets.get("")?.documents).toEqual([cards]);
   });
-  it("ranks similarity independently of authored links and excludes missing or duplicate targets", () => {
+  it("ranks mutual similarity at either endpoint and keeps authored links directional", () => {
     const extra = [
+      { source: two.path, target: reader.path, score: 0.99 },
       { source: reader.path, target: two.path, score: 0.2 },
       { source: reader.path, target: "missing", score: 0.99 },
       { source: reader.path, target: reader.path, score: 1 },
       { source: reader.path, target: cards.path, score: NaN },
       { source: outside.path, target: reader.path, score: 1 },
     ];
-    expect(similarDocuments(graph, [...extra, ...similarities], reader.path)).toEqual([one, two]);
+    const links = [...extra, ...similarities];
+    expect(similarDocuments(graph, links, reader.path)).toEqual([outside, two, one]);
+    expect(similarDocuments(graph, links, one.path)).toEqual([reader]);
+    expect(similarDocuments(graph, links, outside.path)).toEqual([reader]);
+    expect(similarDocuments(graph, links, two.path)).toEqual([reader]);
+    expect(similarDocuments(graph, links, "missing")).toEqual([]);
+    expect(graph.outgoing.get(outside.path)).toEqual(new Set([reader.path]));
+    expect(graph.outgoing.get(reader.path)).toEqual(new Set([cards.path]));
+    const groups = topicGroups(topics, documentsIn(graph, "docs/product", ""));
+    const cluster = topicScene(graph, groups, null, links);
+    expect(cluster.affinity).toHaveLength(1);
+    expect(cluster.affinity?.[0]?.weight).toBeCloseTo((0.99 + 0.9) / Math.sqrt(2));
     expect(
       detailScene(graph, reader.path).edges.every((link) =>
         graph.links.some((e) => e.source === link.source && e.target === link.target),
@@ -167,6 +179,30 @@ describe("document graph projections", () => {
 });
 
 describe("map geometry", () => {
+  it("keeps every dense overview edge and marker, with the camera outside the plot and the heaviest links distinguished", () => {
+    const items: GraphScene["items"] = docs.map((d) => ({ ...d, kind: "topic", count: 1 }));
+    const allEdges = docs.flatMap((a) =>
+      docs
+        .filter((b) => a !== b)
+        .map((b) => ({ ...edge(a, b), count: a === reader && b === cards ? 9 : 1 })),
+    );
+    const draw = (scene: GraphScene, selected?: string) =>
+      renderToStaticMarkup(
+        <GraphCanvas scene={scene} selected={selected} choose={() => {}}>
+          Authored links
+        </GraphCanvas>,
+      );
+    const dense = draw({ items, edges: allEdges });
+    expect(dense.match(/<line /g)).toHaveLength(allEdges.length);
+    expect(dense.match(/class="document-graph-node"/g)).toHaveLength(items.length);
+    expect(dense).toContain('stroke-width="0.55" stroke-opacity="0.23"');
+    expect(dense).toContain('stroke-width="1.3" stroke-opacity="0.7"');
+    expect(dense).toContain(
+      '</section><div class="document-graph-footer"><fieldset class="document-graph-camera"',
+    );
+    expect(draw({ items, edges: allEdges }, reader.path)).not.toContain("stroke-opacity");
+    expect(draw({ items, edges: allEdges.slice(0, 2) })).not.toContain("stroke-opacity");
+  });
   it("keeps bounded, distinct layout slots and places the selected doc at the center", () => {
     const local = detailScene(graph, one.path);
     const wide = layout(local, 880, 530, one.path);

@@ -304,6 +304,27 @@ export function topicGroups(
   return { buckets, indexed };
 }
 
+/** The index writes one unordered document pair. Also accept older or repeated reciprocal
+ * entries, which represent the same relationship and contribute their strongest score once. */
+function mutualSimilarities(graph: GraphIndex, links: readonly DocumentSimilarity[]) {
+  const pairs = new Map<string, DocumentSimilarity>();
+  for (const link of links) {
+    if (
+      link.source === link.target ||
+      !Number.isFinite(link.score) ||
+      !graph.documents.has(link.source) ||
+      !graph.documents.has(link.target)
+    )
+      continue;
+    const [low, high] =
+      link.source < link.target ? [link.source, link.target] : [link.target, link.source];
+    const key = `${low}\0${high}`;
+    const previous = pairs.get(key);
+    if (!previous || link.score > previous.score) pairs.set(key, link);
+  }
+  return pairs.values();
+}
+
 export function topicScene(
   graph: GraphIndex,
   groups: ReturnType<typeof topicGroups>,
@@ -324,17 +345,10 @@ export function topicScene(
   }
   const scene = aggregateScene(graph, items, bucket);
   const pairs = new Map<string, { source: string; target: string; weight: number }>();
-  for (const link of similar) {
+  for (const link of mutualSimilarities(graph, similar)) {
     const a = bucket.get(link.source),
       b = bucket.get(link.target);
-    if (
-      a === undefined ||
-      b === undefined ||
-      a === b ||
-      !Number.isFinite(link.score) ||
-      link.score <= 0
-    )
-      continue;
+    if (a === undefined || b === undefined || a === b || link.score <= 0) continue;
     const [source, target] = a < b ? [a, b] : [b, a];
     const key = `${source}\0${target}`;
     const earlier = pairs.get(key);
@@ -347,24 +361,19 @@ export function topicScene(
   return scene;
 }
 
-/** Similarity is an independent, directional ranking. The diagram uses authored links only. */
+/** Recommendations from an indexed mutual pair are visible at either document.
+ * Authored incoming and outgoing references remain separate and directional. */
 export function similarDocuments(
   graph: GraphIndex,
   edges: readonly DocumentSimilarity[],
   path: string,
-) {
-  const scores = new Map<string, number>();
-  for (const edge of edges) {
-    if (
-      edge.source !== path ||
-      edge.target === path ||
-      !Number.isFinite(edge.score) ||
-      !graph.documents.has(edge.target)
-    )
-      continue;
-    scores.set(edge.target, Math.max(scores.get(edge.target) ?? -Infinity, edge.score));
+): DocumentGraphNode[] {
+  const matches: { path: string; score: number }[] = [];
+  for (const link of mutualSimilarities(graph, edges)) {
+    if (link.source === path) matches.push({ path: link.target, score: link.score });
+    else if (link.target === path) matches.push({ path: link.source, score: link.score });
   }
-  return [...scores]
-    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-    .map(([id]) => graph.documents.get(id) as DocumentGraphNode);
+  return matches
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
+    .map((match) => graph.documents.get(match.path) as DocumentGraphNode);
 }

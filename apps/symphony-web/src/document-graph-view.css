@@ -194,9 +194,6 @@
   outline-offset: 1px;
 }
 .document-graph-camera {
-  position: absolute;
-  bottom: var(--sp-3);
-  left: var(--sp-3);
   display: flex;
   background: var(--card);
   border-radius: var(--r-md);
@@ -211,9 +208,16 @@
   text-align: center;
   color: var(--muted-foreground);
 }
-.document-graph-legend {
-  border-top: 1px solid var(--border);
+.document-graph-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
   padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+.document-graph-legend {
   color: var(--muted-foreground);
   font-size: var(--fs-xs);
 }

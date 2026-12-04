@@ -275,30 +275,31 @@ export function DocumentGraphView({
             scene={scene}
             selected={selected?.path}
             choose={choose}
-          />
-          <div className="document-graph-legend">
-            {selected ? (
-              <span>
-                {scene.items.length - 1} of{" "}
-                {new Set([...outgoing, ...incoming].map((d) => d.path)).size} linked documents on
-                map
-              </span>
-            ) : (
-              <span>
-                {mode === "topics" ? (
-                  <>
-                    <i className="document-graph-topic-key" /> Similarity topic
-                  </>
-                ) : (
-                  <>
-                    <i className="document-graph-folder-key" /> Folder
-                  </>
-                )}{" "}
-                <i className="document-graph-doc-key" /> Document
-              </span>
-            )}
-            <span className="document-graph-link-key">Authored links</span>
-          </div>
+          >
+            <div className="document-graph-legend">
+              {selected ? (
+                <span>
+                  {scene.items.length - 1} of{" "}
+                  {new Set([...outgoing, ...incoming].map((d) => d.path)).size} linked documents on
+                  map
+                </span>
+              ) : (
+                <span>
+                  {mode === "topics" ? (
+                    <>
+                      <i className="document-graph-topic-key" /> Similarity topic
+                    </>
+                  ) : (
+                    <>
+                      <i className="document-graph-folder-key" /> Folder
+                    </>
+                  )}{" "}
+                  <i className="document-graph-doc-key" /> Document
+                </span>
+              )}
+              <span className="document-graph-link-key">Authored links</span>
+            </div>
+          </GraphCanvas>
         </div>
         <section
           className="document-graph-inspector"

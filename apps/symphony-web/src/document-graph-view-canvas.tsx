@@ -4,6 +4,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -108,8 +109,10 @@ export function GraphCanvas({
   scene,
   selected,
   choose,
+  children,
 }: {
   scene: GraphScene;
+  children: ReactNode;
   selected: string | undefined;
   choose: (item: GraphItem) => void;
 }) {
@@ -152,6 +155,16 @@ export function GraphCanvas({
     () => layout(scene, size.width, size.height, selected),
     [scene, size.width, size.height, selected],
   );
+  // In densely connected aggregates emphasize the relative weights without hiding any pair.
+  const ceiling = useMemo(() => {
+    if (
+      selected ||
+      scene.edges.length <= scene.items.length * 2 ||
+      !scene.items.some((i) => i.kind !== "document")
+    )
+      return null;
+    return scene.edges.reduce((maximum, edge) => Math.max(maximum, edge.count), 2);
+  }, [scene, selected]);
   const dots = scene.items.map((item) => {
     const p = positions.get(item.path) as Point;
     return { item, at: { x: p.x * camera.scale + camera.x, y: p.y * camera.scale + camera.y } };
@@ -205,6 +218,7 @@ export function GraphCanvas({
               const b = positions.get(edge.target) as Point;
               const dx = b.x - a.x,
                 dy = b.y - a.y;
+              const strength = ceiling === null ? null : Math.log(edge.count) / Math.log(ceiling);
               const mid = { x: a.x + dx * 0.63, y: a.y + dy * 0.63 };
               return (
                 <g
@@ -216,7 +230,12 @@ export function GraphCanvas({
                     y1={a.y}
                     x2={b.x}
                     y2={b.y}
-                    strokeWidth={Math.min(3, 1 + Math.log2(edge.count) * 0.32)}
+                    strokeWidth={
+                      strength === null
+                        ? Math.min(3, 1 + Math.log2(edge.count) * 0.32)
+                        : 0.55 + 0.75 * strength
+                    }
+                    strokeOpacity={strength === null ? undefined : 0.23 + 0.47 * strength}
                     vectorEffect="non-scaling-stroke"
                   />
                   {selected && (
@@ -277,33 +296,36 @@ export function GraphCanvas({
             </button>
           ))}
       </section>
-      {scene.items.length > 0 && (
-        <fieldset className="document-graph-camera" aria-label="Map controls">
-          <Button
-            type="button"
-            size="sm"
-            aria-label="Zoom out"
-            title="Zoom out"
-            disabled={camera.scale <= 0.5}
-            onClick={() => setCamera((c) => zoomAt(c, 1 / 1.4, center))}
-          >
-            −
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            aria-label="Zoom in"
-            title="Zoom in"
-            disabled={camera.scale >= 4}
-            onClick={() => setCamera((c) => zoomAt(c, 1.4, center))}
-          >
-            +
-          </Button>
-          <Button type="button" size="sm" aria-label="Fit graph" onClick={() => setCamera(FIT)}>
-            Fit
-          </Button>
-        </fieldset>
-      )}
+      <div className="document-graph-footer">
+        {scene.items.length > 0 && (
+          <fieldset className="document-graph-camera" aria-label="Map controls">
+            <Button
+              type="button"
+              size="sm"
+              aria-label="Zoom out"
+              title="Zoom out"
+              disabled={camera.scale <= 0.5}
+              onClick={() => setCamera((c) => zoomAt(c, 1 / 1.4, center))}
+            >
+              −
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              aria-label="Zoom in"
+              title="Zoom in"
+              disabled={camera.scale >= 4}
+              onClick={() => setCamera((c) => zoomAt(c, 1.4, center))}
+            >
+              +
+            </Button>
+            <Button type="button" size="sm" aria-label="Fit graph" onClick={() => setCamera(FIT)}>
+              Fit
+            </Button>
+          </fieldset>
+        )}
+        {children}
+      </div>
       {!scene.items.length && <p className="document-graph-map-empty">No documents in this view</p>}
     </div>
   );

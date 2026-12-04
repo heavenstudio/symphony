@@ -106,7 +106,45 @@ fn relevant(root: &Path, event: &Event) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_tree::Tree;
     use notify::event::{AccessKind, DataChange, ModifyKind, RemoveKind};
+
+    #[test]
+    fn a_wakeup_replaces_old_entrypoint_subscriptions_and_keeps_project_settings_watched() {
+        let tree = Tree::new();
+        tree.write("docs/Before.md", "# Before");
+        tree.write("manual/After.md", "# After");
+        let root = tree.root.canonicalize().unwrap();
+        let mut changes = Changes::new(&root).unwrap();
+        assert_eq!(
+            changes.watched[&root.join("docs")],
+            RecursiveMode::Recursive
+        );
+
+        // Deliver a wakeup deterministically. The OS watcher still performs the actual
+        // unwatch/watch operations against the fixture on this platform.
+        let (signal, events) = mpsc::sync_channel(1);
+        changes.events = events;
+        tree.write(
+            "symphony.toml",
+            "[[entrypoints]]\nurl='/guide'\nfolder='manual'\n",
+        );
+        signal.send(()).unwrap();
+        changes.wait(&root).unwrap();
+        assert_eq!(
+            changes.watched,
+            BTreeMap::from([
+                (root.clone(), RecursiveMode::NonRecursive),
+                (root.join("manual"), RecursiveMode::Recursive),
+            ])
+        );
+        drop(signal);
+        assert_eq!(
+            changes.wait(&root).unwrap_err(),
+            "filesystem watcher disconnected"
+        );
+    }
+
     #[test]
     fn detects_markdown_config_and_directory_removals_without_read_or_git_noise() {
         let root = Path::new("/project");
