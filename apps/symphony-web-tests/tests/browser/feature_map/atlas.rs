@@ -6,12 +6,23 @@ use serde_json::{Value, json};
 fn ready(page: &mut Chrome) {
     page.until(
         "the full capability atlas",
-        "document.querySelectorAll('.atlas-map .star-node').length > 0 && document.querySelectorAll('.atlas-map path[data-similarity]').length > 0",
+        "document.querySelector('.atlas-map')?.dataset.level==='regions' && document.querySelectorAll('.atlas-map [data-region-id]').length===11",
     );
 }
 
+fn drill_to_topic(page: &mut Chrome, id: &str) {
+    let keys=page.eval(&format!("(()=>{{const i=JSON.parse(document.querySelector('#feature-similarity').textContent), topic=i.clusters.find(t=>t.id===i.concepts.find(c=>c.id==={id:?}).cluster);return [topic.region,topic.id]}})()"));
+    let region = keys[0].as_str().unwrap();
+    let topic = keys[1].as_str().unwrap();
+    activate(page, &format!(".star-group[data-region-id='{region}']"));
+    page.until("the selected neighborhood reveals its own topics",&format!("document.querySelector('.atlas-map:not([data-flying])')?.dataset.level==='topics' && document.querySelector('[data-cluster-id={topic:?}]')?.checkVisibility()"));
+    activate(page, &format!(".star-group[data-cluster-id='{topic}']"));
+    page.until("the selected topic reveals individual comparisons",&format!("document.querySelector('.atlas-map:not([data-flying])')?.dataset.level==='features' && document.querySelector('.star-node[data-concept-id={id:?}]')?.checkVisibility()"));
+}
+
 fn group(page: &mut Chrome, key: &str) {
-    activate(page, &format!("[data-atlas-key='{key}']"));
+    drill_to_topic(page, key);
+    activate(page, &format!(".star-node[data-concept-id='{key}']"));
 }
 
 fn camera(page: &mut Chrome) -> Vec<f64> {
@@ -25,10 +36,10 @@ fn moved(page: &mut Chrome, before: &[f64], condition: &str) {
     page.until("camera transformation", &format!("(() => {{ const b=document.querySelector('.atlas-map').viewBox.baseVal; return {condition}; }})()").replace("OLD_W", &before[2].to_string()).replace("OLD_X", &before[0].to_string()));
 }
 
-/// One round point represents a feature concept across projects. Threads come from the
-/// published semantic index; recorded implementation evidence stays in the comparison.
+/// Every record is represented at fit by its region's count. Only viewport-near topics
+/// or individual points are mounted at their respective zoom levels.
 #[test]
-fn fitted_map_uses_every_concept_and_only_real_weighted_similarity_threads() {
+fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density() {
     let Some(mut page) = chrome() else { return };
     let site = map_site();
     for (width, height, phone) in SCREENS {
@@ -36,42 +47,45 @@ fn fitted_map_uses_every_concept_and_only_real_weighted_similarity_threads() {
         page.viewport(width, height, phone);
         page.open(&site.url(MAP_ROUTE));
         ready(&mut page);
-        assert_eq!(page.eval(r#"(() => {
-            const index=JSON.parse(document.querySelector('#feature-similarity').textContent);
-            const graph=JSON.parse(document.querySelector('#feature-graph').textContent);
-            const svg=document.querySelector('.atlas-map'), stage=svg.getBoundingClientRect();
-            const source=index.concepts.flatMap(c=>c.features), expected=new Set(graph.nodes.map(n=>n.id));
-            const dots=new Set([...svg.querySelectorAll('.star-node')].map(n=>n.dataset.conceptId));
-            const edges=new Map(index.links.map(e=>[e.a+'|'+e.b,e.score]));
-            const paths=[...svg.querySelectorAll('path[data-similarity]')];
-            const labels=[...svg.querySelectorAll('.star-labels text')].map(n=>n.getBoundingClientRect());
-            const clear=labels.every((a,i)=>a.left>=stage.left && a.right<=stage.right && a.top>=stage.top &&
-                a.bottom<=stage.bottom && labels.slice(i+1).every(b=>a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top));
-            return stage.width>=innerWidth-2 && stage.height>innerHeight*.58 &&
-                expected.size===1662 && source.length===expected.size && new Set(source).size===expected.size && source.every(id=>expected.has(id)) &&
-                index.concepts.length===dots.size && index.concepts.every(c=>dots.has(c.id)) &&
-                svg.querySelectorAll('.star-core').length===dots.size && !svg.querySelector('rect,[data-atlas-kind=app]') &&
-                paths.length===edges.size && paths.every(p=>Number(p.dataset.score)===edges.get(p.dataset.a+'|'+p.dataset.b)) &&
-                labels.length>=3 && clear && !document.querySelector('.det');
-        })()"#),true,"one node per concept and non-overlapping overview labels at {width}×{height}");
+        assert_eq!(page.eval(r#"(()=>{
+            const i=JSON.parse(document.querySelector('#feature-similarity').textContent), svg=document.querySelector('.atlas-map'), stage=svg.getBoundingClientRect();
+            const g=JSON.parse(document.querySelector('#feature-graph').textContent), records=i.concepts.flatMap(c=>c.features), all=new Set(g.nodes.map(n=>n.id));
+            const rows=[...svg.querySelectorAll('[data-region-id]')],counts=new Map(i.regions.map(r=>[r.id,r.count]));
+            const group=new Map(i.clusters.map(t=>[t.id,t.region])), region=new Map(i.concepts.map(c=>[c.id,group.get(c.cluster)]));
+            const pairs=new Map();for(const e of i.links){const a=region.get(e.a),b=region.get(e.b);const k=[a,b].sort().join('|');if(a!==b){const r=pairs.get(k)||[0,0];r[0]++;r[1]=Math.max(r[1],e.score);pairs.set(k,r);}}
+            const links=[...svg.querySelectorAll('[data-group-thread]')], labels=[...svg.querySelectorAll('.star-labels text')].map(x=>x.getBoundingClientRect());
+            const clear=labels.every((a,j)=>a.x>=stage.x && a.right<=stage.right && a.y>=stage.y && a.bottom<=stage.bottom && labels.slice(j+1).every(b=>a.x>=b.right||a.right<=b.x||a.y>=b.bottom||a.bottom<=b.y));
+            return stage.width>=innerWidth-2 && stage.height>innerHeight*.58 && records.length===all.size && new Set(records).size===all.size && records.every(id=>all.has(id)) &&
+              rows.length===11 && rows.every(n=>counts.get(n.dataset.regionId)===Number(n.dataset.count)) && rows.reduce((n,r)=>n+Number(r.dataset.count),0)===i.concepts.length &&
+              !svg.querySelector('.star-node,[data-cluster-id],[data-similarity]') && svg.querySelectorAll('*').length<200 &&
+              labels.length===rows.length && clear && links.length>0 && links.every(l=>{const p=pairs.get([l.dataset.a,l.dataset.b].sort().join('|'));return p&&p[0]===Number(l.dataset.count)&&p[1]===Number(l.dataset.score);});
+        })()"#),true,"truthful, legible and sparse initial overview at {width}×{height}");
         let first = camera(&mut page);
-        activate(&mut page, ".star-cluster-label");
-        moved(&mut page, &first, "b.width < OLD_W*.8");
-        page.until("zoom reveals a legible number of feature names","document.querySelectorAll('.star-feature-label').length>0 && document.querySelectorAll('.star-feature-label').length<=48");
-        activate(&mut page, "[data-camera=fit]");
-        moved(&mut page, &first, "Math.abs(b.width-OLD_W)<.1");
+        drill_to_topic(&mut page, "f-8f2415ba59be");
+        moved(&mut page, &first, "b.width<OLD_W*.2");
+        assert_eq!(page.eval(r#"(()=>{
+            const i=JSON.parse(document.querySelector('#feature-similarity').textContent), edges=new Map(i.links.map(e=>[[e.a,e.b].sort().join('|'),e.score]));
+            const svg=document.querySelector('.atlas-map'),box=svg.viewBox.baseVal;
+            const points=[...svg.querySelectorAll('.star-node')], paths=[...svg.querySelectorAll('[data-similarity]')], ids=new Set(points.map(p=>p.dataset.conceptId));
+            return points.length>1 && points.length<=180 && points.length<i.concepts.length/4 &&
+                points.every(p=>{const m=p.transform.baseVal[0].matrix;return m.e>=box.x-.4*box.width&&m.e<=box.x+1.4*box.width&&m.f>=box.y-.4*box.height&&m.f<=box.y+1.4*box.height;}) &&
+                paths.length>0&&paths.length<=240&&paths.every(p=>ids.has(p.dataset.a)&&ids.has(p.dataset.b)&&Number(p.dataset.score)===edges.get([p.dataset.a,p.dataset.b].sort().join('|'))) &&
+                !svg.querySelector('[data-region-id],[data-cluster-id],[data-group-thread]') && svg.querySelector('.star-feature-label');
+        })() ? true : false"#),true);
+        page.eval("history.back()");
+        page.until("Back restores the region's topic level","document.querySelector('.atlas-map')?.dataset.level==='topics' && document.querySelectorAll('[data-cluster-id]').length>0 && !document.querySelector('.star-node')");
+        page.eval("history.back()");
+        ready(&mut page);
         activate(&mut page, "[data-camera=expand]");
-        page.until("expanded constellation fills the viewport","document.querySelector('[data-camera=expand]').getAttribute('aria-pressed')==='true' && document.querySelector('.atlas-map').clientHeight>innerHeight*.76");
+        page.until("expanded constellation fills its viewport","document.querySelector('[data-camera=expand]').getAttribute('aria-pressed')==='true' && document.querySelector('.atlas-map').clientHeight>innerHeight*.76");
         activate(&mut page, "[data-camera=expand]");
         activate(&mut page, "[data-key='mode:missing']");
-        assert_eq!(page.eval(r#"(() => {
-            const g=JSON.parse(document.querySelector('#feature-graph').textContent);
-            const i=JSON.parse(document.querySelector('#feature-similarity').textContent);
+        assert_eq!(page.eval(r#"(()=>{
+            const g=JSON.parse(document.querySelector('#feature-graph').textContent),i=JSON.parse(document.querySelector('#feature-similarity').textContent);
             const counterparts=new Set(g.edges.filter(e=>e.r!=='depends').flatMap(e=>e.a.startsWith('sym:')?[e.b]:e.b.startsWith('sym:')?[e.a]:[]));
-            const missing=new Set(g.nodes.filter(n=>n.s!=='sym' && n.k!=='m' && !counterparts.has(n.id)).map(n=>n.id));
-            const wanted=i.concepts.filter(c=>c.features.some(id=>missing.has(id)));
-            const shown=new Set([...document.querySelectorAll('.star-node')].map(n=>n.dataset.conceptId));
-            return shown.size===wanted.length && wanted.every(c=>shown.has(c.id));
+            const missing=new Set(g.nodes.filter(n=>n.s!=='sym'&&n.k!=='m'&&!counterparts.has(n.id)).map(n=>n.id));
+            const region=new Map(i.clusters.map(t=>[t.id,t.region])), expected=new Map();for(const c of i.concepts)if(c.features.some(id=>missing.has(id))){const r=region.get(c.cluster);expected.set(r,(expected.get(r)||0)+1);}
+            const shown=[...document.querySelectorAll('[data-region-id]')];return expected.size===shown.length&&shown.every(r=>expected.get(r.dataset.regionId)===Number(r.dataset.count));
         })()"#),true);
     }
 }
@@ -147,6 +161,7 @@ fn pressing_a_round_point_and_searching_comparisons_work_on_desktop_and_phone() 
         page.viewport(width, height, phone);
         page.open(&site.url(MAP_ROUTE));
         ready(&mut page);
+        drill_to_topic(&mut page, worktree);
         let point=page.eval(r#"(() => {
             for(const e of document.querySelectorAll('.star-node')){
                 const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
@@ -228,6 +243,14 @@ fn pressing_a_round_point_and_searching_comparisons_work_on_desktop_and_phone() 
             const c=JSON.parse(document.querySelector('#feature-similarity').textContent).concepts.find(c=>c.id==='f-fd22ae2e7972');
             return c.comparison?.length>0 && document.querySelector('.concept-basis')?.textContent===c.comparison;
         })()"#);
+        page.eval(&format!("document.querySelector('#q').value={worktree:?};document.querySelector('#q').dispatchEvent(new Event('input'))"));
+        page.until("an exact concept ID centers its own searchable feature without opening it", &format!(r#"(()=>{{
+            const svg=document.querySelector('.atlas-map'),point=svg?.querySelector('.star-node[data-concept-id={worktree:?}] .star-core');
+            if(!point || svg.dataset.level!=='features')return false;
+            const p=point.getBoundingClientRect(),r=svg.getBoundingClientRect();
+            return !document.querySelector('.det') && svg.querySelectorAll('.star-node').length===1 &&
+                p.x>=r.left && p.right<=r.right && p.y>=r.top && p.bottom<=r.bottom;
+        }})()"#));
     }
 }
 
@@ -245,6 +268,13 @@ fn wheel_drag_keyboard_and_pinch_move_the_same_vector_camera() {
     page.viewport(1440, 900, false);
     page.open(&site.url(MAP_ROUTE));
     ready(&mut page);
+    let fitted = camera(&mut page);
+    page.eval("window.fitPoint=document.querySelector('[data-region-id]');window.fitMutations=0;window.panObserver=new MutationObserver(entries=>window.fitMutations+=entries.reduce((n,e)=>n+e.addedNodes.length+e.removedNodes.length,0));window.panObserver.observe(document.querySelector('.atlas-map'),{subtree:true,childList:true})");
+    pointer(&mut page, "mousePressed", 390., 460., 1);
+    pointer(&mut page, "mouseMoved", 404., 460., 1);
+    pointer(&mut page, "mouseReleased", 404., 460., 0);
+    moved(&mut page, &fitted, "b.x<OLD_X");
+    assert_eq!(page.eval("window.panObserver.disconnect();window.fitPoint===document.querySelector('[data-region-id]') && window.fitMutations===0"),true,"panning inside the camera buffer must preserve SVG elements without recreating nodes, labels or links");
     let before = camera(&mut page);
     let world = "(() => { const s=document.querySelector('.atlas-map'); const p=new DOMPoint(390,460).matrixTransform(s.getScreenCTM().inverse()); return [p.x,p.y]; })()";
     let anchor: Vec<f64> = serde_json::from_value(page.eval(world)).unwrap();
@@ -267,23 +297,47 @@ fn wheel_drag_keyboard_and_pinch_move_the_same_vector_camera() {
     let reset = camera(&mut page);
     key(&mut page, "ArrowRight", "ArrowRight", 39);
     moved(&mut page, &reset, "b.x > OLD_X");
+    key(&mut page, "Home", "Home", 36);
+    page.until(
+        "Fit returns the map to its initial neighborhood level",
+        "document.querySelector('.atlas-map:not([data-flying])')?.dataset.level==='regions'",
+    );
+    let location=page.eval("(()=>{const r=document.querySelector('[data-region-id=region-git] .group-core').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+    for (delta, next) in [(-330, "topics"), (-390, "features")] {
+        page.call(
+            "Input.dispatchMouseEvent",
+            json!({"type":"mouseWheel","x":location[0],"y":location[1],"deltaX":0,"deltaY":delta}),
+        );
+        page.until("focal wheel zoom changes the level and culls the previous one",&format!("document.querySelector('.atlas-map').dataset.level==={next:?} && !document.querySelector('[data-region-id]')"));
+    }
+    key(&mut page, "Home", "Home", 36);
+    ready(&mut page);
     page.viewport(390, 844, true);
     page.open(&site.url(MAP_ROUTE));
     ready(&mut page);
     let phone_before = camera(&mut page);
     let touch = |x, y, id| json!({"x":x,"y":y,"id":id,"radiusX":3,"radiusY":3});
-    for (kind, points) in [
-        (
-            "touchStart",
-            json!([touch(125, 475, 1), touch(245, 475, 2)]),
-        ),
-        ("touchMove", json!([touch(85, 475, 1), touch(285, 475, 2)])),
-        ("touchEnd", Value::Array(Vec::new())),
-    ] {
-        page.call(
-            "Input.dispatchTouchEvent",
-            json!({"type":kind,"touchPoints":points}),
+    for (spread, next) in [(120, "topics"), (105, "features")] {
+        for (kind, points) in [
+            (
+                "touchStart",
+                json!([touch(145, 475, 1), touch(225, 475, 2)]),
+            ),
+            (
+                "touchMove",
+                json!([touch(185 - spread, 475, 1), touch(185 + spread, 475, 2)]),
+            ),
+            ("touchEnd", Value::Array(Vec::new())),
+        ] {
+            page.call(
+                "Input.dispatchTouchEvent",
+                json!({"type":kind,"touchPoints":points}),
+            );
+        }
+        page.until(
+            "a two-finger pinch changes semantic levels without using a group button",
+            &format!("document.querySelector('.atlas-map').dataset.level==={next:?}"),
         );
     }
-    moved(&mut page, &phone_before, "b.width < OLD_W*.8");
+    moved(&mut page, &phone_before, "b.width < OLD_W*.2");
 }

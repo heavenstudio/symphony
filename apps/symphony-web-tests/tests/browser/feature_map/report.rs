@@ -109,7 +109,7 @@ fn the_actual_markdown_report_contains_operable_graph_and_presentation_blocks() 
         frame_until(
             &mut page,
             "the actual report's default atlas runs inside its section",
-            "document.querySelector('.atlas-map') !== null",
+            "document.querySelector('.atlas-map')?.dataset.level==='regions' && document.querySelectorAll('[data-region-id]').length===11 && !document.querySelector('.star-node')",
         );
         frame_eval(
             &mut page,

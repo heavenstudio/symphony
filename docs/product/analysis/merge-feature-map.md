@@ -50,25 +50,39 @@ agents](projects-sessions-agents.md)
 
 ## How to read the page
 
-**Graph** opens on a network of feature concepts across T3 Code, Orkas, Symphony and Paperclip.
-Select a topic label to zoom into a neighbourhood, or search for a feature. Select a concept
-to compare the four apps. The **Filters** menu can narrow the network to one research domain. Each available implementation opens its own feature record, reviewed recommendation and
-published screenshots. Use the app filters to focus on one or more products. Zoom with the
-buttons, wheel or pinch, drag to pan, and use **Fit** to see the network together.
+**Graph** opens on 11 named neighborhoods covering work in T3 Code, Orkas, Symphony and Paperclip.
+To see how the apps keep concurrent changes apart, select **Code and workspaces**, then
+**Branches and worktrees**, then **Isolate concurrent work in Git worktrees**. The comparison
+shows what each app provides. An implementation opens its own source record, reviewed
+recommendation and any published screenshots.
 
-The BGE-small-en-v1.5 model embeds each feature title and plain-language description in 384
-dimensions after replacing app names with neutral wording. Topic colours come from k-means
-clustering. A two-dimensional UMAP projection places each concept at a representative feature’s
-position. Nearby points suggest related work to inspect. Edges join the three nearest neighbours
-by cosine similarity and include links that keep the network connected. A cosine score measures
-similarity between descriptions. It gives no estimate of product quality or implementation effort.
+Zoom with the wheel, pinch or zoom buttons to move from neighborhoods to topics to individual feature
+concepts. The caption identifies the neighborhood or topic you are exploring. Drag to pan.
+Use the map’s back arrow to go out one level, **Fit** for the overview, or search for a specific feature.
+The app filters narrow the visible set. **Filters** also lets you choose a research domain.
+The 21 research domains organize the written studies. The map’s 45 topics group features by
+the work their descriptions discuss.
+
+The BGE-small-en-v1.5 model encodes each feature title and description as 384 numbers after
+replacing product names with neutral wording. K-means identified the 45 topics. Editors reviewed
+a hierarchical clustering of those topics and grouped them into the 11 neighborhoods. A UMAP
+projection supplied the starting directions of features within their groups. During publication,
+D3’s collision force separates features, topics and neighborhoods, and its enclosing-circle algorithm
+fits children inside their parents. The viewer uses these saved positions as you zoom.
+
+The links between features come from the original 384-dimensional descriptions. Each concept
+links to its three nearest neighbours by cosine similarity, with additional links to keep the
+network connected. A high score is a reason to compare two descriptions. Product quality,
+implementation effort and functional equivalence each require separate evidence.
 
 Four-app comparisons group source records on the strength of a recorded same-job relationship or
 a reviewed variation in a partial comparison. Open **Connections** to inspect a feature's original
 cross-app relationships and dependencies. [Feature similarity data and method](merge-feature-map/feature-similarity.json) ·
 [Source relationships](merge-feature-map/feature-graph.json)
 
-![Create an agent by hand is selected in the similarity network. The four-app comparison shows reviewed Orkas and Paperclip variants and related behavior in Symphony and T3 Code.](merge-feature-map/feature-map-similarity-light.webp)
+![The fitted map shows 11 labeled neighborhoods and their feature counts. Code and workspaces contains 125 concepts before filtering.](merge-feature-map/feature-map-regions-light.webp)
+
+![After opening Branches and worktrees, the selected worktree concept shows recorded equivalents in Symphony, T3 Code and Paperclip and a partial match in Orkas.](merge-feature-map/feature-map-similarity-light.webp)
 
 **Missing from Symphony** offers user-facing features in the other apps with no recorded
 Symphony counterpart, even if two of those other apps share the feature. **Partial Symphony

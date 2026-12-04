@@ -440,7 +440,7 @@ fn report_chapters_and_cross_document_links_stay_usable_inside_the_viewer() {
             &mut page,
             &[0, 0],
             "the report's default graph draws its feature atlas",
-            "document.querySelector('.atlas-map') !== null",
+            "document.querySelector('.atlas-map')?.dataset.level==='regions' && document.querySelectorAll('[data-region-id]').length===11 && !document.querySelector('.star-node')",
         );
         frame_eval(
             &mut page,

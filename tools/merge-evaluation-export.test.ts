@@ -73,6 +73,43 @@ test("the offline similarity network covers every source record exactly once and
   }
 });
 
+test("the published map includes each topic and feature in one stable region and fits children inside their parents", () => {
+  type Circle = {x: number; y: number; r: number};
+  type Group = {id: string; layout: Circle};
+  const network = jsonScript(graph, "feature-similarity");
+  const regions = network.regions as (Group & {topics: string[]; count: number})[];
+  const topics = network.clusters as (Group & {region: string})[];
+  const concepts = network.concepts as (Group & {cluster: string})[];
+  assert.ok(regions.length > 1 && topics.length > regions.length && concepts.length > topics.length);
+  assert.equal(new Set(regions.map(r => r.id)).size, regions.length);
+  assert.equal(new Set(topics.map(t => t.id)).size, topics.length);
+  assert.deepEqual(regions.flatMap(r => r.topics).sort(), topics.map(t => t.id).sort());
+  function fits(child: Circle, parent: Circle): boolean {
+    return child.r > 0 && Math.hypot(child.x - parent.x, child.y - parent.y) + child.r <= parent.r;
+  }
+  const world = {x: 0.5, y: 0.5};
+  for (const region of regions) {
+    const {x, y, r} = region.layout;
+    assert.ok(r > 0 && Math.abs(x - world.x) + r <= 0.5 && Math.abs(y - world.y) + r <= 0.5, region.id);
+    const members = topics.filter(t => t.region === region.id);
+    assert.deepEqual(members.map(t => t.id).sort(), region.topics.slice().sort());
+    assert.ok(members.every(t => fits(t.layout, region.layout)), region.id);
+    const featureCount = concepts.filter(c => region.topics.includes(c.cluster)).length;
+    assert.equal(region.count, featureCount);
+  }
+  const worktrees = concepts.find(c => c.id === "f-8f2415ba59be");
+  const topic = topics.find(t => t.id === worktrees?.cluster);
+  assert.ok(topic && regions.some(r => r.id === topic.region));
+  for (const id of [topic.region, topic.id]) {
+    assert.ok(portable.includes('href="#features?v=graph&amp;g=' + id + '"'), "worktrees drill link " + id);
+  }
+  const parent = new Map(topics.map(t => [t.id, t.layout]));
+  for (const concept of concepts) {
+    const topic = parent.get(concept.cluster);
+    assert.ok(topic && fits(concept.layout, topic), concept.id);
+  }
+});
+
 test("the native compact worktree comparison resolves to the same multi-app concept and metadata offline", () => {
   const hub = readFileSync(join(analysis, "merge-evaluation.md"), "utf8");
   const example = /\[([^\]]+)\]\(merge-feature-map\/feature-map\.html#v=card&f=(f-[a-f0-9]{12}) "symphony-feature"\)/.exec(hub);
