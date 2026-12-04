@@ -7,14 +7,6 @@ use serde_json::{Value, json};
 const REPORT: &str = "/docs/product/analysis/merge-evaluation/presentation.html";
 const CREATE: &str = "ork:agents-commander.agent-create-manual";
 
-/// One CDP command addressed to the process that owns the selected frame.
-fn frame_call(page: &mut Chrome, session: Option<&str>, method: &str, params: Value) -> Value {
-    match session {
-        Some(session) => page.call_on(session, method, params),
-        None => page.call(method, params),
-    }
-}
-
 /// Evaluate in the app's first HTML frame, preserving its origin restrictions.
 pub(super) fn frame_eval(page: &mut Chrome, expression: &str) -> Value {
     frame_eval_at(page, &[0], expression)
@@ -23,25 +15,35 @@ pub(super) fn frame_eval(page: &mut Chrome, expression: &str) -> Value {
 /// Follow frame indices from the app; [0, 0] is the report's embedded graph. A navigation replaces
 /// its context, so every read resolves the current frame and releases its debugging sessions.
 pub(super) fn frame_eval_at(page: &mut Chrome, path: &[usize], expression: &str) -> Value {
-    frame_eval_at_with(page, path, expression, |_| {})
+    frame_eval_at_with(page, path, expression, |_, _| {})
 }
 
-/// Chrome reports this before an expression runs: the iframe replaced the world just resolved.
-/// Other protocol failures and exceptions from the expression remain failures.
-fn missing_frame_context(message: &str) -> bool {
-    message
-        .strip_prefix("Runtime.evaluate: ")
-        .and_then(|error| serde_json::from_str::<Value>(error).ok())
-        .is_some_and(|error| {
-            error["code"] == -32000 && error["message"] == "Cannot find context with specified id"
-        })
+/// Both replies happen before the expression runs. Other protocol errors and JavaScript
+/// exceptions remain failures; neither a bound nor an assertion changes for a replacement.
+fn replaced_frame_error(message: &str) -> bool {
+    let Some((method, error)) = message.split_once(": ") else {
+        return false;
+    };
+    let (code, expected) = match method {
+        "Page.createIsolatedWorld" => (-32602, "No frame for given id found"),
+        "Runtime.evaluate" => (-32000, "Cannot find context with specified id"),
+        _ => return false,
+    };
+    serde_json::from_str::<Value>(error)
+        .is_ok_and(|error| error["code"] == code && error["message"] == expected)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ResolutionStage {
+    Frame,
+    World,
 }
 
 fn frame_eval_at_with(
     page: &mut Chrome,
     path: &[usize],
     expression: &str,
-    mut resolved: impl FnMut(&mut Chrome),
+    mut resolved: impl FnMut(&mut Chrome, ResolutionStage),
 ) -> Value {
     let mut answer = None;
     test_time::until_true("the iframe's current execution context", STALL, || {
@@ -56,7 +58,7 @@ fn frame_eval_once(
     page: &mut Chrome,
     path: &[usize],
     expression: &str,
-    resolved: &mut impl FnMut(&mut Chrome),
+    resolved: &mut impl FnMut(&mut Chrome, ResolutionStage),
 ) -> Option<Value> {
     let mut tree = page.call("Page.getFrameTree", json!({}))["frameTree"].clone();
     let targets = page.browser_call("Target.getTargets", json!({}));
@@ -93,26 +95,28 @@ fn frame_eval_once(
         }
     }
     let session = sessions.last().map(String::as_str);
-    let world = frame_call(
-        page,
-        session,
-        "Page.createIsolatedWorld",
-        json!({"frameId": tree["frame"]["id"], "worldName": "feature-map-tests"}),
-    );
-    resolved(page);
-    let result = page.evaluate_in_context(
-        session,
-        world["executionContextId"]
-            .as_u64()
-            .expect("the frame's context id"),
-        expression,
-    );
+    resolved(page, ResolutionStage::Frame);
+    let result = page
+        .create_isolated_world(
+            session,
+            tree["frame"]["id"].as_str().expect("the selected frame id"),
+        )
+        .and_then(|world| {
+            resolved(page, ResolutionStage::World);
+            page.evaluate_in_context(
+                session,
+                world["executionContextId"]
+                    .as_u64()
+                    .expect("the frame's context id"),
+                expression,
+            )
+        });
     for session in sessions.iter().rev() {
         page.browser_call("Target.detachFromTarget", json!({"sessionId": session}));
     }
     let result = match result {
         Ok(result) => result,
-        Err(error) if missing_frame_context(&error.to_string()) => return None,
+        Err(error) if replaced_frame_error(&error.to_string()) => return None,
         Err(error) => panic!("{error}"),
     };
     assert!(
@@ -175,11 +179,27 @@ fn frame_focus_at(page: &mut Chrome, path: &[usize], selector: &str) {
 }
 
 #[test]
-fn only_the_known_missing_context_reply_retries_a_frame_evaluation() {
+fn only_known_replacement_replies_retry_a_frame_evaluation() {
     for (message, expected) in [
         (
             "Runtime.evaluate: {\"code\":-32000,\"message\":\"Cannot find context with specified id\"}",
             true,
+        ),
+        (
+            "Page.createIsolatedWorld: {\"code\":-32602,\"message\":\"No frame for given id found\"}",
+            true,
+        ),
+        (
+            "Page.createIsolatedWorld: {\"code\":-32000,\"message\":\"No frame for given id found\"}",
+            false,
+        ),
+        (
+            "Runtime.evaluate: {\"code\":-32602,\"message\":\"No frame for given id found\"}",
+            false,
+        ),
+        (
+            "Page.createIsolatedWorld: {\"code\":-32602,\"message\":\"Invalid parameters\"}",
+            false,
         ),
         (
             "Runtime.evaluate: {\"code\":-32602,\"message\":\"Cannot find context with specified id\"}",
@@ -199,8 +219,67 @@ fn only_the_known_missing_context_reply_retries_a_frame_evaluation() {
         ),
         ("Runtime.evaluate: stalled", false),
     ] {
-        assert_eq!(missing_frame_context(message), expected, "{message}");
+        assert_eq!(replaced_frame_error(message), expected, "{message}");
     }
+}
+
+#[test]
+fn a_frame_replaced_before_world_creation_is_resolved_again() {
+    let Some(mut page) = chrome() else { return };
+    let site = super::super::site();
+    let host = "/docs/analysis/frame-host.html";
+    let first = "/docs/analysis/frame-first.html";
+    let second = "/docs/analysis/frame-second.html";
+    site.set_html_page(first, "<!doctype html><h1>First</h1>");
+    site.set_html_page(second, "<!doctype html><h1>Replacement</h1>");
+    // A same-origin frame keeps this case in the host's CDP session, so removal produces
+    // the exact missing-frame response, independently of an out-of-process target's lifetime.
+    site.set_html_page(
+        host,
+        &format!("<!doctype html><iframe src=\"{first}?raw\"></iframe>"),
+    );
+    page.open(&site.url(&format!("{host}?raw")));
+    frame_until(
+        &mut page,
+        "the original frame document",
+        "document.querySelector('h1')?.textContent === 'First'",
+    );
+    let (mut frames, mut worlds) = (0, 0);
+    let answer = frame_eval_at_with(
+        &mut page,
+        &[0],
+        "(() => { globalThis.reads = (globalThis.reads || 0) + 1; return [document.querySelector('h1').textContent, globalThis.reads]; })()",
+        |page, stage| match stage {
+            ResolutionStage::Frame => {
+                frames += 1;
+                if frames == 1 {
+                    page.eval(&format!(
+                        "new Promise(resolve => {{
+                        const old = document.querySelector('iframe');
+                        const next = old.cloneNode(false);
+                        next.addEventListener('load', () => resolve(true), {{once:true}});
+                        next.src = {second:?} + '?raw';
+                        old.replaceWith(next);
+                    }})"
+                    ));
+                }
+            }
+            ResolutionStage::World => worlds += 1,
+        },
+    );
+    assert_eq!(
+        frames, 2,
+        "the removed frame must be resolved exactly once again"
+    );
+    assert_eq!(
+        worlds, 1,
+        "only the replacement can supply an execution world"
+    );
+    assert_eq!(
+        answer,
+        json!(["Replacement", 1]),
+        "the expression runs once"
+    );
 }
 
 #[test]
@@ -233,7 +312,10 @@ fn a_replaced_iframe_is_evaluated_in_its_new_context() {
         &mut page,
         &[0],
         "document.querySelector('h1').textContent",
-        |page| {
+        |page, stage| {
+            if stage != ResolutionStage::World {
+                return;
+            }
             worlds += 1;
             if worlds == 1 {
                 // Navigate after resolving its world and wait on the replacement's actual load. The

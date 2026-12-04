@@ -262,6 +262,84 @@ fn pressing_a_round_point_and_searching_comparisons_work_on_desktop_and_phone() 
     }
 }
 
+/// Buffered points support smooth panning, and some names are deliberately omitted from a
+/// dense view. Enumerate the actual keyboard sequence against the positions visible to a reader.
+#[test]
+fn tab_reaches_every_visible_point_and_returns_to_unlabeled_features() {
+    use std::collections::BTreeSet;
+    const DEFAULT_LANDING: &str = "f-07c38a8f6b62";
+    let Some(mut page) = chrome() else { return };
+    let site = map_site();
+    for (width, height, phone) in SCREENS {
+        for use_default_landing in [false, true] {
+            page.fresh_context();
+            page.viewport(width, height, phone);
+            page.open(&site.url(&format!("{MAP_ROUTE}#v=graph&g=topic-27")));
+            page.until("the worktree topic shows its feature markers","document.querySelector('.atlas-map')?.dataset.level==='features' && !!document.querySelector('.star-node')");
+            let expected:Vec<String>=serde_json::from_value(page.eval(r#"(()=>{
+                const svg=document.querySelector('.atlas-map'),box=svg.getBoundingClientRect();
+                return [...svg.querySelectorAll('.star-node')].filter(n=>{const b=n.querySelector('.star-core').getBoundingClientRect();
+                    const x=b.x+b.width/2,y=b.y+b.height/2;return x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom;
+                }).map(n=>n.dataset.conceptId);
+            })()"#)).unwrap();
+            let hidden_label=page.eval(r#"[...document.querySelectorAll('.star-node[tabindex="0"]')].find(n=>!document.querySelector('[data-label-concept="'+n.dataset.conceptId+'"]')).dataset.conceptId"#);
+            let target = if use_default_landing {
+                DEFAULT_LANDING
+            } else {
+                hidden_label.as_str().unwrap()
+            };
+            assert!(expected.len() > 20 && expected.iter().any(|id| id == target));
+            assert_eq!(
+                page.eval("document.querySelector('.star-labels [tabindex]')===null"),
+                true,
+                "a feature has a single keyboard target regardless of whether its name is drawn"
+            );
+            let mut reached = Vec::new();
+            page.eval("document.querySelector('.atlas-map').focus()");
+            for _ in &expected {
+                key(&mut page, "Tab", "Tab", 9);
+                let focused = page.eval("document.activeElement.dataset.conceptId");
+                reached.push(
+                    focused
+                        .as_str()
+                        .expect("Tab lands on an individual feature")
+                        .to_owned(),
+                );
+            }
+            assert_eq!(
+                reached.iter().collect::<BTreeSet<_>>(),
+                expected.iter().collect::<BTreeSet<_>>(),
+                "Tab must enumerate every geometric center once at {width}×{height}"
+            );
+            assert_eq!(reached.len(), reached.iter().collect::<BTreeSet<_>>().len());
+            let n = reached.iter().position(|id| id == target).unwrap();
+            page.eval("document.querySelector('.atlas-map').focus()");
+            for _ in 0..=n {
+                key(&mut page, "Tab", "Tab", 9);
+            }
+            if n > 0 {
+                for event in ["keyDown", "keyUp"] {
+                    page.call("Input.dispatchKeyEvent",json!({"type":event,"key":"Tab","code":"Tab","windowsVirtualKeyCode":9,"modifiers":8}));
+                }
+                assert_eq!(
+                    page.eval("document.activeElement.dataset.conceptId"),
+                    reached[n - 1]
+                );
+                key(&mut page, "Tab", "Tab", 9);
+            }
+            assert_eq!(page.eval("const n=document.querySelector('.atlas-focus-name');!n.hidden&&n.textContent===document.activeElement.querySelector('title').textContent"),true);
+            if use_default_landing {
+                key(&mut page, " ", "Space", 32);
+            } else {
+                key(&mut page, "Enter", "Enter", 13);
+            }
+            page.until("the keyboard opens the focused feature’s four-app comparison",&format!("document.querySelector('.concept-detail')?.dataset.conceptId==={target:?} && document.querySelectorAll('.concept-app').length===4"));
+            key(&mut page, "Escape", "Escape", 27);
+            page.until("closing the comparison restores the same dot and its readable focus name",&format!("document.activeElement.dataset.conceptId==={target:?} && !document.querySelector('.atlas-focus-name').hidden"));
+        }
+    }
+}
+
 fn pointer(page: &mut Chrome, kind: &str, x: f64, y: f64, buttons: u32) {
     page.call(
         "Input.dispatchMouseEvent",

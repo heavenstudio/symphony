@@ -186,6 +186,20 @@ impl Chrome {
         self.0.call_on(session, method, params).asserted()
     }
 
+    /// A frame can be replaced after discovery, before its isolated world is created. Let the
+    /// frame helper distinguish that exact protocol reply from a genuine command failure.
+    pub fn create_isolated_world(
+        &mut self,
+        session: Option<&str>,
+        frame: &str,
+    ) -> symphony_chrome::Result<Value> {
+        let params = json!({"frameId": frame, "worldName": "feature-map-tests"});
+        match session {
+            Some(session) => self.0.call_on(session, "Page.createIsolatedWorld", params),
+            None => self.0.call("Page.createIsolatedWorld", params),
+        }
+    }
+
     /// Evaluate in a frame's resolved context. Its owner may navigate between resolving that
     /// context and evaluating, so the frame helper inspects this command's protocol error alone.
     pub fn evaluate_in_context(
