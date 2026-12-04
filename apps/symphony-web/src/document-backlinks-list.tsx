@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { Button } from "./button";
 import type { BacklinksProps } from "./document-backlinks";
 import { graphPath, readerAddress } from "./document-graph-link";
-import { readDocumentGraph } from "./document-graph-read";
-import { scoped } from "./project";
-import { getJson, said } from "./request";
+import { loadGraph } from "./document-graph-read";
+import { said } from "./request";
 import { failed } from "./trouble";
 import type { DocumentGraphNode } from "./wire";
 
@@ -15,10 +14,8 @@ export async function loadBacklinks(
   signal: AbortSignal,
 ): Promise<DocumentGraphNode[]> {
   const target = graphPath(path, scope);
-  const graph = readDocumentGraph(
-    await getJson(scoped(scope, `/api/document-graph?path=${encodeURIComponent(target)}`), signal),
-  );
-  if (!graph?.nodes.some((node) => node.path === target))
+  const graph = await loadGraph(target, scope, signal);
+  if (!graph.nodes.some((node) => node.path === target))
     throw new Error("The document's link index could not be read");
   const incoming = new Set(
     graph.edges

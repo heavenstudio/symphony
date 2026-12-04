@@ -196,9 +196,9 @@ export function GraphCanvas({
   }
   const onStage = (p: Point) => p.x >= 0 && p.y >= 0 && p.x <= size.width && p.y <= size.height;
   return (
-    <div className="document-graph-map">
+    <div className="graph-map">
       <section
-        className="document-graph-stage"
+        className="graph-stage"
         ref={stage}
         aria-label="Document map"
         tabIndex={-1}
@@ -211,7 +211,7 @@ export function GraphCanvas({
         onPointerMove={move}
         onLostPointerCapture={(event) => touches.current.delete(event.pointerId)}
       >
-        <svg aria-hidden="true" className="document-graph-lines">
+        <svg aria-hidden="true" className="graph-lines">
           <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.scale})`}>
             {scene.edges.map((edge) => {
               const a = positions.get(edge.source) as Point;
@@ -289,16 +289,16 @@ export function GraphCanvas({
               aria-pressed={item.kind === "document" ? item.path === selected : undefined}
               onClick={() => choose(item)}
             >
-              <span className="document-graph-point" aria-hidden="true">
+              <span className="graph-point" aria-hidden="true">
                 {item.kind !== "document" ? item.count : ""}
               </span>
-              <span className="document-graph-label">{item.title}</span>
+              <span className="graph-label">{item.title}</span>
             </button>
           ))}
       </section>
-      <div className="document-graph-footer">
+      <div className="graph-footer">
         {scene.items.length > 0 && (
-          <fieldset className="document-graph-camera" aria-label="Map controls">
+          <fieldset className="graph-camera" aria-label="Map controls">
             <Button
               type="button"
               size="sm"
@@ -326,7 +326,7 @@ export function GraphCanvas({
         )}
         {children}
       </div>
-      {!scene.items.length && <p className="document-graph-map-empty">No documents in this view</p>}
+      {!scene.items.length && <p className="graph-map-empty">No documents in this view</p>}
     </div>
   );
 }

@@ -1,9 +1,27 @@
 // Guard the graph's small wire shape at its one on-demand read. Node routes must be served
 // Markdown routes under this project's entrypoints; only edges whose endpoints exist survive.
 
-import { isDocumentRoute, project } from "./project";
+import { graphPath } from "./document-graph-link";
+import { isDocumentRoute, project, scoped } from "./project";
+import { getJson } from "./request";
 import { field } from "./shared";
 import type { DocumentGraph } from "./wire";
+
+/** One on-demand read for the graph or the reader's backlinks, in the active checkout. */
+export async function loadGraph(
+  path: string,
+  scope: string,
+  signal: AbortSignal,
+): Promise<DocumentGraph> {
+  const value = await getJson(
+    scoped(scope, `/api/document-graph?path=${encodeURIComponent(graphPath(path, scope))}`),
+    signal,
+  );
+  signal.throwIfAborted();
+  const graph = readDocumentGraph(value);
+  if (graph === null) throw new Error("The server's graph could not be read");
+  return graph;
+}
 
 export function readDocumentGraph(value: unknown): DocumentGraph | null {
   const nodes = field(value, "nodes");

@@ -5,10 +5,9 @@ import { useEffect, useState } from "react";
 import { Button } from "./button";
 import type { GraphPageProps } from "./document-graph-entry";
 import { graphPath, readerAddress } from "./document-graph-link";
-import { readDocumentGraph } from "./document-graph-read";
+import { loadGraph } from "./document-graph-read";
 import { DocumentGraphView } from "./document-graph-view";
-import { scoped } from "./project";
-import { getJson, said } from "./request";
+import { said } from "./request";
 import { failed } from "./trouble";
 import type { DocumentGraph } from "./wire";
 
@@ -26,15 +25,9 @@ export function DocumentGraphPage({ path, scope, folder }: GraphPageProps) {
     void attempt;
     const reading = new AbortController();
     setError("");
-    getJson(
-      scoped(scope, `/api/document-graph?path=${encodeURIComponent(canonical)}`),
-      reading.signal,
-    ).then(
-      (value) => {
-        if (reading.signal.aborted) return;
-        const read = readDocumentGraph(value);
-        if (read === null) setError("The server's graph could not be read");
-        else setGraph(read);
+    loadGraph(canonical, scope, reading.signal).then(
+      (graph) => {
+        if (!reading.signal.aborted) setGraph(graph);
       },
       (why: unknown) => {
         if (!reading.signal.aborted) setError(said(why));

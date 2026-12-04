@@ -46,7 +46,7 @@ function DocList({
   choose: (path: string) => void;
 }) {
   return (
-    <ul className="document-graph-list">
+    <ul className="graph-list">
       {documents.map((doc) => (
         <li key={doc.path}>
           <button
@@ -183,9 +183,9 @@ export function DocumentGraphView({
   ];
   const browser = (
     <section className="document-graph" aria-label="Document graph">
-      <header className="document-graph-header">
+      <header className="graph-header">
         <h2>Document graph</h2>
-        <div ref={actions} className="document-graph-actions">
+        <div ref={actions} className="graph-actions">
           <Button
             type="button"
             size="sm"
@@ -198,8 +198,8 @@ export function DocumentGraphView({
           </Button>
         </div>
       </header>
-      <div className="document-graph-toolbar">
-        <div className="document-graph-context">
+      <div className="graph-toolbar">
+        <div className="graph-context">
           {selected ? (
             <Button type="button" size="sm" onClick={() => select(null)}>
               Back to overview
@@ -221,8 +221,8 @@ export function DocumentGraphView({
               All topics
             </Button>
           )}
-          <span className="document-graph-crumb">{folder || "Documents"}</span>
-          <fieldset className="document-graph-grouping" aria-label="Group documents by">
+          <span className="graph-crumb">{folder || "Documents"}</span>
+          <fieldset className="graph-grouping" aria-label="Group documents by">
             <Button
               type="button"
               size="sm"
@@ -241,7 +241,7 @@ export function DocumentGraphView({
             </Button>
           </fieldset>
         </div>
-        <div className="document-graph-search">
+        <div className="graph-search">
           <Input
             type="search"
             aria-label="Search documents"
@@ -260,8 +260,8 @@ export function DocumentGraphView({
           )}
         </div>
       </div>
-      <div className="document-graph-workspace">
-        <div className="document-graph-drawing">
+      <div className="graph-workspace">
+        <div className="graph-drawing">
           <GraphCanvas
             key={
               (selected?.path ?? folder) +
@@ -276,7 +276,7 @@ export function DocumentGraphView({
             selected={selected?.path}
             choose={choose}
           >
-            <div className="document-graph-legend">
+            <div className="graph-legend">
               {selected ? (
                 <span>
                   {scene.items.length - 1} of{" "}
@@ -287,22 +287,22 @@ export function DocumentGraphView({
                 <span>
                   {mode === "topics" ? (
                     <>
-                      <i className="document-graph-topic-key" /> Similarity topic
+                      <i className="graph-topic-key" /> Similarity topic
                     </>
                   ) : (
                     <>
-                      <i className="document-graph-folder-key" /> Folder
+                      <i className="graph-folder-key" /> Folder
                     </>
                   )}{" "}
-                  <i className="document-graph-doc-key" /> Document
+                  <i className="graph-doc-key" /> Document
                 </span>
               )}
-              <span className="document-graph-link-key">Authored links</span>
+              <span className="graph-link-key">Authored links</span>
             </div>
           </GraphCanvas>
         </div>
         <section
-          className="document-graph-inspector"
+          className="graph-inspector"
           aria-label={
             selected
               ? "Document details"
@@ -318,14 +318,14 @@ export function DocumentGraphView({
           </h3>
           {selected ? (
             <>
-              <small className="document-graph-path">{selected.path}</small>
+              <small className="graph-path">{selected.path}</small>
               {selected.summary && <p>{selected.summary}</p>}
-              <a className="document-graph-open" href={hrefFor(selected.path)}>
+              <a className="graph-open" href={hrefFor(selected.path)}>
                 Open document <span aria-hidden="true">↗</span>
               </a>
               {relatedSections.map(([list, label]) => {
                 return (
-                  <section key={label} aria-label={label} className="document-graph-section">
+                  <section key={label} aria-label={label} className="graph-section">
                     <h4>
                       {label}
                       <span>{list.length}</span>
@@ -342,7 +342,7 @@ export function DocumentGraphView({
             </p>
           ) : search ? (
             <>
-              <p className="document-graph-quantity">
+              <p className="graph-quantity">
                 {listDocs.length} {listDocs.length === 1 ? "document" : "documents"}
               </p>
               {listDocs.length ? (
@@ -353,10 +353,10 @@ export function DocumentGraphView({
             </>
           ) : (
             <>
-              <p className="document-graph-quantity">
+              <p className="graph-quantity">
                 {listDocs.length} {listDocs.length === 1 ? "document" : "documents"}
               </p>
-              <ul className="document-graph-list">
+              <ul className="graph-list">
                 {scene.items.map((item) => (
                   <li key={item.path}>
                     <button
@@ -385,7 +385,7 @@ export function DocumentGraphView({
   return expanded ? (
     <dialog
       ref={dialog}
-      className="document-graph-expanded"
+      className="graph-expanded"
       aria-label="Expanded document graph"
       onCancel={(event) => {
         event.preventDefault();

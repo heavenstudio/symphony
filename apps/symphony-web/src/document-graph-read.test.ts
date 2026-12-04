@@ -2,7 +2,8 @@
 // names, the active project base and the checkout scope without importing the graph view.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { graphPath, readerAddress } from "./document-graph-link";
-import { readDocumentGraph } from "./document-graph-read";
+import { loadGraph, readDocumentGraph } from "./document-graph-read";
+import { reply, server } from "./testing";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -18,6 +19,26 @@ const GRAPH = {
 };
 
 describe("the graph read boundary", () => {
+  it("loads one scoped, validated graph for either view", async () => {
+    const requests = server();
+    const pending = loadGraph("@work~graph/docs/A.md", "work~graph", new AbortController().signal);
+    expect(requests[0]?.url).toBe("/@work~graph/api/document-graph?path=docs%2FA.md");
+    requests[0]?.answer(reply(200, GRAPH));
+    expect(await pending).toEqual(GRAPH);
+  });
+  it("rejects an invalid graph and a reply received after cancellation", async () => {
+    const requests = server();
+    const invalid = loadGraph("docs", "", new AbortController().signal);
+    requests
+      .at(-1)
+      ?.answer(reply(200, { nodes: [], edges: [{ source: "private/A.md", target: "docs/A.md" }] }));
+    await expect(invalid).rejects.toThrow("The server's graph could not be read");
+    const stopped = new AbortController();
+    const late = loadGraph("docs", "", stopped.signal);
+    stopped.abort();
+    requests.at(-1)?.answer(reply(200, GRAPH));
+    await expect(late).rejects.toMatchObject({ name: "AbortError" });
+  });
   it("keeps served nodes and directed links, including an empty graph", () => {
     expect(readDocumentGraph(GRAPH)).toEqual(GRAPH);
     expect(readDocumentGraph({ nodes: [], edges: [] })).toEqual({ nodes: [], edges: [] });

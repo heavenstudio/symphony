@@ -197,9 +197,7 @@ describe("map geometry", () => {
     expect(dense.match(/class="document-graph-node"/g)).toHaveLength(items.length);
     expect(dense).toContain('stroke-width="0.55" stroke-opacity="0.23"');
     expect(dense).toContain('stroke-width="1.3" stroke-opacity="0.7"');
-    expect(dense).toContain(
-      '</section><div class="document-graph-footer"><fieldset class="document-graph-camera"',
-    );
+    expect(dense).toContain('</section><div class="graph-footer"><fieldset class="graph-camera"');
     expect(draw({ items, edges: allEdges }, reader.path)).not.toContain("stroke-opacity");
     expect(draw({ items, edges: allEdges.slice(0, 2) })).not.toContain("stroke-opacity");
   });
