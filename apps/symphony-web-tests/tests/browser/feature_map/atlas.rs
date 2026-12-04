@@ -36,6 +36,27 @@ fn moved(page: &mut Chrome, before: &[f64], condition: &str) {
     page.until("camera transformation", &format!("(() => {{ const b=document.querySelector('.atlas-map').viewBox.baseVal; return {condition}; }})()").replace("OLD_W", &before[2].to_string()).replace("OLD_X", &before[0].to_string()));
 }
 
+/// Scope is the visible geometric centers, independent of the renderer's overscan cache.
+fn assert_visible_scope(page: &mut Chrome, unit: (&str, &str)) -> (u64, u64) {
+    let scope = page.eval(r#"(()=>{
+        const svg=document.querySelector('.atlas-map'),box=svg.viewBox.baseVal;
+        const marks=[...svg.querySelectorAll('.star-points > [data-atlas-key]')];
+        const visible=marks.filter(n=>{const m=n.transform.baseVal[0].matrix;
+            return m.e>=box.x&&m.e<=box.x+box.width&&m.f>=box.y&&m.f<=box.y+box.height;});
+        return [visible.length,marks.length,document.querySelector('.atlas-camera-caption').textContent];
+    })()"#);
+    let count = scope[0].as_u64().unwrap();
+    let named = if count == 1 { unit.0 } else { unit.1 };
+    assert!(
+        scope[2]
+            .as_str()
+            .unwrap()
+            .starts_with(&format!("{count} {named} visible · ")),
+        "{scope}"
+    );
+    (count, scope[1].as_u64().unwrap())
+}
+
 /// Every record is represented at fit by its region's count. Only viewport-near topics
 /// or individual points are mounted at their respective zoom levels.
 #[test]
@@ -47,6 +68,10 @@ fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density(
         page.viewport(width, height, phone);
         page.open(&site.url(MAP_ROUTE));
         ready(&mut page);
+        assert_eq!(
+            assert_visible_scope(&mut page, ("neighborhood", "neighborhoods")).0,
+            11
+        );
         assert_eq!(page.eval(r#"(()=>{
             const i=JSON.parse(document.querySelector('#feature-similarity').textContent), svg=document.querySelector('.atlas-map'), stage=svg.getBoundingClientRect();
             const g=JSON.parse(document.querySelector('#feature-graph').textContent), records=i.concepts.flatMap(c=>c.features), all=new Set(g.nodes.map(n=>n.id));
@@ -63,6 +88,12 @@ fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density(
         let first = camera(&mut page);
         drill_to_topic(&mut page, "f-8f2415ba59be");
         moved(&mut page, &first, "b.width<OLD_W*.2");
+        let (visible, mounted) =
+            assert_visible_scope(&mut page, ("feature concept", "feature concepts"));
+        assert!(
+            mounted > visible,
+            "the caption excludes real overscan points"
+        );
         assert_eq!(page.eval(r#"(()=>{
             const i=JSON.parse(document.querySelector('#feature-similarity').textContent), edges=new Map(i.links.map(e=>[[e.a,e.b].sort().join('|'),e.score]));
             const svg=document.querySelector('.atlas-map'),box=svg.viewBox.baseVal;
@@ -82,12 +113,14 @@ fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density(
         })()"#),true,"every visible feature marker wins at its center above neighboring labels");
         page.eval("history.back()");
         page.until("Back restores the region's topic level","document.querySelector('.atlas-map')?.dataset.level==='topics' && document.querySelectorAll('[data-cluster-id]').length>0 && !document.querySelector('.star-node')");
+        assert_visible_scope(&mut page, ("topic", "topics"));
         page.eval("history.back()");
         ready(&mut page);
         activate(&mut page, "[data-camera=expand]");
         page.until("expanded constellation fills its viewport","document.querySelector('[data-camera=expand]').getAttribute('aria-pressed')==='true' && document.querySelector('.atlas-map').clientHeight>innerHeight*.76");
         activate(&mut page, "[data-camera=expand]");
         activate(&mut page, "[data-key='mode:missing']");
+        assert_visible_scope(&mut page, ("neighborhood", "neighborhoods"));
         assert_eq!(page.eval(r#"(()=>{
             const g=JSON.parse(document.querySelector('#feature-graph').textContent),i=JSON.parse(document.querySelector('#feature-similarity').textContent);
             const counterparts=new Set(g.edges.filter(e=>e.r!=='depends').flatMap(e=>e.a.startsWith('sym:')?[e.b]:e.b.startsWith('sym:')?[e.a]:[]));
@@ -95,6 +128,12 @@ fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density(
             const region=new Map(i.clusters.map(t=>[t.id,t.region])), expected=new Map();for(const c of i.concepts)if(c.features.some(id=>missing.has(id))){const r=region.get(c.cluster);expected.set(r,(expected.get(r)||0)+1);}
             const shown=[...document.querySelectorAll('[data-region-id]')];return expected.size===shown.length&&shown.every(r=>expected.get(r.dataset.regionId)===Number(r.dataset.count));
         })()"#),true);
+        page.eval("location.hash='v=graph&q=sym%3Aboard-agents.worktree-per-task'");
+        page.until("an exact source search shows one feature concept", "document.querySelector('.atlas-map')?.dataset.level==='features' && document.querySelectorAll('.star-node').length===1");
+        assert_eq!(
+            assert_visible_scope(&mut page, ("feature concept", "feature concepts")).0,
+            1
+        );
     }
 }
 

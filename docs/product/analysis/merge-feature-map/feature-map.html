@@ -1137,7 +1137,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function mapStage(concepts, choose) {
     const svg=s("svg",{class:"atlas-map",tabindex:"0",role:"group","aria-label":"Feature map. Choose a neighborhood, then a topic and feature. Tab through visible map points and press Enter or Space to open one. Pan with arrows, zoom with plus or minus, and fit with Home."});
     const focusName=h("strong",{class:"atlas-focus-name",hidden:true});
-    const cameraCaption=h("span",{});
+    const cameraCaption=h("span",{class:"atlas-camera-caption"});
     const status=h("span",{class:"atlas-status","aria-live":"off"},focusName,cameraCaption);
     const guide=h("details",{class:"constellation-key"},h("summary",{text:"How to explore"}),
       h("p",{text:"Select a neighborhood, then a topic to compare individual features. Wheel or pinch to zoom around the pointer. Drag or use the arrow keys to pan. Tab and Shift+Tab move between the visible points. Enter or Space opens the focused point. Fit returns to all neighborhoods."}),
@@ -1425,8 +1425,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       // The culling buffer keeps nearby marks mounted. Only centers in the current view
       // belong to the tab sequence, with a single keyboard stop for each labeled or unlabeled mark.
+      let shown=0;
       for(const p of cached.items){
         const el=nodes.get(p.id),tab=inBox(p,box)?0:-1;
+        if(tab===0)shown++;
         if(el.tabIndex!==tab){
           el.tabIndex=tab;
           if(tab<0 && el===document.activeElement)svg.focus({preventScroll:true});
@@ -1434,7 +1436,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       const group=groups.get(state.mapGroup);
       const parentTitle=group && ((level==="topics" && group.kind==="regions") || (level==="features" && group.kind==="topics"))?group.title:"";
-      const caption=[({regions:"Neighborhoods",topics:"Topics",features:"Features"})[level],parentTitle,Math.round(100*zoom)+"%"].filter(Boolean).join(" · ");
+      const unit=({regions:["neighborhood","neighborhoods"],topics:["topic","topics"],features:["feature concept","feature concepts"]})[level][shown===1?0:1];
+      const caption=[shown+" "+unit+" visible",parentTitle,Math.round(100*zoom)+"%"].filter(Boolean).join(" · ");
       if(cameraCaption.textContent!==caption)cameraCaption.textContent=caption;
       back.disabled=level==="regions" || features.length<=12;
       cameraMemory.camera={...cam};cameraMemory.zoom=zoom;cameraMemory.signature=signature;
