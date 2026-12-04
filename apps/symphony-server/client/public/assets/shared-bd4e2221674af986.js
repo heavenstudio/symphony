@@ -1,0 +1,1 @@
+function e(e,t){if(document.getElementById(e))return;let n=document.createElement(`style`);n.id=e,n.textContent=t,document.head.insertBefore(n,document.head.querySelector(`[data-symphony-theme]`))}export{e as t};
