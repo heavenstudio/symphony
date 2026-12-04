@@ -58,7 +58,7 @@ recommendation and any published screenshots.
 
 Zoom with the wheel, pinch or zoom buttons to move from neighborhoods to topics to individual feature
 concepts. The caption identifies the neighborhood or topic you are exploring. Drag to pan.
-Use the map’s back arrow to go out one level, **Fit** for the overview, or search for a specific feature.
+Use **Back** to go out one level, **Fit** for the overview, or search for a specific feature.
 The app filters narrow the visible set. **Filters** also lets you choose a research domain.
 The 21 research domains organize the written studies. The map’s 45 topics group features by
 the work their descriptions discuss.
