@@ -72,6 +72,14 @@ fn sparse_levels_preserve_group_counts_exact_scores_history_and_visible_density(
                 paths.length>0&&paths.length<=240&&paths.every(p=>ids.has(p.dataset.a)&&ids.has(p.dataset.b)&&Number(p.dataset.score)===edges.get([p.dataset.a,p.dataset.b].sort().join('|'))) &&
                 !svg.querySelector('[data-region-id],[data-cluster-id],[data-group-thread]') && svg.querySelector('.star-feature-label');
         })() ? true : false"#),true);
+        assert_eq!(page.eval(r#"(()=>{
+            const svg=document.querySelector('.atlas-map'),stage=svg.getBoundingClientRect();
+            const seen=[...svg.querySelectorAll('.star-node')].flatMap(n=>{const r=n.querySelector('.star-core').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+                if(x<stage.left||x>stage.right||y<stage.top||y>stage.bottom) return [];
+                const hit=document.elementFromPoint(x,y);return hit?.closest('.atlas-camera,.constellation-key,.atlas-status')?[]:[{n,hit}];
+            });
+            return seen.length>3 && seen.every(({n,hit})=>hit?.closest('.star-node')===n);
+        })()"#),true,"every visible feature marker wins at its center above neighboring labels");
         page.eval("history.back()");
         page.until("Back restores the region's topic level","document.querySelector('.atlas-map')?.dataset.level==='topics' && document.querySelectorAll('[data-cluster-id]').length>0 && !document.querySelector('.star-node')");
         page.eval("history.back()");

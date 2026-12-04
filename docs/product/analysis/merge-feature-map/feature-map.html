@@ -450,6 +450,7 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
 .star-group:focus-visible .group-ring,.star-group:hover .group-ring { stroke:#fff; stroke-width:2.5px; }
 .star-group:focus-visible { outline:none; }
 .star-labels .group-count { fill:#aec2d5; font-weight:500; }
+.star-labels line { pointer-events:none; }
 .star-labels text { fill:#edf4ff; font-family:system-ui,sans-serif; font-weight:600; paint-order:stroke; stroke:#0c1727; stroke-width:5px; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .star-cluster-label text { fill:#e0e8f7; }
 .star-labels [role=button]:is(:hover,:focus-visible) text { fill:#fff3ba; }
@@ -1146,7 +1147,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const controls=h("div",{class:"atlas-camera",role:"group","aria-label":"Map camera"});
     const cameraButton=(action,label,visible,run)=>h("button",{"data-camera":action,"aria-label":label,title:label,text:visible,onclick:run});
     const edgeLayer=s("g",{class:"star-threads","aria-hidden":"true"}), nodeLayer=s("g",{class:"star-points"}), labelLayer=s("g",{class:"star-labels"});
-    svg.append(edgeLayer,nodeLayer,labelLayer);
+    svg.append(edgeLayer,labelLayer,nodeLayer);
     const measure=document.createElement("canvas").getContext("2d"), textWidths=new Map();
     const nodes=new Map(), threads=new Map(), pointers=new Map();
     const members=new Set(concepts.map(c=>c.id));
@@ -1360,7 +1361,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const prior=labelLayer.contains(document.activeElement)?document.activeElement.dataset.atlasKey:null;
       const group=kind!=="features", phone=width<600, px=group?(phone?11:14):(phone?11:12);
       const occupied=[],frag=document.createDocumentFragment();
-      const dots=group?visible.map(p=>({x:(p.x-box.x)*cam.z,y:(p.y-box.y)*cam.z})):[];
+      const dots=visible.map(p=>({x:(p.x-box.x)*cam.z,y:(p.y-box.y)*cam.z}));
       const ordered=[...visible].sort((a,b)=>Number(b.id===selected?.id)-Number(a.id===selected?.id)|| (group?b.count-a.count:rank(a)-rank(b)));
       for(const p of ordered){
         if(!inBox(p,box))continue;
@@ -1371,7 +1372,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const w=Math.max(...lines.map(t=>textWidth(t,px)),textWidth(units,px-1))+8, h=lines.length*lineH+(group?lineH:0);
         const gap=group?(phone?11:17):7;
         const choices=[[0,-gap-h/2],[0,gap+h/2],[w/2+gap,0],[-w/2-gap,0],[w/2+gap,-h/2],[-w/2-gap,h/2]];
-        if(kind==="regions")for(const d of [28,54,85,112])choices.push([0,-d-h/2],[0,d+h/2],[d+w/2,0],[-d-w/2,0]);
+        for(const d of (kind==="regions"?[28,54,85,112]:[20,38,55]))choices.push([0,-d-h/2],[0,d+h/2],[d+w/2,0],[-d-w/2,0]);
         let rect=null;
         for(const [dx,dy] of choices){
           const x=cameraLimit(ax+dx-w/2,5,Math.max(5,width-w-5)),y=cameraLimit(ay+dy-h/2,5,Math.max(5,height-h-44));
@@ -1387,7 +1388,7 @@ document.addEventListener("DOMContentLoaded", () => {
           role:"button",tabindex:group?"-1":"0","data-atlas-key":p.id,"data-label-concept":group?null:p.id,
           "data-cluster":kind==="topics"?p.id:null,"aria-label":(group?"Zoom into ":"Compare ")+p.title,
           transform:"translate("+p.x+" "+p.y+") scale("+(1/cam.z)+")"});
-        if(group && Math.hypot(x,y+h/2)>gap+h*.6)g.append(s("line",{x1:0,y1:0,x2:x,y2:y+h/2,stroke:p.tint,"stroke-opacity":".5","stroke-width":"1"}));
+        if(Math.hypot(x,y+h/2)>gap+h*.6)g.append(s("line",{x1:0,y1:0,x2:x,y2:y+h/2,stroke:p.tint,"stroke-opacity":".5","stroke-width":"1"}));
         const text=s("text",{"text-anchor":"middle","font-size":px});
         lines.forEach((line,i)=>text.append(s("tspan",{x,y:y+px+i*lineH,text:line})));
         if(group)text.append(s("tspan",{class:"group-count",x,y:y+px+lines.length*lineH,"font-size":px-1,text:units}));
@@ -1426,15 +1427,16 @@ document.addEventListener("DOMContentLoaded", () => {
     svg.addEventListener("click",event=>{
       if(drag){drag=false;return;}
       const key=event.target.closest("[data-atlas-key]")?.dataset.atlasKey;
-      if(key){activate(key);return;}
-      if(level!=="features")return;
+      if(level!=="features" || !event.detail){if(key)activate(key);return;}
       const p=pointAt(event),world={x:cam.x+(p.x-width/2)/cam.z,y:cam.y+(p.y-height/2)/cam.z};
-      let closest=null,d=(event.pointerType==="touch"?14:8)/cam.z;
+      // A visible dot's center wins even when a neighbor's text or touch halo reaches it.
+      // Space around the text still activates its named feature, including from the keyboard.
+      let closest=null,d=(key?5:event.pointerType==="touch"?14:8)/cam.z;
       for(const id of nodes.keys()){
         const point=items.get(id),dist=Math.hypot(point.x-world.x,point.y-world.y);
         if(dist<d){d=dist;closest=point;}
       }
-      if(closest)activate(closest.id);
+      if(closest)activate(closest.id);else if(key)activate(key);
     });
     svg.addEventListener("dblclick", event => { if (!event.target.closest("[data-atlas-key]")) zoomAt(2,pointAt(event)); });
     svg.addEventListener("wheel", event => {
