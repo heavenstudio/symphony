@@ -215,10 +215,13 @@ fn pressing_a_round_point_and_searching_comparisons_work_on_desktop_and_phone() 
             "a non-representative worktree implementation opens its own source detail",
             "document.querySelector('.det h3')?.textContent==='A worktree per launched agent'",
         );
+        // An opaque report frame uses fragment navigation when pushState is unavailable.
+        // Wait for that hashchange so a second render cannot silently discard restored focus.
+        page.eval("history.pushState=()=>{throw new DOMException('Opaque origin','SecurityError')};addEventListener('hashchange',()=>window.escapeHashSettled=true,{once:true})");
         key(&mut page, "Escape", "Escape", 27);
         page.until(
-            "closing a source returns focus to its shared feature point",
-            &format!("document.activeElement.matches('.star-node[data-concept-id={worktree:?}]')"),
+            "after fragment navigation, closing a source keeps focus on its shared feature point",
+            &format!("window.escapeHashSettled && document.activeElement.matches('.star-node[data-concept-id={worktree:?}]')"),
         );
         page.eval("location.hash='v=graph&c=f-fd22ae2e7972'");
         page.until("a reviewed variant explains its actual differences using the accepted comparison",r#"(() => {

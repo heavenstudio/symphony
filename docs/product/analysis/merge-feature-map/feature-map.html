@@ -2179,6 +2179,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   readHash();
   addEventListener("hashchange", () => {
+    // In an opaque frame writeHash uses fragment navigation after go has rendered and placed focus.
+    // Its notification must leave that exact view mounted. Back or Forward to another state still renders.
+    if (!closing && location.hash === stateHash()) return;
     clearTimeout(typing);
     let was = state.sel;
     if (closing) {
