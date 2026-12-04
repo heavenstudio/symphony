@@ -503,7 +503,7 @@
       <div><dt>Orkas · the named agent</dt><dd>Persistent agents have instructions and automations tied to a model runner or conversation bus. The study recommends using the design as a reference. Rebuilding it has no estimate.</dd></div>
       <div><dt>Paperclip · work shared by a company</dt><dd>People and named agents can own tasks. On 11 fixed scenarios its older command-line path attributed the full token total to the right task in 10 cases, Symphony in seven. Where both were complete, Symphony kept all four token categories separate in seven cases, Paperclip in two.</dd></div>
     </dl>
-    <p class="scope"><strong>How to read the network.</strong> The overview groups 45 topics into 11 neighborhoods. Zooming in reveals individual feature concepts. Their links measure similarity between descriptions. Open an app’s implementation for its source evidence and recommendation, or use the app filters to narrow the map. Connections shows the relationships recorded by source readers. The inventory records 1,619 features, 43 internal mechanisms, 2,266 cross-system links and 2,241 dependencies within systems. Each recorded cross-system link reflects a source reading. Two new readers both reproduced the recorded relation on 16 of 24 previously reviewed links. An unmatched feature may have a counterpart the search missed. <a href="#features?v=graph&amp;map=links&amp;f=t3:t3-git-changes.inline-review-comments">Inspect the recorded links for T3 Code’s line comments.</a></p>
+    <p class="scope"><strong>How to read the network.</strong> The overview groups 45 topics into 11 neighborhoods. Zooming in reveals individual feature concepts. Their links measure similarity between descriptions. Open an app’s implementation for its source evidence and recommendation, or <a href="#features?v=graph&amp;mode=missing&amp;graphDecision=add">explore features recommended for adoption or adaptation that have no recorded Symphony counterpart</a>. Connections shows the relationships recorded by source readers. The inventory records 1,619 features, 43 internal mechanisms, 2,266 cross-system links and 2,241 dependencies within systems. Each recorded cross-system link reflects a source reading. Two new readers both reproduced the recorded relation on 16 of 24 previously reviewed links. An unmatched feature may have a counterpart the search missed. <a href="#features?v=graph&amp;map=links&amp;f=t3:t3-git-changes.inline-review-comments">Inspect the recorded links for T3 Code’s line comments.</a></p>
     <div class="reading"><strong>Sources</strong><a href="../merge-feature-map.md#how-it-was-measured" data-excerpt="Readers divided the four codebases into features at different levels of detail. Links express judgments about jobs at both ends. No cross-system link was tested by running its two endpoints together.">Feature map methods</a><a href="../orkas-evaluation.md#orkas-fusion">Orkas decision</a><a href="../paperclip-evaluation.md#paperclip-fusion">Paperclip decision</a></div>
   </section>
 
@@ -773,6 +773,8 @@ document.addEventListener("click", event => {
 });
 let hostExpanded = false;
 let loadedFragment;
+let filteredGraphAddress;
+const pendingGraphHashChanges = [];
 let current = 0;
 if (portableGraph) document.querySelector(".folio-links").hidden = true;
 else if (window.parent !== window) {
@@ -819,11 +821,39 @@ stage.addEventListener("cancel", event => {
   exitStage();
 });
 
+// Keep the report's address reloadable while its opaque graph iframe maintains the joint
+// Back/Forward history. An address update must not replace the graph or move keyboard focus.
+function graphAddressForState(currentHash, entry, message) {
+  const [chapter, query = ""] = currentHash.split(/\?(.*)/s, 2);
+  if (chapter !== "#features" || message.initial !== entry || typeof message.hash !== "string") return;
+  const currentView = new URLSearchParams(query);
+  const next = new URLSearchParams(message.hash.slice(1));
+  if (!message.hash.startsWith("#") || (currentView.get("v") || "graph") !== "graph" || next.get("v") !== "graph") return;
+  if (!next.has("graphDecision") && !currentView.has("graphDecision")) return;
+  return "#features?" + next.toString();
+}
+
+function replaceGraphAddress(hash) {
+  if (location.hash === hash) return;
+  try {
+    history.replaceState(history.state, "", hash);
+  } catch {
+    // A report in an opaque Docs frame can update its fragment through navigation.
+    pendingGraphHashChanges.push(new URL(hash, location.href).href);
+    location.replace(hash);
+  }
+}
+
 // Only create the graph after its chapter opens. Keeping the frame preserves its search and
 // browser history while reading another chapter. A copied feature link can seed a fresh graph.
 async function openGraph(fragment) {
   const priorView = new URLSearchParams(loadedFragment || "").get("v") || "graph";
-  if (loadedFragment !== undefined && !fragment && priorView === "graph") return;
+  if (loadedFragment !== undefined && !fragment && priorView === "graph") {
+    if (filteredGraphAddress) replaceGraphAddress(filteredGraphAddress);
+    return;
+  }
+  const entry = new URLSearchParams(fragment);
+  filteredGraphAddress = (entry.get("v") || "graph") === "graph" && entry.has("graphDecision") ? location.hash : undefined;
   loadedFragment = fragment;
   if (portableGraph) {
     const meta = document.createElement("meta");
@@ -912,6 +942,10 @@ picker.addEventListener("change", () => { location.hash = picker.value; });
 previous.addEventListener("click", () => stepBy(-1));
 next.addEventListener("click", () => stepBy(1));
 window.addEventListener("hashchange", event => {
+  if (pendingGraphHashChanges[0] === event.newURL) {
+    pendingGraphHashChanges.shift();
+    return;
+  }
   // Preserve the exact reading link even if the reader follows two anchors before the first
   // hashchange is delivered. Child-frame navigation has its own history.
   const from = new URL(event.oldURL).hash.slice(1);
@@ -927,6 +961,14 @@ window.addEventListener("message", event => {
     return;
   }
   if (!explorer.contentWindow || event.source !== explorer.contentWindow || chapters[current].id !== "features") return;
+  if (event.data?.type === "merge-evaluation:graph-state") {
+    const address = graphAddressForState(location.hash, loadedFragment, event.data);
+    if (address) {
+      filteredGraphAddress = new URLSearchParams(address.slice(address.indexOf("?") + 1)).has("graphDecision") ? address : undefined;
+      replaceGraphAddress(address);
+    }
+    return;
+  }
   if (event.data?.type === "merge-evaluation:open-feature" && typeof event.data.id === "string"
       && /^(?:(?:t3|ork|sym|pc):[a-zA-Z0-9._-]+|f-[a-f0-9]{12})$/.test(event.data.id)) {
     if (!stage.hasAttribute("data-card")) {

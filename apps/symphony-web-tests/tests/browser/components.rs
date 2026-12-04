@@ -20,9 +20,10 @@ pub(super) fn key(page: &mut super::Chrome, key: &str, code: &str, vk: u16) {
         down["text"] = json!("\r");
         down["unmodifiedText"] = json!("\r");
     }
-    if key == " " {
-        down["text"] = json!(" ");
-        down["unmodifiedText"] = json!(" ");
+    // Native controls use the character text for typeahead, as symphony-cli shot does.
+    if key.chars().count() == 1 {
+        down["text"] = json!(key);
+        down["unmodifiedText"] = json!(key);
     }
     page.call("Input.dispatchKeyEvent", down);
     page.call(

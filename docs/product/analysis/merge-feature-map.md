@@ -84,12 +84,20 @@ cross-app relationships and dependencies. [Feature similarity data and method](m
 
 ![After opening Branches and worktrees, the selected worktree concept shows recorded equivalents in Symphony, T3 Code and Paperclip and a partial match in Orkas.](merge-feature-map/feature-map-similarity-light.webp)
 
-**Missing from Symphony** offers user-facing features in the other apps with no recorded
-Symphony counterpart, even if two of those other apps share the feature. **Partial Symphony
-matches** offers features whose strongest recorded Symphony relation is partial. These filters
-choose the neighborhood's starting records and search results. The connected nodes can lead to
-other records. Their reading describes the evaluated commits. A concept can include records from
-two apps and still show related work in the other two under **Recorded comparisons and alternatives**.
+Under **Symphony coverage**, **Missing** finds user-facing features with no recorded Symphony
+counterpart at the evaluated revisions. Two other apps can still share a missing feature.
+**Partial** finds features whose strongest recorded Symphony match covers part of the job.
+
+Use **Recommendation** to explore what the study proposes. **Adopt or adapt** combines features
+to take as described with features to take with changes. **Defer or omit** combines work to
+revisit later with features the study recommends leaving out. You can also select **Keep**,
+**Adopt**, **Adapt**, **Defer** or **Omit** individually.
+
+A concept appears when at least one source record matches the selected apps, coverage and
+recommendation together. Its card shows all four apps so you can compare their different
+recommendations. In **Connections**, the coverage filter chooses starting records. Their
+links can lead to records with other coverage.
+
 Choose a category or search by name, description, ID or code path. Paged search results reach all
 1,619 features and 43 internal mechanisms. The Connections layout draws one step and up to eight
 neighbors at a time; **Previous** and **Next** reach the remaining

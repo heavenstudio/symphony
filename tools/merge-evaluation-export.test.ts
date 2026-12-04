@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { runInNewContext } from "node:vm";
 import { replaceStrategySlot, strategyContent } from "./merge-evaluation-strategy.ts";
 import { buildPortable, publishGraphData } from "./merge-evaluation-export.ts";
 
@@ -182,6 +183,31 @@ test("every public decision count uses the inventory and opens the matching reco
     }
   }
   assert.equal(total, 1619);
+});
+
+test("report addresses preserve a filtered graph's decision, domain and selected feature in the current file", () => {
+  // The report and its single-file edition execute this same inline route handler.
+  const declaration = /function graphAddressForState\([\s\S]*?\n}/.exec(portable);
+  assert.ok(declaration);
+  const route = runInNewContext("(" + declaration[0] + ")", {URLSearchParams});
+  const entry = "v=graph&d=agent-roles";
+  const feature = "sym:board-agents.worktree-per-task";
+  const params = new URLSearchParams({v: "graph", d: "agent-roles", f: feature, apps: "sym,t3", q: "work & review"});
+  for (const decision of ["add", "later", "keep", "adopt", "adapt", "defer", "omit"]) {
+    params.set("graphDecision", decision);
+    const message = {initial: entry, hash: "#" + params};
+    assert.equal(route("#features?" + entry, entry, message), "#features?" + params);
+  }
+  const filtered = "#features?" + params;
+  params.delete("graphDecision");
+  const cleared = {initial: entry, hash: "#" + params};
+  assert.equal(route(filtered, entry, cleared), "#features?" + params);
+  assert.equal(route("#features", entry, cleared), undefined, "opening the unfiltered graph keeps its chapter address");
+  assert.equal(route("#features?" + entry, "v=graph&d=other", {initial: entry, hash: "#v=graph&graphDecision=add"}), undefined);
+  for (const chapter of ["#agents", "#features?v=card&f=example", "#features?v=recommendations&decision=omit"])
+    assert.equal(route(chapter, entry, {initial: entry, hash: "#v=graph&graphDecision=add"}), undefined);
+  assert.equal(route(filtered, entry, {initial: entry, hash: "#v=card&f=example"}), undefined);
+  assert.ok(portable.includes('href="#features?v=graph&amp;mode=missing&amp;graphDecision=add"'));
 });
 
 test("full-source references in the portable report open online at their document or decision heading", () => {

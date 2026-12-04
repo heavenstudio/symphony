@@ -6,6 +6,7 @@ mod atlas;
 mod card;
 mod filters;
 mod graph;
+mod graph_recommendations;
 mod navigation;
 mod recommendations;
 mod report;

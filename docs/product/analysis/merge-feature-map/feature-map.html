@@ -397,22 +397,43 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
 .app:has(.atlas-layout) #view { min-height:0; grid-row:3; }
 .atlas-layout { height:100%; min-height:0; display:flex; flex-direction:column; background:var(--plane); }
 .atlas-toolbar, .atlas-filter-row, .atlas-camera { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.atlas-toolbar { padding:7px 16px; border-block:1px solid var(--hair); background:var(--surface); }
-.atlas-toolbar .app-toggles { gap:4px; }
-.atlas-toolbar .app-toggles strong { display:none; }
+.atlas-toolbar {
+  --control-height:34px;
+  align-items:flex-end; gap:8px 18px; padding:8px 16px 10px;
+  border-block:1px solid var(--hair); background:var(--surface);
+}
+.atlas-toolbar .filter-field { display:grid; gap:4px; min-width:0; }
+.atlas-toolbar .filter-name { font-size:12px; line-height:16px; font-weight:600; color:var(--ink2); }
+.atlas-toolbar .app-toggles, .atlas-toolbar .discovery, .atlas-actions {
+  display:flex; align-items:center; flex-wrap:nowrap; gap:4px; margin:0;
+}
+.atlas-actions { margin-inline-start:auto; }
 .atlas-toolbar button, .atlas-toolbar select, .atlas-toolbar summary, .atlas-camera button, .atlas-result-summary {
   border:1px solid var(--axis); border-radius:6px; color:var(--ink); background:var(--surface);
   font:inherit; min-height:34px; padding:5px 9px; cursor:pointer;
 }
-.atlas-toolbar .app-toggles button { border-radius:5px; min-height:32px; padding:4px 8px; }
-.atlas-toolbar .app-toggles button::before { content:""; display:inline-block; width:8px; height:8px; margin-right:5px; border-radius:50%; background:var(--app-color); }
-.atlas-toolbar .app-toggles button[aria-pressed=false]::before { background:var(--axis); }
+.atlas-toolbar .app-toggles button, .atlas-toolbar .discovery button,
+.atlas-toolbar .filter-field > select, .atlas-actions > button, .atlas-actions > details > summary {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  padding:0 10px; height:var(--control-height); min-height:var(--control-height);
+  border:1px solid var(--axis); border-radius:6px; font:inherit; line-height:1.1; white-space:nowrap;
+}
+.atlas-toolbar .filter-field > select { display:block; max-width:100%; }
+.atlas-toolbar :is(.app-toggles,.discovery) button[aria-pressed=true] {
+  background:var(--ink); color:var(--plane); border-color:var(--ink);
+}
+.atlas-toolbar .app-toggles button::before {
+  content:""; display:inline-grid; place-items:center; flex:none; width:12px; height:12px;
+  border:1px solid var(--app-color); border-radius:50%;
+}
+.atlas-toolbar .app-toggles button[aria-pressed=true]::before {
+  content:"✓"; background:var(--app-color); color:white; font:700 10px/1 system-ui;
+}
 .atlas-toolbar [data-key="app:sym"], .atlas-layout [data-system=sym], .concept-detail [data-system=sym] { --app-color:#178268; }
 .atlas-toolbar [data-key="app:t3"], .atlas-layout [data-system=t3], .concept-detail [data-system=t3] { --app-color:#477bd2; }
 .atlas-toolbar [data-key="app:ork"], .atlas-layout [data-system=ork], .concept-detail [data-system=ork] { --app-color:#b46724; }
 .atlas-toolbar [data-key="app:pc"], .atlas-layout [data-system=pc], .concept-detail [data-system=pc] { --app-color:#9866be; }
-.atlas-toolbar .discovery { gap:3px; }
-.atlas-toolbar .discovery button { min-height:32px; }
+
 .atlas-filter, .atlas-results { position:relative; }
 .atlas-filter summary, .atlas-results summary { list-style:none; }
 .atlas-filter summary::-webkit-details-marker, .atlas-results summary::-webkit-details-marker { display:none; }
@@ -500,16 +521,32 @@ table.feat td.n { text-align: right; font-variant-numeric: tabular-nums; white-s
   .app:has(.atlas-layout) .top .views, .app:has(.atlas-layout) .top .search { grid-column:1/-1; width:100%; }
   .app:has(.atlas-layout) .top .views button, .app:has(.atlas-layout) .top .search input { min-height:32px; }
   .app:has(.atlas-layout) .legend { display:none; }
-  .atlas-toolbar { gap:4px; padding:4px 7px; }
-  .atlas-toolbar .app-toggles { flex-basis:100%; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .atlas-toolbar .app-toggles button { padding:3px 2px; font-size:11px; min-height:30px; }
-  .atlas-toolbar .discovery { width:100%; }
-  .atlas-toolbar .discovery button { font-size:11px; min-height:30px; padding:3px 6px; }
-  .atlas-toolbar summary, .atlas-toolbar > button { font-size:12px; min-height:31px; }
+  .atlas-toolbar {
+    display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+    gap:6px 8px; padding:6px 8px; font-size:12px;
+  }
+  .atlas-toolbar .filter-field { gap:2px; }
+  .atlas-toolbar .filter-name { font-size:11px; line-height:14px; }
+  .atlas-toolbar .apps-field, .atlas-actions { grid-column:1/-1; }
+  .atlas-toolbar .app-toggles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .atlas-toolbar .app-toggles button { gap:3px; }
+  .atlas-toolbar .discovery { display:grid; grid-template-columns:auto auto auto; }
+  .atlas-toolbar .app-toggles button, .atlas-toolbar .discovery button,
+  .atlas-toolbar .filter-field > select, .atlas-actions > button, .atlas-actions > details > summary { padding-inline:5px; }
+  .atlas-actions { width:100%; margin:0; }
   .atlas-filter-panel { left:0; right:auto; }
   .atlas-status { left:5px; bottom:6px; font-size:10px; max-width:42%; }
   .atlas-camera { right:5px; bottom:5px; }
   .atlas-camera button { padding:5px 7px; min-width:34px; min-height:36px; }
+}
+@media (max-width:370px) {
+  .atlas-toolbar { grid-template-columns:max-content minmax(0,1fr); font-size:11px; }
+  .atlas-toolbar .app-toggles button { padding-inline:2px; }
+  .atlas-toolbar .discovery button { padding-inline:4px; }
+}
+@media (max-width:300px) {
+  .atlas-toolbar { grid-template-columns:minmax(0,1fr); }
+  .atlas-toolbar .app-toggles { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 /* A direct card is the same feature detail used by the graph. Its document scrolls naturally
    inside a host dialog, including on narrow screens with a keyboard or enlarged text. */
@@ -702,7 +739,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // ---- state ------------------------------------------------------------------------------
-  const defaults = () => ({ view: "graph", map: "atlas", mapGroup:"", concept:"", atlasDomain: "", pair: PAIRS[0], domain: "agent-roles", sel: null, q: "", sys: "", kind: "", dom: "", what: "features", countsTable: false, apps: SYSTEMS.map((x) => x.id), root: "ork:agents-commander.agent-create-manual", page: 0, neighborPage: 0, unique: false, discovery: "all", recDecision: "" });
+  const defaults = () => ({ view: "graph", map: "atlas", mapGroup:"", concept:"", atlasDomain: "", pair: PAIRS[0], domain: "agent-roles", sel: null, q: "", sys: "", kind: "", dom: "", what: "features", countsTable: false, apps: SYSTEMS.map((x) => x.id), root: "ork:agents-commander.agent-create-manual", page: 0, neighborPage: 0, unique: false, discovery: "all", recDecision: "", graphDecision: "" });
   const state = defaults();
   const L = () => state.pair.split("-")[0];
   const R = () => state.pair.split("-")[1];
@@ -720,6 +757,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const inReport = Boolean(portableReport) || new URLSearchParams(location.search).has("report");
   const nativeCardDialog = parent !== window && window.name === "symphony-feature-dialog";
   const startingFragment = document.querySelector('meta[name="graph-fragment"]')?.content || "";
+  const reportEntry = location.hash.slice(1) || startingFragment;
   function shareAddress(hash) {
     if (!inReport) return location.href.split("#")[0] + hash;
     const report = portableReport ? new URL(portableReport) : new URL("../merge-evaluation/presentation.html", location.href);
@@ -760,6 +798,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (PAIRS.includes(params.get("p"))) state.pair = params.get("p");
     if (domainOf.has(params.get("d"))) state.domain = params.get("d");
     if (["keep", "adopt", "adapt", "defer", "omit", "pending"].includes(params.get("decision"))) state.recDecision = params.get("decision");
+    if (Object.hasOwn(GRAPH_DECISIONS, params.get("graphDecision"))) state.graphDecision = params.get("graphDecision");
     const group=params.get("g");
     if (group && (clusterById.has(group) || similarity.regions?.some(r=>r.id===group))) state.mapGroup=group;
     if (params.get("map") === "links") state.map = "links";
@@ -811,15 +850,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.page) params.set("page", state.page);
     if (state.neighborPage) params.set("neighborPage", state.neighborPage);
     if (state.recDecision) params.set("decision", state.recDecision);
+    if (state.view === "graph" && state.graphDecision) params.set("graphDecision", state.graphDecision);
     if (state.unique) params.set("unique", "1");
     if (state.discovery !== "all") params.set("mode", state.discovery);
     for (const key of ["sys", "kind", "dom", "what"]) if (state[key]) params.set(key, state[key]);
     return `#${params}`;
   }
+  function reportGraphState(hash) {
+    if (inReport && parent !== window && state.view === "graph") {
+      parent.postMessage({type:"merge-evaluation:graph-state", hash, initial:reportEntry}, "*");
+    }
+  }
   function writeHash(push) {
     const hash = stateHash();
     const share = document.getElementById("graph-link");
     if (share) share.value = shareAddress(hash);
+    reportGraphState(hash);
     if (location.hash === hash) return;
     try {
       if (push) history.pushState({ sheet: true }, "", hash);
@@ -839,7 +885,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const was = state.sel;
     const focused = keyOf(document.activeElement);
     const priorConcept=state.concept;
-    if (["q","apps","map","discovery","atlasDomain","unique"].some(key=>key in change)) state.mapGroup="";
+    if (["q","apps","map","discovery","atlasDomain","unique","graphDecision"].some(key=>key in change)) state.mapGroup="";
     if (("sel" in change && !("concept" in change)) || (change.view && change.view!=="graph") || change.map==="links") state.concept="";
     Object.assign(state, change);
     if (state.view !== "graph" && state.view !== "recommendations" && was && !state.sel && sheetOpen() && history.state && history.state.sheet) {
@@ -850,6 +896,7 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
     writeHash(state.view === "card" || state.view === "graph" || state.view === "recommendations" || (!was && Boolean(state.sel) && sheetOpen()));
     if (state.concept && state.concept!==priorConcept && narrow()) view.querySelector(".concept-detail .close")?.focus();
+    else if ("graphDecision" in change && focused === "graph:recommendation") view.querySelector('[data-key="graph:recommendation"]')?.focus({preventScroll:true});
     else if(priorConcept && !state.sel) view.querySelector('.star-node[data-concept-id="'+CSS.escape(priorConcept)+'"]')?.focus({preventScroll:true});
     else place(was, focused);
   }
@@ -967,6 +1014,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // Recommendations are authored and independently reviewed domain studies. An inventory ID
   // without an accepted record stays pending; no relation, keyword or app infers a decision.
   const DECISIONS = { keep:"Keep", adopt:"Adopt", adapt:"Adapt", defer:"Defer", omit:"Omit" };
+  const GRAPH_DECISIONS = {add:"Adopt or adapt", later:"Defer or omit", ...DECISIONS};
+  function matchesGraphDecision(id) {
+    if (!state.graphDecision) return true;
+    const decision = recommendations.get(id)?.decision;
+    if (state.graphDecision === "add") return decision === "adopt" || decision === "adapt";
+    if (state.graphDecision === "later") return decision === "defer" || decision === "omit";
+    return decision === state.graphDecision;
+  }
   let recommendationData = { domains: [] }, recommendationError = "";
   try { recommendationData = JSON.parse(document.getElementById("feature-recommendations")?.textContent || '{"domains":[]}'); }
   catch { recommendationError = "The reviewed recommendations could not be read."; }
@@ -1063,15 +1118,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const node = c.features.map(id=>byId.get(id)).find(n=>n && (!withinRows || withinRows.has(n.id)));
     if (!node) return;
     const change = {sel:node.id, concept:c.id, root:node.id, domain:node.d, page:0, neighborPage:0};
-    if (!withinRows) Object.assign(change,{q:"",atlasDomain:"",unique:false,discovery:"all",apps:SYSTEMS.map(x=>x.id)});
+    if (!withinRows) Object.assign(change,{q:"",atlasDomain:"",unique:false,discovery:"all",graphDecision:"",apps:SYSTEMS.map(x=>x.id)});
     go(change);
   }
-  function conceptDetail(c, asCard=false) {
+  function conceptDetail(c, asCard=false, matchingIds=null) {
     const nodes = c.features.map(id=>byId.get(id)).filter(Boolean), members = new Set(c.features);
+    const mixedResults = state.graphDecision && matchingIds && nodes.some(n=>!matchingIds.has(n.id));
     function record(n) {
       const reviewed = recommendations.get(n.id);
       return h("article",{class:"concept-record","data-implementation":n.id},
         cardLink(n.id,n.name,{class:"concept-card-link"}),
+        mixedResults && matchingIds.has(n.id) ? h("small",{class:"kicker",text:"Matches current filters"}) : null,
         h("p",{class:"what",text:summaries[n.id] || n.what}),
         h("span",{class:"decision-badge",text:cardManifest[n.id]?.status.split(" · ").at(-1) || "Review pending"}),
         reviewed ? h("p",{class:"concept-reason",text:reviewed.rationale}) : null,
@@ -1562,7 +1619,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const graphWords = (n) => `${n.id} ${n.name} ${summaries[n.id] || ""} ${n.what} ${(n.where || []).join(" ")} ${n.area}`.toLowerCase();
   function graphRows() {
     const words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-    return G.nodes.filter((n) => state.apps.includes(n.s) &&
+    return G.nodes.filter((n) => state.apps.includes(n.s) && matchesGraphDecision(n.id) &&
       (words.length ? words.every((word) => graphWords(n).includes(word) || (state.map==="atlas" && (conceptByFeature.get(n.id)?.id===word || conceptByFeature.get(n.id)?.title.toLowerCase().includes(word)))) : state.map === "links" ? n.d === state.domain : !state.atlasDomain || n.d === state.atlasDomain) &&
       (!state.unique || !(cross.get(n.id) || []).length) &&
       (state.discovery === "all" || n.s !== "sym" && n.k !== "m" && against(n, "sym") === (state.discovery === "missing" ? "only" : "partial")));
@@ -1573,7 +1630,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (edge.a !== root.id && edge.b !== root.id) continue;
       const id = edge.a === root.id ? edge.b : edge.a;
       const n = byId.get(id);
-      if (!n || n.mod || !state.apps.includes(n.s)) continue;
+      if (!n || n.mod || !state.apps.includes(n.s) || !matchesGraphDecision(n.id)) continue;
       links.push({ n, edge, label: edge.r === "depends" ? (edge.a === root.id ? "→ Depends on" : "← Needed by") : `${KIND[edge.r].glyph} ${KIND[edge.r].name}` });
     }
     // One button per neighbor, with every recorded relation retained in its label/title.
@@ -1627,8 +1684,26 @@ document.addEventListener("DOMContentLoaded", () => {
       h("button", { "data-key": `${key}:previous`, text: "Previous", disabled: state[key] === 0, onclick: () => go({ [key]: state[key] - 1 }) }),
       h("span", { text: `${state[key] * cap + 1}–${Math.min((state[key] + 1) * cap, count)} of ${number(count)}` }),
       h("button", { "data-key": `${key}:next`, text: "Next", disabled: (state[key] + 1) * cap >= count, onclick: () => go({ [key]: state[key] + 1 }) }));
-    const apps = h("div", { class: "app-toggles", role: "group", "aria-label": "Apps in the graph" }, h("strong", { text: "Apps" }), SYSTEMS.map((sys) => h("button", { "data-key": `app:${sys.id}`, "aria-pressed": state.apps.includes(sys.id) ? "true" : "false", title: `${number(total[sys.id])} inventoried features`, text: `${state.apps.includes(sys.id) ? "✓ " : ""}${sys.short || sys.name} · ${number(total[sys.id])}`, onclick: () => go({ apps: SYSTEMS.map((x) => x.id).filter((id) => id === sys.id ? !state.apps.includes(id) : state.apps.includes(id)), sel: null, page: 0, neighborPage: 0 }) })));
-    const discovery = h("div", { class: "discovery", role: "group", "aria-label": "Discover features" }, [["all", "All features"], ["missing", "Missing from Symphony"], ["partial", "Partial Symphony matches"]].map(([mode, label]) => h("button", { "data-key": `mode:${mode}`, "aria-pressed": state.discovery === mode ? "true" : "false", text: label, onclick: () => go({ discovery: mode, sel: null, page: 0, neighborPage: 0 }) })));
+    const apps = h("div", {class:"app-toggles", role:"group", "aria-label":"Apps in the graph"},
+      atlas ? null : h("strong", {text:"Apps"}),
+      SYSTEMS.map(sys => {
+        const included = state.apps.includes(sys.id);
+        const title = sys.short || sys.name;
+        return h("button", {"data-key":"app:"+sys.id, "aria-pressed":String(included),
+          "aria-label":title, title:title+" · "+number(total[sys.id])+" inventoried features",
+          text:atlas ? title : (included ? "✓ " : "")+title+" · "+number(total[sys.id]),
+          onclick:() => go({apps:SYSTEMS.map(x=>x.id).filter(id=>id===sys.id ? !included : state.apps.includes(id)), sel:null, page:0, neighborPage:0})});
+      }));
+    const coverageChoices = [["all","All features","All features"],["missing","Missing from Symphony","Missing"],["partial","Partial Symphony matches","Partial"]];
+    const discovery = h("div", {class:"discovery", role:"group", "aria-label":"Discover features"},
+      coverageChoices.map(([mode,label,short]) => h("button", {"data-key":"mode:"+mode, "aria-pressed":String(state.discovery===mode),
+        text:atlas ? short : label, "aria-label":label, title:label, onclick:()=>go({discovery:mode, sel:null, page:0, neighborPage:0})})));
+    const decisionSelect = h("select", {"data-key":"graph:recommendation", "aria-label":"Recommendation",
+      onchange:event=>go({graphDecision:event.target.value, sel:null, page:0, neighborPage:0})},
+      h("option",{value:"",text:"All decisions",selected:!state.graphDecision}),
+      Object.entries(GRAPH_DECISIONS).map(([value,label])=>h("option",{value,text:label,selected:value===state.graphDecision})));
+    const recommendationFilter = h("label",{class:"filter-field recommendation-field"},
+      h("span",{class:"filter-name",text:"Recommendation"}),decisionSelect);
     const filters = h("div", { class: "graph-tools" },
         h("label", {}, "Area ", h("select", { "data-key": "graph:domain", onchange: (event) => go({ domain: event.target.value || state.domain, atlasDomain: event.target.value, q: "", sel: null, page: 0, neighborPage: 0 }) }, atlas ? h("option", { value:"", selected:!state.atlasDomain, text:"All 21 areas" }) : null, G.domains.map((d) => h("option", { value: d.id, text: d.name, selected: d.id === (atlas ? state.atlasDomain : state.domain) })))),
         h("button", { "data-key": "graph:unique", "aria-pressed": state.unique ? "true" : "false", text: "No cross-app counterpart", onclick: () => go({ unique: !state.unique, sel: null, page: 0, neighborPage: 0 }) }));
@@ -1650,20 +1725,27 @@ document.addEventListener("DOMContentLoaded", () => {
           h("details",{class:"concept-method"},h("summary",{text:"How similarity is calculated"}),
             h("p",{text:"The overview shows 11 capability neighborhoods. Zoom into a neighborhood for topics and into a topic for individual feature concepts. Group threads summarize links between their members. Each feature thread shows one cosine similarity score. Open a feature to read recorded cross-app relationships and reviewed alternatives."}),
             similarity.method ? [h("p",{text:similarity.method.model+" · "+similarity.method.dimensions+" embedding dimensions"}),h("p",{text:similarity.method.projection}),h("p",{text:similarity.method.grouping})] : null)));
+      const conceptButtons = matching.slice(state.page*RESULT_CAP,(state.page+1)*RESULT_CAP).map(c=>{
+        const sourceIds = c.features.filter(id=>withinRows.has(id));
+        const apps = [...new Set(sourceIds.map(id=>SYS_SHORT[byId.get(id).s]))];
+        return h("button",{class:"result","data-result-concept":c.id,"data-id":sourceIds[0],onclick:()=>pick(c)},
+          c.title,h("small",{text:apps.join(" · ")}));
+      });
       const list=h("details",{class:"atlas-results",open:Boolean(state.q && !state.sel)},h("summary",{class:"atlas-result-summary",text:"Concepts · "+number(matching.length)}),
-        h("div",{class:"atlas-list-panel"},h("div",{class:"result-grid"},matching.slice(state.page*RESULT_CAP,(state.page+1)*RESULT_CAP).map(c=>
-          h("button",{class:"result","data-result-concept":c.id,"data-id":c.features[0],onclick:()=>pick(c)},c.title,
-            h("small",{text:[...new Set(c.features.map(id=>SYS_SHORT[byId.get(id)?.s]))].join(" · ")})))),
+        h("div",{class:"atlas-list-panel"},h("div",{class:"result-grid"},conceptButtons),
           matching.length>RESULT_CAP ? pager("page",matching.length,RESULT_CAP) : null,share));
       if(rows.length && !similarity.concepts.length) stage.append(h("p",{class:"empty atlas-empty",text:"The similarity index is unavailable. Open Connections to explore the source records."}));
       if (!rows.length) stage.append(h("p",{class:"empty atlas-empty",text:state.apps.length ? "No matching features." : "Choose an app to see its features."}));
-      return h("section",{class:"atlas-layout","aria-label":"Feature graph"},h("div",{class:"atlas-toolbar"},apps,discovery,filtersPopup,switchMap,list),
-        h("div",{class:"atlas-body"},stage,state.concept && conceptById.has(state.concept)?conceptDetail(conceptById.get(state.concept)):state.sel?details(null):null));
+      return h("section",{class:"atlas-layout","aria-label":"Feature graph"},h("div",{class:"atlas-toolbar"},
+          h("div",{class:"filter-field apps-field"},h("span",{class:"filter-name",text:"Apps"}),apps),
+          h("div",{class:"filter-field coverage-field"},h("span",{class:"filter-name",text:"Symphony coverage"}),discovery),
+          recommendationFilter, h("div",{class:"atlas-actions"},filtersPopup,switchMap,list)),
+        h("div",{class:"atlas-body"},stage,state.concept && conceptById.has(state.concept)?conceptDetail(conceptById.get(state.concept),false,withinRows):state.sel?details(null):null));
     }
     const main = h("section", { class: "graph-main", "aria-label": "Feature graph" },
       apps,
       h("h2", { text: "Feature neighborhoods" }), switchMap,
-      discovery,
+      discovery, recommendationFilter,
       state.discovery !== "all" ? h("p", { class: "graph-scope", text: "Recorded at the evaluated commits · Missing means no recorded Symphony counterpart; partial means part overlaps." }) : null,
       filters,
       h("p", { class: "graph-status", role: "status", text: `${number(rows.length)} matching records · ${state.q ? "Search across all areas" : domainOf.get(state.domain).name}${state.unique ? " · No counterpart in any other app" : ""}` }),
@@ -2017,7 +2099,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return referenceActions(cardManifest[n.id].title,cardHash(n.id),open);
   }
   function conceptReferences(c) {
-    const hash="#"+new URLSearchParams({v:"graph",c:c.id});
+    const hash = state.view === "graph" && state.graphDecision ? stateHash() : "#"+new URLSearchParams({v:"graph",c:c.id});
     const open=state.view==="card" ? null : cardLink(c.id,"Open comparison card",{"data-open-concept-card":c.id});
     return referenceActions(c.title,hash,open,c.id);
   }
@@ -2375,6 +2457,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       readHash();
       render();
+      reportGraphState(stateHash());
     }
     place(was, "");
   });

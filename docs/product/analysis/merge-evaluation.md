@@ -27,10 +27,10 @@ Expand the network to full screen. Begin with one of 11 neighborhoods. For examp
 workspaces**, then **Branches and worktrees**, then **Isolate concurrent work in Git worktrees**
 to compare T3 Code, Orkas, Symphony and Paperclip. Zooming in reveals topics and then individual
 feature concepts. Search jumps directly to a feature. Open an implementation to read its evidence
-and recommendation. **Connections** shows the relationships recorded by source readers. The app
-filters narrow the view, and
-**Missing from Symphony** finds capabilities with no recorded Symphony counterpart at the
-evaluated revisions. [Map guide](merge-feature-map.md#how-to-read-the-page)
+and recommendation. **Connections** shows the relationships recorded by source readers.
+To find candidates to add, select **Missing** under **Symphony coverage** and **Adopt or adapt**
+under **Recommendation**. Select one or more apps to narrow the results. Each matching feature
+opens a comparison with the reasoning for each app’s recommendation. [Map guide](merge-feature-map.md#how-to-read-the-page)
 
 ### A four-app feature comparison
 
