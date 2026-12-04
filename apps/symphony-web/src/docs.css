@@ -251,6 +251,7 @@
   .entry img,
   a.figure-large,
   .excerpt-box,
+  .interactive-view-slot,
   .gallery-grid
 ) {
   max-width: none;
@@ -274,6 +275,7 @@
     .entry img,
     a.figure-large,
     .excerpt-box,
+    .interactive-view-slot,
     .gallery-grid
   )
   > .section-prose {

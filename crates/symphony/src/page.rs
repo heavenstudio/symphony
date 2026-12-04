@@ -157,6 +157,11 @@ impl Render {
         let text = read_text(&self.file(rel))?;
         let version = self
             .component_version()
+            // These links also read the existence of an HTML asset and a feature's adjacent
+            // manifest, either of which can change independently of the Markdown fingerprint.
+            .filter(|_| {
+                !text.contains("symphony-feature") && !text.contains("symphony-interactive")
+            })
             .map(|version| fingerprint(self.root(), &text, &version));
         if let Some(found) = version
             .as_ref()

@@ -1,0 +1,73 @@
+/* The in-flow HTML frame and its viewport controls on every block host. */
+.interactive-view-slot {
+  --interactive-height: clamp(20rem, 78dvh, 64rem);
+  display: block;
+  min-width: 0;
+}
+.interactive-view-slot:has(> [data-expanded="true"]) {
+  min-height: calc(var(--interactive-height) + 44px + var(--sp-2));
+}
+
+.interactive-view {
+  display: grid;
+  width: 100%;
+  gap: var(--sp-2);
+}
+.interactive-view-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
+.interactive-view-tools button {
+  min-height: 44px;
+}
+.interactive-view > iframe {
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  width: 100%;
+  height: var(--interactive-height);
+  min-height: 0;
+}
+/* A restricted browser can decline both native fullscreen and the top layer. In that case a
+   viewport slot must give up its paint containment so its fixed descendant can fill the window. */
+.viewport-slot:has(.interactive-view[data-expanded="true"]) {
+  content-visibility: visible;
+}
+html:has(.interactive-view[data-expanded="true"]) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.interactive-view[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--background);
+}
+.interactive-view[data-expanded="true"] > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.interactive-view[data-expanded="true"] > .interactive-view-tools {
+  position: absolute;
+  right: max(var(--sp-3), env(safe-area-inset-right));
+  bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+  z-index: 1;
+}
+.interactive-view[data-expanded="true"] .interactive-view-tools a {
+  display: none;
+}

@@ -269,3 +269,33 @@
   color: var(--muted-foreground);
   font-size: 0.875rem;
 }
+
+/* Present before an optional interactive module arrives. */
+.interactive-view-slot[aria-busy="true"] {
+  display: block;
+  min-height: calc(clamp(20rem, 78dvh, 64rem) + 44px + var(--sp-2));
+}
+
+.feature-card {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  font: inherit;
+  text-align: start;
+}
+.feature-card-title {
+  font-weight: 650;
+}
+.feature-card-status {
+  font-size: var(--fs-sm);
+}
+.feature-card:hover,
+.feature-card:focus-visible {
+  border-color: currentColor;
+}

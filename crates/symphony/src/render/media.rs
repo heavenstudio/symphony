@@ -50,6 +50,102 @@ fn placeholder(kind: &str, n: usize) -> String {
     format!("<span class=\"media\" data-media=\"{n}\" data-kind=\"{kind}\"></span>")
 }
 
+#[derive(serde::Deserialize)]
+pub(super) struct FeatureSummary {
+    title: String,
+    status: String,
+}
+
+pub(super) type FeatureManifest = std::collections::HashMap<String, FeatureSummary>;
+
+/// Read a viewer's adjacent metadata by its entrypoint route. The same bounds as the HTML viewer
+/// govern the manifest, including its symlinks. Each document render reads each manifest once.
+fn feature_manifest(ctx: &Ctx<'_>, route: &str) -> Option<FeatureManifest> {
+    let project = crate::project::Project::of(ctx.root);
+    let (viewer_entry, _) = project.html_page(ctx.root, route)?;
+    let (stem, _) = route.rsplit_once('.')?;
+    let manifest = format!("{stem}.cards.json");
+    let (entry, inside) = project.serving(&manifest)?;
+    if entry != viewer_entry || !entry.includes(inside) {
+        return None;
+    }
+    let file = project.reachable(ctx.root, entry, inside)?;
+    if !file.is_file() {
+        return None;
+    }
+    serde_json::from_str(&crate::text::read_text(&file).ok()?).ok()
+}
+
+/// A feature's canonical route carries its stable ID in the viewer's fragment. An explicit raw
+/// link works too; the client adds the file query only when it opens the dialog.
+fn feature(ctx: &Ctx<'_>, route: &str, tail: &str) -> Option<Media> {
+    let fragment = tail
+        .strip_prefix("?raw")
+        .unwrap_or(tail)
+        .strip_prefix("#v=card&f=")?;
+    if fragment.is_empty() || fragment.contains('&') {
+        return None;
+    }
+    let id = unquote(fragment);
+    let mut catalogs = ctx.features.borrow_mut();
+    let summaries = catalogs
+        .entry(route.to_owned())
+        .or_insert_with(|| feature_manifest(ctx, route));
+    let summary = summaries.as_ref()?.get(&id)?;
+    let label = summary.title.trim();
+    let status = summary.status.trim();
+    if label.is_empty() || status.is_empty() {
+        return None;
+    }
+    Some(Media::Feature {
+        src: format!("/{}#v=card&f={}", quote(route, "/"), quote(&id, "")),
+        label: label.into(),
+        status: status.into(),
+    })
+}
+
+/// A standalone directive link resolves against the document route. Only a reachable project
+/// HTML page can become a frame. A feature additionally requires a summary for the exact ID.
+pub(super) fn interactive(ctx: &Ctx<'_>, url: &str, label: &str, card: bool) -> String {
+    use crate::markup::{dirname, escape, join, normpath};
+    let (path, tail) = url.split_at(url.find(['?', '#']).unwrap_or(url.len()));
+    let path = unquote(path);
+    let route = if let Some(absolute) = path.strip_prefix('/') {
+        normpath(absolute)
+    } else {
+        normpath(&join(dirname(ctx.doc_path), &path))
+    };
+    let label = label.trim();
+    let local = !label.is_empty()
+        && !is_external(&path)
+        && !path.contains('\\')
+        && !path.chars().any(char::is_control)
+        && is_mockup(&path);
+    let item = if !local {
+        None
+    } else if card {
+        feature(ctx, &route, tail)
+    } else {
+        crate::project::Project::of(ctx.root)
+            .html_page(ctx.root, &route)
+            .map(|_| Media::Interactive {
+                src: format!("/{}{tail}", quote(&route, "/")),
+                label: label.into(),
+            })
+    };
+    match item {
+        Some(media) => placeholder(
+            if card { "feature" } else { "interactive" },
+            ctx.add_media(media),
+        ),
+        None => format!(
+            "{} unavailable: {}",
+            if card { "Feature" } else { "Interactive view" },
+            escape(if label.is_empty() { url } else { label })
+        ),
+    }
+}
+
 /// `blocks` of the component or renderer `name` as the fragment holds them: written as HTML, in a
 /// typed render inside the `<symphony-component>` the parser reads back as [`Block::Component`].
 pub(super) fn blocks_html(ctx: &Ctx<'_>, name: &str, blocks: Vec<Block>) -> String {

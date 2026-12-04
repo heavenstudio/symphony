@@ -1,5 +1,10 @@
 # The feature map
 
+**[Open the feature graph](merge-feature-map/feature-map.html)** ·
+**[Read the interactive report](merge-evaluation/presentation.html)** ·
+[Complete offline HTML](merge-evaluation/merge-evaluation.html?raw) ·
+[Evaluation and native decision cards](merge-evaluation.md#decisions-for-the-owner)
+
 T3 Code brings a desktop app, agent chat, change review, several agent drivers and a larger settings
 surface. Its reusable interface controls can be counted. Design quality still needs a person's
 judgement. T3 Code's issues, workflow questions and file browser cover parts of the Symphony's
@@ -11,13 +16,13 @@ client](../../engineering/analysis/merge-client.md#the-choice), [projects and
 agents](projects-sessions-agents.md#the-choice), [Orkas](orkas-evaluation.md#the-choice) and
 [Paperclip](paperclip-evaluation.md#the-choice).
 
-![Interactive feature map of the Symphony, T3 Code, Orkas and Paperclip](merge-feature-map/feature-map.html)
+[Explore the feature similarity network](merge-feature-map/feature-map.html "symphony-interactive")
 
 [Open the feature map full size](merge-feature-map/feature-map.html) · [Read the graph data](merge-feature-map/feature-graph.json)
 
 The map records 1,619 features, 43 internal mechanisms, 2,241 dependencies within systems and 2,266
 links between systems. The Symphony's records are checked at `b67d872b2`, T3 Code's at `ec128fa4f9`,
-Orkas's at `ac61f61801` and Paperclip's at `7636441c46`. A link is a reading of two pieces of code.
+Orkas's at `ac61f61801` and Paperclip's at `7636441c46`. Each recorded cross-system link is a reading of two pieces of code.
 Two new readers both reproduced the recorded relation for 16 of 24 links that an earlier pair had
 read. A decision about behaviour therefore rests on the relevant source or trial. [How it was
 measured](#how-it-was-measured)
@@ -44,6 +49,73 @@ agents](projects-sessions-agents.md)
 | Is a decision queue missing? | With Workflows enabled in Labs, T3 Code put two runs waiting for input in its Needs you queue in one trial. The Symphony's review queue holds decisions across documents. The graph records partial overlaps with workflow questions and the Workflows page. | [Questions outside a thread](merge-threads-and-chat.md#questions-outside-a-thread) |
 
 ## How to read the page
+
+**Graph** opens on a network of feature concepts across T3 Code, Orkas, Symphony and Paperclip.
+Select a topic label to zoom into a neighbourhood, or search for a feature. Select a concept
+to compare the four apps. The **Filters** menu can narrow the network to one research domain. Each available implementation opens its own feature record, reviewed recommendation and
+published screenshots. Use the app filters to focus on one or more products. Zoom with the
+buttons, wheel or pinch, drag to pan, and use **Fit** to see the network together.
+
+The BGE-small-en-v1.5 model embeds each feature title and plain-language description in 384
+dimensions after replacing app names with neutral wording. Topic colours come from k-means
+clustering. A two-dimensional UMAP projection places each concept at a representative feature’s
+position. Nearby points suggest related work to inspect. Edges join the three nearest neighbours
+by cosine similarity and include links that keep the network connected. A cosine score measures
+similarity between descriptions. It gives no estimate of product quality or implementation effort.
+
+Four-app comparisons group source records on the strength of a recorded same-job relationship or
+a reviewed variation in a partial comparison. Open **Connections** to inspect a feature's original
+cross-app relationships and dependencies. [Feature similarity data and method](merge-feature-map/feature-similarity.json) ·
+[Source relationships](merge-feature-map/feature-graph.json)
+
+![Create an agent by hand is selected in the similarity network. The four-app comparison shows reviewed Orkas and Paperclip variants and related behavior in Symphony and T3 Code.](merge-feature-map/feature-map-similarity-light.webp)
+
+**Missing from Symphony** offers user-facing features in the other apps with no recorded
+Symphony counterpart, even if two of those other apps share the feature. **Partial Symphony
+matches** offers features whose strongest recorded Symphony relation is partial. These filters
+choose the neighborhood's starting records and search results. The connected nodes can lead to
+other records. Their reading describes the evaluated commits. A concept can include records from
+two apps and still show related work in the other two under **Recorded comparisons and alternatives**.
+Choose a category or search by name, description, ID or code path. Paged search results reach all
+1,619 features and 43 internal mechanisms. The Connections layout draws one step and up to eight
+neighbors at a time; **Previous** and **Next** reach the remaining
+neighbors. The visible count names that scope. A dependency's arrow label says which feature
+needs the other; cross-app labels distinguish both differently, partly the same, the same and
+fit together. **No cross-app counterpart** selects records with no link to any other app,
+including when only one app is visible. It does not mean the feature lacks dependencies.
+
+Select a point, or focus it and press Enter, to open its four-app comparison. On a phone the
+comparison opens in a detail sheet. Choosing an app in the summary jumps to its source records,
+alternatives and implementation notes. Follow a semantic neighbour to compare a nearby concept.
+Use **Copy comparison link** to share the selected concept in the network. **Copy Markdown**
+embeds its compact four-app comparison card in a Symphony document. An individual source feature has its own card link and Markdown embed.
+Browser Back returns to the preceding graph state. Close or Escape returns focus to the graph.
+
+The short explanation leads the detail panel. **Original source description** keeps the full
+archived reading. Where a reviewed screenshot is mapped to that exact feature, a captioned image
+follows the explanation; click it for the larger picture. Unmapped features show no picture.
+The catalog reuses published screenshots from all four apps and records each source section.
+
+**Recommendations** covers the same entire inventory, with app, domain and decision filters.
+**Inventory** separates user features from underlying mechanisms. Each accepted recommendation
+shows its exact reasoning, source features, evidence and any trade-off or alternative supplied
+by the study. A record without an accepted recommendation stays **Review pending**. The native
+report embeds this browser directly; its recommendations do not record owner verdicts.
+
+The report has direct chapter navigation and Previous/Next controls. HTML-to-HTML links open the
+file itself inside the same sandbox. Native source and card links in that sandbox open a reading
+dialog with the relevant finding or options and a selectable native address. Open that address
+in a browser tab, or use the [hub's native decision links](merge-evaluation.md#decisions-for-the-owner),
+to read the full document or answer a card. The report records no verdicts.
+
+The [complete offline edition](merge-evaluation/merge-evaluation.html?raw) includes the report,
+similarity network, source relationships, feature descriptions and all mapped pictures in one file.
+Save that HTML to share it. Its full-source addresses point to the optional online documents;
+graph navigation, chapters and pictures need no connection. The separate graph HTML embeds its
+data and descriptions, but its pictures and report links need their relative folders. Native
+decision actions require the served project. Neither HTML edition records a verdict.
+
+The four comparison views remain available:
 
 Use **Comparing** in **By area** to choose any of the six pairs. A bar counts features in that
 system and area, grouped by the strongest recorded link to the other system. Click an area to open

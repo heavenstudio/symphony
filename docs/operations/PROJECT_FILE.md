@@ -311,7 +311,10 @@ page and as tall as the window below the header, scrolling inside itself, in the
 dark as the file's own styles follow them. It runs in a sandboxed frame whose scripts run in an
 origin of their own, never the app's: the app's storage, cookies, feed, API and page are out of
 its reach, and it cannot navigate the app away, submit a form or open a window, so a link in it
-opens in the frame or not at all. The files beside it (stylesheets, scripts, pictures) load from
+opens in the frame or not at all. The entry route's fragment, when present, is passed unchanged
+to the file so an HTML document can open a specific chapter or selection. Its own navigation
+stays inside the frame; the app's
+address continues to name the entry. The files beside it (stylesheets, scripts, pictures) load from
 under its entrypoint's address and from nowhere else, and it opens no connection, a fetch of its
 own files among them. For an entrypoint at the project's root that address is the whole project's,
 the app's own files and answers among it, and the page fetches none of them, so no answer of the

@@ -842,12 +842,16 @@ const CARRIED: &[(&str, &str, &str)] = &[
     (API_TASK_STAGE, "places_alike", "placesAlike, src/work.ts"),
     (API_TASK_STAGE, "can_place", "canPlace, src/work.ts"),
     (API_TASK_STAGE, "conflicts", "conflicts, src/work.ts"),
-    (BLOCKS_MEDIA, "element_html", "elementHtml, src/media.tsx"),
-    (BLOCKS_MEDIA, "encoded", "encoded, src/media.tsx"),
+    (
+        BLOCKS_MEDIA,
+        "element_html",
+        "elementHtml, src/file-viewer.tsx",
+    ),
+    (BLOCKS_MEDIA, "encoded", "encoded, src/file-viewer.tsx"),
     (BLOCKS_MEDIA, "decode", "decode, src/media-picture.tsx"),
     (BLOCKS_MEDIA, "is_name", "isName, src/media-picture.tsx"),
-    (BLOCKS_MEDIA, "is_element", "isElement, src/media.tsx"),
-    (BLOCKS_MEDIA, "escape", "escapeText, src/media.tsx"),
+    (BLOCKS_MEDIA, "is_element", "isElement, src/file-viewer.tsx"),
+    (BLOCKS_MEDIA, "escape", "escapeText, src/file-viewer.tsx"),
     (API_REPORT_PAGE, "parse", "parseGrain, src/reports.tsx"),
     (
         API_REPORT_PAGE,
@@ -3555,6 +3559,15 @@ mod sample {
             media(api::Media::Mockup {
                 src: "/docs/ui/hud.html?state=b#x".into(),
                 label: String::new(),
+            }),
+            media(api::Media::Feature {
+                src: "/docs/charts/usage.html#v=card&f=line-notes".into(),
+                label: "Line notes".into(),
+                status: "Available".into(),
+            }),
+            media(api::Media::Interactive {
+                src: "/docs/charts/usage.html#allocation".into(),
+                label: "Usage by team".into(),
             }),
             media(api::Media::Viewer {
                 src: "/models/a.item".into(),

@@ -1,0 +1,1346 @@
+{
+  "screenshots": [
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.diff-viewer",
+        "t3:t3-git-changes.diff-sources"
+      ],
+      "image": "../merge-code-changes/t3-diff-small-hunk-dark.webp",
+      "title": "Read a changed hunk",
+      "alt": "In the Changes panel, green and red word highlights mark edits in app.ts. The rename below appears as one file.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-server.task-diff"
+      ],
+      "image": "../merge-code-changes/symphony-diff-small-hunk-dark.webp",
+      "title": "Read the same hunk as a patch",
+      "alt": "The task’s Changes section expands app.ts as patch text. It lists the deleted and added files separately.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.diff-viewer"
+      ],
+      "image": "../merge-code-changes/t3-diff-medium-files-dark.webp",
+      "title": "Navigate 24 changed files",
+      "alt": "File rows show line counts beside a folder tree with added, modified and deleted markers.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-server.task-diff"
+      ],
+      "image": "../merge-code-changes/symphony-diff-medium-files-dark.webp",
+      "title": "Scan files and line counts",
+      "alt": "Changes lists the branch files in a flat column, including a binary image and per-file line counts.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.diff-viewer"
+      ],
+      "image": "../merge-code-changes/t3-diff-large-end-dark.webp",
+      "title": "Reach the last generated line",
+      "alt": "The expanded TypeScript diff shows the end of api-types.ts at line 19,999.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-server.task-diff"
+      ],
+      "image": "../merge-code-changes/symphony-diff-large-cut-dark.webp",
+      "title": "Reach the patch size limit",
+      "alt": "The patch ends partway through the generated type definitions with a 256 KiB limit notice.",
+      "source": "../merge-code-changes.md#reading-a-change"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.inline-review-comments",
+        "t3:web-chat.context-chips"
+      ],
+      "image": "../merge-code-changes/t3-diff-line-comment-chip-dark.webp",
+      "title": "Comment on a changed line",
+      "alt": "A comment sits below line 14 of m00.ts and appears as a chip in the thread composer.",
+      "source": "../merge-code-changes.md#commenting-on-a-change"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-server.task-diff",
+        "sym:sym-web.task-thread",
+        "sym:board-core.threads"
+      ],
+      "image": "../merge-code-changes/symphony-task-changes-thread-dark.webp",
+      "title": "Discuss changes on the task",
+      "alt": "Four changed files sit above the task thread. The composer is addressed to everyone on the task.",
+      "source": "../merge-code-changes.md#commenting-on-a-change"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.rewind-restore"
+      ],
+      "image": "../merge-code-changes/t3-rewind-revert-files-dark.webp",
+      "title": "Rewind a message and its files",
+      "alt": "The Edit from here dialog offers to revert the files or keep the changes when rolling back the conversation.",
+      "source": "../merge-code-changes.md#worktrees-and-checkpoints"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-git-changes.git-actions"
+      ],
+      "image": "../merge-code-changes/t3-commit-dialog-dark.webp",
+      "title": "Commit on the current or a new branch",
+      "alt": "The commit dialog lists two files, marks the default branch and shows the entered commit message above the two commit actions.",
+      "source": "../merge-code-changes.md#committing-and-delivering"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:renderer-ui.agents-team",
+        "ork:agents-commander.shipped-specialists",
+        "ork:agents-commander.commander-actor"
+      ],
+      "image": "../orkas-evaluation/orkas-agents.webp",
+      "title": "Browse the AI Team",
+      "alt": "The Commander appears above a marketplace roster of 15 agents. Visible cards show each specialist’s category, version and skills.",
+      "source": "../orkas-evaluation.md#concepts-across-the-four-systems"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:renderer-ui.commander-home",
+        "ork:renderer-ui.composer",
+        "ork:renderer-ui.app-shell-sidebar"
+      ],
+      "image": "../orkas-evaluation/orkas-home.webp",
+      "title": "Start a task with the Commander",
+      "alt": "The home composer has a Commander recipient, an attachment control and a send button, followed by nine task examples.",
+      "source": "../orkas-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:renderer-ui.model-picker-guard",
+        "ork:renderer-ui.settings-models"
+      ],
+      "image": "../orkas-evaluation/orkas-no-model.webp",
+      "title": "Handle a missing model",
+      "alt": "A dialog over Models settings asks the person to add a model account before continuing.",
+      "source": "../orkas-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:projects-todos-automation.todo-board",
+        "ork:projects-todos-automation.todo-owner",
+        "ork:projects-todos-automation.todo-record",
+        "ork:renderer-ui.project-page",
+        "ork:memory-reflection.project-memory-panel",
+        "ork:renderer-ui.memory-views"
+      ],
+      "image": "../orkas-evaluation/orkas-project-memory.webp",
+      "title": "Assign to-dos and keep project memory",
+      "alt": "In Orchard, two pending to-dos show an unassigned item and a named agent. A Memory tab beside them shows a saved project fact.",
+      "source": "../orkas-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:projects-todos-automation.scheduled-automations",
+        "ork:projects-todos-automation.automation-inputs"
+      ],
+      "image": "../orkas-evaluation/orkas-automation.webp",
+      "title": "Schedule a daily automation",
+      "alt": "The Auto page lists Orchard morning check, enabled on this device and addressed to the Commander, daily at 09:00.",
+      "source": "../orkas-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:agents-commander.agent-profile-page",
+        "ork:agents-commander.agent-output-format",
+        "ork:agents-commander.agent-enable-disable"
+      ],
+      "image": "../orkas-evaluation/orkas-agent-detail.webp",
+      "title": "Inspect a saved custom agent",
+      "alt": "OrchardKeeper’s page shows its description, Auto output format, an unset workflow and Edit and Disable controls.",
+      "source": "../orkas-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "ork",
+      "features": [
+        "ork:local-agents-core.local-access-modes",
+        "ork:renderer-ui.settings-general",
+        "ork:renderer-ui.self-review-toggle"
+      ],
+      "image": "../permissions-and-pipelines/orkas-local-operation-permissions-light.webp",
+      "title": "Set local operation permissions",
+      "alt": "In General settings, Standard is selected between Cautious and Trusted. Automatic agent review is switched on below.",
+      "source": "../permissions-and-pipelines.md#approvals-in-a-session"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:issues-projects-goals.status-moves",
+        "pc:ui-client.task-chat-thread"
+      ],
+      "image": "../paperclip-evaluation/paperclip-two-people.webp",
+      "title": "See one task from two accounts",
+      "alt": "Two browsers show the same task in review after one person changed its status. Only that person’s composer contains their draft.",
+      "source": "../paperclip-evaluation.md#several-people-on-one-instance"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:pc-access-multiuser.human-invites",
+        "pc:ui-client.members-access"
+      ],
+      "image": "../paperclip-evaluation/paperclip-invite.webp",
+      "title": "Accept a company invitation",
+      "alt": "The invitation names the company, inviter, Operator access and expiry beside the form to create an account.",
+      "source": "../paperclip-evaluation.md#several-people-on-one-instance"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:pc-costs-budgets.budget-hard-stop",
+        "pc:pc-costs-budgets.budget-incident-decision",
+        "pc:ui-client.costs-budgets"
+      ],
+      "image": "../paperclip-evaluation/paperclip-budget-stop.webp",
+      "title": "Review a budget hard stop",
+      "alt": "The Budgets tab shows one pending approval and one paused agent. The incident says spending reached $0.04 against a $0.03 limit and new heartbeats are held.",
+      "source": "../paperclip-evaluation.md#tokens-and-cost-per-task"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:ui-client.task-cost-summary",
+        "pc:issues-projects-goals.task-runs",
+        "pc:pc-costs-budgets.run-cost-ledger",
+        "pc:ui-client.activity-audit"
+      ],
+      "image": "../paperclip-evaluation/paperclip-task-cost.webp",
+      "title": "Read cost, tokens and runtime for a task",
+      "alt": "The task’s Activity tab shows $0.0123, 3.5k tokens and 23 seconds, followed by its run ledger.",
+      "source": "../paperclip-evaluation.md#tokens-and-cost-per-task"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:ui-client.agent-detail",
+        "pc:agents-org.agent-audit-tabs",
+        "pc:agents-org.agent-skills",
+        "pc:agents-org.reporting-lines"
+      ],
+      "image": "../paperclip-evaluation/paperclip-agent.webp",
+      "title": "Inspect an agent and its reporting line",
+      "alt": "An engineering lead’s overview shows the harness and title, manager, two direct reports, three skills and activity, runs, costs and budget.",
+      "source": "../paperclip-evaluation.md#agents-by-role"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:governance-decisions.hire-approval",
+        "pc:agents-org.hire-by-agent",
+        "pc:governance-decisions.board-approvals",
+        "pc:governance-decisions.approval-revision-loop"
+      ],
+      "image": "../paperclip-evaluation/paperclip-hire-approval.webp",
+      "title": "Decide a hiring request",
+      "alt": "The pending hire request names the proposed engineer and linked task. It offers Approve, Reject and Request revision above a comment box.",
+      "source": "../paperclip-evaluation.md#work-decisions-and-memory-beside-the-other-three"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:ui-client.task-chat-thread",
+        "pc:issues-projects-goals.comments"
+      ],
+      "image": "../paperclip-evaluation/paperclip-task.webp",
+      "title": "Work in the task conversation",
+      "alt": "The task opens as a chat with a person’s description, the test agent’s reply and a composer addressed to that agent.",
+      "source": "../paperclip-evaluation.md#how-its-agents-are-driven"
+    },
+    {
+      "system": "pc",
+      "features": [
+        "pc:dashboard.company-summary"
+      ],
+      "image": "../paperclip-evaluation/paperclip-home.webp",
+      "title": "Read the company dashboard",
+      "alt": "The dashboard shows agent and task counts, monthly spend, pending approvals, 14-day charts, recent activity and recent tasks.",
+      "source": "../paperclip-evaluation.md#what-running-it-showed"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.sharing-access",
+        "t3:t3-auth-remote.scoped-sessions",
+        "t3:t3-auth-remote.lan-exposure"
+      ],
+      "image": "../merge-access-and-identity/t3-sharing-access-clients-dark.webp",
+      "title": "Inspect authorized clients",
+      "alt": "Sharing & access lists paired clients, their scopes and Revoke controls beneath the network access setting.",
+      "source": "../merge-access-and-identity.md#t3-code-pairs-devices"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-auth-remote.scoped-sessions",
+        "t3:web-settings.sharing-access"
+      ],
+      "image": "../merge-access-and-identity/t3-clients-after-revoke-dark.webp",
+      "title": "See the client list after revocation",
+      "alt": "Six authorized clients remain in the list after the trial’s browser was revoked.",
+      "source": "../merge-access-and-identity.md#taking-access-away"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-auth-remote.pairing-links",
+        "t3:t3-web-shell.auth-gated-routing"
+      ],
+      "image": "../merge-access-and-identity/t3-revoked-browser-pair-page-dark.webp",
+      "title": "Pair a revoked browser again",
+      "alt": "After a reload the browser returns to Pair with this environment, with a pairing-token field and Continue.",
+      "source": "../merge-access-and-identity.md#taking-access-away"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-auth-remote.mcp-oauth"
+      ],
+      "image": "../merge-access-and-identity/t3-agent-sign-in-levels-dark.webp",
+      "title": "Approve an outside agent’s access",
+      "alt": "The agent sign-in page lists five access levels, asks for the sign-in code and offers Approve and Deny.",
+      "source": "../merge-access-and-identity.md#less-than-full-access"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:desktop-identity-notices.people-page",
+        "sym:desktop-identity-notices.board-people-powers"
+      ],
+      "image": "../merge-access-and-identity/symphony-people-as-speaker-dark.webp",
+      "title": "See the board as a speaker",
+      "alt": "The People page names each person’s powers and lists the group and change log. A notice says changes require administer access.",
+      "source": "../merge-access-and-identity.md#less-than-full-access"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:desktop-identity-notices.per-person-queues",
+        "sym:sym-review-docs.card-lifecycle"
+      ],
+      "image": "../merge-access-and-identity/symphony-queue-as-speaker-dark.webp",
+      "title": "Read a speaker’s personal queue",
+      "alt": "This person’s queue shows zero cards waiting on them and three waiting on the agent.",
+      "source": "../merge-access-and-identity.md#less-than-full-access"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:desktop-identity-notices.held-words",
+        "sym:desktop-identity-notices.names-on-lines",
+        "sym:sym-web.task-thread"
+      ],
+      "image": "../merge-access-and-identity/symphony-held-message-dark.webp",
+      "title": "Pass on a held message",
+      "alt": "The task thread marks a speaker’s message HELD with a Pass on button. Other lines identify their senders and recipients.",
+      "source": "../merge-access-and-identity.md#less-than-full-access"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.permission-modes",
+        "t3:t3-orch-model.thread-modes-model"
+      ],
+      "image": "../merge-agent-sessions/t3-permission-modes-light.webp",
+      "title": "Choose a permission mode",
+      "alt": "The model picker’s Permissions row shows four modes with Supervised selected and explains when it asks.",
+      "source": "../merge-agent-sessions.md#the-two-agent-paths"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-exec.restart-continuation",
+        "t3:t3-orch-exec.restart-recovery",
+        "t3:t3-orch-exec.interrupt-force-stop",
+        "t3:t3-orch-model.dispatch-modes-queue"
+      ],
+      "image": "../merge-agent-sessions/t3-restart-continuation-light.webp",
+      "title": "Continue after a server restart",
+      "alt": "A cancelled run is followed by a restart-and-resume notice. Below it the thread records a user stop and retains a queued message.",
+      "source": "../merge-agent-sessions.md#the-same-tasks-in-both-systems"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.inline-approvals",
+        "t3:t3-orch-model.runtime-requests"
+      ],
+      "image": "../merge-agent-sessions/t3-board-command-approval-light.webp",
+      "title": "Approve a board callback command",
+      "alt": "The board callback command is waiting for approval in the thread, with Decline, Approve and More beneath it.",
+      "source": "../merge-agent-sessions.md#the-board-worked-from-a-t3-code-thread"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.inline-approvals"
+      ],
+      "image": "../merge-agent-sessions/t3-board-task-approval-light.webp",
+      "title": "See an outside message and pending write",
+      "alt": "A delivered board message is labeled Agent above a file write waiting for approval.",
+      "source": "../merge-agent-sessions.md#the-board-worked-from-a-t3-code-thread"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.agents-page",
+        "sym:board-agents.health-states",
+        "sym:board-agents.token-usage"
+      ],
+      "image": "../merge-agent-sessions/symphony-agents-t3-session-light.webp",
+      "title": "Read connected agents’ health and usage",
+      "alt": "Two idle agents are marked stale. The worker’s row reports 402k tokens in seven calls above its latest message.",
+      "source": "../merge-agent-sessions.md#the-board-worked-from-a-t3-code-thread"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.task-page",
+        "sym:board-core.roles-and-claims",
+        "sym:sym-landing-gates.task-gates-view"
+      ],
+      "image": "../merge-agent-sessions/symphony-task-landed-light.webp",
+      "title": "Inspect a completed task",
+      "alt": "The completed Berth fee task names its orchestrator, executor and reviewer and shows the met review gate above the timeline.",
+      "source": "../merge-agent-sessions.md#the-board-worked-from-a-t3-code-thread"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.thread-sidebar"
+      ],
+      "image": "../merge-agent-sessions/t3-25-threads-starting-dark.webp",
+      "title": "See 25 working threads",
+      "alt": "A Working shelf groups 25 threads. The open thread is still starting its provider.",
+      "source": "../merge-agent-sessions.md#many-threads-at-once"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.model-selection",
+        "t3:t3-orch-model.thread-modes-model"
+      ],
+      "image": "../merge-claude-code-parity/t3-ultracode-switch.webp",
+      "title": "See effort and Ultracode in the model picker",
+      "alt": "The Claude model list, reasoning effort and Ultracode control appear together above the composer.",
+      "source": "../merge-claude-code-parity.md#a-workflow-run-in-t3-code-step-by-step"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.native-subagents",
+        "t3:web-chat.subagent-activity"
+      ],
+      "image": "../merge-claude-code-parity/t3-workflow-waiting.webp",
+      "title": "Track a running provider workflow",
+      "alt": "A running workflow shows Waiting, Details and Stop. The lineage panel counts one running item.",
+      "source": "../merge-claude-code-parity.md#a-workflow-run-in-t3-code-step-by-step"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.native-subagents",
+        "t3:web-chat.subagent-activity",
+        "t3:t3-orch-model.thread-relationships"
+      ],
+      "image": "../merge-claude-code-parity/t3-workflow-agent-thread.webp",
+      "title": "Open a workflow agent beside its parent",
+      "alt": "A side tab labeled Subagent of Workflow greet-join shows the child’s prompt, ALPHA reply and Settled status.",
+      "source": "../merge-claude-code-parity.md#a-workflow-run-in-t3-code-step-by-step"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.native-subagents",
+        "t3:web-chat.subagent-activity"
+      ],
+      "image": "../merge-claude-code-parity/t3-workflow-stop-icon.webp",
+      "title": "Stop a provider workflow",
+      "alt": "A red stop control in the running workflow’s lineage row displays the tooltip Stop entire workflow.",
+      "source": "../merge-claude-code-parity.md#a-workflow-run-in-t3-code-step-by-step"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-exec.restart-recovery"
+      ],
+      "image": "../merge-claude-code-parity/t3-workflow-after-restart.webp",
+      "title": "See background work stop at restart",
+      "alt": "The parent timeline records that T3 Code restarted and stopped background work, then shows the provider starting again.",
+      "source": "../merge-claude-code-parity.md#a-workflow-run-in-t3-code-step-by-step"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.native-subagents",
+        "t3:web-chat.subagent-activity"
+      ],
+      "image": "../merge-claude-code-parity/t3-workflow-plain-prompt.webp",
+      "title": "Read a finished workflow in the thread",
+      "alt": "The review prompt is followed by a workflow marked Finished and the resulting review.",
+      "source": "../merge-claude-code-parity.md#what-the-switch-does-by-itself"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.inline-approvals",
+        "t3:t3-providers.permission-modes"
+      ],
+      "image": "../merge-claude-code-parity/t3-approval-supervised.webp",
+      "title": "Approve a tool call in Supervised mode",
+      "alt": "A pending MCP tool call offers Decline, Approve and More while the composer indicates Supervised mode.",
+      "source": "../merge-claude-code-parity.md#beside-the-symphony"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-exec.delegated-tasks",
+        "t3:web-chat.subagent-activity"
+      ],
+      "image": "../merge-claude-code-parity/t3-delegate-parent.webp",
+      "title": "Read a delegated child’s result",
+      "alt": "The parent thread displays its delegated child’s finished result and the parent’s explanation of the refused command.",
+      "source": "../merge-claude-code-parity.md#codex-inside-t3-code"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.thread-sidebar"
+      ],
+      "image": "../merge-notices/t3-sidebar-marks-dark.webp",
+      "title": "Find threads needing input or approval",
+      "alt": "Sidebar status marks distinguish Input, Approval and Done beside individual thread names.",
+      "source": "../merge-notices.md#what-tells-in-each"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.toasts-dialogs",
+        "t3:t3-web-shell.thread-notifications"
+      ],
+      "image": "../merge-notices/t3-in-app-toast-dark.webp",
+      "title": "Open a thread from its completion toast",
+      "alt": "A Thread completed toast offers Open thread in the upper right. The sidebar also shows Done and Failed statuses.",
+      "source": "../merge-notices.md#what-tells-in-each"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.home"
+      ],
+      "image": "../merge-notices/symphony-home-cards-waiting-dark.webp",
+      "title": "See the next decision waiting",
+      "alt": "Ten cards wait across two documents. The first card has an Open this card action and the next four are listed alongside.",
+      "source": "../merge-notices.md#what-tells-in-each"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-core.board-page",
+        "sym:board-core.waits-on-line",
+        "sym:board-core.named-blocks"
+      ],
+      "image": "../merge-notices/symphony-board-blocked-on-you-dark.webp",
+      "title": "Find work blocked on a decision",
+      "alt": "The board’s Your decisions count is one, and the blocked task links to the decision it is waiting on.",
+      "source": "../merge-notices.md#what-tells-in-each"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.notifications"
+      ],
+      "image": "../merge-notices/t3-settings-notifications-dark.webp",
+      "title": "Choose how thread notifications arrive",
+      "alt": "General settings shows thread notifications with sound and an enabled in-app notifications switch.",
+      "source": "../merge-notices.md#in-the-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.settings-tiers",
+        "sym:sym-product-docs.settings-commit",
+        "sym:board-agents.slots"
+      ],
+      "image": "../merge-settings/symphony-settings-limits-light.webp",
+      "title": "Inspect and promote a work limit",
+      "alt": "Work-in-progress limits identify the local file or board as their source. One board override offers Make it the project’s and Remove.",
+      "source": "../merge-settings.md#where-settings-live"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.inheritance-chain",
+        "t3:web-settings.project-overrides",
+        "t3:web-settings.scope-selector"
+      ],
+      "image": "../merge-settings/t3-settings-inheritance-dark.webp",
+      "title": "Inspect a project setting’s inheritance",
+      "alt": "The Workspace setting’s popover lists project, environment, t3.json and default, with Orchard selected in the scope picker.",
+      "source": "../merge-settings.md#where-settings-live"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.model-defaults",
+        "t3:web-settings.permission-defaults",
+        "t3:web-settings.thread-lifecycle",
+        "t3:web-settings.scope-selector"
+      ],
+      "image": "../merge-settings/t3-settings-threads-dark.webp",
+      "title": "Set defaults for new threads",
+      "alt": "Threads settings shows the new-thread model, fallback model, permissions and workspace across all projects and environments.",
+      "source": "../merge-settings.md#what-each-interface-shows"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.keybindings"
+      ],
+      "image": "../merge-settings/t3-settings-keybindings-dark.webp",
+      "title": "Edit a conditional keybinding",
+      "alt": "A searchable list shows each command, its keys and its when condition, with Add keybinding at the top.",
+      "source": "../merge-settings.md#what-each-interface-shows"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.settings-page"
+      ],
+      "image": "../merge-settings/symphony-settings-reviewed-light.webp",
+      "title": "Inspect reviewed project settings",
+      "alt": "Landing behavior, board commands and stamps are listed with read-only reviewed badges and their source.",
+      "source": "../merge-settings.md#what-each-interface-shows"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.model-per-role",
+        "sym:board-agents.harness-choice",
+        "sym:board-agents.settings-tiers"
+      ],
+      "image": "../merge-settings/symphony-settings-models-light.webp",
+      "title": "Choose launch and role models",
+      "alt": "Models and limits shows the launch agent, model and effort, then separate model settings for the orchestrator and executor.",
+      "source": "../merge-settings.md#the-same-thing-set-twice"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.model-selection",
+        "t3:t3-orch-model.thread-modes-model"
+      ],
+      "image": "../merge-settings/t3-composer-model-picker-dark.webp",
+      "title": "Choose a thread’s model and effort",
+      "alt": "A composer popover lists provider models and reasoning effort, with Haiku and Medium selected for this thread.",
+      "source": "../merge-settings.md#the-same-thing-set-twice"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.provider-instances"
+      ],
+      "image": "../merge-settings/t3-settings-providers-add-dark.webp",
+      "title": "Add a provider instance",
+      "alt": "The Add provider dialog offers several installed drivers, including Codex, Claude and Pi, and a Show more control.",
+      "source": "../merge-settings.md#what-each-has-that-the-other-has-no-place-for"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-model.turn-timeline",
+        "t3:web-chat.assistant-markdown"
+      ],
+      "image": "../merge-threads-and-chat/t3-thread-timeline-dark.webp",
+      "title": "Read the agent’s folded work and reply",
+      "alt": "A Worked for summary with file and command counts precedes the agent’s formatted answer, table and code block.",
+      "source": "../merge-threads-and-chat.md#t3-codes-thread"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.inline-approvals",
+        "t3:t3-orch-model.runtime-requests"
+      ],
+      "image": "../merge-threads-and-chat/t3-thread-approval-dark.webp",
+      "title": "Answer a file-change approval inline",
+      "alt": "A pending edit offers Decline, Approve and More in the timeline, while the composer invites feedback to decline the request.",
+      "source": "../merge-threads-and-chat.md#the-timeline"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-exec.user-questions",
+        "t3:automation-mcp.in-thread-user-io",
+        "t3:t3-orch-model.runtime-requests"
+      ],
+      "image": "../merge-threads-and-chat/t3-thread-question-dark.webp",
+      "title": "Answer an agent question",
+      "alt": "A replay thread is marked Input. Two numbered answers and Submit appear in the question card above the composer.",
+      "source": "../merge-threads-and-chat.md#the-timeline"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.model-selection",
+        "t3:t3-orch-model.thread-modes-model"
+      ],
+      "image": "../merge-threads-and-chat/t3-composer-model-menu-dark.webp",
+      "title": "Inspect the composer’s model menu",
+      "alt": "Provider icons, model names, reasoning effort, Ultracode and Full access are visible in and below the open picker.",
+      "source": "../merge-threads-and-chat.md#the-composer"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-exec.steering",
+        "t3:t3-orch-model.dispatch-modes-queue"
+      ],
+      "image": "../merge-threads-and-chat/t3-thread-steer-dark.webp",
+      "title": "Steer a running turn",
+      "alt": "A Superseded attempt is labeled Cut off by a steer, followed by the user’s Steer message and a new thinking indicator.",
+      "source": "../merge-threads-and-chat.md#steering-queueing-and-stopping"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-model.thread-search"
+      ],
+      "image": "../merge-threads-and-chat/t3-sidebar-search-dark.webp",
+      "title": "Search across thread messages",
+      "alt": "A sidebar search for clamp returns four threads, including matches from the text of an agent’s answer.",
+      "source": "../merge-threads-and-chat.md#the-sidebar"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.task-gates-view",
+        "sym:board-core.roles-and-claims",
+        "sym:sym-web.task-page"
+      ],
+      "image": "../merge-threads-and-chat/symphony-task-roles-dark.webp",
+      "title": "Read a task’s roles and gate evidence",
+      "alt": "The done task names its orchestrator, executor and reviewer. Five rows show the waived or met gates and their evidence.",
+      "source": "../merge-threads-and-chat.md#the-task-thread"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.task-thread",
+        "sym:board-core.threads"
+      ],
+      "image": "../merge-threads-and-chat/symphony-task-thread-post-light.webp",
+      "title": "Read evidence attached to a thread",
+      "alt": "The executor’s post shows a timestamp, message and attached pictures directly in the thread.",
+      "source": "../merge-threads-and-chat.md#the-task-thread"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.plus-chat"
+      ],
+      "image": "../merge-threads-and-chat/symphony-chat-sheet-light.webp",
+      "title": "Chat beside the current page",
+      "alt": "The Chat tab sits beside Home with a message field, attachment action and Send button.",
+      "source": "../merge-threads-and-chat.md#the-chat-sheet"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-orch-model.turn-timeline"
+      ],
+      "image": "../merge-threads-and-chat/t3-board-message-background-light.webp",
+      "title": "Read a turn triggered by a board message",
+      "alt": "A Background activity updated row precedes the agent’s reply saying it answered on the board. The incoming message body is absent from that row.",
+      "source": "../merge-threads-and-chat.md#when-the-two-are-used-together-today"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.permission-modes",
+        "t3:web-chat.inline-approvals"
+      ],
+      "image": "../permissions-and-pipelines/t3-approval-allow-session-dark.webp",
+      "title": "Allow a request for the session",
+      "alt": "The approval’s More menu offers Cancel and Always allow this session while the file change waits in the thread.",
+      "source": "../permissions-and-pipelines.md#approvals-in-a-session"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.home"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-home-dark.webp",
+      "title": "Read the home decision summary",
+      "alt": "Home shows a next decision, the following three cards and counts for work and decisions.",
+      "source": "../../../design/analysis/merge-redesign.md#home"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.review-queue",
+        "sym:sym-product-docs.later-postpone",
+        "sym:sym-review-docs.card-lifecycle"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-queue-light.webp",
+      "title": "Postpone a decision from the queue",
+      "alt": "Four ranked cards each offer Later. An auto-approved spot-check group appears beneath them.",
+      "source": "../../../design/analysis/merge-redesign.md#the-queue"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.thread-sidebar",
+        "t3:t3-orch-model.pin-order-unread"
+      ],
+      "image": "../../../design/analysis/merge-redesign/t3-sidebar-badges-light.webp",
+      "title": "Locate pinned and waiting threads",
+      "alt": "The sidebar starts with a pinned thread and marks other threads Input or Approval.",
+      "source": "../../../design/analysis/merge-redesign.md#the-queue"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-core.board-page",
+        "sym:board-core.waits-on-line",
+        "sym:board-core.pipeline-statuses"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-board-light.webp",
+      "title": "Read tasks by stage and wait",
+      "alt": "Stage columns hold task cards below a row of filters for decisions, checks, tasks and other waits.",
+      "source": "../../../design/analysis/merge-redesign.md#the-board"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.thread-sidebar",
+        "t3:t3-orch-model.snooze",
+        "t3:t3-orch-model.settlement"
+      ],
+      "image": "../../../design/analysis/merge-redesign/t3-sidebar-sections-light.webp",
+      "title": "Find working, snoozed and settled threads",
+      "alt": "Working, Snoozed and Settled sections appear at the foot of the sidebar.",
+      "source": "../../../design/analysis/merge-redesign.md#the-board"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.thread-details-card",
+        "t3:t3-web-shell.right-panel"
+      ],
+      "image": "../../../design/analysis/merge-redesign/t3-thread-details-dark.webp",
+      "title": "Inspect thread details",
+      "alt": "The details card lists workspace, branch, uncommitted changes, lineage, side chats, tasks and machine load.",
+      "source": "../../../design/analysis/merge-redesign.md#a-tasks-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.task-timeline",
+        "sym:board-agents.cost-estimate"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-task-timeline-dark.webp",
+      "title": "Read work and cost on the task timeline",
+      "alt": "Stage, role, build, test and gate lanes share a timeline headed by elapsed time and estimated cost.",
+      "source": "../../../design/analysis/merge-redesign.md#a-tasks-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.card-verdicts",
+        "sym:sym-product-docs.later-postpone"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-card-editor-dark.webp",
+      "title": "Respond to a document decision",
+      "alt": "The verdict editor beside the document offers a note, attachment, Approve, Reject, Question and Later.",
+      "source": "../../../design/analysis/merge-redesign.md#a-decision-card"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-review-docs.docs-tree"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-docs-index-dark.webp",
+      "title": "Browse the documents index",
+      "alt": "The document index groups links under Start here and Product, with a description for each.",
+      "source": "../../../design/analysis/merge-redesign.md#the-documents-index"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-review-docs.document-reader",
+        "sym:sym-review-docs.versions-diffs"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-document-light.webp",
+      "title": "Read a document with its outline",
+      "alt": "The document page has an On this page outline, Versions and diffs control and a picture inside the body.",
+      "source": "../../../design/analysis/merge-redesign.md#a-document-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.reports"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-reports-dark.webp",
+      "title": "Read project flow over time",
+      "alt": "The Reports tab shows a time window, four summary figures and charts for finished and open work.",
+      "source": "../../../design/analysis/merge-redesign.md#reports"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.settings-page"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-settings-project-light.webp",
+      "title": "Inspect project settings and origins",
+      "alt": "The project table lists names, folders and settings beside their config keys and source labels.",
+      "source": "../../../design/analysis/merge-redesign.md#settings"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.phone-touch",
+        "sym:board-core.board-page"
+      ],
+      "image": "../../../design/analysis/merge-redesign/symphony-board-phone-light.webp",
+      "title": "Browse board stages on a phone",
+      "alt": "The phone board replaces wide stage columns with tabs above the cards for the selected stage.",
+      "source": "../../../design/analysis/merge-redesign.md#the-phone-layout"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-web-shell.sidebar-resize",
+        "t3:t3-web-shell.thread-sidebar"
+      ],
+      "image": "../../../design/analysis/merge-redesign/t3-phone-sidebar-sheet-light.webp",
+      "title": "Open the thread sidebar on a phone",
+      "alt": "A phone-width sheet lists threads and project chips with Input and Approval marks.",
+      "source": "../../../design/analysis/merge-redesign.md#the-phone-layout"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-core.board-page",
+        "sym:board-core.search"
+      ],
+      "image": "../../../engineering/analysis/merge-client/symphony-board-select-unmodified-fixture-light.webp",
+      "title": "Filter the board’s finished tasks",
+      "alt": "Search and filters is expanded. The Finished tasks dropdown shows Last 24 hours selected.",
+      "source": "../../../engineering/analysis/merge-client.md#the-build-in-pictures"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.pi-driver",
+        "t3:web-settings.provider-instances"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-pi-add-provider-dark.webp",
+      "title": "Select Pi as a provider",
+      "alt": "Pi is selected in the provider list on the first step of the Add provider dialog.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#t3-code-and-pi-today"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.pi-driver",
+        "t3:web-chat.inline-approvals"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-pi-approval-card-dark.webp",
+      "title": "Approve a command in a Pi thread",
+      "alt": "A Pi thread displays a bash command waiting for approval and marks the thread Approval in the sidebar.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#t3-code-and-pi-today"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.pi-driver",
+        "t3:t3-orch-exec.user-questions"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-pi-extension-question-dark.webp",
+      "title": "Answer an extension’s question",
+      "alt": "A Pi extension’s question offers Red and Blue below two turns that report a guard blocked the request.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#t3-code-and-pi-today"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.pi-driver",
+        "t3:t3-orch-model.turn-timeline"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-pi-background-activity-dark.webp",
+      "title": "Read Pi extension activity",
+      "alt": "The thread distinguishes Agent-labeled outside messages from Background activity updated rows followed by the test extension’s replies.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#t3-code-and-pi-today"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.acp-shared-runtime",
+        "t3:web-chat.inline-approvals"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-acp-approval-supervised-dark.webp",
+      "title": "Answer an ACP agent’s permission request",
+      "alt": "A supervised ACP thread shows a pending tool request and a menu offering Cancel or Always allow this session.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#t3-code-and-acp"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-providers.pi-driver"
+      ],
+      "image": "../../../engineering/analysis/merge-harness-seam/t3-pi-claude-bridge-thread-dark.webp",
+      "title": "Read the result of the Pi bridge trial",
+      "alt": "A Pi thread using Haiku via the trial bridge shows an outside Agent prompt and the test stub’s reply.",
+      "source": "../../../engineering/analysis/merge-harness-seam.md#claude-inside-pi-or-oh-my-pi"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:t3-dev-infra.license-notices"
+      ],
+      "image": "../../../operations/analysis/merge-licence-and-marks/t3-settings-open-source-licenses.webp",
+      "title": "Inspect third-party license notices",
+      "alt": "Settings lists 482 notices with package names, versions and license terms.",
+      "source": "../../../operations/analysis/merge-licence-and-marks.md#the-licence"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-settings.desktop-app-settings"
+      ],
+      "image": "../../../operations/analysis/merge-licence-and-marks/t3-settings-about.webp",
+      "title": "Inspect the app version and legal links",
+      "alt": "The About page shows the app version, mobile app links, privacy policy and open source licenses.",
+      "source": "../../../operations/analysis/merge-licence-and-marks.md#services-upstream-runs"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.agents-page"
+      ],
+      "image": "../../pictures/agents-wide.png",
+      "title": "Locate work across connected agents",
+      "alt": "Happening now shows tasks with their role holders. Connected agents start below the cards.",
+      "source": "../../AGENTS.md#the-agents-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.agents-page",
+        "sym:board-core.session-channels"
+      ],
+      "image": "../../pictures/agents-connection-wide.png",
+      "title": "Find an agent’s connection details",
+      "alt": "An open connection row shows how to send to the agent, read its inbox and register a callback.",
+      "source": "../../AGENTS.md#an-agents-row"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.agents-page",
+        "sym:board-agents.health-states"
+      ],
+      "image": "../../pictures/agents-lost-wide.png",
+      "title": "Identify a lost agent",
+      "alt": "A connected agent is marked stale and the expanded Lost agents group shows a separate agent marked lost.",
+      "source": "../../AGENTS.md#lost-agents"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-core.board-page",
+        "sym:board-core.waits-on-line",
+        "sym:board-core.named-blocks"
+      ],
+      "image": "../../pictures/board-decisions-wide.png",
+      "title": "See the task behind a decision count",
+      "alt": "The expanded Your decisions filter shows one blocked task and the decision it needs.",
+      "source": "../../BOARD.md#a-card"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.card-verdicts",
+        "sym:sym-review-docs.card-lifecycle",
+        "sym:board-core.document-links"
+      ],
+      "image": "../../pictures/card-wide.png",
+      "title": "Review a card in its document",
+      "alt": "The pending card includes the question, a posted answer and verdict actions. Related tasks links to a task beside it.",
+      "source": "../../CARDS.md#cards-and-verdicts"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.card-verdicts",
+        "sym:sym-web.phone-touch"
+      ],
+      "image": "../../pictures/card-phone.png",
+      "title": "Review a card on a phone",
+      "alt": "The phone card places its response field above a compact set of verdict, message and dismissal actions.",
+      "source": "../../CARDS.md#on-a-phone"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-review-docs.document-reader",
+        "sym:sym-web.phone-touch"
+      ],
+      "image": "../../pictures/document-phone.png",
+      "title": "Navigate a document on a phone",
+      "alt": "The phone document has an On this page button and vertically stacked sections.",
+      "source": "../../DOCUMENT.md#on-a-phone"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.activity-toasts"
+      ],
+      "image": "../../pictures/frame-activity-wide.png",
+      "title": "Read recent activity",
+      "alt": "An open Recent activity panel lists new cards with timestamps beside Home.",
+      "source": "../../FRAME.md#what-every-page-shares"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.plus-chat"
+      ],
+      "image": "../../pictures/frame-sheet-wide.png",
+      "title": "Message about an open document",
+      "alt": "The open document remains visible alongside the Chat sheet and its composer.",
+      "source": "../../FRAME.md#the-button"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.plus-chat",
+        "sym:sym-web.phone-touch"
+      ],
+      "image": "../../pictures/frame-sheet-phone.png",
+      "title": "Open the chat sheet on a phone",
+      "alt": "On a phone the sheet fills the lower part of the document with Chat and Add task tabs and the message form.",
+      "source": "../../FRAME.md#on-a-phone"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-product-docs.project-picker"
+      ],
+      "image": "../../pictures/projects-wide.png",
+      "title": "Choose between projects",
+      "alt": "Two project cards link to Orchard and Pantry and summarize their waiting decisions and task counts.",
+      "source": "../../PROJECTS.md#the-project-picker"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-product-docs.queue-order",
+        "sym:sym-web.review-queue",
+        "sym:sym-product-docs.later-postpone"
+      ],
+      "image": "../../pictures/queue-topic-wide.png",
+      "title": "Filter review cards by topic",
+      "alt": "The design topic is selected. The queue shows two waiting cards with Later controls above the other card groups.",
+      "source": "../../QUEUE.md#topics"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.reports"
+      ],
+      "image": "../../pictures/reports-days-wide.png",
+      "title": "Compare daily work across two weeks",
+      "alt": "Days and 14 days are selected above the Tasks done and Open work charts.",
+      "source": "../../REPORTS.md#the-charts"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-product-docs.reports-landed",
+        "sym:sym-web.reports"
+      ],
+      "image": "../../pictures/reports-landed-wide.png",
+      "title": "Inspect the cost of landed tasks",
+      "alt": "Landed tasks reports the median cost, cost per 100 lines, most expensive tasks and costs by kind.",
+      "source": "../../REPORTS.md#landed-tasks"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.runs-page"
+      ],
+      "image": "../../pictures/runs-wide.png",
+      "title": "Find past runs",
+      "alt": "Every run lists pipeline names, branches, outcomes and durations beneath its filters.",
+      "source": "../../RUNS.md#runs"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.runs-page",
+        "sym:sym-server.reports-runs"
+      ],
+      "image": "../../pictures/run-wide.png",
+      "title": "Inspect a failed check",
+      "alt": "The failed check lists step durations, displays the failed assertion and links it to the test binary.",
+      "source": "../../RUNS.md#a-run"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-web.settings-page",
+        "sym:board-agents.harness-choice"
+      ],
+      "image": "../../pictures/settings-wide.png",
+      "title": "Inspect enabled harness integrations",
+      "alt": "Integrations and tools shows Claude Code and Codex, their on/off settings and where each program was found.",
+      "source": "../../SETTINGS.md#settings"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.model-per-role",
+        "sym:board-agents.harness-choice"
+      ],
+      "image": "../../pictures/settings-models-phone.png",
+      "title": "Choose launch defaults on a phone",
+      "alt": "The narrow Models and limits page shows launch agent, model, effort and the beginning of the role-specific settings.",
+      "source": "../../SETTINGS.md#on-a-phone"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-product-docs.owner-commit-approval",
+        "sym:sym-landing-gates.owner-stamp",
+        "sym:sym-landing-gates.task-gates-view"
+      ],
+      "image": "../../pictures/task-wide.png",
+      "title": "Approve an exact commit on the task",
+      "alt": "The owner gate names the required commit and offers an Approve button bearing its short hash beside the other gates.",
+      "source": "../../TASK.md#a-tasks-page"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-core.threads",
+        "sym:sym-web.task-thread"
+      ],
+      "image": "../../pictures/task-thread-wide.png",
+      "title": "Post a message to a task",
+      "alt": "Below earlier posts, the message form offers attachments and a recipient selector set to everyone on the task.",
+      "source": "../../TASK.md#thread"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-product-docs.owner-commit-approval",
+        "sym:sym-landing-gates.task-gates-view"
+      ],
+      "image": "../../pictures/task-phone.png",
+      "title": "Inspect gates on a phone",
+      "alt": "The phone layout puts the owner gate’s commit-specific Approve button on its own line.",
+      "source": "../../TASK.md#on-a-phone"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:plugins-api.project-theme"
+      ],
+      "image": "../../pictures/theme-wide.png",
+      "title": "Read a board’s project theme",
+      "alt": "The review queue uses Orchard Kitchen’s mark, serif headings, cream surface and green accents.",
+      "source": "../../THEMES.md#themes-and-appearance"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:plugins-api.device-appearance"
+      ],
+      "image": "../../pictures/appearance-wide.png",
+      "title": "Import an appearance for this device",
+      "alt": "The open Appearance panel offers Import shadcn theme and Default theme over the review queue.",
+      "source": "../../THEMES.md#appearance"
+    },
+    {
+      "system": "t3",
+      "features": [
+        "t3:web-chat.voice-dictation"
+      ],
+      "image": "../merge-desktop/t3-client-paired-chrome.webp",
+      "title": "Find voice dictation in the browser composer",
+      "alt": "The Chrome client shows the microphone control beside the composer’s model picker.",
+      "source": "../merge-desktop.md#t3-codes-client-in-the-system-web-view"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:board-agents.cost-estimate",
+        "sym:board-agents.token-usage"
+      ],
+      "image": "../../../design/analysis/token-cost/base-wide.webp",
+      "title": "Read the task’s token and cost breakdown",
+      "alt": "The expanded cost table lists tokens, calls and estimated dollars by role and review round. The published capture omits the intervening brief and thread.",
+      "source": "../../../design/analysis/token-cost.md#today"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.workflow-guards",
+        "sym:sym-landing-gates.workflow-app"
+      ],
+      "image": "../../../design/analysis/workflow-guard-panel/built-wide.webp",
+      "title": "Inspect the guards on a workflow action",
+      "alt": "The task’s Workflow section names the signoffs that let it in and the release signoff required to pass review, with the authority shown alongside each guard.",
+      "source": "../../../design/analysis/workflow-guard-panel.md#the-panel"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.workflow-guards",
+        "sym:sym-landing-gates.workflow-admission"
+      ],
+      "image": "../../../design/analysis/workflow-guard-panel/built-refused-wide.webp",
+      "title": "Read why a workflow action was refused",
+      "alt": "A refused action shows links to the reasons supplied by the ledger and an expanded record under the guard.",
+      "source": "../../../design/analysis/workflow-guard-panel.md#the-panel"
+    },
+    {
+      "system": "sym",
+      "features": [
+        "sym:sym-landing-gates.workflow-app"
+      ],
+      "image": "../../../design/analysis/workflow-board-labels/after-wide.png",
+      "title": "Read the project’s workflow on the board",
+      "alt": "The board distinguishes project workflow labels from the Machine build and Machine test columns.",
+      "source": "../../../workflow/WORKFLOW.md#the-app"
+    }
+  ]
+}

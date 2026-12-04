@@ -2152,7 +2152,9 @@ export type VectorKind = "path" | "circle" | "ellipse" | "rect" | "line" | "poly
 export type Media =
   | { kind: "mockup"; src: string; label: string }
   | { kind: "viewer"; src: string; label: string; poster?: string | null; viewer: Viewer }
-  | { kind: "gallery"; items: Array<GalleryItem>; viewer: Viewer };
+  | { kind: "gallery"; items: Array<GalleryItem>; viewer: Viewer }
+  | { kind: "interactive"; src: string; label: string }
+  | { kind: "feature"; src: string; label: string; status: string };
 
 export type GalleryItem = { name: string; src: string; poster: string | null };
 

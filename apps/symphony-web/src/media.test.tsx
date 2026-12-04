@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { elementHtml, encoded, FileViewer } from "./file-viewer";
 import {
   DocumentPicture,
-  elementHtml,
-  encoded,
-  FileViewer,
+  loadFileViewer,
+  loadHtmlView,
   MediaView,
   pictureRef,
   styleRefs,
@@ -279,6 +279,9 @@ describe("a file in its viewer", () => {
 });
 
 describe("a gallery", () => {
+  beforeEach(async () => {
+    await loadFileViewer();
+  });
   const gallery: Media = {
     kind: "gallery",
     items: [
@@ -319,7 +322,58 @@ describe("a gallery", () => {
 });
 
 describe("media as the blocks hold them", () => {
-  it("draws a mockup in its frame and a file in its viewer", () => {
+  it("reserves the view while the HTML controls load", () => {
+    const html = renderToStaticMarkup(
+      <MediaView media={{ kind: "interactive", src: "/docs/view.html", label: "Graph" }} />,
+    );
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('href="/docs/view.html">Open Graph full size</a>');
+  });
+
+  it("opens an interactive file directly in the paragraph's place and keeps a full-size link", async () => {
+    await loadHtmlView();
+    const html = renderToStaticMarkup(
+      <MediaView
+        media={{
+          kind: "interactive",
+          src: "/@topic/docs/chart.html?v=3#totals",
+          label: "Usage by team",
+        }}
+      />,
+    );
+    for (const part of [
+      '<iframe class="html-frame" title="Usage by team"',
+      'src="/@topic/docs/chart.html?v=3&amp;raw#totals"',
+      'sandbox="allow-scripts"',
+      'loading="lazy"',
+      'referrerPolicy="no-referrer"',
+      '<a href="/@topic/docs/chart.html?v=3#totals">Open Usage by team full size</a>',
+    ])
+      expect(html).toContain(part);
+    expect(html).not.toMatch(/tabindex="-1"|mockup-open|allow-same-origin/);
+  });
+
+  it("keeps an invalid or unserved interactive wire address visible as text", async () => {
+    await loadHtmlView();
+    for (const src of [
+      "https://site/a.html",
+      "//site/a.html",
+      "/docs/../a.html",
+      "/docs/%2e%2e/a.html",
+      "/docs/bad%xx.html",
+      "/outside/a.html",
+      "/docs/page.md",
+    ]) {
+      const html = renderToStaticMarkup(
+        <MediaView media={{ kind: "interactive", src, label: "Usage" }} />,
+      );
+      expect(html, src).toContain("Interactive view unavailable: Usage");
+      expect(html, src).not.toMatch(/iframe|href=/);
+    }
+  });
+
+  it("draws a mockup in its frame and a file in its viewer", async () => {
+    await loadFileViewer();
     const mockup = renderToStaticMarkup(
       <MediaView media={{ kind: "mockup", src: "/ui/a.html", label: "Frame" }} />,
     );

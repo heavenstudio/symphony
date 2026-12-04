@@ -11,7 +11,7 @@ import {
   SpansView,
   unsupported,
 } from "./blocks";
-import { writtenStyle } from "./media";
+import { loadFileViewer, loadHtmlView, writtenStyle } from "./media";
 import { CASES } from "./testing";
 import type { NearViewportProps } from "./viewport";
 import type {
@@ -104,7 +104,13 @@ const SPAN_KINDS: Record<Span["type"], true> = {
   blocks: true,
   unknown: true,
 };
-const MEDIA_KINDS: Record<Media["kind"], true> = { mockup: true, viewer: true, gallery: true };
+const MEDIA_KINDS: Record<Media["kind"], true> = {
+  mockup: true,
+  interactive: true,
+  feature: true,
+  viewer: true,
+  gallery: true,
+};
 const CONTAINER_TAGS: Record<ContainerKind, true> = {
   div: true,
   section: true,
@@ -244,7 +250,8 @@ describe("the blocks crates/symphony-api writes", () => {
     expect([...census(SAMPLE)].sort()).toEqual(known.sort());
   });
 
-  it("are each drawn by its kind's element", () => {
+  it("are each drawn by its kind's element", async () => {
+    await Promise.all([loadHtmlView(), loadFileViewer()]);
     const html = drawn(SAMPLE);
     for (const part of [
       '<h2 id="lamps">Lamps</h2>',
@@ -265,6 +272,8 @@ describe("the blocks crates/symphony-api writes", () => {
       '<span class="unknown-block" role="alert">Unsupported blink: old</span>',
       "<br/>",
       '<span class="mockup-shell">',
+      '<iframe class="html-frame" title="Usage by team"',
+      'class="feature-card-title">Line notes</span>',
       '<orbit-view src="/models/a.item" alt="Model" controls="" poster="/models/a.png"></orbit-view>',
       '<div class="gallery-grid">',
     ]) {

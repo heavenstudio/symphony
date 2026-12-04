@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Merge evaluation · Symphony</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #fbfaf7;
+    --panel: #fff;
+    --ink: #222620;
+    --muted: #575e54;
+    --line: #d1d5ca;
+    --wash: #edf0e8;
+    --accent: #215947;
+    --focus: #0966cf;
+    --figure: #1d352d;
+    --pale: #e0f0df;
+    --figure-line: #546c60;
+    --horizontal: clamp(16px, 4.5vw, 70px);
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --serif: "STIX Two Text", Georgia, serif;
+    font: 100%/1.5 var(--sans);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #191c18;
+      --panel: #21251f;
+      --ink: #f1f0e8;
+      --muted: #b6bdb0;
+      --line: #414a3f;
+      --wash: #2c342b;
+      --accent: #a0d6b5;
+      --focus: #9bc5ff;
+      --figure: #22392f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--paper); color: var(--ink); margin: 0; }
+  h1, h2, h3, p, figure, dl, dd { margin: 0; }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  button, select, input { color: inherit; font: inherit; }
+  button, summary, select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .wrap { width: min(100%, 1320px); margin-inline: auto; padding-inline: var(--horizontal); }
+  .mast {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-block: 20px; border-bottom: 1px solid var(--line);
+  }
+  .identity, .graph-link, .text-link { display: inline-flex; align-items: center; gap: 12px; }
+  .identity { font-size: .96rem; font-weight: 650; }
+  .imprint { font: 600 1.35rem/1 var(--serif); letter-spacing: -.045em; }
+  .divider { width: 1px; height: 19px; background: var(--line); }
+  .graph-link, .text-link { font-size: .9rem; line-height: 1.25; font-weight: 650; }
+  .graph-link { padding: 9px 12px; border: 1px solid var(--line); border-radius: 4px; text-decoration: none; }
+  .graph-glyph { display: block; width: 19px; height: 19px; flex: none; }
+  .chapter-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(12px, 2vw, 28px); }
+  .links a { display: block; padding-block: 15px 12px; border-bottom: 3px solid transparent; text-decoration: none; color: var(--muted); font-size: .88rem; font-weight: 560; }
+  .links a[aria-current] { color: var(--accent); border-color: currentColor; font-weight: 700; }
+  .picker, .pager { display: none; }
+  .ready .pager { display: flex; align-items: center; gap: 8px; }
+  .step { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .pager button, .close {
+    display: inline-grid; place-content: center; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 4px; min-width: 36px; min-height: 36px;
+  }
+  .pager button { font-size: 1.05rem; line-height: 1; }
+  button:disabled { opacity: .38; cursor: default; }
+  main { padding-block: clamp(34px, 5.7vw, 82px) 60px; }
+  .ready section { scroll-margin-block-start: 16rem; }
+  section + section { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 40px; }
+  .ready section + section { margin-top: 0; border: 0; padding-top: 0; }
+  h1 { font: 500 clamp(2.7rem, 5.2vw, 5.2rem)/1.02 var(--serif); letter-spacing: -.049em; text-wrap: balance; }
+  h1:focus { outline: none; }
+  h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 5px; }
+  .lead { max-width: 65ch; margin-top: 19px; color: var(--muted); font-size: clamp(1.06rem, 1.6vw, 1.28rem); line-height: 1.54; }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: clamp(30px, 5vw, 80px); }
+  .hero .text-link { margin-top: 24px; }
+  .workflow { color: #f8f7eb; background: var(--figure); border-radius: 5px; padding: clamp(18px, 2.3vw, 32px); }
+  .workflow figcaption { font: 500 clamp(1.5rem, 2.2vw, 2rem)/1.15 var(--serif); letter-spacing: -.025em; margin-bottom: 15px; }
+  .workflow label { color: var(--pale); margin-right: 5px; font-size: .86rem; }
+  .workflow select { color-scheme: light; color: #1d352d; background: #e0f0df; border: 0; border-radius: 3px; padding: 6px; font-size: .88rem; }
+  .workflow table { border-collapse: collapse; margin-top: 14px; width: 100%; text-align: left; }
+  .workflow th, .workflow td { border-top: 1px solid var(--figure-line); padding: 10px 0; vertical-align: top; line-height: 1.42; font-size: .93rem; }
+  .workflow th { padding-right: 14px; white-space: nowrap; }
+  .workflow th a { color: #dcf2dc; }
+  .bets { margin-top: 42px; border-top: 1px solid var(--line); padding-top: 22px; }
+  .bets h2 { font-size: clamp(1.9rem, 3.4vw, 3rem); }
+  .card-examples { margin-top: 28px; }
+  .card-examples h2 { font-size: 1.5rem; }
+  .card-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .card-preview { display: grid; align-content: start; gap: 4px; padding: 12px 14px; color: var(--ink); text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+  .card-preview strong { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+  .card-preview span, .card-preview small { color: var(--muted); font-size: .82rem; }
+  @media (max-width: 750px) { .card-row { grid-template-columns: 1fr 1fr; } }
+  .recommendation-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  .bets .text-link { margin-top: 16px; }
+  .product-strategy { max-width: 78ch; margin: 28px 0; }
+  .product-strategy h3 { margin: 20px 0 6px; font-size: 1.4rem; }
+  .product-strategy h4 { margin: 20px 0 4px; font-size: 1.1rem; }
+  .product-strategy p { margin: 6px 0 12px; }
+  .domain-studies { margin: 18px 0; }
+  .domain-studies summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+  .domain-studies ul { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 0; list-style: none; }
+  .domain-studies a { color: var(--accent); }
+  .review-grid { width: 100%; margin: 22px 0 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .review-grid caption { margin-bottom: 8px; font-weight: 700; text-align: left; }
+  .review-grid th, .review-grid td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  .review-grid th:first-child { text-align: left; }
+  .review-grid td a { display: inline-block; padding: 4px; min-width: 2ch; color: var(--accent); }
+  @media (max-width: 680px) {
+    .review-grid thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .review-grid tbody, .review-grid tr { display: block; }
+    .review-grid tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-top: 1px solid var(--line); }
+    .review-grid th, .review-grid td { padding: 2px 6px; border: 0; text-align: left; }
+    .review-grid th { grid-column: 1 / -1; }
+    .review-grid td::before { display: block; content: attr(data-label); font-size: .75rem; color: var(--muted); }
+    .review-grid td a { padding-left: 0; }
+  }
+  .workflow :focus-visible { outline-color: #9bc5ff; }
+  .migration { color: #f8f7eb; background: var(--figure); padding: clamp(20px, 2.6vw, 40px); border-radius: 6px; }
+  .migration figcaption { font: 500 clamp(1.4rem, 2.2vw, 2rem)/1.15 var(--serif); letter-spacing: -.02em; margin-bottom: 22px; }
+  .migration table { width: 100%; border-collapse: collapse; text-align: left; table-layout: fixed; }
+  .migration th, .migration td { line-height: 1.3; }
+  .migration thead th { font-size: .76rem; font-weight: 600; color: var(--pale); padding: 0 6px 9px; vertical-align: bottom; }
+  .migration th:first-child { width: 28%; padding-left: 0; }
+  .migration tbody tr { border-top: 1px solid var(--figure-line); }
+  .migration tbody th { font-size: .83rem; font-weight: 500; padding-block: 14px; }
+  .migration td { padding: 8px 6px; font-size: .81rem; }
+  .server-state { display: inline-block; padding: 5px 8px; border-radius: 3px; }
+  .t3 { background: #c5e3ca; color: #20382a; }
+  .rust { background: #eadbc1; color: #423323; }
+  .retired { color: var(--pale); }
+  .migration .figure-note { margin-top: 17px; font-size: .83rem; line-height: 1.5; color: var(--pale); }
+  .heading { max-width: 950px; }
+  .heading h1 { font-size: clamp(2.45rem, 4.6vw, 4.4rem); }
+  h2 { font: 500 clamp(1.5rem, 2.5vw, 2.1rem)/1.16 var(--serif); letter-spacing: -.027em; }
+  h3, dt { font-size: 1rem; line-height: 1.35; font-weight: 670; }
+  .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 48px; margin-top: 32px; }
+  .columns.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ruled { border-top: 1px solid var(--line); padding-top: 16px; }
+  .ruled p, .finding p { color: var(--muted); font-size: .97rem; margin-top: .5rem; max-width: 64ch; }
+  .reading { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 15px; margin-top: 32px; font-size: .86rem; }
+  .reading strong { font-weight: 650; }
+  .measure { background: var(--wash); border-radius: 5px; padding: clamp(18px, 2.6vw, 32px); }
+  .measure figcaption { font: 500 1.55rem/1.18 var(--serif); letter-spacing: -.025em; }
+  .method { color: var(--muted); font-size: .85rem; line-height: 1.5; margin-top: 10px; }
+  .bars { margin-block: 22px 12px; }
+  .bars > div + div { margin-top: 13px; }
+  .bars dt { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .91rem; }
+  .bars dd { margin-top: 5px; height: 10px; border-radius: 1px; background: var(--line); }
+  .bars dd::before { content: ""; display: block; width: var(--length); height: 100%; background: var(--accent); border-radius: 1px; }
+  .finding + .finding { margin-top: 21px; }
+  .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; margin-top: 32px; }
+  .options > div { border-top: 1px solid var(--line); padding: 15px 0; }
+  .options dd { color: var(--muted); margin-top: 4px; }
+  .scope { font-size: .95rem; color: var(--muted); margin-top: 18px; max-width: 82ch; }
+  .systems { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 38px; margin-top: 26px; }
+  .systems dt, .candidates dt { border-top: 1px solid var(--line); padding-top: 10px; }
+  .systems dd, .candidates dd { margin-top: 4px; color: var(--muted); }
+  .graph-chapter h1 { font-size: clamp(2rem, 3.4vw, 3rem); }
+  .graph-chapter .lead { max-width: 82ch; margin-top: 7px; font-size: 1rem; }
+  .graph-frame { display: block; width: 100%; height: max(650px, 78vh); border: 1px solid var(--line); border-radius: 5px; margin-top: 18px; background: var(--panel); }
+  .graph-stage { position: static; width: 100%; max-width: none; max-height: none; margin: 14px 0 0; padding: 0; border: 0; background: var(--paper); }
+  .stage-tools { display: flex; justify-content: flex-end; padding: 4px 0; }
+  .stage-tools button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--accent); font-weight: 650; font-size: .9rem; }
+  .graph-stage .graph-frame { margin-top: 2px; }
+  .graph-stage:modal { position: fixed; inset: 0; display: flex; flex-direction: column; width: 100%; height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .graph-stage:modal .stage-tools { padding: max(5px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 5px; }
+  .graph-stage:modal .graph-frame { flex: 1; min-height: 0; height: auto; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+  .graph-stage:modal[data-card] { width: min(780px, calc(100% - 28px)); height: min(800px, calc(100dvh - 36px)); margin: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .graph-stage:modal[data-card]::backdrop { background: rgb(15 24 19 / .56); }
+  html:has(.graph-stage:modal) { overflow: hidden; }
+  .folio-links[hidden] { display: none; }
+  .folio-links { display: flex; justify-content: flex-end; padding-block: 0 24px; font-size: .87rem; }
+  @media (max-width: 680px) { .graph-frame { height: max(560px, 84svh); } }
+  .candidates > div + div { margin-top: 15px; }
+  .candidates dt { overflow-wrap: anywhere; }
+  .decision-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 25px; margin-top: 30px; align-items: start; }
+  .decision-groups h2 { font-size: 1.35rem; margin-bottom: 12px; }
+  .decision-groups details { border-top: 1px solid var(--line); }
+  .decision-groups summary { padding: 11px 0; font-weight: 610; font-size: .93rem; }
+  .decision-body { padding: 0 0 15px; font-size: .9rem; }
+  .decision-body p { margin-bottom: 7px; }
+  .decision-body ul, dialog ul { padding-left: 1.2em; margin: 6px 0 10px; }
+  .decision-body li + li, dialog li + li { margin-top: 4px; }
+  .decision-body .basis { color: var(--muted); }
+  dialog { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; width: min(520px, calc(100% - 32px)); padding: 22px; max-height: 85vh; }
+  dialog::backdrop { background: rgb(15 24 19 / .56); }
+  .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+  .close { font-size: .9rem; padding-inline: 10px; }
+  #source-detail { margin-block: 14px 18px; }
+  #source-detail p + p { margin-top: .5em; }
+  dialog label { display: block; color: var(--muted); font-size: .87rem; }
+  dialog input { width: 100%; margin-top: 6px; border: 1px solid var(--line); border-radius: 4px; padding: 9px; background: var(--panel); font-size: .88rem; }
+  @media (hover: hover) and (pointer: fine) {
+    .graph-link:hover, button:enabled:hover { background: var(--wash); }
+    .links a:hover, summary:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  }
+  @media (max-width: 850px) {
+    .hero { grid-template-columns: 1fr 1fr; gap: 24px; }
+    .decision-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ready .links { display: none; }
+    .ready .picker { display: flex; align-items: center; gap: 9px; font-size: .88rem; }
+    .chapter-bar { min-height: 54px; }
+    .picker select { max-width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 7px; background: var(--panel); }
+  }
+  @media (max-width: 680px) {
+    .hero, .columns, .columns.three, .options, .systems, .decision-groups { grid-template-columns: 1fr; }
+    .hero { gap: 22px; }
+    .identity { display: grid; gap: 1px; font-size: .88rem; }
+    .imprint { color: var(--muted); font-size: 1rem; }
+    .divider { display: none; }
+    .mast { gap: 10px; padding-block: 13px; }
+    .graph-link { gap: 6px; padding: 8px; font-size: .82rem; white-space: nowrap; }
+    .chapter-bar, .ready .pager, .ready .picker { gap: 6px; }
+    .pager button { min-height: 40px; min-width: 40px; }
+    .lead { margin-top: 12px; }
+    .hero .text-link { margin-top: 17px; }
+    .columns, .systems { gap: 16px; }
+    .migration th:first-child { width: 25%; }
+    .migration thead th, .migration td { padding-inline: 3px; }
+    .server-state { padding: 5px; }
+  }
+  @media (max-width: 360px) {
+    .imprint, .divider, .picker > span { display: none; }
+  }
+  @media print {
+    :root { color-scheme: light; }
+    .mast .graph-link, .chapter-bar, .graph-frame, .folio-links, .hero .text-link, dialog { display: none; }
+    main { padding-block: 0; }
+    section[hidden] { display: block; }
+    .ready section { break-before: page; }
+    .ready section:first-child { break-before: auto; }
+    .columns, .systems, .decision-groups { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="mast">
+    <div class="identity"><span class="imprint">Symphony</span><span class="divider" aria-hidden="true"></span><span>Merge evaluation</span></div>
+    <a class="graph-link" href="#features">
+      <svg class="graph-glyph" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="m5 10 9-6M5 10l9 6"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="15.5" cy="3" r="2.2"/><circle cx="15.5" cy="17" r="2.2"/>
+      </svg>Open feature graph
+    </a>
+  </div>
+  <nav class="chapter-bar" aria-label="Chapters">
+    <div class="links">
+      <a href="#recommendation">Four systems</a><a href="#backend">Backend</a><a href="#client">Web client</a>
+      <a href="#agents">Agents</a><a href="#features">Features</a><a href="#survey">Survey</a><a href="#decisions">Decisions</a>
+    </div>
+    <label class="picker"><span>Chapter</span><select id="chapter-select" aria-label="Choose chapter"></select></label>
+    <div class="pager">
+      <span class="step" id="position"></span>
+      <button type="button" id="previous" aria-label="Previous chapter" title="Previous chapter">←</button>
+      <button type="button" id="next" aria-label="Next chapter" title="Next chapter">→</button>
+    </div>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="recommendation" aria-labelledby="intro-title">
+    <div class="hero">
+      <div>
+        <h1 id="intro-title" tabindex="-1">Four ways to work with coding agents</h1>
+        <p class="lead">T3 Code puts a coding conversation in a thread. Orkas gives you a named personal assistant. Symphony staffs a project task. Paperclip assigns an issue within a company. Each gives a different answer to who owns the work after the first request.</p>
+        <a class="text-link" href="#recommendation?bets">Feature-by-feature recommendations <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure class="workflow">
+        <figcaption>The same job in four apps</figcaption>
+        <label for="compare-job">Compare how you</label>
+        <select id="compare-job"><option value="assign">Give an agent work</option><option value="follow">Follow its progress</option><option value="review">Review a request</option></select>
+        <table aria-label="Selected workflow in each app">
+          <tbody>
+            <tr><th scope="row"><a href="#features?v=graph&amp;d=conversation&amp;f=t3:t3-orch-model.turn-timeline" aria-label="Open the T3 Code source feature and compare it across apps">T3 Code</a></th><td>
+              <span data-job="assign">Open a thread with a coding agent and send a turn.</span>
+              <span data-job="follow" hidden>Read the turn timeline and steer the agent while it works.</span>
+              <span data-job="review" hidden>Answer a tool approval in the thread from a paired client.</span>
+            </td></tr>
+            <tr><th scope="row"><a href="#features?v=graph&amp;d=agent-roles&amp;f=ork:agents-commander.agent-create-manual" aria-label="Open the Orkas source feature and compare it across apps">Orkas</a></th><td>
+              <span data-job="assign">Address the Commander or a named agent in a conversation.</span>
+              <span data-job="follow" hidden>Read the agent conversation or track a project to-do.</span>
+              <span data-job="review" hidden>The local user can answer a form in the conversation or approve a to-do.</span>
+            </td></tr>
+            <tr><th scope="row"><a href="#features?v=graph&amp;d=work-tracking&amp;f=sym:board-core.task-record" aria-label="Open the Symphony source feature and compare it across apps">Symphony</a></th><td>
+              <span data-job="assign">File a task on the project board and staff its roles.</span>
+              <span data-job="follow" hidden>Follow the shared task thread, status, required checks and review.</span>
+              <span data-job="review" hidden>The owner answers a decision card. Its dated verdict stays in the project document.</span>
+            </td></tr>
+            <tr><th scope="row"><a href="#features?v=graph&amp;d=work-tracking&amp;f=pc:issues-projects-goals.assignment-wakes" aria-label="Open the Paperclip source feature and compare it across apps">Paperclip</a></th><td>
+              <span data-job="assign">Assign a company issue to a named agent or person.</span>
+              <span data-job="follow" hidden>Read run output and comments on the issue. A teammate can see its status change live.</span>
+              <span data-job="review" hidden>A company member can approve a proposed hire when the hiring policy requires it.</span>
+            </td></tr>
+          </tbody>
+        </table>
+      </figure>
+    </div>
+    <div class="columns">
+      <div class="ruled"><h2>What the trials showed</h2><p>In T3 Code, a person could comment on lines of a generated change. In Orkas, the trial created a project rule, two to-dos and an agent without a model. In Paperclip, two browsers saw the same issue change status in all three trials. Symphony’s board and versioned decisions were also traced in source.</p></div>
+      <div class="ruled"><h2>What the trials leave open</h2><p>The 38 documents cover fixed revisions. Orkas never ran a model turn, and Paperclip’s agent trials used a stub. The four products were never joined, and the comparisons give no common quality score. The 16 decision cards remain open.</p></div>
+    </div>
+    <div class="card-examples" aria-labelledby="card-examples-title">
+      <h2 id="card-examples-title">Feature cards from the comparison</h2>
+      <div class="card-row">
+        <a class="card-preview" href="#features?v=card&amp;f=t3:t3-web-shell.thread-notifications" data-feature="t3:t3-web-shell.thread-notifications"><span>T3 Code</span><strong>Background thread notifications and announcements</strong><small>Partial in Symphony · Recommend adopting</small></a>
+        <a class="card-preview" href="#features?v=card&amp;f=ork:memory-reflection.project-memory-panel" data-feature="ork:memory-reflection.project-memory-panel"><span>Orkas</span><strong>Project memory on the project page</strong><small>No mapped equivalent in Symphony · Recommend adapting</small></a>
+        <a class="card-preview" href="#features?v=card&amp;f=sym:sym-landing-gates.task-gates-view" data-feature="sym:sym-landing-gates.task-gates-view"><span>Symphony</span><strong>Task gates on the task page</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+        <a class="card-preview" href="#features?v=card&amp;f=pc:agents-org.reporting-lines" data-feature="pc:agents-org.reporting-lines"><span>Paperclip</span><strong>Reporting lines and chain of command</strong><small>No mapped equivalent in Symphony · Recommend deferring</small></a>
+      </div>
+    </div>
+    <div class="reading"><strong>Sources</strong><a href="../projects-sessions-agents.md#side-by-side" data-excerpt="The four-way comparison follows who owns the work, what makes an agent last across projects, how a person grants permissions and where an answer is recorded.">Work and agent identity</a><a href="../orkas-evaluation.md#what-running-it-showed" data-excerpt="In the no-model Orkas trial a person created a project, a rule, two to-dos, a memory entry and a daily automation. Its message prompt required a model and the automation never fired during the trial.">Orkas desktop trial</a><a href="../paperclip-evaluation.md#several-people-on-one-instance" data-excerpt="Two browsers on one Mac showed shared issue changes in three trials. Twenty-eight cross-company HTTP requests were refused, while a nonmember instance administrator received company events in both live-socket checks.">Paperclip sharing trial</a><a href="../merge-evaluation.md" data-excerpt="The report compares four fixed codebases, a source survey and the narrower engineering options for combining Symphony and T3 Code. Each card remains an owner decision.">Full evaluation</a></div>
+    <div id="feature-bets" class="bets">
+      <h2 tabindex="-1">Recommendations for every feature</h2>
+      <p class="scope">The assessment covers all 1,619 public features and 43 internal mechanisms. A recommendation for each record weighs what to keep, adopt, adapt, defer or omit, with its source evidence and trade-offs.</p>
+      <p class="scope" id="recommendation-status">All 1,662 records have an independently reviewed recommendation.</p>
+<!-- product-strategy:start -->
+
+<div class="product-strategy"><h3>Product strategy</h3>
+<p>Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.</p>
+<p>Paperclip contributes two especially valuable patterns: name the run before starting it, and record who must acknowledge or act on an outcome. Rebuild those patterns against board-specific membership. Orkas contributes the ability to inspect what a named worker knows, what it can use and which output came from its reply. Take these as interaction designs. The Orkas trial did not execute a model, and Paperclip's exercised runs used stubs. No evidence here warrants installing either product's whole runtime to obtain these behaviors.</p>
+<p>The 21 reviewed studies cover 1,619 user-facing features and 43 internal mechanisms. Of the 1,662 decisions, 325 preserve a working contract, 245 take a behavior substantially as designed, 855 adapt it, 175 defer it pending evidence and 62 omit it. These counts describe individual choices. They do not estimate how much code can be reused.</p>
+<p>The comparison starts with the commitments Symphony already makes to its users. Of its 360 user-facing features, 303 keep their contract and 57 need adaptation. None received defer or omit. Keeping the job can require replacing the implementation. For instance, Symphony's Mac host suppresses page notifications while its own sender writes to stderr. Keep the obligation to notify the right person, replace that delivery path with T3's working alerts, and suppress page delivery only after a selected sender can deliver the event. The distribution reflects the decision to preserve existing board and project obligations. It cannot establish that Symphony has the better implementation in every case.</p>
+<h4>1. Establish ownership</h4>
+<p>Keep external sign-in, a board-specific grant and an attributable person or delegated run on every consequential action. Give two boards pointing at the same folder distinct members, tasks, settings and decision queues. Keep the project route and existing recipe names.</p>
+<p>With two people, two boards and a paired device, check authorization on reads, writes, subscriptions, reconnect and revocation. Verify actor attribution comes from the authenticated request. In Paperclip's two-browser trial all 28 cross-company HTTP requests were refused, yet a nonmember instance administrator received company events in both checks. The evaluated app also accepted substituted activity attribution. Symphony separately exercised two fixture identities on loopback. After revocation it denied new requests in three of three checks for each identity; removal from a board and loss of decision power were tested separately. Whether an already open Symphony event feed ends was untested. <a data-study-source href="../merge-access-and-identity.md#taking-access-away">Access and revocation</a> · <a data-study-source href="../paperclip-evaluation.md#what-running-it-showed">Paperclip trials</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=sym%3Adesktop-identity-notices.board-people-powers"><span>Symphony</span><strong>Board people, groups and five powers</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=pc%3Apc-access-multiuser.company-tenancy"><span>Paperclip</span><strong>Companies as tenants</strong><small>Partial in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=t3%3At3-auth-remote.pairing-links"><span>T3 Code</span><strong>One-time pairing links</strong><small>Different approach in Symphony · Recommend adapting</small></a></div>
+<h4>2. Deliver one change end to end</h4>
+<p>Try a T3 personal thread and line comment alongside a Symphony task claimed by a separate worker. Use a focused test at the submitted revision, independent review, and the repository's delivery receipt. Show task phase, live run step and pending document decision as separately named destinations. A personal thread can receive board work subject to its board powers.</p>
+<p>Change the submitted head after a review, close a PR without merging, and deliver an addressed message after idle release. Check that the new head needs its own evidence, the closed PR leaves the task outstanding, and the intended worker receives the message once. A three-change trial exercised diff review. A released personal thread missed one addressed wake in a separate trial. <a data-study-source href="../merge-code-changes.md">Changes and review</a> · <a data-study-source href="../merge-agent-sessions.md#merge-agent-hosting">Agent hosting</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=t3%3At3-git-changes.diff-viewer"><span>T3 Code</span><strong>Diff viewer</strong><small>Partial in Symphony · Recommend adopting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Asym-landing-gates.pr-delivery"><span>Symphony</span><strong>Land delivered by a hosted pull request</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Asym-landing-gates.task-gates-view"><span>Symphony</span><strong>Task gates on the task page</strong><small>Implemented in Symphony · Recommend keeping</small></a></div>
+<h4>3. Test a representative product page and service boundary</h4>
+<p>If the owner chooses a T3 fork, start by serving the board through its existing authority and forwarding selected calls. Port one complete board or review flow into the T3 client, retaining document routes, focus, touch navigation, assets, stale-write recovery and plugin contributions. Compare keeping the board program and PostgreSQL behind the service with each later migration step.</p>
+<p>Record total and incremental cold transfer, repeat navigation, live message bytes and actual time to resolve conflicts as separate quantities. The three-visit cold HTTP medians were 3,678,392 bytes for the T3 landing and 118,753 for Symphony home. A small board slice touched 12 integration files and conflicted in four of four weekly merges. Neither result sizes all missing pages. Sixty-two rewritten SQL statements agreed on tested results; separately exercise concurrent claims, backups and the network owner for a multi-machine board. Keep the two-server boundary if it already satisfies the chosen objective. <a data-study-source href="../../../engineering/analysis/merge-client.md">Client measurement</a> · <a data-study-source href="../../../engineering/analysis/merge-upstream-tracking.md">Weekly fork trial</a> · <a data-study-source href="../../../operations/analysis/merge-store.md">Store trial</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=sym%3Aboard-store.repo-board-database"><span>Symphony</span><strong>One board database per repository, shared by all worktrees</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Asym-web.budgets"><span>Symphony</span><strong>First-visit, return-visit and distribution size budgets</strong><small>Implemented in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=t3%3At3-wire-runtime.capability-negotiation"><span>T3 Code</span><strong>Capability negotiation in both directions</strong><small>Partial in Symphony · Recommend adopting</small></a></div>
+<h4>4. Make interruptions and costs explainable</h4>
+<p>Keep board workers in independent terminals for now. Borrow Paperclip's run-bound usage receipts, durable deadlines and delivery status, plus Symphony's task, role, round and separate cache-write counts. Surface the provider's quota separately from recorded task use. Give an operator a drain and show whether each worker continued, resumed or retried.</p>
+<p>With at least six active board workers, restart the service while an approval and an addressed message are pending. Inspect process identity, side effects and receipt replay before considering moving board workers into server-hosted threads. T3's active agent stopped in two shutdown trials. In 11 matched stub scenarios Paperclip's opt-in CLI got whole totals onto the right task in ten, Symphony in seven. Symphony preserved separate cache writes in five comparable complete cases where Paperclip folded them into input. Both mishandled an unreleased task switch. Repeat with task switching, late usage and missing prices before using results for spending decisions. <a data-study-source href="../merge-agent-sessions.md">Work continuity</a> · <a data-study-source href="../paperclip-evaluation.md#cost-compare">Comparable token scenarios</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=sym%3Aboard-agents.token-usage"><span>Symphony</span><strong>Tokens recorded per agent, task, role and round</strong><small>Implemented in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=pc%3Apc-costs-budgets.run-cost-ledger"><span>Paperclip</span><strong>Per-run usage and cost ledger</strong><small>Partial in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=t3%3At3-orch-exec.steering"><span>T3 Code</span><strong>Steer a running turn</strong><small>Partial in Symphony · Recommend adapting</small></a></div>
+<h4>5. Add capabilities that depend on the first four stages</h4>
+<p>Expose reusable workers with inspectable instructions and run-limited grants. Add a shared attention list with a distinct action for each item. Let a person inspect a memory proposal or revised artifact at its origin. Offer enabled connectors and tools through an enforcing host. Keep a user's temporary preview, notes, unread marks and settings separate from shared policy and approved evidence.</p>
+<p>Reassign one named worker across two boards, revoke its access mid-run and open the same thread as two people. Check grants, pins, drafts, prompts and receipts independently. Replay a plugin delivery twice and verify its effect once. Compare a proposed memory change with the previous project instructions on a later task. Two episode trials derived the same records from 86 closes; neither measured a future learning benefit. <a data-study-source href="../projects-sessions-agents.md">Named workers and projects</a> · <a data-study-source href="../../../workflow/analysis/memory-layer.md">Memory experiments</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=ork%3Aagents-commander.agent-spec"><span>Orkas</span><strong>Named agent definition (agent.json)</strong><small>Partial in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=pc%3Apc-plugins-mcp-tools.plugin-manifest-capabilities"><span>Paperclip</span><strong>Plugin manifest with declared capabilities</strong><small>Partial in Symphony · Recommend adopting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Aboard-core.dreams-on-a-count"><span>Symphony</span><strong>Dreams: closed work read on a count</strong><small>Implemented in Symphony · Recommend keeping</small></a></div>
+<h4>Desktop host</h4>
+<p>The desktop choice follows the client and backend. A renamed local T3 Mac build is the first candidate on the fork path because it already carries the native bridge. Demonstrate two server windows, their origin boundaries and the pending count while windows are closed. The thin Mac host already supplies these behaviors and remains useful when the server renders its own pages. Both desktop options begin with a local unsigned build. Signing, installers and other platforms require a subsequent distribution decision. <a data-study-source href="../merge-desktop.md#merge-desktop-app">Desktop tradeoffs</a></p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=t3%3Adesktop.electron-shell"><span>T3 Code</span><strong>Electron desktop shell with sandboxed renderer</strong><small>Partial in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Adesktop-identity-notices.mac-server-windows"><span>Symphony</span><strong>Mac app window per server</strong><small>Implemented in Symphony · Recommend keeping</small></a></div>
+<h4>Route each review to the record it can change</h4>
+<p>Keep documents addressable and revision-checked. Link a decision inbox to the actual document card, a workflow request to its waiting step and a reviewer to the exact submitted head. T3's enabled Workflows showed two waiting runs in one trial. Orkas to-do review offers no enforceable independent reviewer record. Neither is a reason to replace the project decision ledger.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=sym%3Asym-web.card-verdicts"><span>Symphony</span><strong>Card verdicts, comments and messages in documents</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=t3%3Aautomation-mcp.workflows-ui"><span>T3 Code</span><strong>Workflows page and run feed</strong><small>Partial in Symphony · Recommend adapting</small></a></div>
+<h4>Review changes to shared memory</h4>
+<p>Keep a project's reviewed instructions and counted improvement work. Borrow Orkas's visible memory panels and Paperclip's change proposals. Leave silently written shared memory out. The Orkas trial saved a local project entry but established no improvement in recall. Reusing a named agent should carry recognizable instructions, with fresh board grants on assignment.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=ork%3Amemory-reflection.project-memory-panel"><span>Orkas</span><strong>Project memory on the project page</strong><small>No mapped equivalent in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Aboard-core.dreams-on-a-count"><span>Symphony</span><strong>Dreams: closed work read on a count</strong><small>Implemented in Symphony · Recommend keeping</small></a></div>
+<h4>Track attention separately from resolution</h4>
+<p>Design notifications around a recipient and an action. Use a working foreground or native sender, persist whether the person read an item, and resolve it at its owner. A native stub that only writes to stderr cannot justify suppressing a working page alert. Group repeated alerts without marking the decision answered.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=t3%3At3-web-shell.thread-notifications"><span>T3 Code</span><strong>Background thread notifications and announcements</strong><small>Partial in Symphony · Recommend adopting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Adesktop-identity-notices.page-notification-stub"><span>Symphony</span><strong>Pages never notify inside the app</strong><small>Implemented in Symphony · Recommend adapting</small></a></div>
+<h4>Keep specialist production tools optional</h4>
+<p>Keep generated documents or media as revisioned task outputs, with a viewer and an accountable producing run. Meter expensive tools when enabled. Defer dedicated editing suites, trading workflows, hosted devices and vendor marketplaces until a specific project demonstrates demand, acceptable quality and an operator for the dependency. A no-model Orkas trial and a stub Paperclip trial establish neither output quality nor willingness to pay.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=pc%3Anative-runner.image-generation-tool"><span>Paperclip</span><strong>Image generation tool for native agents</strong><small>No mapped equivalent in Symphony · Recommend adapting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=ork%3Aconnectors-media-apps.image-studio"><span>Orkas</span><strong>ImageStudio agent</strong><small>No mapped equivalent in Symphony · Recommend deferring</small></a></div>
+<h4>Enforce grants when a plugin runs</h4>
+<p>Keep project plugins behind the existing contribution boundary. Borrow Paperclip's host-enforced capability checks and T3's provider negotiation. Test an actual board or document navigator before betting the client on fork-supplied pages. Pult's source demonstrates a shelf entry, Markdown turns and replies. Mixed-version behavior, restore, cloud failover, native mobile ergonomics and ongoing fork maintenance each need their own evidence.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=pc%3Apc-plugins-mcp-tools.plugin-manifest-capabilities"><span>Paperclip</span><strong>Plugin manifest with declared capabilities</strong><small>Partial in Symphony · Recommend adopting</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=sym%3Aplugins-api.plugin-seams"><span>Symphony</span><strong>Plugin trait with 18 seams</strong><small>Implemented in Symphony · Recommend keeping</small></a></div>
+<h4>Show where settings take effect</h4>
+<p>Preserve inspectable project policy, live board settings, device preferences and machine overrides. Show which writer owns a setting and what effective value reaches a run. Expose setup or recovery diagnostics without exposing credentials. Start with responsive board and review flows before committing to a native phone release.</p>
+<div class="card-row"><a class="card-preview" href="#features?v=card&amp;f=sym%3Asym-gap-project-binary-resolution.local-settings-file"><span>Symphony</span><strong>Per-machine overrides in symphony.local.toml</strong><small>Implemented in Symphony · Recommend keeping</small></a>
+<a class="card-preview" href="#features?v=card&amp;f=t3%3Aweb-settings.permission-defaults"><span>T3 Code</span><strong>Default permission mode</strong><small>Partial in Symphony · Recommend adapting</small></a></div>
+<h4>The 16 owner decisions remain open</h4>
+<p>The dependencies below follow the published decision table. Some answers remove a downstream choice entirely. <a data-study-source href="../merge-evaluation.md#decisions-for-the-owner">Owner's decision table</a> These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.</p>
+<p>Six decisions can be made independently. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.</p>
+<p>After the backend choice, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion govern the client, board store, worker lifetime and extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.</p>
+<p>After the choices of concept model, backend and lesson home, orkas-fusion determines how heavily to depend on Orkas. Its visible profiles and memory editing can inform a design even if no upstream code is taken.</p>
+<p>After the naming direction, role-names chooses the human-facing role terms. Keep stable task and eligibility contracts through any rename.</p>
+<p>After the client and backend choices, merge-desktop-app, merge-fork-holding, merge-rules-kept and merge-page-budgets govern the desktop host, ownership of integration code, rules for downstream code and which bytes count. Measure the actual combined page before deciding that an incremental budget satisfies the owner's existing total-byte expectation.</p>
+</div>
+<details class="domain-studies"><summary>Read the 21 published domain comparisons</summary><ul><li><a href="#features?v=recommendations&amp;dom=agent-sessions">Agent sessions</a></li><li><a href="#features?v=recommendations&amp;dom=agent-roles">Agents as roles</a></li><li><a href="#features?v=recommendations&amp;dom=knowledge-memory">Knowledge and memory</a></li><li><a href="#features?v=recommendations&amp;dom=conversation">Conversation</a></li><li><a href="#features?v=recommendations&amp;dom=work-tracking">Work tracking</a></li><li><a href="#features?v=recommendations&amp;dom=review-decisions">Review and decisions</a></li><li><a href="#features?v=recommendations&amp;dom=documents">Documents</a></li><li><a href="#features?v=recommendations&amp;dom=code-changes">Code changes</a></li><li><a href="#features?v=recommendations&amp;dom=verification">Verification</a></li><li><a href="#features?v=recommendations&amp;dom=observability">Observability</a></li><li><a href="#features?v=recommendations&amp;dom=settings">Settings</a></li><li><a href="#features?v=recommendations&amp;dom=identity-access">Identity and access</a></li><li><a href="#features?v=recommendations&amp;dom=notifications">Notifications</a></li><li><a href="#features?v=recommendations&amp;dom=terminals-processes">Terminals and processes</a></li><li><a href="#features?v=recommendations&amp;dom=projects-workspaces">Projects and workspaces</a></li><li><a href="#features?v=recommendations&amp;dom=extensibility">Extensibility</a></li><li><a href="#features?v=recommendations&amp;dom=platform-shell">Platform shell</a></li><li><a href="#features?v=recommendations&amp;dom=persistence-sync">Persistence and sync</a></li><li><a href="#features?v=recommendations&amp;dom=dev-infrastructure">Development infrastructure</a></li><li><a href="#features?v=recommendations&amp;dom=content-production">Content production</a></li><li><a href="#features?v=recommendations&amp;dom=other">Other</a></li></ul></details>
+
+<!-- product-strategy:end -->
+      <table class="review-grid">
+        <caption>Public features by source system and recommendation</caption>
+        <thead><tr><th scope="col">System</th><th scope="col">Keep</th><th scope="col">Adopt</th><th scope="col">Adapt</th><th scope="col">Defer</th><th scope="col">Omit</th><th scope="col">Pending</th></tr></thead>
+        <tbody id="review-counts">
+          <tr data-app="t3"><th scope="row">T3 Code</th><td data-label="Keep"><a href="#features?v=recommendations&amp;apps=t3&amp;decision=keep" aria-label="T3 Code, Keep, 3 public features">3</a></td><td data-label="Adopt"><a href="#features?v=recommendations&amp;apps=t3&amp;decision=adopt" aria-label="T3 Code, Adopt, 158 public features">158</a></td><td data-label="Adapt"><a href="#features?v=recommendations&amp;apps=t3&amp;decision=adapt" aria-label="T3 Code, Adapt, 276 public features">276</a></td><td data-label="Defer"><a href="#features?v=recommendations&amp;apps=t3&amp;decision=defer" aria-label="T3 Code, Defer, 46 public features">46</a></td><td data-label="Omit"><a href="#features?v=recommendations&amp;apps=t3&amp;decision=omit" aria-label="T3 Code, Omit, 8 public features">8</a></td><td data-label="Pending">0</td></tr>
+          <tr data-app="ork"><th scope="row">Orkas</th><td data-label="Keep">0</td><td data-label="Adopt"><a href="#features?v=recommendations&amp;apps=ork&amp;decision=adopt" aria-label="Orkas, Adopt, 9 public features">9</a></td><td data-label="Adapt"><a href="#features?v=recommendations&amp;apps=ork&amp;decision=adapt" aria-label="Orkas, Adapt, 151 public features">151</a></td><td data-label="Defer"><a href="#features?v=recommendations&amp;apps=ork&amp;decision=defer" aria-label="Orkas, Defer, 28 public features">28</a></td><td data-label="Omit"><a href="#features?v=recommendations&amp;apps=ork&amp;decision=omit" aria-label="Orkas, Omit, 32 public features">32</a></td><td data-label="Pending">0</td></tr>
+          <tr data-app="sym"><th scope="row">Symphony</th><td data-label="Keep"><a href="#features?v=recommendations&amp;apps=sym&amp;decision=keep" aria-label="Symphony, Keep, 303 public features">303</a></td><td data-label="Adopt">0</td><td data-label="Adapt"><a href="#features?v=recommendations&amp;apps=sym&amp;decision=adapt" aria-label="Symphony, Adapt, 57 public features">57</a></td><td data-label="Defer">0</td><td data-label="Omit">0</td><td data-label="Pending">0</td></tr>
+          <tr data-app="pc"><th scope="row">Paperclip</th><td data-label="Keep"><a href="#features?v=recommendations&amp;apps=pc&amp;decision=keep" aria-label="Paperclip, Keep, 2 public features">2</a></td><td data-label="Adopt"><a href="#features?v=recommendations&amp;apps=pc&amp;decision=adopt" aria-label="Paperclip, Adopt, 68 public features">68</a></td><td data-label="Adapt"><a href="#features?v=recommendations&amp;apps=pc&amp;decision=adapt" aria-label="Paperclip, Adapt, 358 public features">358</a></td><td data-label="Defer"><a href="#features?v=recommendations&amp;apps=pc&amp;decision=defer" aria-label="Paperclip, Defer, 98 public features">98</a></td><td data-label="Omit"><a href="#features?v=recommendations&amp;apps=pc&amp;decision=omit" aria-label="Paperclip, Omit, 22 public features">22</a></td><td data-label="Pending">0</td></tr>
+        </tbody>
+      </table>
+      <div class="recommendation-links"><a class="text-link" id="recommendation-browser" href="#features?v=recommendations">Browse 1,619 public features <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#features?v=recommendations&amp;what=internals">Browse 43 internal mechanisms <span aria-hidden="true">→</span></a></div>
+    </div>
+  </section>
+
+  <section id="backend" aria-labelledby="backend-title">
+    <div class="heading"><h1 id="backend-title" tabindex="-1">A backend for Symphony and T3 Code</h1>
+    <p class="lead">One narrower architecture decision asks how to combine these two products. The report recommends adding Symphony’s capabilities to T3 Code’s TypeScript server in stages. One address with two servers is also a live option.</p></div>
+    <dl class="options">
+      <div><dt>A · Move into T3 Code</dt><dd>Forward calls to Symphony, then port its capabilities. T3 Code’s server can keep taking upstream merges. The report recommends this path.</dd></div>
+      <div><dt>B · Implement T3 Code’s contracts in Rust</dt><dd>Keep Symphony’s server. An unmodified T3 Code client would need the same replies and live streams it gets today.</dd></div>
+      <div><dt>C · Keep two servers behind one address</dt><dd>Start both services together and route each request to its owner. The product keeps two application backends.</dd></div>
+      <div><dt>D · Link separate applications</dt><dd>Give people links between the two products. Each application keeps its own server and client.</dd></div>
+    </dl>
+    <div class="columns">
+      <figure class="measure">
+        <figcaption>The contract a Rust port would follow</figcaption>
+        <dl class="bars">
+          <div><dt>First checkpoint <span>124 methods</span></dt><dd aria-hidden="true" style="--length: calc(100% * 124 / 267)"></dd></div>
+          <div><dt>Last checkpoint <span>267 methods</span></dt><dd aria-hidden="true" style="--length: 100%"></dd></div>
+        </dl>
+        <p class="method">Client-callable methods in T3 Code’s history across 13 weekly checkpoints. The study did not time a server port.</p>
+      </figure>
+      <div>
+        <div class="finding"><h3>What could change the choice?</h3><p>A Rust fork declared branches for 257 of 267 method names. At least 47 unary branches returned a fixed value or error directly. Running the unmodified client against that fork could show how much behaviour it already delivers.</p></div>
+        <div class="finding"><h3>The store is a separate choice</h3><p>A trial rewrote 62 distinct statements for SQLite and got matching answers on the tested workload. Sharing the board across machines would also require a service to own the SQLite file.</p></div>
+      </div>
+    </div>
+    <div class="columns">
+      <figure class="migration">
+        <figcaption>The proposed server migration</figcaption>
+        <table>
+          <thead><tr><th scope="col">Stage</th><th scope="col">T3 Code server</th><th scope="col">Symphony server</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">First</th><td><span class="server-state t3">Forwards calls</span></td><td><span class="server-state rust">Serves them</span></td></tr>
+            <tr><th scope="row">During port</th><td><span class="server-state t3">Takes over work</span></td><td><span class="server-state rust">Serves the rest</span></td></tr>
+            <tr><th scope="row">Final</th><td><span class="server-state t3">Runs the product</span></td><td><span class="server-state retired">Retires</span></td></tr>
+          </tbody>
+        </table>
+        <p class="figure-note">Retiring the Rust HTTP server needs a later decision. The board can still run as a Rust program using PostgreSQL.</p>
+      </figure>
+      <div class="finding"><h3>Where Orkas and Paperclip fit</h3><p>Orkas runs its personal agent model inside a local Electron process. Paperclip’s server and PostgreSQL store own agents, issues and budgets for a company. The report treats these designs as references for features. Adopting either codebase raises separate integration and ownership choices.</p><p>Carrying one complete Symphony capability through weekly T3 Code updates would make the cost of this staged approach clearer. One sample board page met conflicts in each of four weekly merges.</p></div>
+    </div>
+    <div class="reading"><strong>Sources</strong><a href="../../../engineering/analysis/merge-one-backend.md#merge-backend">Backend decision</a><a href="../../../operations/analysis/merge-store.md#merge-store">Board database decision</a></div>
+  </section>
+
+  <section id="client" aria-labelledby="client-title">
+    <div class="heading"><h1 id="client-title" tabindex="-1">Where people follow a change</h1>
+    <p class="lead">T3 Code lets a person inspect a diff and address a line comment to the agent. Symphony ties the change to a task, its checks and delivery. Moving Symphony pages into T3 Code would bring the thread and diff viewer along with their browser cost.</p></div>
+    <div class="columns">
+      <figure class="measure">
+        <figcaption>HTTP bytes on a first visit</figcaption>
+        <dl class="bars">
+          <div><dt>T3 Code landing <span>3,678,392</span></dt><dd aria-hidden="true" style="--length: 100%"></dd></div>
+          <div><dt>Symphony home <span>118,753</span></dt><dd aria-hidden="true" style="--length: calc(100% * 118753 / 3678392)"></dd></div>
+        </dl>
+        <p class="method">Median of three empty-cache Chrome visits per landing page. HTTP excludes images, prefetches, cache hits and WebSocket traffic. Symphony used a busy board and T3 Code a quiet data folder.</p>
+      </figure>
+      <div>
+        <div class="finding"><h3>What carries over</h3><p>Across three generated changes, T3 Code showed split diffs, syntax colours, renames and line comments. The design inventory found 49 shared controls in T3 Code and six in Symphony. Their quality still needs human judgment.</p></div>
+        <div class="finding"><h3>What must be built</h3><p>Eight Symphony pages need rebuilding in the proposed client. A board page kept in its own files still needed registration in 12 T3 Code files and conflicted each week. Neither a full rebuild nor the repair time was measured.</p></div>
+      </div>
+    </div>
+    <div class="columns">
+      <div class="ruled"><h2>Orkas groups work by project</h2><p>The desktop trial put a project rule, two to-dos and a memory entry together. A daily automation could be configured. Its execution and the quality of the agent’s response remain unmeasured.</p></div>
+      <div class="ruled"><h2>Paperclip shares the issue</h2><p>The issue page carries run output, comments and per-turn diffs. Two signed-in browsers on one Mac saw the same status update without reloading in three trials. A nonmember instance administrator also received company events in both live-socket checks.</p></div>
+    </div>
+    <div class="scope">Two alternatives remain open for the Symphony–T3 Code client. Symphony could adopt T3 Code’s component kit in its own client, or each client could keep its existing pages.</div>
+    <div class="reading"><strong>Sources</strong><a href="../../../engineering/analysis/merge-client.md#merge-client-base">Web client decision</a><a href="../../../engineering/analysis/merge-client.md#what-each-client-costs-a-browser" data-excerpt="Three fresh Chrome visits measured HTTP transfer, wire bytes, decoded scripts, main-thread CPU and heap separately. The first-visit median was 229 HTTP requests for T3 Code and 21 for Symphony.">Browser measurements</a><a href="../../../engineering/analysis/merge-upstream-tracking.md#merge-fork-holding">Carrying upstream changes</a></div>
+  </section>
+
+  <section id="agents" aria-labelledby="agents-title">
+    <div class="heading"><h1 id="agents-title" tabindex="-1">What an agent keeps between jobs</h1>
+    <p class="lead">A conversation can resume, a role can be staffed again, or the same named agent can take another project. Those are different promises when work is interrupted or reassigned.</p></div>
+    <div class="columns">
+      <div class="ruled"><h2>T3 Code follows the thread</h2><p>A person can steer a running agent or answer its approval. T3 Code ended its agent when its server stopped in two trials. In all 30 idle Claude Code threads timed, the process closed about two minutes after its last turn.</p></div>
+      <div class="ruled"><h2>Orkas carries the personal agent</h2><p>The local account owns an agent’s instructions, skills and memory. Several projects can refer to that same definition. The trial created a custom agent, but the cross-project memory and model behaviour come from code reading.</p></div>
+      <div class="ruled"><h2>Symphony carries the project role</h2><p>The brief, shared thread and review evidence stay on the task. A board session takes a role in a terminal. Source reading shows that the terminal outlives a Symphony server reload. Project rules and decisions stay in the repository for the next agent.</p></div>
+      <div class="ruled"><h2>Paperclip carries the company agent</h2><p>One agent took issues in two projects in the same company. The same instructions and a memory file reached it in both. Its issue workspace and harness session stayed separate. This trial used the older command-line runner with a stub.</p></div>
+    </div>
+    <p class="scope"><strong>The open hosting decision.</strong> For a combined Symphony–T3 Code product, the report recommends personal conversations in T3 Code threads and board agents in terminals. A trial in which six or more board agents run as threads and keep their work and approvals through a restart could change that recommendation.</p>
+    <div class="reading"><strong>Sources</strong><a href="../merge-agent-sessions.md#merge-agent-hosting">Agent hosting decision</a><a href="../orkas-evaluation.md#concepts-across-the-four-systems" data-excerpt="Orkas stores a personal named agent’s definition at account level. Paperclip’s agent belongs to a company and can take issues in several of its projects. The comparison separates source observations from the cross-project trial.">Agent identity across projects</a><a href="../paperclip-evaluation.md#agents-by-role" data-excerpt="On the local-trusted older command-line driver five Paperclip agents received 29 probes each. One probe type varied by role. Source also showed role filters on claims and skills.">Paperclip role trials</a></div>
+  </section>
+
+  <section id="features" aria-labelledby="features-title">
+    <div class="heading graph-chapter"><h1 id="features-title" tabindex="-1">Features across the four systems</h1>
+    <p class="lead">Select a topic label or search for a feature. Open a concept to compare its implementations in T3 Code, Orkas, Symphony and Paperclip. Select an app’s feature to read its recommendation and evidence.</p></div>
+    <p id="graph-error" role="alert" hidden></p>
+    <dialog class="graph-stage" id="graph-stage" aria-label="Feature graph workspace" open>
+      <div class="stage-tools"><button type="button" id="expand-graph" aria-expanded="false" aria-controls="feature-explorer">Expand graph to full screen</button></div>
+      <iframe id="feature-explorer" class="graph-frame" title="Interactive four-system feature graph" sandbox="allow-scripts" referrerpolicy="no-referrer" data-file="../merge-feature-map/feature-map.html"></iframe>
+    </dialog>
+    <noscript><a href="../merge-feature-map/feature-map.html">Open the feature graph</a></noscript>
+    <dl class="systems">
+      <div><dt>Symphony · the project task</dt><dd>The board owns a task, its roles and its delivery record. A dated verdict stays with the decision card in the project’s versioned documents.</dd></div>
+      <div><dt>T3 Code · the agent thread</dt><dd>A person steers an agent and reviews its changes in a thread. Tracker issues can link to it, and a workflow can retain answers in its own run.</dd></div>
+      <div><dt>Orkas · the named agent</dt><dd>Persistent agents have instructions and automations tied to a model runner or conversation bus. The study recommends using the design as a reference. Rebuilding it has no estimate.</dd></div>
+      <div><dt>Paperclip · work shared by a company</dt><dd>People and named agents can own tasks. On 11 fixed scenarios its older command-line path attributed the full token total to the right task in 10 cases, Symphony in seven. Where both were complete, Symphony kept all four token categories separate in seven cases, Paperclip in two.</dd></div>
+    </dl>
+    <p class="scope"><strong>How to read the network.</strong> Nearby concepts have similar descriptions. Use the app filters to narrow your view. Open Connections to inspect the source relationships. The inventory records 1,619 features, 43 internal mechanisms, 2,266 cross-system links and 2,241 dependencies within systems. Each recorded cross-system link reflects a source reading. Two new readers both reproduced the recorded relation on 16 of 24 previously reviewed links. An unmatched feature may have a counterpart the search missed. <a href="#features?v=graph&amp;map=links&amp;f=t3:t3-git-changes.inline-review-comments">Inspect the recorded links for T3 Code’s line comments.</a></p>
+    <div class="reading"><strong>Sources</strong><a href="../merge-feature-map.md#how-it-was-measured" data-excerpt="Readers divided the four codebases into features at different levels of detail. Links express judgments about jobs at both ends. No cross-system link was tested by running its two endpoints together.">Feature map methods</a><a href="../orkas-evaluation.md#orkas-fusion">Orkas decision</a><a href="../paperclip-evaluation.md#paperclip-fusion">Paperclip decision</a></div>
+  </section>
+
+  <section id="survey" aria-labelledby="survey-title">
+    <div class="heading"><h1 id="survey-title" tabindex="-1">Three projects worth testing next</h1>
+    <p class="lead">The survey found nine candidates for combining two existing strengths in one backend. Its recommended three studies ask different questions about how that combination would work in practice.</p></div>
+    <div class="columns">
+      <figure class="measure">
+        <figcaption>How the survey narrowed the field</figcaption>
+        <dl class="bars">
+          <div><dt>Groups examined by the panel <span>46</span></dt><dd aria-hidden="true" style="--length: 100%"></dd></div>
+          <div><dt>Unanimous rival for one part <span>36</span></dt><dd aria-hidden="true" style="--length: calc(100% * 36 / 46)"></dd></div>
+          <div><dt>Majority for combining strengths <span>9</span></dt><dd aria-hidden="true" style="--length: calc(100% * 9 / 46)"></dd></div>
+        </dl>
+        <p class="method">Three independent model reviews per group, 138 ballots in all. All 24 affirmative votes for the nine depended on combining existing capabilities. The panel worked from source readings.</p>
+      </figure>
+      <dl class="candidates">
+        <div><dt>almeidagabriel01/t3code</dt><dd>Try named assistants and rules in a T3 Code fork while taking updates from upstream.</dd></div>
+        <div><dt>kdlbs/kandev</dt><dd>Run a board and a coding workbench together. Check how shared roles relate to harness access.</dd></div>
+        <div><dt>spacering-net/codeg</dt><dd>Exercise persistent assistants and versioned memory on a Rust session backend. Test whether project and tool grants hold in a running harness.</dd></div>
+      </dl>
+    </div>
+    <p class="scope">If a decision about a changed file matters more than the Rust comparison, the report suggests codecast-sh/codecast as a substitute or fourth study. The choice of further studies is independent of the merge decisions.</p>
+    <div class="reading"><strong>Sources</strong><a href="../orchestration-landscape.md#orchestration-full-treatment">Survey decision</a><a href="../orchestration-landscape.md#projects-that-could-be-evaluated-in-full" data-excerpt="The survey gives both sets of votes for all 46 groups and the specific reason to test each candidate. The 27 that qualified only as rivals for one part matter most when replacing that part is a live decision.">Candidates and votes</a></div>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <div class="heading"><h1 id="decisions-title" tabindex="-1">Which decisions come first?</h1>
+    <p class="lead">Six of the 16 cards can be answered independently. The backend decision shapes the client, board and agent choices. Each card below shows its alternatives and the report’s recommendation. The owner records a verdict in the source document.</p></div>
+    <div class="decision-groups">
+      <div>
+        <h2>Independent choices</h2>
+        <details>
+          <summary>Backend</summary>
+          <div class="decision-body" id="options-merge-backend">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Port Symphony into T3 Code in stages. <strong>Recommended.</strong></li>
+              <li>B · Reimplement the T3 Code server contract in Rust.</li>
+              <li>C · Keep two servers behind one address.</li>
+              <li>D · Keep separate applications and link them.</li>
+            </ul>
+            <a href="../../../engineering/analysis/merge-one-backend.md#merge-backend">Read the backend card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Projects and agents</summary>
+          <div class="decision-body" id="options-product-concept-model">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Make everything a project.</li>
+              <li>B · Give projects and named agents their own identities. <strong>Recommended.</strong></li>
+              <li>C · Make sessions the starting point.</li>
+            </ul>
+            <a href="../projects-sessions-agents.md#product-concept-model">Read the projects and agents card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Lesson storage</summary>
+          <div class="decision-body" id="options-memory-lesson-home">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Land a reviewed change in the file the lesson concerns. <strong>Recommended.</strong></li>
+              <li>B · Keep a lesson record on the board.</li>
+              <li>C · Commit one lessons file per project.</li>
+            </ul>
+            <a href="../../../workflow/analysis/memory-layer.md#memory-lesson-home">Read the lesson storage card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Episode storage</summary>
+          <div class="decision-body" id="options-memory-episode-written">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Use the task thread as the record. <strong>Recommended.</strong></li>
+              <li>B · Have the board build and store an episode.</li>
+              <li>C · Store the executor’s closing post.</li>
+            </ul>
+            <a href="../../../workflow/analysis/memory-layer.md#memory-episode-written">Read the episode storage card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Product name</summary>
+          <div class="decision-body" id="options-product-name">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Keep Symphony.</li>
+              <li>B · Use a factory or workshop name. <strong>Recommended.</strong></li>
+              <li>C · Use a name from another trade.</li>
+              <li>D · Use a name unrelated to a trade.</li>
+            </ul>
+            <a href="../../../design/analysis/product-name.md#product-name">Read the product name card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Further evaluations</summary>
+          <div class="decision-body" id="options-orchestration-full-treatment">
+            <p class="basis">Independent choice.</p>
+            <ul>
+              <li>A · Evaluate all nine candidates for combined capabilities.</li>
+              <li>B · Evaluate all 36 component rivals.</li>
+              <li>C · Commission the three proposed studies, or a subset the owner names. <strong>Recommended.</strong></li>
+              <li>D · Commission no studies for now.</li>
+            </ul>
+            <a href="../orchestration-landscape.md#orchestration-full-treatment">Read the further evaluations card</a>
+          </div>
+        </details>
+      </div>
+      <div>
+        <h2>After one decision</h2>
+        <details>
+          <summary>Web client</summary>
+          <div class="decision-body" id="options-merge-client-base">
+            <p class="basis">After Backend. Skip if the backend answer is D.</p>
+            <ul>
+              <li>A · Move Symphony pages into T3 Code’s client. <strong>Recommended.</strong></li>
+              <li>B · Bring T3 Code’s component kit into Symphony’s client.</li>
+              <li>C · Have each client keep its pages.</li>
+            </ul>
+            <a href="../../../engineering/analysis/merge-client.md#merge-client-base">Read the web client card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Board database</summary>
+          <div class="decision-body" id="options-merge-store">
+            <p class="basis">After Backend.</p>
+            <ul>
+              <li>A · Keep PostgreSQL. <strong>Recommended.</strong></li>
+              <li>B · Move the board to SQLite.</li>
+              <li>C · Use SQLite locally and PostgreSQL for shared boards.</li>
+            </ul>
+            <a href="../../../operations/analysis/merge-store.md#merge-store">Read the board database card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Board agent hosting</summary>
+          <div class="decision-body" id="options-merge-agent-hosting">
+            <p class="basis">After Backend. Skip if the backend answer is D.</p>
+            <ul>
+              <li>A · Run board agents in T3 Code threads.</li>
+              <li>B · Keep board agents in terminals. <strong>Recommended.</strong></li>
+            </ul>
+            <a href="../merge-agent-sessions.md#merge-agent-hosting">Read the board agent hosting card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Paperclip</summary>
+          <div class="decision-body" id="options-paperclip-fusion">
+            <p class="basis">After Backend.</p>
+            <ul>
+              <li>A · Port chosen parts and follow Paperclip’s releases.</li>
+              <li>B · Build selected ideas in the product’s own code. <strong>Recommended.</strong></li>
+              <li>C · Take nothing now.</li>
+            </ul>
+            <a href="../paperclip-evaluation.md#paperclip-fusion">Read the paperclip card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Role names</summary>
+          <div class="decision-body" id="options-role-names">
+            <p class="basis">After Product name.</p>
+            <ul>
+              <li>A · Keep today’s role names.</li>
+              <li>B · Give orchestrator a plain name and keep the other role names. <strong>Recommended.</strong></li>
+              <li>C · Use terms from the new product name’s trade.</li>
+            </ul>
+            <a href="../../../design/analysis/product-name.md#role-names">Read the role names card</a>
+          </div>
+        </details>
+      </div>
+      <div>
+        <h2>After several decisions</h2>
+        <details>
+          <summary>Orkas</summary>
+          <div class="decision-body" id="options-orkas-fusion">
+            <p class="basis">After Projects and agents, Backend, Lesson storage. Skip if the backend answer is B, C or D.</p>
+            <ul>
+              <li>A · Take Orkas code and follow its releases.</li>
+              <li>B · Copy its memory store once.</li>
+              <li>C · Use Orkas as a design reference. <strong>Recommended.</strong></li>
+            </ul>
+            <a href="../orkas-evaluation.md#orkas-fusion">Read the orkas card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Desktop app</summary>
+          <div class="decision-body" id="options-merge-desktop-app">
+            <p class="basis">After Web client, Backend. Skip if the backend answer is B, C or D, or the web client answer is B.</p>
+            <ul>
+              <li>A · Rename and ship T3 Code’s app. <strong>Recommended.</strong></li>
+              <li>B · Ship Symphony’s Mac shell.</li>
+            </ul>
+            <a href="../merge-desktop.md#merge-desktop-app">Read the desktop app card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Fork maintenance</summary>
+          <div class="decision-body" id="options-merge-fork-holding">
+            <p class="basis">After Backend, Web client. Skip if the backend answer is D, or if it is B or C and the web client answer is B or C.</p>
+            <ul>
+              <li>A · Edit upstream files in place.</li>
+              <li>B · Keep product modules separate, with short registration hooks. <strong>Recommended.</strong></li>
+            </ul>
+            <a href="../../../engineering/analysis/merge-upstream-tracking.md#merge-fork-holding">Read the fork maintenance card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Code rules</summary>
+          <div class="decision-body" id="options-merge-rules-kept">
+            <p class="basis">After Backend, Web client. Skip if the backend answer is D, or if it is B or C and the web client answer is B or C.</p>
+            <ul>
+              <li>A · Apply every Symphony rule to every line.</li>
+              <li>B · Apply the rules to code the product writes or changes. <strong>Recommended.</strong></li>
+              <li>C · Relax the rules until the merged code meets them.</li>
+            </ul>
+            <a href="../../../engineering/analysis/merge-rules-and-budgets.md#merge-rules-kept">Read the code rules card</a>
+          </div>
+        </details>
+        <details>
+          <summary>Page budgets</summary>
+          <div class="decision-body" id="options-merge-page-budgets">
+            <p class="basis">After Web client, Backend. Skip if the web client answer is B or C, or the backend answer is D.</p>
+            <ul>
+              <li>A · Keep today’s caps for the whole visit.</li>
+              <li>B · Cap only the bytes the product adds. <strong>Recommended.</strong></li>
+              <li>C · Report measured bytes without enforcing a cap.</li>
+              <li>D · Set new whole-visit caps with an owner-chosen margin.</li>
+            </ul>
+            <a href="../../../engineering/analysis/merge-rules-and-budgets.md#merge-page-budgets">Read the page budgets card</a>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="reading"><strong>Source</strong><a href="../merge-evaluation.md#decisions-for-the-owner" data-excerpt="The hub lists the recommended answer and direct prerequisites for all 16 cards, including which earlier answers remove the need for a later decision. The owner’s choices define the scope of a separate implementation plan.">Full decision order</a></div>
+  </section>
+</main>
+<footer class="wrap folio-links"><a id="portable-download" download="merge-evaluation.html" href="merge-evaluation.html?raw">Download the complete offline HTML</a></footer>
+<dialog id="source" aria-labelledby="source-title">
+  <div class="dialog-head"><h2 id="source-title"></h2><button type="button" class="close" id="close-source">Close</button></div>
+  <div id="source-detail"></div>
+  <label for="source-address">Open this address in a browser tab for the source document.</label>
+  <input id="source-address" type="url" readonly spellcheck="false">
+  <a id="online-source" hidden>Open full source online</a>
+</dialog>
+<!-- The exporter fills this slot with the graph and its mapped screenshots for the offline edition. -->
+<script type="application/octet-stream" id="portable-graph"></script>
+<script>
+// All chapter content is ordinary HTML, including when the file is read without scripts.
+const chapters = Array.from(document.querySelectorAll("main section"));
+const chapterLinks = Array.from(document.querySelectorAll(".links a"));
+const picker = document.querySelector("#chapter-select");
+const previous = document.querySelector("#previous");
+const next = document.querySelector("#next");
+const explorer = document.querySelector("#feature-explorer");
+const portableGraph = document.querySelector("#portable-graph").textContent;
+let decodedGraph;
+let lastReading = "recommendation";
+const stage = document.querySelector("#graph-stage");
+const expand = document.querySelector("#expand-graph");
+let stageScroll = 0;
+let cardOpener;
+let cardReturn;
+let resumeExpanded = false;
+document.addEventListener("click", event => {
+  const preview = event.target.closest("a.card-preview");
+  if (preview && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) cardOpener = preview;
+});
+let hostExpanded = false;
+let loadedFragment;
+let current = 0;
+if (portableGraph) document.querySelector(".folio-links").hidden = true;
+else if (window.parent !== window) {
+  // Sandboxed frames can open the file here. Saving it is a browser link-menu or native-hub action.
+  const download = document.querySelector("#portable-download");
+  download.removeAttribute("download");
+  download.textContent = "Open the complete offline edition";
+}
+for (const link of chapterLinks) picker.add(new Option(link.textContent, link.hash.slice(1)));
+
+// Switch the same connected iframe between an inline workspace and a native modal. Moving an
+// iframe into another element would reload it and discard the current feature and graph history.
+function expandGraph(wanted, restoreFocus = true) {
+  expand.textContent = wanted ? (stage.hasAttribute("data-card") ? "Close feature card" : "Exit full screen") : "Expand graph to full screen";
+  expand.setAttribute("aria-expanded", String(wanted));
+  if (stage.matches(":modal") === wanted) return;
+  if (wanted) stageScroll = window.scrollY;
+  stage.close();
+  if (wanted) stage.showModal();
+  else stage.show();
+  explorer.contentWindow?.postMessage(wanted ? "merge-evaluation:expanded" : "merge-evaluation:collapsed", "*");
+  if (!wanted) window.scrollTo(0, stageScroll);
+  if (restoreFocus) expand.focus({ preventScroll: true });
+}
+
+// A fullscreen report may switch to Features while the graph's scripts are still loading.
+explorer.addEventListener("load", () => {
+  if (stage.matches(":modal") && !stage.hasAttribute("data-card")) {
+    explorer.contentWindow?.postMessage("merge-evaluation:expanded", "*");
+  }
+});
+
+function exitStage() {
+  if (stage.hasAttribute("data-card")) {
+    location.hash = cardReturn || lastReading;
+    return;
+  }
+  if (stage.matches(":modal")) expandGraph(false);
+  if (hostExpanded) parent.postMessage({ type: "symphony:exit-fullscreen" }, "*");
+}
+expand.addEventListener("click", () => stage.matches(":modal") ? exitStage() : expandGraph(true));
+stage.addEventListener("cancel", event => {
+  event.preventDefault();
+  exitStage();
+});
+
+// Only create the graph after its chapter opens. Keeping the frame preserves its search and
+// browser history while reading another chapter. A copied feature link can seed a fresh graph.
+async function openGraph(fragment) {
+  const priorView = new URLSearchParams(loadedFragment || "").get("v") || "graph";
+  if (loadedFragment !== undefined && !fragment && priorView === "graph") return;
+  loadedFragment = fragment;
+  if (portableGraph) {
+    const meta = document.createElement("meta");
+    meta.name = "report-address";
+    meta.content = location.href.split("#")[0];
+    const start = document.createElement("meta");
+    start.name = "graph-fragment";
+    start.content = fragment;
+    try {
+      if (!decodedGraph) {
+        const bytes = Uint8Array.from(atob(portableGraph), char => char.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        decodedGraph = new Response(stream).text();
+      }
+      const html = await decodedGraph;
+      if (loadedFragment === fragment) explorer.srcdoc = html.replace("</head>", () => meta.outerHTML + start.outerHTML + "</head>");
+    } catch {
+      const error = document.querySelector("#graph-error");
+      error.textContent = "Could not open the embedded graph. Open the complete HTML in a browser with gzip decompression support.";
+      error.hidden = false;
+    }
+  } else {
+    const url = new URL(explorer.dataset.file, location.href);
+    url.search = new URLSearchParams(location.search).has("raw") ? "?raw&report=1" : "?report=1";
+    url.hash = fragment;
+    explorer.src = url.href;
+  }
+}
+
+function showChapter(moveFocus) {
+  const [id, fragment = ""] = location.hash.slice(1).split(/\?(.*)/s, 2);
+  current = Math.max(0, chapters.findIndex(chapter => chapter.id === id));
+  const active = chapters[current];
+  const card = active.id === "features" && new URLSearchParams(fragment).get("v") === "card";
+  const wasCard = stage.hasAttribute("data-card");
+  const backToGraph = wasCard && !card && active.id === "features" && Boolean(cardReturn);
+  const restoreGraphSize = backToGraph && resumeExpanded;
+  if (wasCard && !card) {
+    cardReturn = undefined;
+    resumeExpanded = false;
+  }
+  stage.toggleAttribute("data-card", card);
+  stage.setAttribute("aria-label", card ? "Feature card" : "Feature graph workspace");
+  if (active.id === "features") {
+    if (wasCard && !card && stage.matches(":modal")) expandGraph(false, false);
+    openGraph(fragment);
+  } else {
+    if (stage.matches(":modal")) expandGraph(false, false);
+    lastReading = active.id + (active.id === "recommendation" && fragment === "bets" ? "?bets" : "");
+  }
+  chapters.forEach(chapter => { chapter.hidden = chapter !== active; });
+  chapterLinks.forEach((link, index) => {
+    if (index === current) link.setAttribute("aria-current", "step");
+    else link.removeAttribute("aria-current");
+  });
+  if (card || restoreGraphSize || (active.id === "features" && hostExpanded)) expandGraph(true);
+  picker.value = active.id;
+  previous.disabled = current === 0;
+  next.disabled = current === chapters.length - 1;
+  document.querySelector("#position").textContent = (current + 1) + " / " + chapters.length;
+  document.title = chapterLinks[current].textContent + " · Merge evaluation";
+  if (wasCard && !card && cardOpener && active.contains(cardOpener)) {
+    cardOpener.focus();
+    cardOpener = undefined;
+  } else if (backToGraph) {
+    explorer.focus({ preventScroll: true });
+    if (!stage.matches(":modal")) explorer.scrollIntoView({ block: "nearest" });
+  } else if (card) {
+    expand.focus({ preventScroll: true });
+  } else if (active.id === "recommendation" && fragment === "bets") {
+    const bets = document.querySelector("#feature-bets");
+    bets.scrollIntoView();
+    if (moveFocus) bets.querySelector("h2").focus({ preventScroll: true });
+  } else {
+    if (moveFocus) active.querySelector("h1").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+function stepBy(amount) {
+  const target = chapters[current + amount];
+  if (target) location.hash = target.id;
+}
+
+picker.addEventListener("change", () => { location.hash = picker.value; });
+previous.addEventListener("click", () => stepBy(-1));
+next.addEventListener("click", () => stepBy(1));
+window.addEventListener("hashchange", event => {
+  // Preserve the exact reading link even if the reader follows two anchors before the first
+  // hashchange is delivered. Child-frame navigation has its own history.
+  const from = new URL(event.oldURL).hash.slice(1);
+  if (new URL(event.newURL).hash.startsWith("#features") && chapters.some(chapter => chapter.id !== "features" && chapter.id === from.split("?")[0])) {
+    lastReading = from;
+  }
+  showChapter(true);
+});
+window.addEventListener("message", event => {
+  if (event.source === parent && parent !== window && event.data?.type === "symphony:fullscreen" && typeof event.data.expanded === "boolean") {
+    hostExpanded = event.data.expanded;
+    if (chapters[current].id === "features" && !stage.hasAttribute("data-card")) expandGraph(hostExpanded);
+    return;
+  }
+  if (!explorer.contentWindow || event.source !== explorer.contentWindow || chapters[current].id !== "features") return;
+  if (event.data?.type === "merge-evaluation:open-feature" && typeof event.data.id === "string"
+      && /^(?:(?:t3|ork|sym|pc):[a-zA-Z0-9._-]+|f-[a-f0-9]{12})$/.test(event.data.id)) {
+    if (!stage.hasAttribute("data-card")) {
+      const from = typeof event.data.from === "string" ? event.data.from.replace(/^#/, "") : "";
+      cardReturn = from ? "features?" + new URLSearchParams(from).toString() : location.hash.slice(1) || "features";
+      resumeExpanded = stage.matches(":modal");
+    }
+    location.hash = "features?v=card&f=" + encodeURIComponent(event.data.id);
+    return;
+  }
+  if (event.data === "merge-evaluation:expand-graph") expandGraph(true);
+  if (event.data === "merge-evaluation:collapse-graph") exitStage();
+  if (event.data === "merge-evaluation:reading" || (event.data?.type === "symphony:close-feature" && stage.hasAttribute("data-card"))) {
+    location.hash = stage.hasAttribute("data-card") ? (cardReturn || lastReading) : lastReading;
+  }
+});
+document.documentElement.classList.add("ready");
+showChapter(false);
+
+document.querySelector("#compare-job").addEventListener("change", event => {
+  for (const cell of document.querySelectorAll("[data-job]")) cell.hidden = cell.dataset.job !== event.target.value;
+});
+
+const source = document.querySelector("#source");
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && hostExpanded && !source.open && !stage.matches(":modal")) {
+    parent.postMessage({ type: "symphony:exit-fullscreen" }, "*");
+  }
+  if (stage.matches(":modal") || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || source.open) return;
+  if (event.target.closest("a, button, select, input, textarea, summary, [contenteditable]")) return;
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  event.preventDefault();
+  stepBy(event.key === "ArrowRight" ? 1 : -1);
+});
+
+// A native source needs a top-level tab. The portable edition points to optional online
+// source documents while keeping every chapter, card, record and mapped picture in this file.
+const sourceAddress = document.querySelector("#source-address");
+document.querySelector("#close-source").addEventListener("click", () => source.close());
+sourceAddress.addEventListener("click", () => sourceAddress.select());
+sourceAddress.addEventListener("focus", () => sourceAddress.select());
+document.addEventListener("click", event => {
+  if ((!portableGraph && window.self === window.top) || event.defaultPrevented || event.button !== 0 ||
+      event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || link.id === "online-source" || (!link.pathname.endsWith(".md") && !link.hasAttribute("data-study-source"))) return;
+  event.preventDefault();
+  const card = document.getElementById("options-" + (link.dataset.card || link.hash.slice(1)));
+  const detail = document.querySelector("#source-detail");
+  detail.replaceChildren();
+  if (card) {
+    for (const child of card.children) {
+      if (child.tagName !== "A") detail.append(child.cloneNode(true));
+    }
+  } else {
+    detail.textContent = link.dataset.excerpt || "";
+  }
+  document.querySelector("#source-title").textContent = card ? card.parentElement.querySelector("summary").textContent : link.textContent;
+  sourceAddress.value = link.href;
+  if (portableGraph) document.querySelector('label[for="source-address"]').textContent = "Optional online source · Open this address in a browser tab.";
+  if (portableGraph && window.self === window.top) {
+    const online = document.querySelector("#online-source");
+    online.href = link.href;
+    online.hidden = false;
+  }
+  source.showModal();
+});
+</script>
+</body>
+</html>

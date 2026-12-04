@@ -186,6 +186,22 @@ impl Chrome {
         self.0.call_on(session, method, params).asserted()
     }
 
+    /// Evaluate in a frame's resolved context. Its owner may navigate between resolving that
+    /// context and evaluating, so the frame helper inspects this command's protocol error alone.
+    pub fn evaluate_in_context(
+        &mut self,
+        session: Option<&str>,
+        context: u64,
+        expression: &str,
+    ) -> symphony_chrome::Result<Value> {
+        let params = json!({"expression": expression, "contextId": context,
+            "returnByValue": true, "awaitPromise": true});
+        match session {
+            Some(session) => self.0.call_on(session, "Runtime.evaluate", params),
+            None => self.0.call("Runtime.evaluate", params),
+        }
+    }
+
     /// The viewport's pixels as a PNG.
     pub fn screenshot(&mut self) -> Vec<u8> {
         self.0.screenshot(json!({})).asserted()

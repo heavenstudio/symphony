@@ -873,7 +873,9 @@ pub fn names_files_outside(
 /// page loads from that branch's checkout as it does the files.
 fn media_urls(media: &mut Media) -> Vec<&mut String> {
     match media {
-        Media::Mockup { src, .. } => vec![src],
+        Media::Mockup { src, .. } | Media::Interactive { src, .. } | Media::Feature { src, .. } => {
+            vec![src]
+        }
         Media::Viewer {
             src,
             poster,
