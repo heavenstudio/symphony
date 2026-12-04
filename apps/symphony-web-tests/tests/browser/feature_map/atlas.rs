@@ -210,6 +210,16 @@ fn pressing_a_round_point_and_searching_comparisons_work_on_desktop_and_phone() 
             activate(&mut page, &format!("[data-key='app:{system}']"));
         }
         page.until("an app-only filter cannot include a concept with no source in that app","!document.querySelector('.star-node') && document.querySelector('.atlas-empty')?.textContent==='No matching features.'");
+        page.eval("location.hash='v=graph&f=sym%3Aboard-agents.worktree-per-task'");
+        page.until(
+            "a non-representative worktree implementation opens its own source detail",
+            "document.querySelector('.det h3')?.textContent==='A worktree per launched agent'",
+        );
+        key(&mut page, "Escape", "Escape", 27);
+        page.until(
+            "closing a source returns focus to its shared feature point",
+            &format!("document.activeElement.matches('.star-node[data-concept-id={worktree:?}]')"),
+        );
         page.eval("location.hash='v=graph&c=f-fd22ae2e7972'");
         page.until("a reviewed variant explains its actual differences using the accepted comparison",r#"(() => {
             const c=JSON.parse(document.querySelector('#feature-similarity').textContent).concepts.find(c=>c.id==='f-fd22ae2e7972');

@@ -844,6 +844,10 @@ document.addEventListener("DOMContentLoaded", () => {
     else if(priorConcept && !state.sel) view.querySelector('.star-node[data-concept-id="'+CSS.escape(priorConcept)+'"]')?.focus({preventScroll:true});
     else place(was, focused);
   }
+  function pointForSource(id) {
+    const concept=conceptByFeature.get(id);
+    return concept && view.querySelector('.star-node[data-concept-id="'+CSS.escape(concept.id)+'"]');
+  }
   function place(was, focused) {
     if (state.view === "card") return; // The outer modal manages entry focus. No atlas is mounted.
     if (narrow() && was !== state.sel) {
@@ -861,7 +865,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (chosen) chosen.focus({ preventScroll: true });
         return;
       }
-      const back = was && (view.querySelector(`[data-atlas-key="${CSS.escape(was)}"]`) || view.querySelector(`[data-id="${CSS.escape(was)}"]`));
+      const back = was && (view.querySelector(`[data-atlas-key="${CSS.escape(was)}"]`) || view.querySelector(`[data-id="${CSS.escape(was)}"]`) || pointForSource(was));
       const to = back || document.querySelector('.views [aria-selected="true"]');
       if (!to) return;
       to.focus({ preventScroll: true });
@@ -875,7 +879,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const lost = !document.activeElement || document.activeElement === document.body;
     const target = focused || (was !== state.sel && (state.sel || was));
     if (lost && target) {
-      const again = document.querySelector(`[data-key="${CSS.escape(target)}"]`) || view.querySelector(`[data-atlas-key="${CSS.escape(target)}"]`) || view.querySelector(`[data-id="${CSS.escape(target)}"]`);
+      const again = document.querySelector(`[data-key="${CSS.escape(target)}"]`) || view.querySelector(`[data-atlas-key="${CSS.escape(target)}"]`) || view.querySelector(`[data-id="${CSS.escape(target)}"]`) || pointForSource(target);
       const available = again && !again.disabled && again.checkVisibility() ? again : view.querySelector(".atlas-map, .graph-results summary, .graph-node, .recommendation-card");
       if (available) available.focus({ preventScroll: available === again });
     }
