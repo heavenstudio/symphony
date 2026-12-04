@@ -17,6 +17,7 @@ use crate::render::Render;
 mod comparison;
 #[cfg(test)]
 mod first_tests;
+pub mod graph;
 mod legacy;
 #[cfg(test)]
 mod linked_tests;

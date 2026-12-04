@@ -15,6 +15,9 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+# Extract headings and visible prose from source Markdown for local document embeddings.
+comrak.workspace = true
+notify.workspace = true
 # The library, whose project file, machine registry, board session and text rules the release run
 # reads by; `symphony-app` on crates.io, its library `symphony`.
 symphony = { package = "symphony-app", path = "../symphony" }

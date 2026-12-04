@@ -49,6 +49,7 @@ mod agent_probes;
 mod agents;
 pub mod attempts;
 pub mod calendar;
+mod document_graph;
 pub mod gates;
 pub mod health;
 mod links;
@@ -72,6 +73,9 @@ pub use agent_activity::{AGENT_ACTIVITY_SCHEMA, AgentHour, AgentLine};
 pub use attempts::{
     ATTEMPT_CONTROL_ROUTE, ATTEMPT_VIEW_ROUTE, AttemptControl, AttemptControls, AttemptLink,
     AttemptView, AttemptViewAsk, TASK_ATTEMPTS_PATH, TaskAttempts,
+};
+pub use document_graph::{
+    DocumentGraph, DocumentGraphEdge, DocumentGraphNode, DocumentSimilarity, DocumentTopic,
 };
 pub use gates::{Gate, GatePast, GateState, GatesSeen, TASK_GATES_PATH, TaskGates};
 pub use health::{HEALTH_SCHEMA, HealthHour, HourPasses, HourRequests, HourSlowest, HourWrites};

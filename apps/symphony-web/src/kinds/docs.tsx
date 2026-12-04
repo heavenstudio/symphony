@@ -9,6 +9,7 @@
 import "../docs.css";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
+import { DocumentGraphEntry } from "../document-graph-entry";
 import { DocumentPage, FolderPage, HtmlPage } from "../document-page";
 import { Frame } from "../frame";
 import { MediaLayer } from "../media-layer";
@@ -18,11 +19,16 @@ import { useRoute } from "../route";
 
 function DocsApp() {
   const route = useRoute();
-  const key = `${route.scope}/${route.path}`;
+  const graph = new URLSearchParams(location.search).get("view") === "graph";
+  const key = `${route.scope}/${route.path}/${graph}`;
   let page = <p>Loading page…</p>;
   // A document's route named `.html` or `.htm` is an HTML page: decided here, in the documents'
   // kind, so no other kind carries the check.
-  if (route.document && route.folder) {
+  if (route.document && graph) {
+    page = (
+      <DocumentGraphEntry key={key} path={route.path} scope={route.scope} folder={route.folder} />
+    );
+  } else if (route.document && route.folder) {
     page = <FolderPage key={key} path={route.path} scope={route.scope} />;
   } else if (route.document && isHtml(route.path)) {
     page = <HtmlPage key={key} path={route.path} scope={route.scope} />;

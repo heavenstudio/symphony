@@ -6,6 +6,7 @@ Setting the Symphony up and running it: a first project, the commands, the proje
   init`, a first document and decision card, a first task to its landing, agents on the work.
 - [The commands](COMMANDS.md) — the recipes, which command to reach for, and where each is
   explained.
+- [Indexing the document graph](DOCUMENT_GRAPH.md) — find related documents across folders and keep their topics current as you edit.
 - [The project file](PROJECT_FILE.md) — `symphony.toml`: every table and key a project can set,
   with its default.
 - [Pi](PI.md) — Pi as an agent on the board, off unless the project turns it on: the extension

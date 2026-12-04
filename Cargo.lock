@@ -4416,7 +4416,9 @@ dependencies = [
 name = "symphony-build"
 version = "0.1.0"
 dependencies = [
+ "comrak",
  "libc",
+ "notify",
  "process-cwd",
  "regex",
  "serde",

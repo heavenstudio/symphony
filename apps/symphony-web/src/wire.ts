@@ -2217,6 +2217,21 @@ export type Document = {
   comparison?: DocumentComparison | null;
 };
 
+export type DocumentGraph = {
+  nodes: Array<DocumentGraphNode>;
+  edges: Array<DocumentGraphEdge>;
+  topics: Array<DocumentTopic>;
+  similar: Array<DocumentSimilarity>;
+};
+
+export type DocumentGraphNode = { path: string; title: string };
+
+export type DocumentGraphEdge = { source: string; target: string };
+
+export type DocumentTopic = { id: string; title: string; paths: Array<string> };
+
+export type DocumentSimilarity = { source: string; target: string; score: number };
+
 export type DocumentComparison = { task: string };
 
 export type DocumentOutline = {

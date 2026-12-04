@@ -107,6 +107,11 @@ _client-update:
 symphony-cli *ARGS:
     @{{ if ARGS =~ '^(docs-audit --check|status --lint)$' { record + ' --pipeline docs test "just symphony-cli $*"' } else { '' } }} tools/rs-bin.sh symphony "$@"
 
+# Compute semantic topics and nearest documents locally, or keep the index current with --watch.
+[no-exit-message]
+docs-index *ARGS:
+    @tools/rs-bin.sh symphony-build docs-index "$@"
+
 # Both document checks with fixed arguments, each recorded by symphony-cli, then the hooks target's
 # checks of what a tracked text holds, which neither of those nor `just lint-rs` runs
 # (docs/workflow/CHECKS.md, "A doc"), recorded by test-rs: each filter is one module of that target,

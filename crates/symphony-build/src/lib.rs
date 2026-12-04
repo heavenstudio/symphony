@@ -8,6 +8,7 @@
 use std::io::Write;
 
 mod commands;
+mod docs_index;
 mod release;
 mod replace;
 

@@ -60,6 +60,7 @@ pub(crate) const READS: &[&str] = &[
     "/api/feed",
     "/queue",
     "/api/document",
+    "/api/document-graph",
     "/api/moved",
     "/api/folder",
     "/api/section",
@@ -378,6 +379,7 @@ fn arguments(asked: &Asked, request: &Request) -> Result<(), Box<Response>> {
     if matches!(
         path,
         "/api/document"
+            | "/api/document-graph"
             | "/api/moved"
             | "/api/folder"
             | "/api/section"
@@ -592,6 +594,7 @@ async fn over_hub(shared: &Arc<Shared>, hub: Arc<Hub>, asked: Asked, request: Re
         || matches!(
             path,
             "/api/document"
+                | "/api/document-graph"
                 | "/api/moved"
                 | "/api/folder"
                 | "/api/section"
@@ -1154,7 +1157,7 @@ fn document_response(
         return error(StatusCode::BAD_REQUEST, "id must be a number");
     }
     let project = symphony::project::Project::of(root);
-    if !matches!(path, "/api/folder" | "/api/ask")
+    if !matches!(path, "/api/folder" | "/api/ask" | "/api/document-graph")
         && (symphony::asks::check_path(rel).is_err()
             || project
                 .serving(rel)
@@ -1170,6 +1173,15 @@ fn document_response(
         return error(StatusCode::NOT_FOUND, "no such document");
     }
     let render = symphony::render::Render::new(root);
+    if path == "/api/document-graph" {
+        return match shared
+            .document_graph
+            .read(root, rel, |file| !shared.is_metadata(file))
+        {
+            Ok(graph) => no_store(Json(graph)),
+            Err(why) => error(StatusCode::NOT_FOUND, why),
+        };
+    }
     if matches!(path, "/api/asks" | "/api/ask") {
         // The hub keeps the board's chat recipient from its board reads; a hub that has not read
         // the board yet leaves this read to connect for it.

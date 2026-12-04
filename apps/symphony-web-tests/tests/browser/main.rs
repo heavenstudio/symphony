@@ -40,6 +40,7 @@ mod desktop_stub;
 mod document_asks;
 mod document_cards;
 mod document_gallery;
+mod document_graph;
 mod document_landing;
 mod document_moved;
 mod document_references;

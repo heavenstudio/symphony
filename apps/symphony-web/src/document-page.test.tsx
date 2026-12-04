@@ -242,6 +242,16 @@ describe("a document drawn", () => {
     expect(html).toContain('style="contain-intrinsic-size:auto 100px;min-height:100px"');
   });
 
+  it("offers a scoped graph and deferred incoming links only on the standalone reader", () => {
+    const html = body(DOCUMENT);
+    expect(html).toContain('href="/docs/LAMPS.md?view=graph"');
+    expect(html).toContain("<summary>Links to this document</summary>");
+    const branch = body({ ...DOCUMENT, path: "@work~graph/docs/LAMPS.md" }, "work~graph");
+    expect(branch).toContain('href="/@work~graph/docs/LAMPS.md?view=graph"');
+    expect(body(DOCUMENT, "", true)).not.toContain("Links to this document");
+    expect(body(DOCUMENT, "", true)).not.toContain("?view=graph");
+  });
+
   it("of two headings has no outline, and an intro no head", () => {
     const few = { ...DOCUMENT, headings: DOCUMENT.headings.slice(0, 2) };
     expect(body(few)).not.toContain("doc-toc");

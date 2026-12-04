@@ -1,0 +1,390 @@
+/* Both the document reader and the catalog can host the deferred graph. Keep its palette in
+   the project's theme, including the map lines and the focus treatment in the expanded view. */
+.document-graph {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--foreground);
+  font: 1rem / 1.45 var(--font-sans);
+  text-align: left;
+}
+.document-graph h2,
+.document-graph h3,
+.document-graph h4,
+.document-graph p {
+  margin: 0;
+}
+.document-graph-header,
+.document-graph-toolbar,
+.document-graph-actions,
+.document-graph-context,
+.document-graph-search,
+.document-graph-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.document-graph-header,
+.document-graph-toolbar,
+.document-graph-legend {
+  justify-content: space-between;
+}
+.document-graph-header {
+  margin-bottom: var(--sp-3);
+}
+.document-graph-header h2 {
+  font-size: var(--fs-xl);
+  letter-spacing: -0.035em;
+}
+.document-graph-toolbar {
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+.document-graph-search input {
+  width: min(100%, 17rem);
+  min-width: 0;
+}
+.document-graph-crumb,
+.document-graph-path {
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+  font-size: var(--fs-xs);
+}
+.document-graph-crumb {
+  font-family: var(--font-mono);
+}
+.document-graph-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 29%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--card);
+}
+.document-graph-drawing {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.document-graph-map {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+.document-graph-stage {
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  height: clamp(23rem, 58dvh, 44rem);
+  background:
+    radial-gradient(
+      ellipse at 46% 45%,
+      color-mix(in srgb, var(--primary) 7%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      color-mix(in srgb, var(--muted-foreground) 24%, transparent) 0.7px,
+      transparent 0.8px
+    )
+    0 0 / 19px 19px,
+    var(--background);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.document-graph-stage:active {
+  cursor: grabbing;
+}
+.document-graph-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+.document-graph-lines g {
+  stroke: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+.document-graph-lines .is-local {
+  stroke: color-mix(in srgb, var(--primary) 60%, var(--border));
+}
+.document-graph-node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--primary);
+  background: transparent;
+  font: inherit;
+  box-shadow: none;
+  cursor: pointer;
+}
+.document-graph-node[data-kind="folder"],
+.document-graph-node[data-kind="topic"] {
+  color: var(--dg-tone, var(--decision));
+}
+.document-graph-node[data-selected] {
+  color: var(--primary);
+}
+.document-graph-point {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 100%;
+  width: var(--dg-size);
+  height: var(--dg-size);
+  background: color-mix(in srgb, currentColor 16%, var(--card));
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 8%, transparent);
+  font: 650 11px / 1 var(--font-mono);
+}
+.document-graph-node[data-kind="topic"] .document-graph-point {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px var(--background),
+    0 0 0 5px color-mix(in srgb, currentColor 32%, transparent),
+    0 0 15px color-mix(in srgb, currentColor 12%, transparent);
+}
+.document-graph-node[data-selected] .document-graph-point {
+  background: currentColor;
+  box-shadow:
+    0 0 0 4px var(--card),
+    0 0 0 6px currentColor;
+}
+.document-graph-label {
+  pointer-events: none;
+  display: none;
+  position: absolute;
+  top: calc(50% + var(--dg-size) / 2 + 5px);
+  max-width: 144px;
+  width: max-content;
+  padding: 1px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.document-graph-node[data-kind="topic"] .document-graph-label {
+  line-height: 1.18;
+  max-height: 2.4em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.document-graph-node[data-label] .document-graph-label,
+.document-graph-node:focus-visible .document-graph-label,
+.document-graph-node:hover .document-graph-label {
+  display: block;
+}
+.document-graph-node:focus-visible,
+.document-graph-node:hover {
+  z-index: 1;
+}
+.document-graph-node:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 1px;
+}
+.document-graph-camera {
+  position: absolute;
+  bottom: var(--sp-3);
+  left: var(--sp-3);
+  display: flex;
+  background: var(--card);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+.document-graph-camera button {
+  min-width: 2.25rem;
+}
+.document-graph-map-empty {
+  position: absolute;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.document-graph-legend {
+  border-top: 1px solid var(--border);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--muted-foreground);
+  font-size: var(--fs-xs);
+}
+.document-graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.document-graph-folder-key,
+.document-graph-doc-key,
+.document-graph-topic-key {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--decision);
+  border-radius: 50%;
+}
+.document-graph-topic-key {
+  outline: 1px solid var(--border);
+  outline-offset: 2px;
+}
+.document-graph-doc-key {
+  width: 6px;
+  height: 6px;
+  border-color: var(--primary);
+  margin-left: var(--sp-2);
+}
+.document-graph-link-key::before {
+  content: "";
+  width: 1.3rem;
+  border-top: 1px solid var(--primary);
+}
+.document-graph-inspector {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  max-height: calc(clamp(23rem, 58dvh, 44rem) + 2.25rem);
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  padding: var(--sp-4);
+  overscroll-behavior: contain;
+}
+.document-graph-inspector h3 {
+  font-size: var(--fs-lg);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.document-graph-inspector p {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.document-graph-quantity,
+.document-graph-list small {
+  color: var(--muted-foreground);
+}
+.document-graph-open {
+  display: inline-block;
+  margin-top: var(--sp-3);
+  font-weight: 650;
+}
+.document-graph-section {
+  margin-top: var(--sp-4);
+}
+.document-graph-section h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.document-graph-section h4 span {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.document-graph-list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+}
+.document-graph-list li {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.document-graph-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--sp-2) 2px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.document-graph-list button:hover {
+  background: var(--accent);
+}
+.document-graph-list small {
+  font-size: var(--fs-xs);
+}
+.document-graph-expanded {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(12px, 2vw, 32px);
+  border: none;
+  background: var(--background);
+  overflow-y: auto;
+}
+.document-graph-expanded .document-graph-stage {
+  height: max(22rem, calc(100dvh - 13rem));
+}
+.document-graph-expanded .document-graph-inspector {
+  max-height: max(24rem, calc(100dvh - 11rem));
+}
+@media (max-width: 760px) {
+  .document-graph-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-graph-inspector {
+    height: auto;
+    max-height: 22rem;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .document-graph-stage {
+    height: clamp(21rem, 52dvh, 28rem);
+  }
+  .document-graph-expanded .document-graph-stage {
+    height: 54dvh;
+  }
+  .document-graph-expanded .document-graph-inspector {
+    max-height: none;
+  }
+  .document-graph-label {
+    max-width: 112px;
+  }
+}
+
+.document-graph-grouping,
+.document-graph-camera {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: inline-flex;
+}
+.document-graph-grouping {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 2px;
+  background: var(--muted);
+  gap: 2px;
+}
+.document-graph-grouping button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.document-graph-grouping button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  color: var(--primary);
+}
