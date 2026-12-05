@@ -68,4 +68,18 @@ describe("document graph projections", () => {
       ),
     ).toBe(true);
   });
+  it("breaks equal similarity scores by path and omits nonpositive layout weights", () => {
+    const tied = [
+      { source: reader.path, target: two.path, score: 0.5 },
+      { source: one.path, target: reader.path, score: 0.5 },
+    ];
+    expect(similarDocuments(graph, tied, reader.path)).toEqual([one, two]);
+    const groups = topicGroups(topics, documentsIn(graph, "docs/product", ""));
+    const scene = topicScene(graph, groups, null, [
+      { source: reader.path, target: one.path, score: 0 },
+      { source: reader.path, target: two.path, score: -0.5 },
+    ]);
+    expect(scene.affinity).toEqual([]);
+    expect(scene.edges).toEqual(topicScene(graph, groups, null).edges);
+  });
 });

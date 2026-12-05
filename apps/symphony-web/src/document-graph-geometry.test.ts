@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { docs, graph, one } from "./document-graph-fixture";
 import { FIT, layout, type Point, zoomAt } from "./document-graph-geometry";
 import { topicGroups, topicScene } from "./document-graph-semantic";
-import { detailScene } from "./document-graph-view-model";
+import { detailScene, type GraphScene } from "./document-graph-view-model";
 
 describe("map geometry", () => {
   it("keeps bounded, distinct layout slots and places the selected doc at the center", () => {
@@ -67,5 +67,41 @@ describe("map geometry", () => {
     expect(zoomAt(zoomAt(FIT, 2, point), 0.5, point)).toEqual(FIT);
     expect(zoomAt(FIT, 20, point).scale).toBe(4);
     expect(zoomAt(FIT, 0.001, point).scale).toBe(0.5);
+  });
+  it("orders multiple rings by selection, degree, count and path when titles tie", () => {
+    const items: GraphScene["items"] = Array.from({ length: 14 }, (_, i) => ({
+      path: `doc${String(i).padStart(2, "0")}`,
+      title: "Document",
+      kind: "document",
+      count: i === 12 ? 3 : 1,
+    }));
+    const scene = { items, edges: [{ source: "doc00", target: "doc01", count: 2 }] };
+    const points = layout(scene, 800, 500, "doc13");
+    expect([...points.keys()]).toEqual([
+      "doc13",
+      "doc00",
+      "doc01",
+      "doc12",
+      "doc02",
+      "doc03",
+      "doc04",
+      "doc05",
+      "doc06",
+      "doc07",
+      "doc08",
+      "doc09",
+      "doc10",
+      "doc11",
+    ]);
+    expect(points.get("doc13")).toEqual({ x: 400, y: 242 });
+    expect(layout(scene, 800, 500).get("doc00")).toEqual({ x: 400, y: 242 });
+    expect(new Set([...points.values()].map((p) => JSON.stringify(p))).size).toBe(14);
+    const radius = (path: string) => {
+      const p = points.get(path) as Point;
+      return Math.hypot((p.x - 400) / 322, (p.y - 242) / 199);
+    };
+    expect(radius("doc02")).toBeCloseTo(0.5);
+    expect(radius("doc03")).toBeCloseTo(1);
+    expect(points).toEqual(layout(scene, 800, 500, "doc13"));
   });
 });
