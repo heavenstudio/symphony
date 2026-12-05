@@ -3,8 +3,13 @@
 The merged product can keep **Symphony**, **T3 Code**, **Orkas** or **Paperclip** as its main
 application interface. The choice is what a person opens, navigates and acts through, including
 which existing screens remain whole. It is separate from which application server owns work.
-Neither the [host](merge-one-backend.md#merge-backend-host) nor the
+Neither the [host](merge-one-backend.md#merge-backend-authority) nor the
 [interface base](#merge-client-shells) is selected.
+
+The host proposal recommends Symphony authority with selected T3 UI pieces on an owned API;
+it does not assume this document's client-shell choice. A complete T3 thread screen uses its
+runtime and service contracts. Reusing components or adapting a view is a narrower commitment
+than keeping stock web/native clients compatible.
 
 Symphony starts closest to Git-backed task delivery and document decisions; T3 Code to coding
 threads, permissions and diffs; Orkas to personal assistants, memory and making small apps;
@@ -819,7 +824,7 @@ are not the new proposal's options.
 
 | Dependency | What the selected interface changes |
 |---|---|
-| [Host](merge-one-backend.md#merge-backend-host) | Select the authority or retained-services/pilot fallback; then size the named client/host pairing. The interface card follows it but no answer automatically requires the same-name client. |
+| [Host](merge-one-backend.md#merge-backend-authority) | The proposal recommends Symphony with selected T3 UI on an owned API, with T3 conditional on stock fidelity or failed integration evidence. Size the named client/host pairing separately; the host does not require its same-name client. |
 | [Desktop](../../product/analysis/merge-desktop.md#merge-desktop-app) | Reassess shell, bridge and server lifecycle for the selected pairing. The current card is conditional on a T3 fork; it cannot decide Orkas desktop or Paperclip phone distribution. |
 | [Fork ownership](merge-upstream-tracking.md#merge-fork-holding) and [rules](merge-rules-and-budgets.md#merge-rules-kept) | Decide which upstream code is followed and where owned adapters live. A single client's choice does not approve intake from all four codebases. |
 | [Page budgets](merge-rules-and-budgets.md#merge-page-budgets) | Keep current counting/caps until explicitly changed. Revised applicability must name the actual browser shell, not reuse the old A/B/C conditions. |

@@ -1,20 +1,30 @@
 # One backend
 
-The application server with authority over work could be the **Symphony**, **T3 Code**,
-**Orkas** or **Paperclip**. No host is selected. T3 Code starts closest to interactive coding
-across desktop, web and native mobile clients; the Symphony keeps the existing delivery and
-review contracts; Orkas starts with personal named agents in a desktop process; Paperclip starts
-with shared company work and agent runs. Each can be chosen, with different work to carry the
-other jobs and reach a phone. [The comparison](#four-hosts-on-the-same-terms),
-[delivery paths](#web-and-phone-delivery) and [replacement card](#merge-backend-host) make that
-choice together.
+Recommend **Symphony as the single writable application authority**, reusing selected T3 Code
+React components/views through a narrow, owned task/thread API. Keep the working board,
+independent review and landing gates; add a turn/permission/resume adapter to provider workers.
+Those workers may be separate processes, but hold no second authoritative product store. This
+scoped variant differs from historical B, which implements T3's full wire for unmodified clients.
+
+Choose **T3 Code instead** if stock upstream interactive/mobile client fidelity and provider
+protocol tracking become non-negotiable, or the [first slice](#the-choice) shows that component
+reuse requires rebuilding its application runtime. T3 would be the public authority, calling an
+authenticated Rust board helper, with Symphony's HTTP service off at the target. Today that
+adds a board/identity integration and changes approved server choices to retain functionality
+Symphony already runs. Neither integration is proved. No host, pilot or retirement is approved.
+
+Take Orkas's durable named agents and scoped memory, and Paperclip's governance, approvals and
+cost receipts as behaviors under either authority. [Factory/task roots and grants](../../product/analysis/projects-sessions-agents.md#factories-task-roots-and-agents)
+remain the work model. Reusing T3 UI pieces selects no client shell; authenticated remote web,
+PWA installation and native phone binaries are [separate delivery work](#web-and-phone-delivery).
 
 One authoritative application server may still use worker processes, provider adapters and a
 database server. Keeping two independent applications authoritative over their own work is the
 [two-server fallback](#c-two-backends-behind-one-door), even behind one address. The architectures
 **A** (staged port into T3), **B** (Symphony implements T3's contracts), **C** (both behind one
 door) and **D** (separate apps) below keep their names and evidence anchors. They are distinct from
-the letters on the new host card: its A/B map to those architectures, E/F to C/D.
+the letters on the rejected seven-option host card: its A/B map to those architectures, E/F to C/D.
+The [current two-option proposal](#merge-backend-authority) names Symphony and T3 Code without new letters.
 
 The source baselines are Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 `ec128fa4f92a51b7485e94b8590a009c87b4b2f3`; Orkas
@@ -22,7 +32,8 @@ The source baselines are Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 `7636441c4619cd233cc884dee43e9e11ace5aa8e`. Source evidence says what is implemented at those
 pins, not that an integration works. The retained trials cover different slices on a loaded
 machine, never a four-host comparison or a merged phone app. The
-[common pilot](#a-comparable-pilot-proposed) is proposed, not run; no new product trial, build,
+[broad comparative pilot](#a-comparable-pilot-proposed) is an optional design retained from the
+rejected proposal, not the next step; no new product trial, build,
 install or release is part of this analysis.
 
 ## Four hosts on the same terms
@@ -80,12 +91,12 @@ Orkas or Paperclip. All four still owe the same integrated jobs and device reado
 
 ## Web and phone delivery
 
-While the host choice remains open, the practical starting recommendation is authenticated
-responsive web at one HTTPS address, serving desktop and phone first. If genuine mobile store
-clients are required on day one, T3 Code has the strongest starting evidence: existing Expo
-clients and upstream store listings. If browser-first company approvals are the priority,
-Paperclip is the closer starting point. These are conditional reasons to favour a candidate,
-not a host selection or proof that its merged app is ready to ship.
+Propose authenticated responsive web at one reachable HTTPS address for desktop and phone.
+This can be hosted remotely; repositories, agents and credentials stay on that host. It does not
+provide a PWA or a native binary. If stock upstream interactive/native fidelity is required,
+T3 Code has the stronger starting evidence: existing Expo clients and upstream store listings,
+with new board screens and fork-owned releases still due. That is the serious conditional host
+alternative, not proof of a shippable merged app or an agreed launch priority.
 
 The **host** keeps agents, repositories/worktrees, durable state and provider credentials. A
 desktop/mobile browser or installed client displays that state and sends authenticated actions;
@@ -156,6 +167,10 @@ under its own bundle/app IDs, signing secrets, approvals and publisher accounts.
 export, preview or release automation is not that project's deployment approval or store admission.
 
 ## A comparable pilot, proposed
+
+This broad four-host/device design is retained as an optional comparison. It is not the current
+recommendation or an approved trial. The [choice](#the-choice) proposes one Symphony slice first,
+with a T3 comparator only if its explicit trigger is met.
 
 Run none of this until a pilot is authorised. Use one disposable repository/board, identical
 fixtures, two people with different powers and a stub provider that records calls without paid
@@ -663,7 +678,7 @@ little carries over but between C and D:
 
 ## What a later card decides
 
-Two decisions arise within A's staged port; they are named here and are not posted as cards.
+Two decisions arise within historical A's staged port; they are named here and are not posted as cards.
 An Orkas or Paperclip port also needs an explicit retirement/data-migration boundary before
 the Symphony stops being authoritative:
 
@@ -679,8 +694,9 @@ the Symphony stops being authoritative:
 
 ## Paperclip as the host
 
-Paperclip is a selectable host in [the comparison](#four-hosts-on-the-same-terms), not merely a
-source of parts. It retains company work and agent execution, while the Symphony's review and
+Paperclip remains a genuine host countercase in [the comparison](#four-hosts-on-the-same-terms),
+while the current proposal takes its governance/approvals/cost behaviors. As host it retains
+company work and agent execution, while the Symphony's review and
 consumer contracts and T3's interactive client behavior become adaptations. A proposed staged
 port keeps the Rust board authoritative behind an adapter until each migrated capability passes
 the same readout; two independent writable copies are not one backend. The final server may
@@ -694,7 +710,8 @@ adaptation and native client work remain costs to measure.
 
 The host choice does not approve a client, a concept model or publication. The following cards
 still use **merge-backend**'s A/B/C/D architecture letters. Their letters must not be interpreted
-as the new host card's C (Orkas) or D (Paperclip); E/F on the new card retain the old C/D fallbacks.
+as the rejected host card's C (Orkas) or D (Paperclip); E/F on that card retain the old C/D fallbacks.
+The current proposal names scoped Symphony authority and conditional T3 authority without reusing letters.
 Their existing verdicts and dependencies remain in their own documents for coordinated revision.
 
 - **Client and desktop.** [merge-client-base](merge-client.md#merge-client-base) is separately
@@ -719,7 +736,11 @@ Their existing verdicts and dependencies remain in their own documents for coord
 Earlier approved choices constrain implementation rather than select a host.
 [server-framework](graphql-and-server-framework.md#server-framework) keeps Axum;
 [server-socket-hand-over](code-review-2026-11.md#server-socket-hand-over) keeps the open-port hand-over.
-A non-Rust host changes the former and must rebuild or coordinate the latter.
+A T3 public server replaces Axum and needs explicit owner approval to reverse that choice;
+it must reproduce the socket hand-over or obtain explicit approval to reverse it. A Rust helper
+alone preserves neither the public server framework nor that hand-over. Symphony keeps the
+existing process separation and socket hand-over; hosting board workers differently remains the
+[agent-hosting decision](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting).
 [consumer-contract-versioning](consumer-contract.md#consumer-contract-versioning) and
 [plugin-delivery-choice](plugin-delivery.md#plugin-delivery-choice) retain published Rust helpers
 and process plugins: a new host must preserve the consumer APIs through their two-release rule,
@@ -729,16 +750,36 @@ permissions per board under [people-kept-where](../../product/analysis/users-and
 and separate boards under [boards-per-project](../../product/analysis/boards-and-projects.md#boards-per-project)
 need explicit adapters under T3/Paperclip, and new service support under Orkas. Their default
 core sign-in, company membership or one local user does not satisfy those contracts.
+Both proposed authorities must preserve those boundaries, independent stamps bound to the
+submitted commit and consumer/two-release guarantees; reversing any requires explicit owner
+approval. Company/personal space selection after sign-in is context, never a board grant.
 
 ## The choice
 
-Choose the application server that owns work, accepting its port and delivery consequences.
-T3's existing interactive/native surface reduces new client infrastructure; the Symphony keeps
-existing workflow and consumer contracts; Orkas keeps personal assistants; Paperclip keeps
-company work and remote run infrastructure. None has demonstrated the complete merged jobs on a
-phone. The smallest way to compare that unknown is the [common pilot](#a-comparable-pilot-proposed).
-The fallbacks keep both authorities: one door needs secure routing and identity separation,
-and separate apps retain duplicate starts, stores, clients and release lines.
+The deciding boundary is who accepts an application write. Symphony already runs per-board
+powers, independent review and commit-bound delivery ([gate implementation](../../../crates/tasks/src/land/needs.rs),
+[consumer compile guards](../../../crates/symphony/tests/consumer_api.rs)). Adapting selected T3 UI
+preserves that authority without promising the stock clients' protocol. T3 wins at keeping its
+interactive/provider/native behavior together; it loses today because carrying the board and
+identity guarantees into its public service is additional, unproved integration. No owner
+priority makes stock fidelity mandatory yet.
+
+- [ ] **merge-backend-authority** — Choose the server that will accept web/phone changes for the first merged workflow and guide its implementation brief. **Symphony (recommended):** keep its working board, independent review and landing; reuse selected T3 UI on a narrow owned API. **T3 Code:** preserve unmodified upstream web and native clients and provider tracking, adapting the Rust board behind it, subject to the same board checks. Choose T3 if that fidelity is mandatory or a real turn/permission/resume slice needs T3's application runtime or fails the board guarantees. The Rust stub answered four methods with sample data; one T3 board page conflicted in all four updates. Propose one isolated Symphony task/child/review slice first, comparing T3 only on that trigger; rollback discards the fixture. Approval selects the host direction; client shell, trial execution, deployment and retirement stay separate. Approve Symphony or T3 Code, or comment. *Replaces:* merge-backend-host. [[analysis/merge-one-backend#The choice]]
+
+    **One authority, two kinds of conversation.** A personal chat need not create a task. Factory work uses a task/root conversation with child work and review, explicit assignments and grants; a durable agent can serve several factories without sharing its private context. The proposed adapter handles turn start/steering, permission response, ordered events and resume, inside Symphony or as a controlled worker. It persists through Symphony's owned API; it is not T3's writable application server. Reuse Orkas's named-agent/memory behaviors with shared knowledge still reviewed in the repository, and Paperclip's company governance, approvals and run-cost receipts. Neither donor's complete runtime is required. [Work and access model](../../product/analysis/projects-sessions-agents.md#joining-and-using-agents).
+
+    **Updates are agent work, not automatic compatibility.** Under Symphony, pin the selected T3 files and dependencies, record their upstream versions and owned adapters, and have an agent propose relevant updates with focused behavior and data-preservation checks. UI imports that pull in T3 stores/RPC must be adapted or excluded. The inventory found 42/54 UI primitives reaching T3's runtime transitively through shared utils; the kit trial compiled 46 controls and seven helpers with shims. Composer/timeline reuse still needs state adapters; no coding thread was integrated. Under T3, agents merge the vendor's server/client changes and repair board/helper integration. That better follows provider protocols but still needs validation. No recurring repair effort was measured for the selected subset or a complete T3 integration. [Component boundary](merge-client.md#t3-codes-client-taken-apart) · [upstream procedure](merge-upstream-tracking.md#the-choice).
+
+    **Evidence that changes the choice.** T3 RPCs grew 124→267 over 12 weekly intervals (13 checkpoints): a reason to avoid full wire parity under Symphony, not a count of its proposed API. The hand-written stub answered four methods and drew three normal sample-data loads. A wrong-typed title or missing required snapshot key rejected the whole shell and left it connecting/retrying (three loads each); an unknown shell-stream kind looked normal while resubscribing 180–182 times per load. None establishes write/reconnect correctness. One forked board page met 9/10/9/7 conflicting files across four upstream replays; each copied fork database refused migration until a ledger row was deleted (4/4, no server starts). That intervention is not a production-safe migration procedure. The forwarding trial had 17/600 message writes return 503, yet 15/17 had persisted; no retries were attempted. That failure motivates replay verification, not a finding about the proposed direct API. [Wire trial](#the-wire-stub-trial) · [carry](#what-was-measured-of-its-carry) · [forwarding](#the-bridge-trial).
+
+    **First slice, only after approval.** Use one isolated board clone and disposable repository/commit, private port, two fixture identities, no production credentials and a scripted provider process. Its protocol events must reach a real turn handler, request a permission, receive the real response and resume streaming through the adapter; a static snapshot cannot pass. Exercise one durable write. Pin one T3 permission control and an adapted task-thread view. Symphony alone accepts writes; its board verifies grants and independent review, and its gate verifies the exact commit. An allowed person creates one root and child work/review; the other is denied an ungranted read/write, and the executor cannot self-review. A fresh eligible reviewer stamps the commit; changing the patch requires fresh applicable evidence. Retry the same write after losing its response, reconnect/restart, then revoke access: pass only with one effect, preserved lineage, no hidden event loss, and denied further reads/writes/subscriptions. An unresolved result stays unknown until reconciled. Replay one pinned component update against existing fixture data and repeat the checks without deleting migration history. This is future validation, not measured integration or a mobile build.
+
+    **Stop and compare.** A dependency trace requiring T3's server-side application store/runtime, a failed permission/review/replay check, or mandatory stock-client fidelity triggers the identical T3 slice, with an authenticated helper as the sole board mutation path and separate, tested board migrations. The T3 slice must preserve the same guarantees, not merely display its own thread. If both pass, compare observed adapter work and checkpoint repairs against the owner's first-release fidelity requirement; if neither passes, keep the current system. Rollback stops only fixture processes and discards their isolated writes/identities; no live board, branch, service or credential moves. Wider device/native delivery follows separately.
+
+    **Where old A–G went.** A, T3 Code, is the conditional alternative above; it wins stock-client/provider continuity but owes the board/identity adapter. B, Symphony full-wire parity, keeps Rust consumers and stock clients together but follows an expanding protocol; the current Symphony proposal is deliberately narrower. C, Orkas, wins personal assistants/memory but needs a remote multi-person service and delivery gates. D, Paperclip, wins company governance/approvals/costs but needs interactive threads, document decisions and independent commit gates. Their useful behaviors remain donors; demonstrated demand for their whole product could reopen hosting. E, behind one door, preserves both implementations with less porting but leaves two writers. F, separate linked apps, has the smallest integration and easiest retreat but misses one product. G, the four-way pilot, can compare broader unknowns but is an experiment, not a host, and is not the default next action.
+
+Both rejected proposals and their comments follow verbatim as history; their recommendations are
+superseded by the pending proposal above.
 
 - [-] **merge-backend-host** — The host determines which work stays and which must be ported, including the route to a phone. Which application server should own the merged product's work? A: T3 Code, keeping interactive agents and Expo clients while porting Symphony in stages (architecture A). B: Symphony, keeping review/delivery and consumer contracts while adding chat and T3 compatibility (architecture B). C: Orkas, keeping personal assistants while building a remote service, board/delivery and phone clients. D: Paperclip, keeping company work and run infrastructure while adapting board authority, documents and interactive/native clients. E: both servers behind one door (architecture C), retaining two authorities. F: separate linked apps (architecture D), retaining two products. G: defer the host for the same bounded job/device pilot on all four. Recommended: G; existing trials do not compare the complete jobs or phone delivery. No host is approved by this proposal. Approve and say A, B, C, D, E, F or G in the note, or comment. *Replaces:* merge-backend. [[analysis/merge-one-backend#Four hosts on the same terms]]
   [2026-12-05 09:35] agent — Source-pinned four-host comparison and proposed device pilot. Earlier framework, consumer API, identity and board verdicts constrain the implementation; none selects its host. The separate client rejection and dependent reuse cards need coordinated revisions, as explained above.
@@ -1090,7 +1131,7 @@ Limits:
 
 ## Not established
 
-Across all four hosts: the proposed common job/device pilot, a complete merged browser/PWA or
+Across all four hosts: the optional broad job/device pilot, a complete merged browser/PWA or
 signed native app, mobile offline/reconnect correctness, store admission, and comparable
 implementation/operation/update costs. Orkas's remote control service and Paperclip's merged
 interactive/native clients remain proposed integrations. The earlier trial-specific unknowns

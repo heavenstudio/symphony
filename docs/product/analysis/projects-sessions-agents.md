@@ -12,7 +12,7 @@ The [proposed model](#factories-task-roots-and-agents) follows the direction of 
 [choice](#factory-task-threads) concerns how long a visiting agent is eligible to receive work.
 The former [A/B/C comparison](#three-ways-to-hold-all-three) and its diagrams remain historical
 evidence. Backend hosting and the client remain separate, unresolved decisions:
-[host decision and rejection history](../../engineering/analysis/merge-one-backend.md#merge-backend-host) and
+[host proposal and rejection history](../../engineering/analysis/merge-one-backend.md#merge-backend-authority) and
 [merge-client-shells](../../engineering/analysis/merge-client.md#merge-client-shells).
 
 Neither the Symphony nor T3 Code has a named agent today (read, not run). A Symphony agent session
