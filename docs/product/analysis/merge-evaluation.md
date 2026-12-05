@@ -15,9 +15,10 @@ and what makes the result ready to ship? The four apps give different answers.
 | **Symphony** | Put the change on the project board. A session takes the executor role for that task. | Follow its shared thread, inspect checks bound to the submitted revision, and have an independent reviewer accept it or request changes. Project decisions live in the documents. [Symphony tasks and roles](projects-sessions-agents.md#the-symphony) |
 | **Paperclip** | Assign a company issue to a person or a named agent. An agent can claim it for one run. | Follow the issue’s activity, approvals and recorded spending. The ledger distinguishes reported, estimated and unpriced use. [Paperclip work and decisions](paperclip-evaluation.md#work-decisions-and-memory-beside-the-other-three) |
 
-The evaluation compares these workflows at the four pinned revisions. It also asks a narrower
-architecture question about bringing Symphony and T3 Code together. The presentation and the
-downloadable HTML contain the comparison, feature graph and published screenshots.
+The evaluation asks which of these four apps should own the work and which should provide the screens
+people use. Those choices can differ. For example, a person could review a change in a T3-style diff
+while Symphony records which commit they approved. [Compare the four hosts](../../engineering/analysis/merge-one-backend.md#four-hosts-on-the-same-terms)
+· [Compare the four clients](../../engineering/analysis/merge-client.md#merge-client-shells)
 
 ## Explore features
 
@@ -55,7 +56,10 @@ the same feature and its current status in another Symphony document.
 ## What to take from each app
 
 The product assessment covers every mapped capability of T3 Code, Orkas, Symphony and
-Paperclip. It considers 1,619 features people can use and 43 internal mechanisms.
+Paperclip. It considers 1,619 features people can use and 43 internal mechanisms. The strategy below
+records the feature recommendations and decision dependencies as published on December 3, 2026.
+The owner subsequently requested four-way choices for the host and client.
+[Current decisions](#decisions-for-the-owner)
 
 <!-- product-strategy:start -->
 
@@ -222,23 +226,25 @@ the owner's decision cards.
 ## Evaluation
 
 This evaluation compares the Symphony, T3 Code, Orkas and Paperclip at fixed commits, alongside a
-survey of open-source orchestration projects. The 38 documents include 16 decision cards.
+survey of open-source orchestration projects. The 38 original documents included 16 decision cards.
 The four codebases were evaluated without implementing a merge. The implementation plan is a
 separate task after the owner has answered the cards.
 
-The recommendation is to move the Symphony’s capabilities into T3 Code’s TypeScript server in stages.
-The first stage keeps both application servers and forwards calls to the Symphony. Only the last
-stage retires the Rust server. The board could stay a Rust program called by T3 Code and keep
-PostgreSQL. If the owner wants one implementation language as well, the board must be ported too.
-T3 Code’s server contract grew from 124 to 267 methods over 13 weekly checkpoints. Keeping its
-implementation allows upstream changes to arrive as merges. No server port was timed.
-[One backend](../../engineering/analysis/merge-one-backend.md#merge-backend)
+Start with the work the host must preserve. Symphony keeps permissions and independent review on
+each board. T3 Code already connects a browser and native phone clients to coding sessions.
+Orkas keeps a personal specialist available across projects. Paperclip keeps issues, agents,
+approvals and spending together for a company. The backend study proposes running the same job
+through all four before choosing one. [Backend decision](../../engineering/analysis/merge-one-backend.md#merge-backend-host)
 
-T3 Code’s client would host the Symphony’s pages one at a time. Across three first visits with an empty
-Chrome cache, median transfer was 3,678,392 HTTP bytes for T3 Code’s landing and 118,753 for the
-Symphony’s released home page. A board slice met conflicts in each of four weekly merges. No estimate
-covers rebuilding all eight missing pages.
-[The client](../../engineering/analysis/merge-client.md#merge-client-base)
+For the client, follow a change from request to approval. T3 Code lets its author send the agent a
+comment on a diff line. Orkas shows which specialist is working and the project context it can use.
+Paperclip gives the team an issue, assignee, activity and approvals inbox. Symphony shows a reviewer
+the submitted commit and its checks, and records a document decision in Git. These are candidates for
+reuse whichever client supplies the navigation. The client study recommends trying the same job in
+all four before committing to one main interface. The browser comparison measured two landing pages.
+Across three empty-cache Chrome visits the medians were 3,678,392 HTTP bytes for T3 Code and
+118,753 for Symphony. Orkas and Paperclip have no corresponding figure in that trial.
+[Client decision](../../engineering/analysis/merge-client.md#merge-client-shells)
 
 A person’s own conversations would use T3 Code threads. The recommendation keeps board-launched agents
 in terminals. The source reading shows that a server reload leaves those terminals running. T3 Code
@@ -248,11 +254,11 @@ thread view would show the person’s own conversations while board agents would
 
 ## What could change the recommendation
 
-Carrying a complete Symphony capability across weekly upstream merges would test whether the conflicts
+If T3 Code supplies the client, carrying a complete Symphony capability across weekly upstream merges would test whether the conflicts
 seen on one page recur. That trial counted conflicts without timing the repair effort. If the owner
 finds that cost unacceptable, the staged port can stop with two backends. If a shared address is
 sufficient, the option that puts the servers behind one address already meets that requirement.
-[One backend](../../engineering/analysis/merge-one-backend.md#merge-backend)
+[Backend options and proposed pilot](../../engineering/analysis/merge-one-backend.md#a-comparable-pilot-proposed)
 
 A trial in which six or more board agents held as threads continue across a server restart, with
 their work and approvals preserved, would weigh in favor of hosting those agents as threads.
@@ -283,8 +289,8 @@ and [the upstream procedure](../../engineering/analysis/merge-upstream-tracking.
 | Which parts of the board, ledger, document navigation and decision queue does T3 Code cover? | T3 Code displays tracker-owned issues, retains answers within a workflow run and browses Markdown files. With Workflows enabled, its Needs you queue showed two runs waiting for input in one trial. The Symphony owns project-board tasks, commits dated decision verdicts and presents documents and pending decisions to the owner. | [The feature map](merge-feature-map.md) |
 | What backend and database does each system use? | T3 Code’s TypeScript server runs on Node with state in SQLite. Some command-line operations also write the same file. Symphony’s Rust server and board commands open PostgreSQL independently. | [The two architectures](../../engineering/analysis/merge-architectures.md) |
 | Could the board switch to SQLite? | A trial rewrote 62 distinct statements for SQLite. Both engines returned the same answers on the tested workload. A board shared by machines would also need a networked owner for the file. | [The store](../../operations/analysis/merge-store.md) |
-| Which options end with one backend? | A staged port into T3 Code and a Rust implementation of T3 Code’s server can each end with one backend. A common start command and address can deliver a unified entry point sooner while retaining two backend processes. | [One backend](../../engineering/analysis/merge-one-backend.md) |
-| Can the merged product reuse T3 Code’s client and components? | The recommended client is T3 Code’s, with the Symphony’s pages moved one at a time. The fork already includes that client. Rebuilding eight absent Symphony pages has no implementation estimate. | [The client](../../engineering/analysis/merge-client.md) |
+| Which options end with one backend? | Any of the four could own the work after the other capabilities are ported. Orkas would need an authenticated service for its desktop runtime. Paperclip would need to carry board permissions and delivery checks into its company model. Sharing an address alone leaves two servers in charge. | [Four host options](../../engineering/analysis/merge-one-backend.md#four-hosts-on-the-same-terms) |
+| Can the merged product reuse T3 Code’s client and components? | A trial compiled 46 T3 controls and seven helpers in Symphony. A separate trial carried a board slice in T3’s client through four weekly merges and met conflicts each week. T3’s coding screen, Symphony’s review page, Orkas’s agent profile and Paperclip’s issue inbox are all candidates for the merged experience. | [Four client options](../../engineering/analysis/merge-client.md#merge-client-shells) |
 | Can an agent take upstream updates and still override modules? | An agent merged four weekly upstream changes into a small board page. Its separate files still needed registration in 12 T3 Code files and met conflicts each week. Beyond workflow scripts, the stock version examined has no runtime loader for arbitrary replacement modules. | [Keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md) |
 | Which factory names and roles deserve consideration? | The naming card recommends a workshop or factory name, with Buildfloor first for a qualified trademark search. Choosing a naming direction and choosing the word for the orchestrator are separate decisions. | [The product's name](../../design/analysis/product-name.md) |
 | What would lessons, episodes and dreams change? | A dream is a board-scheduled task that reviews past work directly from board records. A lesson can become a reviewed change to the file it concerns. Two trials derived the same episodes from 86 closed tasks. Their effect on a later dream remains unmeasured. | [The decision and memory layer](../../workflow/analysis/memory-layer.md) |
@@ -306,6 +312,13 @@ If a decision about a changed file matters more than the Rust comparison, codeca
 could replace Codeg or be a fourth study. [The survey decision](orchestration-landscape.md#the-choice)
 
 ## Decisions for the owner
+
+The owner rejected the original two-product host and client proposals on December 5, 2026 and
+asked to consider Orkas and Paperclip throughout. The current cards compare all four and leave
+both choices open. [Which app should host the work?](../../engineering/analysis/merge-one-backend.md#merge-backend-host)
+· [Which app should supply the main interface?](../../engineering/analysis/merge-client.md#merge-client-shells)
+
+### Original decision order, December 3, 2026
 
 The backend, concept model, two memory decisions and naming direction can be considered independently.
 The client follows the backend. The choices of fork layout, rules and page budgets then depend on the
@@ -378,9 +391,9 @@ and follow each relation to the feature at the other end.
 ### Engineering
 
 - [The two architectures](../../engineering/analysis/merge-architectures.md). Each system's processes, stores, wire, clients, agent path and extension points, with diagrams.
-- [The client](../../engineering/analysis/merge-client.md). What T3 Code's web client is made of, what the Symphony's pages could be built from, and what each client costs a browser.
+- [The client](../../engineering/analysis/merge-client.md). Compare all four main interfaces and their reusable screens, the two-client browser measurements, and what each choice would entail on a phone.
 - [Harnesses as the seam: pi, oh-my-pi and the Agent Client Protocol](../../engineering/analysis/merge-harness-seam.md). Whether T3 Code works with pi and oh-my-pi, what a TypeScript extension of pi can carry, what Claude under pi is, and whether such a harness or the protocol could join the Symphony's backend to T3 Code's client.
-- [One backend](../../engineering/analysis/merge-one-backend.md). The ways to have one backend, what each costs and loses, measured where it can be.
+- [One backend](../../engineering/analysis/merge-one-backend.md). Compare the four hosts, their routes to browsers and phone stores, and a proposed common trial.
 - [Rules and budgets in a merged product](../../engineering/analysis/merge-rules-and-budgets.md). Which of the Symphony's standing rules and size budgets T3 Code's code meets, and what holding them would take.
 - [Keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md). T3 Code's rate of change, how steady the places an integration touches are, the replay trials, and the ways to hold a fork.
 

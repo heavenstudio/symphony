@@ -1,27 +1,143 @@
 # The client
 
-This analysis asks which web client (the code that draws a product's pages in a browser) draws the
-pages of a product that merges T3 Code and the Symphony. It recommends A, T3 Code's client with the
-Symphony's pages rebuilt in it one at a time: a choice of product direction that the evidence
-narrows and does not decide. It weighs B, the Symphony's client restyled with T3 Code's kit (its set
-of ready controls, such as buttons, menus and dialogs), and C, two clients for good, each keeping
-its pages.
+The merged product can keep **Symphony**, **T3 Code**, **Orkas** or **Paperclip** as its main
+application interface. The choice is what a person opens, navigates and acts through, including
+which existing screens remain whole. It is separate from which application server owns work.
+Neither the [host](merge-one-backend.md#merge-backend-host) nor the
+[interface base](#merge-client-shells) is selected.
 
-Most for A: the backend recommended in [one backend](merge-one-backend.md#merge-backend), on a card
-not yet answered, is T3 Code's own server, reached in stages inside a fork (the product's own copy
-of T3 Code). The fork therefore holds T3 Code's client whatever is chosen here. That backend's first
-stage, as estimated (read, not run), draws four Symphony pages in it: the board of tasks, a task's
-page, the queue of decision cards that wait on the owner, and the documents. Most against A: its
-cost is measured on one 862-line board page built in a fork, and that page conflicted with T3
-Code's new commits in each of four weekly merges (run, n=1 page). Every page moved also starts at
-T3 Code's shell, the frame and scripts that every one of its pages loads. A first visit to its
-landing, with an empty browser cache, took 3,678,392 HTTP bytes against 118,753 for the home of the
-Symphony's release of 2026-11-27 (run in Chrome, n=3).
+Symphony starts closest to Git-backed task delivery and document decisions; T3 Code to coding
+threads, permissions and diffs; Orkas to personal assistants, memory and making small apps;
+Paperclip to company issues, approvals and budgets. Each is a viable base if that is the primary
+job. Each needs new screens and service integration for the others. Sharing React, a database
+engine or domain code does not make screens or permission models interchangeable.
 
-The Symphony was read at commit `b28ecf796` and checked again at `b67d872b2`, and T3 Code at
-`ec128fa4f9`; the analysis rests on that code and on trials run on a loaded machine. Its largest
-limit is that nobody has estimated rebuilding the 8 Symphony pages T3 Code lacks. The owner answers
-A, B or C on the card under [the choice](#the-choice), after the backend card.
+The recommendation is the same bounded job/device pilot on all four before committing to a
+replacement. The [reuse recommendations](#screens-components-and-interactions) remain useful
+before that choice: preserve complete screens where their service contracts survive, adapt
+components where their data can be mapped, and redraw useful interactions where those contracts
+do not survive. Keeping two shells, or linking applications, remains a selectable outcome.
+
+Source baselines: Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
+`ec128fa4f92a51b7485e94b8590a009c87b4b2f3`; Orkas
+`ac61f618013532fd265f91a105448effa702a269`; Paperclip
+`7636441c4619cd233cc884dee43e9e11ace5aa8e`. The source paths below refer to those pins unless
+explicitly called current. New source checks establish implementation, not a working merge.
+The prior [architecture](merge-architectures.md), [Orkas](../../product/analysis/orkas-evaluation.md)
+and [Paperclip](../../product/analysis/paperclip-evaluation.md) studies hold the deeper inventories.
+
+## Jobs and navigation
+
+| Interface base | What the person opens and can do at the pin | Navigation the merged product must add or preserve |
+|---|---|---|
+| **Symphony** | A project home, board, task, checks/runs/reports, document and decision queue; assign work, follow its evidence, answer a card and deliver through the board's gate | Keep project-prefixed routes, document headings/card links and return to the task after a decision. Add a persistent personal conversation entry, permission prompts and a rich diff destination. Its task thread addresses board participants; it is not T3's provider session. |
+| **T3 Code** | A repository/environment sidebar, coding thread, composer, permission request, terminal, files and change review; steer a turn and comment on a changed line | Keep thread and environment identity in links. Add first-class board, task, delivery proof and document/queue destinations instead of hiding them in the file browser. Tracker issues and workflow input queues do not supply committed document decisions. |
+| **Orkas** | A desktop Commander conversation, AI Team, project detail with goal/to-dos, memory, skills, connectors and My Apps; use a named assistant across projects and make a local tool in chat | Its `setView` switches desktop views and conversation ids. Add stable browser URLs and back/forward restoration for project, agent, task and card, plus a board/decision navigator. A conversation belongs to one project even when an assistant serves several. |
+| **Paperclip** | A company workspace with issues, agents, projects, runs, approvals/inbox and costs; assign an issue and review company work | Keep the selected company in every link and query. Existing mobile bottom navigation varies with feature flags. Add repository document/card anchors, board gates and the distinction between an issue comment, a tool permission and a durable design verdict. |
+
+Primary navigation evidence: Symphony `apps/symphony-web/shell/shell.ts` and
+`apps/symphony-web/src/frame.tsx`; T3 `apps/web/src/routes/` and `components/sidebar/`
+([client anatomy](#t3-codes-client-taken-apart)); Orkas
+[`boot.js`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/src/renderer/modules/boot.js#L403-L454)
+and [`project-detail.js`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/src/renderer/modules/project-detail.js#L185-L215);
+Paperclip [`App.tsx`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/src/App.tsx#L298-L414)
+and [`MobileBottomNav.tsx`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/src/components/MobileBottomNav.tsx#L58-L94).
+These are source readings, not a cross-device navigation trial.
+
+## Screens, components and interactions
+
+A **whole screen** carries its routes, state and service calls with it. A **component adaptation**
+replaces those inputs while keeping a control's implementation. An **interaction redraw** keeps
+the behavior and builds it in the chosen client's vocabulary. None is a measured port estimate.
+
+| Base | Whole screens worth keeping | Components or interactions worth taking elsewhere | Newly built or substantially adapted |
+|---|---|---|---|
+| **Symphony** | Board/task evidence and delivery, branch-aware document reader, dependent-card queue, People and settings provenance, while their existing HTTP/feed contracts remain | Reuse its plugin-block renderer and document/card links as components with typed data; preserve stale-write refusal, lazy document sections and the queue tree as behaviors when redrawing | Coding composer, streaming provider timeline, permission answering and rich change review. T3's diff panel is a candidate adaptation, not a standalone drop-in; its thread view reads T3 stores. Named assistants/memory/app creation and company budget views also need product work. |
+| **T3 Code** | Coding thread/composer, diff/files/terminal and provider settings, when retaining the T3 runtime and compatible server | Lift isolated controls with helper shims; adapt diff rendering with explicit file/comment inputs. Keep thread steering and line-comment-to-agent behavior even if implemented anew | Symphony's board, delivery evidence, document decisions and per-board people. The retained inventory counts eight absent Symphony pages. Orkas-style cross-project assistants and Paperclip-style company approval/budget ownership need new models and destinations. |
+| **Orkas** | Commander, agent/project detail, memory and app workspace in the desktop renderer with its main process and IPC | Prefer its assistant/project context selection, memory inspection and tool-approval presentation as interaction redraws. A small pure message-identity helper can be copied with compatible message ids and tests | Browser/phone control UI and authenticated API; Git board/worktrees, independent delivery review, committed cards and per-board powers. Moving its classic-script DOM screens to React is a real port, not importing React components. |
+| **Paperclip** | Company issue detail, agent/run views, approval/inbox and budget screens with their company APIs | Adapt issue/run/status components to board data; borrow the phone task/inbox navigation and explicit approval-note interaction. Keep accounting states visible when adapting costs | Git/branch-aware document decisions and queue tree, Symphony delivery proofs and powers, and a T3-quality coding thread/diff flow. A company budget is not the board's role/round ledger or a session permission mode. |
+
+Concrete boundaries matter. Orkas loads classic scripts from `src/renderer/index.html`, not a
+React component package. Its
+[`conversation-view-model.js`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/src/renderer/modules/conversation-view-model.js#L19-L58)
+is a small pure helper for optimistic/persisted message identity, unlike the complete conversation
+screen; its [`test`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/test/renderer/conversation-view-model.test.ts#L8-L33)
+is a starting point for adaptation, not proof on another store. Paperclip's
+[`approvals.ts`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/src/api/approvals.ts#L4-L25)
+shows company listing and explicit approve/reject endpoints. Preserving that screen requires those
+semantics, not simply a button calling Symphony's card save. Its
+[`IssueDetail.tsx`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/src/pages/IssueDetail.tsx#L3020-L3050)
+also demonstrates that a complete issue view carries much more than a status control.
+
+For a delivery-led product, keep Symphony's board and reader whole first and adapt the rich diff
+separately; this avoids replacing known decision semantics just to acquire controls. For coding-led
+work, keep T3's complete thread/diff flow and add board/documents as explicit routes, accepting
+upstream integration work. For an assistant-led product, keep Orkas's agent/project/app workspace
+and budget for the browser/service conversion. For company operations, keep Paperclip's company
+inbox/issue/budget flow and adapt delivery/document authority beneath it. These recommendations
+favor each base for its own job; they do not select the host or authorize a port.
+
+## Service coupling and trust
+
+The browser displays capabilities but grants none. File access, shell execution, credentials,
+agent start/stop, board membership, decision authority and delivery stay on the authenticated
+host. Every read, write, subscription and reconnect must enforce the selected board/company and
+actor there; hiding a control is insufficient. A desktop preload bridge is a local capability
+boundary, not an API to expose unchanged to a phone.
+
+| Client | State and live service assumed | Identity, workspace and sensitive authority | Cost of keeping the screen with a different host |
+|---|---|---|---|
+| **Symphony** | Project-keyed browser cache and HTTP reads/writes; per-page live feed; PostgreSQL board and git documents owned by the host | External sign-in identifies the person; board-specific powers govern controls and saves. Plugins contribute generic blocks. Execution machine owns repositories, credentials and delivery | T3, Orkas or Paperclip must answer these contracts or the client must gain adapters. Losing branch/card identity or read revalidation changes approved behavior. Consumer Rust/process APIs still need a host-side compatibility path. |
+| **T3 Code** | Effect atoms/client-runtime over WebSocket RPC, zustand drafts; client persistence plus server SQLite projections | Paired environments, session scopes, repository/thread/worktree identity; Electron bridge for desktop functions. Provider credentials and tools stay at the execution host | Symphony, Orkas or Paperclip must implement evolving RPC/subscription semantics or adapt the runtime. A copied thread UI without provider event/permission behavior is incomplete. Browser paths need alternatives for bridge-only functions. |
+| **Orkas** | Renderer globals and DOM state, IPC invokes/events to Electron main; JSON/Markdown conversation/agent/project files and search/app SQLite | Source app has one local user; run-scoped permissions and local secret handling. Main owns agent loops, file imports, model calls and tools | Any remote host needs authenticated commands/events, stable ids, reconnect and actor/workspace checks instead of `window.orkas`. Even an Orkas host must gain this boundary for web/phone. Do not move keys or raw local paths into the browser. |
+| **Paperclip** | React routes, company API reads/mutations and live event socket; browser state over company PostgreSQL records and separately stored files | Core sign-in/company roles, agent/run tokens and workspace execution. Approval, budget reservation and ledger settlement belong to the server | Symphony, T3 or Orkas must map company/issue/run ids, permissions and approval/budget state or replace the data hooks. Preserve company isolation on events as well as HTTP; prior trials found an event-access gap and attribution problems. |
+
+Evidence and limits: [Symphony/T3 stores and wire](merge-architectures.md#side-by-side),
+[Orkas IPC and stores](../../product/analysis/orkas-evaluation.md#how-orkas-is-built), its
+[`preload.js`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/src/main/preload.js#L46-L89),
+and [Paperclip architecture and trials](../../product/analysis/paperclip-evaluation.md#how-paperclip-is-built).
+The Paperclip trial refused 28 cross-company HTTP requests but delivered company events to a
+nonmember instance administrator in both checks; client reuse must not preserve that gap.
+
+### Pairing a client with a host
+
+Same-name pairings retain the most existing calls, not all the merged product's requirements.
+The host's letter and the interface card's letter are independent; name both in a plan.
+
+| Interface base | Symphony host | T3 Code host | Orkas host | Paperclip host |
+|---|---|---|---|---|
+| **Symphony** | Keep board/documents; add interactive sessions | Serve Symphony HTTP/feed or adapt it to T3 RPC; retain board authority during stages | Build remote API and board/doc authority, then serve/adapt Symphony routes | Map project/board to company explicitly; add document/delivery contracts |
+| **T3 Code** | Implement compatible T3 wire or adapt client-runtime; retained four-method stub proves little | Keep coding flow; add board/document routes and permissions | Expose provider/thread events and remote authority; adapt T3 runtime | Map issue/run/workspace to thread events; implement interactive permission semantics |
+| **Orkas** | Port renderer bridge to Symphony commands/events, or retain desktop adapter | Port bridge to T3 service and map persistent assistants to sessions | Keep desktop flow; build remote boundary and board/document services | Map assistants/projects/conversations to company/agents/issues; replace IPC |
+| **Paperclip** | Implement/adapt company/issue APIs while retaining per-board grants | Add company/issue/approval/budget services or adapt data hooks | Build company authority and remote API, replace data hooks | Keep company flow; add board/document/delivery contracts |
+
+A compatibility adapter can be cheaper than a redraw, but its effort is unmeasured for all these
+pairings. Keeping two authorities is the backend card's retained-services fallback, even if one
+shell links them. Keeping two clients on one authoritative service is a separate interface
+fallback. Neither follows automatically from selecting a host.
+
+## Reading the retained engineering trials
+
+The T3/Symphony anatomy and **A/B/C** sections below retain their headings and anchors for existing
+readers. They are historical engineering alternatives, not the letters of the new four-app card
+and not four-way benchmarks. In those sections, “recommended backend” means the original staged
+T3 proposal, which is not selected; original advice about which cards fall away is historical.
+The [current choice](#the-choice) and [follow-on dependencies](#what-a-later-card-decides) govern
+the new proposal.
+
+The client-cost, kit-lift and picture trials keep their inputs and limits unchanged. Their caps
+were 115,000 / 150,000 / 145,000 at the measured pin. Current documented test caps are **115,500 /
+150,000 / 145,500**, plus **20,000** on return (`apps/symphony-web-tests/tests/browser/main.rs`,
+`HOME_FIRST_VISIT_BYTES`, `TASKS_FIRST_VISIT_BYTES`, `TASK_FIRST_VISIT_BYTES`, `RETURN_VISIT_BYTES`).
+The owner caps of **300,000** first-visit bytes for home/board and **20,000** on return remain
+(`apps/symphony-web/AGENTS.md`, Budget). No cap is raised or reinterpreted by this study.
+
+There is no comparable fresh-browser bundle/CPU/memory measurement for all four. Orkas's desktop
+scripts loading locally cannot be ranked against T3 or Symphony's HTTP visits. Paperclip's
+manifest says nothing about its first task-page cost. T3's 3,678,392 versus Symphony's 118,753
+HTTP-byte medians describe unequal landing jobs/data, not the price of completing the same job.
+The kit trial measures a mechanical swap, not a finished design or its accessibility. The
+one-page weekly replay measures conflicts, not the effort to rebuild all missing screens.
 
 ## T3 Code's client, taken apart
 
@@ -181,6 +297,8 @@ figures apply to both. What a cap should count on a page drawn in T3 Code's clie
 [a card of its own](merge-rules-and-budgets.md#the-choice-the-page-budgets).
 
 ## A: T3 Code's client, page by page
+
+Historical engineering option A; the current four-app choice is [merge-client-shells](#merge-client-shells).
 
 The fork is the product's own copy of T3 Code, into which T3 Code's new commits, "upstream", keep
 being merged. Under A, T3 Code's client is the base. The Symphony's pages (home, the queue of
@@ -367,6 +485,8 @@ and
   reads.
 
 ## B: The Symphony's client, with T3 Code's kit
+
+Historical engineering option B; this is a kit trial, not the Symphony option on the new card.
 
 Under B the Symphony's client stays the base and is the only client the product ships. It takes T3
 Code's kit and look, and chat and threads, the diff view and settings are built again in it. Under
@@ -557,6 +677,8 @@ beyond Escape and the return of focus, and nothing shows how a restyled kit woul
 
 ## C: Each client keeps its pages
 
+Historical engineering option C; retained two-client evidence, not the Orkas option on the new card.
+
 Under C two clients stand for good. T3 Code's draws chat, threads, the diff view, harness pickers
 and settings; the Symphony's draws its own pages, restyled toward T3 Code's look, with links
 between them; the board's pages are never drawn in T3 Code's client. Under the recommended backend
@@ -581,32 +703,97 @@ the detail of one address is [remote access](../../product/analysis/merge-access
 
 ## The desktop app and phones
 
-Under A, T3 Code's desktop app carries the same client, and the desktop card recommends keeping it
-in the fork under the product's name; under B that card is not needed; under C its recommendation
-becomes the Symphony's Mac shell ([the desktop app](../../product/analysis/merge-desktop.md#the-choice)).
-The byte figures above bear on a browser and a phone, not on a desktop app that loads its bundle
-from disk. T3 Code's phone layout turns its sidebar into a sheet over the thread. Reaching either
-client from another device is [remote access](../../product/analysis/merge-access-and-identity.md).
+| Base | Desktop and browser | Phone web / installed PWA | Actual native iOS/Android distribution |
+|---|---|---|---|
+| **Symphony** | Responsive React web and a Mac shell showing the server's own pages; the shell follows servers and pending counts | Existing phone web layouts. A deliberate PWA needs manifest/icons, installation/update and offline policy; an added home-screen shortcut does not establish these | No native phone control project or store artifact is evidenced here. A wrapper or new native UI still needs authenticated remote APIs, safe sessions, links and platform permissions |
+| **T3 Code** | React browser UI and Electron desktop with native bridge; desktop scripts load from disk, unlike web visits | Responsive web thread/sidebar layouts; PWA install/offline behavior was not verified in these trials | Separate Expo/React Native app exists, with upstream Apple and Google listings. The proposed fork has no signed/submitted phone artifact; new web board/document screens require native screens too |
+| **Orkas** | Electron control app with HTML/CSS/classic JS, local IPC and file import bridge. Source supports desktop operation; packaged-only services are a separate offering | No remotely served browser/mobile control UI is established by the public source. First build service/API and browser navigation, then PWA installation | No native control project or store distribution is evidenced at this pin. Publishing a generated web app is a different product action from controlling Orkas on a phone |
+| **Paperclip** | Company-scoped React web, including responsive issue/agent/inbox navigation; no comparable native desktop shell established by the source inventory | Manifest supports standalone installation; service worker caches public build assets and gives offline fallback. It bypasses API/non-GET/private work; it does not enable offline task writes | No native-store target, signed artifact or store listing is established by this study. A wrapper or native UI and its release work remain proposed |
+
+T3's checked-in `apps/mobile/package.json`, `app.config.ts` and
+[`installation guide`](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/docs/user/install.md#L47-L81)
+supply the Expo/React Native and upstream listing evidence. The
+[Apple listing](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and
+[Google Play listing](https://play.google.com/store/apps/details?id=com.t3tools.t3code) were checked
+again for this revision. They concern T3 Tools' app, not an approved fork or a test of its added
+screens. Sharing `packages/client-runtime` shares connection/domain logic, not React DOM screens.
+Its native navigation, touch controls, permissions and board/card/deep-link routes need their own
+implementation and device tests. Background push uses T3 Connect; a direct connection does not
+supply that relay ([phone delivery](merge-one-backend.md#web-and-phone-delivery)).
+
+Orkas's pinned
+[`README.en.md`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/README.en.md#L85-L125)
+separates local app creation from paid packaged-app publishing and cloud/shared projects.
+It is not evidence of a released remote control UI. Paperclip's
+[`site.webmanifest`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/public/site.webmanifest),
+[`sw.js`](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/public/sw.js#L101-L161)
+and mobile navigation are source evidence, not a physical-phone install or store release.
+[Desktop tradeoffs](../../product/analysis/merge-desktop.md) and
+[remote access](../../product/analysis/merge-access-and-identity.md) cover the retained probes.
+
+For every base the repository, agents, credentials and board remain on an awake, reachable host.
+A phone needs admitted HTTPS access, authenticated subscriptions, reconnect/revocation and safe
+link handling. Desktop file bytes do not predict mobile transfer, CPU or touch usability. Signing,
+store accounts/submission, fork branding, push services and update channels are later work and
+are neither performed nor approved by this interface choice.
 
 ## The choice
 
-What is decided is which web client draws the merged product's pages in the end. It follows the
-backend card in [one backend](merge-one-backend.md#merge-backend), whose four answers are A, T3
-Code's server, by a staged port (the one recommended there, called "the recommended backend"
-here); B, the Symphony's server, re-implementing T3 Code's; C, two backends behind one door; and D,
-no merge, the two linked. If that card is answered D, nothing is merged and this card is not
-needed.
+Choose the main application interface, after the host comparison, without treating a host as a
+client mandate. **Symphony + T3 host**, for example, means keeping Symphony's screens and serving
+or adapting their HTTP/feed calls; **T3 client + Symphony host** means compatible T3 wire or a
+client-runtime adaptation. **Orkas client + Paperclip host** needs an IPC-to-company-service port;
+**Paperclip client + Orkas host** needs company/issue authority and a remote API. Same-name pairs
+still owe the other jobs. The [pairing table](#pairing-a-client-with-a-host) makes these costs
+explicit without selecting one.
 
-Four conditions the card does not carry bear on it. If the page-budgets card is answered "the
-whole visit, at today's caps" (a capped page moves only once it meets today's caps) and no T3 Code
-page can meet them (under the cap rule the landing would have to lose 92.4 % of its bytes to reach
-300,000 and 97.1 % to reach 115,000), home, the board and a task's page stay in the Symphony's
-client, and A ends as two clients for those pages. If the owner says the four approved client cards
-stand, A must rebuild each in the fork at a cost nobody sized, which weighs toward C. A light board
-entry built inside T3 Code's build and measured under 150,000 bytes would remove A's largest
-running cost. The kit-lift trial's figures bear mostly on the later card about the restyle: under
-the recommended backend, what weighs against B is not its bytes but that T3 Code's client would sit
-in the fork unused while the fork's server answers the Symphony's routes as well as T3 Code's RPC.
+Four single-base answers are equally real choices, with different priorities: Symphony minimizes
+replacement of delivery/documents; T3 preserves the coding thread/diff experience; Orkas preserves
+the assistant/memory/app workspace; Paperclip preserves company issue/inbox/budget work. None
+contains all four jobs or has a measured integration estimate. Prefer the base of the primary job
+if that priority is already clear. Otherwise run the common pilot below. A dual-shell answer
+retains complete specialized flows; linked apps retain independent products and authorities.
+
+- [ ] **merge-client-shells** — Which application interface should be the merged product's main base? A: Symphony, keeping board/delivery/document screens and adding coding, assistants and company views. B: T3 Code, keeping threads/permissions/diffs and adding board/documents, assistants and company views. C: Orkas, keeping the desktop assistant/memory/app workspace while porting its IPC screens to a remote browser/phone boundary and adding board/company work. D: Paperclip, keeping company issues/inbox/budgets and adding coding, document decisions and delivery. E: retain complementary shells, initially Symphony's board/documents beside T3's coding flow, with explicit links and service adapters; other pairings need their own mapping. F: keep separate linked applications and their authorities. G: defer the interface base for the same bounded job/device pilot on all four. Recommended: G; if choosing now, use the base of the primary job and its costs above. No host, retirement, cap change or distribution is approved here. Approve and say A, B, C, D, E, F or G in the note, or comment. *Replaces:* merge-client-base. *After:* merge-backend-host. [[analysis/merge-client#The choice]]
+  [2026-12-05 09:56] agent — The owner rejected **merge-client-base** with “missing orkas and paperclip in the whole analysis”. This proposal compares all four actual interface bases. Its letters differ from the historical A/B/C engineering options below and from **merge-backend-host**; plans name client and host. A linked or deferred host answer does not silently choose or dismiss the interface: linked applications can retain their shells, while a pilot can compare them before either choice. A two-authority backend can have one or several clients; a single host can serve two clients. No separately owned card is answered here.
+
+    **Earlier verdicts checked — what carries.** [people-kept-where](../../product/analysis/users-and-identity.md#people-kept-where), approved B: “This is a board specific setting. There could even be multiple boards for the same project where people have different permissions.” Every base must retain board identity and grants; T3 environment scopes, Orkas's local user and Paperclip company roles are not equivalent. [identity-provider-how-added](../../product/analysis/users-and-identity.md#identity-provider-how-added), approved B, keeps sign-in outside the core and powers with the board. [consumer-contract-versioning](consumer-contract.md#consumer-contract-versioning), approved B (“For the original question, I agree with approach B”), keeps the process contract plus versioned kit/helpers; the client does not replace those host-side obligations or the two-release rule. [card-dependency-queue-tree-2](../../workflow/analysis/card-dependencies.md#card-dependency-queue-tree-2), approved A, preserves the dependency tree; the owner's earlier rejection asked for “root” cards with dependent decisions under them and a “return like arrow”. Keep that behavior under every base or seek explicit supersession. A different inbox name or layout does not implement it.
+
+    **What a replacement must carry or explicitly supersede.** [header-page-names](../../design/analysis/header-names.md#header-page-names), approved; [phone-header-mark-only](../../design/analysis/phone-header.md#phone-header-mark-only), approved; [client-cache](client-cache.md#client-cache), approved; and [settings-page-shape](../../product/analysis/settings-page.md#settings-page-shape), approved B, remain requirements for replaced Symphony surfaces. Symphony keeps them directly; T3, Orkas and Paperclip must adapt/rebuild them, or a later card must quote and supersede the affected decision. [graphql](graphql-and-server-framework.md#graphql), approved A (“let's keep it simple for now”), kept HTTP reads/feed/cache; replacing it with a different client's live data model is not silently authorized. [first-visit-budget-pings](../../DECISIONS.md#first-visit-budget-pings) approved A and B: “This is too close to the limit anyway. Check what can be done to improve upon it for a more reasonable/comfortable range.” The browser caps and asset counting remain; the standing asset rule vendors scripts/styles/fonts locally. A manifest or disk-loaded Electron bundle does not exempt a browser visit. The kit trial's licence/dependency/focus/popup exceptions authorize no rule change. The page-budget and rules cards remain separate.
+
+    **Framework and device constraints.** [client-framework](client-framework-comparison.md#client-framework) approved “React. Typescript” with lint/types/Vite. Symphony, T3 web and Paperclip fit that framework; retaining Orkas's classic-script renderer unchanged would require explicit supersession, while porting its screens/interactions to React carries it at an unsized cost. This makes Orkas more work, not a non-option. [desktop-client](../../product/analysis/desktop-client.md#desktop-client) approved A, keeping server-owned pages, several servers and the closed-window count; replacing that shell must carry these behaviors or supersede them separately. The owner's iOS question there identifies a desired device, not an approved native implementation or store release. [components-draw-when-data-arrives](../../design/analysis/components-draw-when-their-data-arrives.md#components-draw-when-data-arrives), approved A, allows comparison with well-maintained library code; it selects no app. **server-framework** belongs to the host choice, not counted again here.
+
+    **Other choices remain theirs.** **product-concept-model**, **memory-lesson-home**, **orkas-fusion** and **paperclip-fusion** govern concepts, durable memory and scope of code intake. Keeping Orkas's assistant experience does not approve per-user uncommitted memory; keeping Paperclip's company screens does not approve budget-based throttling or its shipped access model. **merge-desktop-app**, **merge-fork-holding**, **merge-rules-kept** and **merge-page-budgets** still contain the original T3/Symphony conditions. They require coordinated proposals if the new pair changes their premise, not a reinterpretation of their old letters. The rejected card and all its notes remain intact below.
+
+### A comparable interface pilot, proposed
+
+Use one scratch repository change, one board/task and document decision, one named assistant with
+separate project contexts, and one company issue requiring an approval/budget check. Exercise the
+same sequence under each interface base: open a deep link; find the work; read context; steer a
+coding turn and answer a permission; inspect the diff; review the document/card; follow checks to
+delivery; inspect assistant memory and a local app preview; approve the company issue; then reopen
+the same work from another device. Missing steps are recorded as missing and sized, not replaced
+by a demo of an unrelated strength. A stub can compare navigation but cannot prove execution,
+authorization, delivery or budget enforcement. Paid publishing is unnecessary.
+
+Test desktop browser, narrow mobile web and physical iOS Safari/Android Chrome on identical fixture
+records. Try an installed PWA only where implemented, and native desktop/phone artifacts separately
+where available. For T3 add native board/card screens; for Orkas first expose the authenticated
+control API. For Symphony/Paperclip native phone is additional work, not a failed existing app.
+Verify back/forward, copied links after login, focus/Escape, touch targets, keyboard/reader access,
+reconnect with a draft, stale-write refusal, revocation and a switch between boards/companies.
+
+Record cold and repeat total transfer, API/live traffic, CPU/heap, completed/missing steps, edits
+needed for adapters/redraws, and actual conflict-repair effort with pin/device/repetitions. Keep
+separate the cost of whole screens, copied components and new behavior. Use the host study's
+[common pilot](merge-one-backend.md#a-comparable-pilot-proposed) so service and interface results
+refer to the same job. None of this pilot has run; no four-way bundle ranking, physical-phone
+comparison or host selection follows from the retained trials.
+
+### Rejected proposal retained
+
+Historical **merge-client-base** and its notes follow verbatim. Its A/B/C and backend conditions
+are not the new proposal's options.
 
 - [-] **merge-client-base** — Under A, the Symphony's pages are redrawn one at a time inside T3 Code's sidebar shell and look, the four pages of the backend's first stage first, and four approved client cards fall unless rebuilt in the fork. Under B one client stays, and T3 Code's chat, diff and settings are built again in it. Under C today's pages stay, restyled, in a second client beside T3 Code's own chat, diff and settings. In the merged product, which web client draws the pages in the end? A: T3 Code's client, page by page; a page can move before its server logic, as the four first-stage pages do by forwarding to Rust; the Symphony's client is retired at the last step, by a card of its own. B: the Symphony's client, with T3 Code's kit, the only client shipped. C: each client keeps its pages, two for good. Recommended: A, a direction choice the evidence narrows and does not decide, because under the recommended backend the fork holds T3 Code's client anyway. That backend's first stage, as estimated, draws four Symphony pages in it, so B or C would need a first stage nobody sized. Approve and say A, B or C in the note, or comment. Not needed if **merge-backend** is D. *After:* merge-backend. [[analysis/merge-client#The choice]]
   [2026-12-03 16:34] agent — Posted for the board task `docs/t3code-merge-evaluation`.
@@ -626,27 +813,25 @@ in the fork unused while the fork's server answers the Symphony's routes as well
     **Where the detail is.** [A](#a-t3-codes-client-page-by-page), [B](#b-the-symphonys-client-with-t3-codes-kit) with [the build that was made](#the-build-that-was-made), [C](#c-each-client-keeps-its-pages), [what a later card decides](#what-a-later-card-decides), [how it was measured](#how-it-was-measured); [the backend card](merge-one-backend.md#merge-backend), [the page budgets](merge-rules-and-budgets.md#merge-page-budgets), [keeping up with upstream](merge-upstream-tracking.md#the-replay-week-by-week), [the redesign](../../design/analysis/merge-redesign.md).
   [2026-12-05 09:19] owner · rejected — missing orkas and paperclip in the whole analysis
 
-The [page-budgets card](merge-rules-and-budgets.md#merge-page-budgets) is not needed if this card
-is B or C or the backend card is D, and under A it applies from the backend's first stage. The
-cards on [holding the fork](merge-upstream-tracking.md#merge-fork-holding) and on
-[the code rules](merge-rules-and-budgets.md#merge-rules-kept) are not needed if the backend card is
-D, or if it is B or C and this card is B or C. The desktop card is above.
-
 ## What a later card decides
 
-Three decisions follow from the answer. They are named here and not put to the owner yet.
+| Dependency | What the selected interface changes |
+|---|---|
+| [Host](merge-one-backend.md#merge-backend-host) | Select the authority or retained-services/pilot fallback; then size the named client/host pairing. The interface card follows it but no answer automatically requires the same-name client. |
+| [Desktop](../../product/analysis/merge-desktop.md#merge-desktop-app) | Reassess shell, bridge and server lifecycle for the selected pairing. The current card is conditional on a T3 fork; it cannot decide Orkas desktop or Paperclip phone distribution. |
+| [Fork ownership](merge-upstream-tracking.md#merge-fork-holding) and [rules](merge-rules-and-budgets.md#merge-rules-kept) | Decide which upstream code is followed and where owned adapters live. A single client's choice does not approve intake from all four codebases. |
+| [Page budgets](merge-rules-and-budgets.md#merge-page-budgets) | Keep current counting/caps until explicitly changed. Revised applicability must name the actual browser shell, not reuse the old A/B/C conditions. |
+| [Concepts](../../product/analysis/projects-sessions-agents.md#product-concept-model), [memory](../../workflow/analysis/memory-layer.md#memory-lesson-home), [Orkas](../../product/analysis/orkas-evaluation.md#orkas-fusion) and [Paperclip](../../product/analysis/paperclip-evaluation.md#paperclip-fusion) | Set ownership and intake; an interface's primary job does not select their answers. |
+| [Migration](../../operations/analysis/merge-migration.md) | Preserve per-browser drafts/cache/seen state, old document/card/task URLs and actor records; size compatibility, retirement and recovery before retiring a client. |
 
-- **Retiring the Symphony's client**, only under A, asked before that step: what goes with it is
-  the client and its 101,347 lines of tests (at `b28ecf796`), and no way back has been sized.
-- **How deep the restyle goes under B or C.** T3 Code's tokens only: no file copied, 101 token
-  lines re-valued, an estimated 200 to 1,500 of the 7,805 CSS lines (at `b28ecf796`) touched, no package, an
-  estimated change under 2,000 bytes either way, no rule of the client guide changed. Or the kit
-  lifted: +41,166 on home and +56,265 to +93,460 on the board on the fixture, over every test cap,
-  the four rules switched off in the clone each the owner's to say. A mechanical swap is not a
-  restyle, and the kit's utility layer can clash with class names the client already uses.
-- **One origin or two when two clients stand behind one address.** On one origin T3 Code's session
-  cookie rode on 10 of 10 watched Symphony requests and each client's script could read the other's
-  data (reads only); two origins are not built either.
+A restyle is its own bounded choice after the interface: tokens can be adapted without taking a
+whole kit; the retained kit build overran historical test caps and changed rules. Replacing the
+Symphony client, if chosen, still needs a retirement/return plan; none is sized. A dual-shell pilot
+needs explicit navigation and authenticated authority per action. One origin shares script and
+cookie trust: the retained stand-in trial saw T3's cookie on 10/10 Symphony requests, reads only.
+Two origins need their own login/link handling; neither arrangement is a merged product yet.
+Store distribution, signing, push and offline writes need separate implementation evidence and
+owner decisions where applicable.
 
 ## How it was measured
 
@@ -992,6 +1177,11 @@ the whole `apps/web/src` against the analysis's 2,122, and the recounts are comp
 not to the commit.
 
 ## Not established
+
+Across all four: complete comparable jobs, native-screen parity, actual PWA/phone installation,
+new host/client adapters, permissions across reconnect/revocation, port effort and ongoing merge
+repair cost. No Orkas browser control port or Paperclip native-store target has been established.
+The remaining gaps below belong to the historical T3/Symphony trials, with their original letters.
 
 - No whole Symphony page was built in a fork of T3 Code and carried over weekly merges with the
   mend effort recorded; under A that is the first stage.
