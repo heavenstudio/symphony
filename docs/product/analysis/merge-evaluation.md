@@ -279,14 +279,15 @@ an authenticated Rust board helper with Symphony's HTTP service off. The first p
 one isolated Symphony slice, not four hosts; no host or trial is approved.
 [Backend decision](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
 
-For the client, follow a change from request to approval. T3 Code lets its author send the agent a
-comment on a diff line. Orkas shows which specialist is working and the project context it can use.
-Paperclip gives the team an issue, assignee, activity and approvals inbox. Symphony shows a reviewer
-the submitted commit and its checks, and records a document decision in Git. These are candidates for
-reuse whichever client supplies the navigation. The client study recommends trying the same job in
-all four before committing to one main interface. The browser comparison measured two landing pages.
-Across three empty-cache Chrome visits the medians were 3,678,392 HTTP bytes for T3 Code and
-118,753 for Symphony. Orkas and Paperclip have no corresponding figure in that trial.
+For the client, recommend Symphony as the first-release shell: factory task/root thread and
+revision-bound review, with an on-demand adapted T3 turn/diff/permission child and return to the
+task. Keep named-agent and fresh personal chat directly reachable without a project, and scope
+company approvals/spend separately. Orkas informs agent/context interactions; Paperclip informs
+company governance. The complete T3 shell is the alternative if continuous coding and upstream
+runtime/stock-client continuity dominate, after the same slice preserves grants, independent SHA
+review, focus/reconnect and current byte caps, or the owner explicitly changes a conflicting
+constraint. The proposed next step is that one bounded workflow, not a four-way pilot; the
+client card remains pending and independent of the host choice.
 [Client decision](../../engineering/analysis/merge-client.md#merge-client-workspace)
 
 A person’s own conversations would use T3 Code threads. The recommendation keeps board-launched agents

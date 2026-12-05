@@ -181,3 +181,117 @@ fn native_client_study_renders_real_images_and_proposed_phone_at_narrow_width() 
     page.eval("document.querySelector('img[alt^=\"Authentic Symphony task\"]').scrollIntoView({block:'center'})");
     page.until("the authentic capture is visible in the native phone reader", "(() => {const image=document.querySelector('img[alt^=\"Authentic Symphony task\"]');return image.complete && image.naturalWidth===1440;})()");
 }
+
+#[test]
+fn embedded_fullscreen_report_closes_only_its_picture_on_first_escape() {
+    use super::sandbox::{frame_activate, frame_eval, frame_until};
+
+    let Some(mut page) = chrome() else { return };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let route = "docs/product/analysis/merge-evaluation/presentation.html";
+    let report = std::fs::read_to_string(root.join(route)).unwrap();
+    let site = super::super::restored::Native::start_committed(
+        None,
+        "main",
+        &[
+            (
+                "docs/READER.md",
+                "# Client report\n\n[Read client report](product/analysis/merge-evaluation/presentation.html#client \"symphony-interactive\")",
+            ),
+            (route, &report),
+        ],
+        None,
+    );
+    for tag in report.split("data-report-image ").skip(1) {
+        let Some(path) = tag.strip_prefix("src=\"") else {
+            continue;
+        };
+        let path = path.split('"').next().unwrap();
+        let source = root
+            .join(route)
+            .parent()
+            .unwrap()
+            .join(path)
+            .canonicalize()
+            .unwrap();
+        let destination = site.root().join(source.strip_prefix(&root).unwrap());
+        std::fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        std::fs::copy(source, destination).unwrap();
+    }
+    for (width, height, phone) in SCREENS {
+        page.fresh_context();
+        page.viewport(width, height, phone);
+        page.open(&site.url("/docs/READER.md"));
+        page.until("the real Markdown reader embeds the report", "document.querySelector('.interactive-view iframe')?.getAttribute('sandbox') === 'allow-scripts'");
+        frame_until(
+            &mut page,
+            "the embedded report opens its client chapter",
+            "document.querySelector('#client')?.checkVisibility() === true",
+        );
+        page.eval(r#"window.reportFrame = document.querySelector('.interactive-view iframe').contentWindow;
+            addEventListener('message', event => {
+                if (event.source !== window.reportFrame) return;
+                if (event.data?.type === 'symphony:exit-fullscreen') window.exitMessages++;
+                if (event.data?.type === 'report-test:escape-observed') window.escapeObserved = true;
+            });"#);
+        for opener in [
+            ".wide-proposal a[data-report-image]",
+            "#client a[data-report-image][href$='symphony-task-roles-dark.webp']",
+        ] {
+            page.eval("window.exitMessages = 0; window.escapeObserved = false");
+            activate(&mut page, ".interactive-view-tools button");
+            page.until(
+                "the actual host expansion fills the viewport",
+                r#"(() => {
+                const panel = document.querySelector('.interactive-view[data-expanded="true"]');
+                if (!panel) return false;
+                const box = panel.querySelector('iframe').getBoundingClientRect();
+                return Math.round(box.left) === 0 && Math.round(box.top) === 0 &&
+                    Math.round(box.width) === innerWidth && Math.round(box.height) === innerHeight;
+            })()"#,
+            );
+            frame_activate(&mut page, opener);
+            frame_until(
+                &mut page,
+                "the picture opens inside the expanded report",
+                "document.querySelector('#client-picture:modal img')?.naturalWidth > 0 && document.activeElement.id === 'close-client-picture'",
+            );
+            let reading = frame_eval(&mut page, "location.hash");
+            key(&mut page, "Escape", "Escape", 27);
+            frame_until(
+                &mut page,
+                "first Escape closes only the picture and restores its own opener",
+                &format!(
+                    "!document.querySelector('#client-picture').open && document.activeElement.matches({opener:?})"
+                ),
+            );
+            // This frame's later message follows any fullscreen-exit message from the key, so
+            // the parent has observed the whole key handler before its state is asserted.
+            frame_eval(
+                &mut page,
+                "parent.postMessage({type:'report-test:escape-observed'}, '*')",
+            );
+            page.until(
+                "the parent observed the picture Escape",
+                "window.escapeObserved === true",
+            );
+            assert_eq!(page.eval("window.exitMessages"), 0);
+            assert_eq!(page.eval("document.querySelector('.interactive-view-tools button').getAttribute('aria-expanded')"), "true");
+            assert_eq!(
+                page.eval(
+                    "document.activeElement === document.querySelector('.interactive-view iframe')"
+                ),
+                true
+            );
+            assert_eq!(frame_eval(&mut page, "location.hash"), reading);
+            key(&mut page, "Escape", "Escape", 27);
+            page.until("a later Escape exits the report and restores the outer expand control", "!document.querySelector('.interactive-view').hasAttribute('data-expanded') && document.fullscreenElement === null && document.activeElement === document.querySelector('.interactive-view-tools button') && document.activeElement.getAttribute('aria-expanded') === 'false'");
+            assert_eq!(page.eval("window.exitMessages"), 1);
+            assert_eq!(page.eval("document.querySelector('.interactive-view iframe').contentWindow === window.reportFrame"), true);
+            assert_eq!(frame_eval(&mut page, "location.hash"), reading);
+        }
+    }
+}

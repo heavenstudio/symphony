@@ -1147,7 +1147,7 @@ document.querySelector("#compare-job").addEventListener("change", event => {
 
 const source = document.querySelector("#source");
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && hostExpanded && !source.open && !stage.matches(":modal")) {
+  if (event.key === "Escape" && hostExpanded && !picture.open && !source.open && !stage.matches(":modal")) {
     parent.postMessage({ type: "symphony:exit-fullscreen" }, "*");
   }
   if (picture.open || stage.matches(":modal") || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || source.open) return;
