@@ -1193,6 +1193,47 @@ fn the_header_and_the_icons_are_the_symphonys_until_a_theme_has_its_own() {
     }
 }
 
+/// A private server with the real machine profile used by the header cases. Fields drop in
+/// declaration order: stop the server before its board. Each case opens Chrome after this owner
+/// (and any document it needs), so Chrome closes before either server or board.
+struct HeaderProfile {
+    server: OneServer,
+    _board: ScratchBoard,
+}
+
+impl HeaderProfile {
+    fn start() -> Self {
+        let board = ScratchBoard::start();
+        // The board made, as its first command makes it, so the profile has a board to be held on.
+        board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
+        let server = OneServer::start(board.address());
+        Self {
+            server,
+            _board: board,
+        }
+    }
+
+    fn browser(&self, width: u32) -> Option<Chrome> {
+        use super::header::LONGEST;
+        let mut browser = chrome()?;
+        browser.viewport(width, 900, false);
+        browser.open(&self.server.url("/alpha/"));
+        assert!(
+            browser.wait_for(READY, SHOWN),
+            "{}",
+            observed_page(&mut browser)
+        );
+        // The person at the machine gives themself a name, as the profile's form sends it.
+        let written = browser.eval(&format!(
+            "fetch('/alpha/api/people-profile', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, \
+             body: JSON.stringify({{name: 'maximiliana', display: {}, machine: true}})}}).then(async answer => [answer.status, await answer.text()])",
+            json!(LONGEST)
+        ));
+        assert_eq!(written[0], json!(200), "the name is written: {written}");
+        Some(browser)
+    }
+}
+
 /// Beside an open side panel on a narrow desk the one server's header, the projects switch in it,
 /// stays one row inside the width the panel leaves it, on a document five folders deep and on the
 /// board, read by the person at the machine under a name as long as a name is shown. One part
@@ -1203,29 +1244,15 @@ fn the_header_and_the_icons_are_the_symphonys_until_a_theme_has_its_own() {
 #[test]
 fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
     use super::header::{FIVE, LONG_NAME, LONGEST, beside, beside_panel};
-    let board = ScratchBoard::start();
-    // The board made, as its first command makes it, so the profile has a board to be held on.
-    board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
-    let server = OneServer::start(board.address());
+    let profile = HeaderProfile::start();
+    let server = &profile.server;
     let document = format!("{FIVE}/{LONG_NAME}");
     let file = server.root("alpha").join(&document);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, "# Trail\n\nA document deep in its folders.\n").unwrap();
-    let Some(mut browser) = chrome() else { return };
-    browser.viewport(1024, 900, false);
-    browser.open(&server.url("/alpha/"));
-    assert!(
-        browser.wait_for(READY, SHOWN),
-        "{}",
-        observed_page(&mut browser)
-    );
-    // The person at the machine gives themself a name, as the profile's form sends it.
-    let written = browser.eval(&format!(
-        "fetch('/alpha/api/people-profile', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, \
-         body: JSON.stringify({{name: 'maximiliana', display: {}, machine: true}})}}).then(async answer => [answer.status, await answer.text()])",
-        json!(LONGEST)
-    ));
-    assert_eq!(written[0], json!(200), "the name is written: {written}");
+    let Some(mut browser) = profile.browser(1024) else {
+        return;
+    };
     let crumbs = "document.querySelector('.app-header .crumbs') !== null";
     let board_drawn = "document.querySelector('.waiting-board:not(.waiting-ghost)') !== null";
     for (width, panels) in [
@@ -1277,23 +1304,11 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
 #[test]
 fn beside_an_open_panel_a_lit_page_wider_than_settings_keeps_the_header_whole_at_every_width() {
     use super::header::{LONGEST, open_beside, sweep};
-    let board = ScratchBoard::start();
-    board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
-    let server = OneServer::start(board.address());
-    let Some(mut browser) = chrome() else { return };
-    browser.viewport(901, 900, false);
-    browser.open(&server.url("/alpha/"));
-    assert!(
-        browser.wait_for(READY, SHOWN),
-        "{}",
-        observed_page(&mut browser)
-    );
-    let written = browser.eval(&format!(
-        "fetch('/alpha/api/people-profile', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, \
-         body: JSON.stringify({{name: 'maximiliana', display: {}, machine: true}})}}).then(async answer => [answer.status, await answer.text()])",
-        json!(LONGEST)
-    ));
-    assert_eq!(written[0], json!(200), "the name is written: {written}");
+    let profile = HeaderProfile::start();
+    let server = &profile.server;
+    let Some(mut browser) = profile.browser(901) else {
+        return;
+    };
     let lit = "document.querySelector('.app-pages a[aria-current=page]')";
     for panel in ["#activity-panel", "#quick-sheet"] {
         for wider in [20, 44, 66] {
