@@ -29,7 +29,7 @@
 //! with them placed in the files, or neither. Only [`placing`] and [`Placing::write`] read and
 //! write files; [`place`] reads no board, file or clock.
 
-use super::spend::{add, counts, is_none, same};
+use super::spend::{add, counts, is_none, same, tokens_of};
 use crate::usage::Tokens;
 use crate::usage::reread::Hours;
 use std::path::Path;
@@ -68,17 +68,6 @@ fn sum_of(role: &str, model: &str, speed: &str, tokens: &Tokens) -> TokenSum {
         cache_read: tokens.cache_read,
         output: tokens.output,
         calls: tokens.calls,
-    }
-}
-
-fn tokens_of(sum: &TokenSum) -> Tokens {
-    Tokens {
-        input: sum.input,
-        cache_write_5m: sum.cache_write_5m,
-        cache_write_1h: sum.cache_write_1h,
-        cache_read: sum.cache_read,
-        output: sum.output,
-        calls: sum.calls,
     }
 }
 

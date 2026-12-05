@@ -21,16 +21,21 @@ use symphony_api::reports::{Landed, ReportDay, TokenSum};
 /// How many of the dearest landed tasks a reader names.
 pub const DEAREST: usize = 10;
 
-/// `sum`'s tokens and what they cost at `prices`' price of its model and speed.
-pub fn spend(sum: &TokenSum, prices: &Prices) -> Spend {
-    let tokens = Tokens {
+/// The six token counters of a day file's sum, independent of its grouping and price.
+pub(super) fn tokens_of(sum: &TokenSum) -> Tokens {
+    Tokens {
         input: sum.input,
         cache_write_5m: sum.cache_write_5m,
         cache_write_1h: sum.cache_write_1h,
         cache_read: sum.cache_read,
         output: sum.output,
         calls: sum.calls,
-    };
+    }
+}
+
+/// `sum`'s tokens and what they cost at `prices`' price of its model and speed.
+pub fn spend(sum: &TokenSum, prices: &Prices) -> Spend {
+    let tokens = tokens_of(sum);
     Spend {
         cost: prices.cost(&sum.model, &sum.speed, &tokens),
         tokens,
@@ -484,6 +489,36 @@ pub fn fill(
 mod tests {
     use super::*;
     use symphony_api::reports::ReportHour;
+
+    #[test]
+    fn a_sum_keeps_each_counter_without_its_grouping_or_price() {
+        for counters in [[0; 6], [1, 2, 3, 4, 5, 6], [u64::MAX; 6]] {
+            let [input, cache_write_5m, cache_write_1h, cache_read, output, calls] = counters;
+            let sum = TokenSum {
+                role: "reviewer".into(),
+                round: 3,
+                model: "unpriced".into(),
+                speed: "fast".into(),
+                input,
+                cache_write_5m,
+                cache_write_1h,
+                cache_read,
+                output,
+                calls,
+            };
+            assert_eq!(
+                tokens_of(&sum),
+                Tokens {
+                    input,
+                    cache_write_5m,
+                    cache_write_1h,
+                    cache_read,
+                    output,
+                    calls,
+                }
+            );
+        }
+    }
 
     fn sum(role: &str, model: &str, n: u64) -> TokenSum {
         TokenSum {
