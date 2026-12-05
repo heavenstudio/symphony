@@ -303,13 +303,14 @@ and [the upstream procedure](../../engineering/analysis/merge-upstream-tracking.
 | Is Paperclip’s per-task count better? | On eleven fixed scenarios played the same way, Paperclip’s explicitly selected older command-line path assigned the full token total to the right task in ten cases and the Symphony in seven. On the seven where both totals were complete, Symphony kept all four token categories separate in seven cases and Paperclip in two. | [Paperclip as a fourth system](paperclip-evaluation.md) |
 | What does role-based agent usage change? | Work can go to a named agent or a person. Five agents each received 29 permission probes on a local-trusted board using the older command-line driver. One probe type varied by role. Source also shows role filters on queue claims and skills. | [Paperclip as a fourth system](paperclip-evaluation.md) |
 | Does Paperclip run in cloud infrastructure out of the box? | An authenticated instance ran from source on one Mac against a separate PostgreSQL. The repository supplies container and cloud deployment files. Their production behavior was assessed from the files alone. | [Paperclip as a fourth system](paperclip-evaluation.md) |
-| Which other orchestration projects deserve a full evaluation? | Of 46 groups read by three judges each, 36 earned all three votes as a rival for one part. Nine earned a second majority for combining two existing strengths in one backend. All 24 affirmative votes for those nine relied on that combination. The recommended studies are almeidagabriel01/t3code, kdlbs/kandev and spacering-net/codeg. The survey gives the two vote counts for each of the 46 groups and the reason to test it. | [The orchestration survey](orchestration-landscape.md) |
+| Which other orchestration projects deserve a full evaluation? | Within the original smaller shortlist, Kandev and Codeg come first for a possible product trial: both describe their own product, show representative screens and have GitHub interest as a proxy for adoption. The December 3 panel’s nine technical candidates and votes remain dated source evidence. No trial is commissioned. | [The current shortlist and its evidence](orchestration-landscape.md) |
 
-The three proposed trials ask different questions. Track upstream while testing named assistants
-and rules in almeidagabriel01/t3code. Test a board and coding workbench together in kdlbs/kandev.
-Test persistent assistants and versioned memory on a Rust session backend in spacering-net/codeg.
-If a decision about a changed file matters more than the Rust comparison, codecast-sh/codecast
-could replace Codeg or be a fourth study. [The survey decision](orchestration-landscape.md#the-choice)
+Kandev shows its staged task board; Codeg shows its agent picker and mobile workspace. Hold Almeida
+for source ideas until a fork-specific demonstration is available: its assistants guide is its own,
+but its README and marketing picture point back to upstream. Codecast is conditional on line-level
+review and attribution; its screen uses a documented fixture. t3o stays ideas-only: its README
+describes the board, while its hero is inherited and its separate board picture is a design prototype.
+[Pinned descriptions and screens](orchestration-landscape.md) · [The saved decision](orchestration-landscape.md#the-choice)
 
 ## Decisions for the owner
 
