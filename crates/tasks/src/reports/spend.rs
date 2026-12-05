@@ -493,7 +493,14 @@ mod tests {
     #[test]
     fn a_sum_keeps_each_counter_without_its_grouping_or_price() {
         for counters in [[0; 6], [1, 2, 3, 4, 5, 6], [u64::MAX; 6]] {
-            let [input, cache_write_5m, cache_write_1h, cache_read, output, calls] = counters;
+            let [
+                input,
+                cache_write_5m,
+                cache_write_1h,
+                cache_read,
+                output,
+                calls,
+            ] = counters;
             let sum = TokenSum {
                 role: "reviewer".into(),
                 round: 3,
