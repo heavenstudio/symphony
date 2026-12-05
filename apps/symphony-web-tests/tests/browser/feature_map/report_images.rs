@@ -28,10 +28,11 @@ fn design_and_picture(page: &mut super::Chrome, phone: bool) {
     page.eval("location.hash='client?part=client-design'");
     page.until("the design section in the current chapter", "document.querySelector('#client').checkVisibility() && location.hash.includes('part=client-design')");
     if phone {
-        page.until("the phone design is first and occupies the narrow viewport", "(() => { const phone=document.querySelector('.phone-proposal').getBoundingClientRect(); const wide=document.querySelector('.wide-proposal').getBoundingClientRect(); return phone.top>=0 && phone.top<80 && phone.top<wide.top && document.activeElement.id==='client-phone-design'; })()");
+        // scrollIntoView rounds its offset; compare the nearest CSS pixel, not its subpixel remainder.
+        page.until("the phone design is first and occupies the narrow viewport", "(() => { const phone=document.querySelector('.phone-proposal').getBoundingClientRect(); const wide=document.querySelector('.wide-proposal').getBoundingClientRect(); return Math.round(phone.top)===0 && phone.top<wide.top && document.activeElement.id==='client-phone-design'; })()");
         assert_eq!(
             page.eval(
-                "document.querySelector('.phone-proposal img').getBoundingClientRect().width >= 340"
+                "(() => {const image=document.querySelector('.phone-proposal img');return Math.round(image.getBoundingClientRect().width) === image.parentElement.clientWidth;})()"
             ),
             true
         );
@@ -60,6 +61,9 @@ fn design_and_picture(page: &mut super::Chrome, phone: bool) {
         key(page, "ArrowRight", "ArrowRight", 39);
         assert_eq!(page.eval("location.hash"), "#client?part=client-screens");
     }
+    page.eval("document.querySelector('.client-table').focus()");
+    key(page, "ArrowRight", "ArrowRight", 39);
+    assert_eq!(page.eval("location.hash.startsWith('#client')"), true);
     // The chapter and the existing source-dialog affordance remain usable after a picture.
     activate(page, "#client .reading a");
 }
