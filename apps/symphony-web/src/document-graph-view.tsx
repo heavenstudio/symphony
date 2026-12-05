@@ -2,14 +2,19 @@
 // caller, which owns the active project and branch. All exploration stays local to this view.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./button";
+import {
+  type DocumentSimilarity,
+  type DocumentTopic,
+  similarDocuments,
+  topicGroups,
+  topicScene,
+} from "./document-graph-semantic";
 import STYLE from "./document-graph-view.css?inline";
 import { GraphCanvas } from "./document-graph-view-canvas";
 import {
   collectionPath,
   type DocumentGraphEdge,
   type DocumentGraphNode,
-  type DocumentSimilarity,
-  type DocumentTopic,
   detailScene,
   documentsIn,
   folderOf,
@@ -18,9 +23,6 @@ import {
   type GraphItem,
   indexGraph,
   related,
-  similarDocuments,
-  topicGroups,
-  topicScene,
 } from "./document-graph-view-model";
 import { Input } from "./input";
 import { putMediaStyle } from "./media-style";
