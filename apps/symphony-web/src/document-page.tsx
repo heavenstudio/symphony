@@ -444,10 +444,14 @@ export function GhostDocument({ toc, head }: { toc: boolean; head: boolean }) {
           <div className="ghost-title">
             <span className="bone" style={bone("58%")} />
           </div>
-          <div className="ghost-meta">
-            <span className="bone" style={bone("5ch")} />{" "}
-            <span className="bone" style={bone("7ch")} />{" "}
-            <span className="bone" style={bone("8ch")} />
+          {/* Hidden labels reserve the tools' real widths, including disclosure markers, so
+              their bones wrap onto the same rows as the controls once the read arrives. */}
+          <div className="ghost-doc-tools" aria-hidden="true">
+            <span className="bone">{PAGE_NAMES.HOME}</span>
+            <span className="bone">All docs</span>
+            <span className="bone">Graph</span>
+            <span className="bone ghost-disclosure">Versions and diffs</span>
+            <span className="bone ghost-disclosure">Links to this document</span>
           </div>
         </div>
       )}

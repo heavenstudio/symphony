@@ -113,6 +113,7 @@ const DOCUMENT: Page = Page {
     page: "document.querySelector('.settle[data-settled=true] .doc-body') !== null",
     regions: &[
         ("head", ".ghost-doc-head", ".doc-head"),
+        ("tools", ".ghost-doc-tools", ".doc-tools"),
         ("outline", ".ghost-toc", ".doc-toc"),
         ("body", ".ghost-doc-body", ".doc-body"),
     ],
@@ -543,7 +544,7 @@ fn the_board_draws_its_filters_and_pipeline_where_its_ghost_did_and_next_its_car
 
 #[test]
 fn a_document_draws_its_head_outline_and_body_where_its_ghost_did() {
-    let all = ["head", "outline", "body"];
+    let all = ["head", "tools", "outline", "body"];
     holds(&DOCUMENT, &all, &all);
 }
 
