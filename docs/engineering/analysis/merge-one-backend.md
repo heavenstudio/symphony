@@ -701,9 +701,10 @@ Their existing verdicts and dependencies remain in their own documents for coord
   rejected for omitting Orkas/Paperclip. Its T3-first recommendation cannot supply an agreed
   client for this host choice. [merge-desktop-app](../../product/analysis/merge-desktop.md#merge-desktop-app)
   depends on both choices; choosing a host here does not approve a native client or signing.
-- **Concepts and code reuse.** [product-concept-model](../../product/analysis/projects-sessions-agents.md#product-concept-model)
-  remains undecided. Orkas's personal assistants and Paperclip's company-owned agents are
-  starting implementations, not permission to impose their model. [orkas-fusion](../../product/analysis/orkas-evaluation.md#orkas-fusion)
+- **Concepts and code reuse.** The [factory/task-root model](../../product/analysis/projects-sessions-agents.md#factory-task-threads)
+  combines named agents and conversational work; its open choice is visiting-agent availability,
+  independent of hosting. Orkas's personal assistants and Paperclip's company-owned agents are
+  precedents, not an adopted implementation. [orkas-fusion](../../product/analysis/orkas-evaluation.md#orkas-fusion)
   and [paperclip-fusion](../../product/analysis/paperclip-evaluation.md#paperclip-fusion) evaluate
   selective reuse under a T3 host; choosing either as host requires revisiting that premise.
 - **Store and agents.** [merge-store](../../operations/analysis/merge-store.md#merge-store) and

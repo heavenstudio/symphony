@@ -294,7 +294,7 @@ and [the upstream procedure](../../engineering/analysis/merge-upstream-tracking.
 | Can an agent take upstream updates and still override modules? | An agent merged four weekly upstream changes into a small board page. Its separate files still needed registration in 12 T3 Code files and met conflicts each week. Beyond workflow scripts, the stock version examined has no runtime loader for arbitrary replacement modules. | [Keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md) |
 | Which factory names and roles deserve consideration? | The naming card recommends a workshop or factory name, with Buildfloor first for a qualified trademark search. Choosing a naming direction and choosing the word for the orchestrator are separate decisions. | [The product's name](../../design/analysis/product-name.md) |
 | What would lessons, episodes and dreams change? | A dream is a board-scheduled task that reviews past work directly from board records. A lesson can become a reviewed change to the file it concerns. Two trials derived the same episodes from 86 closed tasks. Their effect on a later dream remains unmeasured. | [The decision and memory layer](../../workflow/analysis/memory-layer.md) |
-| Can a named agent work outside a project task? | The proposed model gives a named agent its own identity, instructions and permissions across projects. A one-off request can belong to the agent without creating a task on a project board. | [Projects, chat sessions and named agents](projects-sessions-agents.md) |
+| How do factories, task conversations and named agents fit? | The current direction makes a board task and its root thread one work object, with personal or company-managed agents assigned across factories. Named-agent and fresh baseline chat need no project or task. Visiting-agent availability is still a choice. | [Factories, task roots and agents](projects-sessions-agents.md#factory-task-threads) |
 | Which permissions and work stages should be shared? | The model separates what someone may do in a project from the stages a piece of work follows. The Symphony has project powers and delivery gates. Orkas has persistent agent instructions. T3 Code has session permission modes. | [Permissions and pipelines](permissions-and-pipelines.md) |
 | What would Orkas add? | Its named-agent and automation modules depend on the model runner or conversation bus. The evaluation recommends using it as a source of design examples. Rebuilding those capabilities elsewhere has no estimate. | [Orkas as a third system](orkas-evaluation.md) |
 | Can T3 Code run Ultracode, and what differs from Claude Code? | T3 Code switches on Claude Code’s native Ultracode behavior. The thread gives a person less control over a running workflow, its lasting permissions and terminal-only commands. T3 Code’s own beta Workflows run separately. | [Claude Code inside T3 Code](merge-claude-code-parity.md) |
@@ -313,10 +313,13 @@ could replace Codeg or be a fourth study. [The survey decision](orchestration-la
 
 ## Decisions for the owner
 
-The owner rejected the original two-product host and client proposals on December 5, 2026 and
-asked to consider Orkas and Paperclip throughout. The current cards compare all four and leave
-both choices open. [Which app should host the work?](../../engineering/analysis/merge-one-backend.md#merge-backend-host)
+Hosting and the client remain unresolved. The four-host proposal is also rejected; its history
+does not select a host. [Host comparison and rejection](../../engineering/analysis/merge-one-backend.md#merge-backend-host)
 · [Which app should supply the main interface?](../../engineering/analysis/merge-client.md#merge-client-shells)
+
+The concept direction combines factories, task/root conversations and durable named agents.
+Its current question is [visiting-agent availability](projects-sessions-agents.md#factory-task-threads),
+independent of host or client. The old product-concept-model links and letters below are historical.
 
 ### Original decision order, December 3, 2026
 

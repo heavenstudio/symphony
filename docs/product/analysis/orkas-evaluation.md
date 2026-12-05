@@ -554,6 +554,12 @@ agent's session is committed. B as written copies the TypeScript module into T3 
 and depends on the memory card **memory-lesson-home** being answered with its own B,
 a lesson kept as a record on the board.
 
+The current [factory/task-root direction](projects-sessions-agents.md#factory-task-threads)
+uses persistent named-agent profiles and scoped context as product ideas. It does not select
+Orkas code intake, licensing or durable memory storage. The original card below keeps its
+options, conditions and dependency names as written; its product-concept-model dependency now
+has that replacement direction, while hosting and memory remain separate decisions.
+
 - [ ] **orkas-fusion** — This decides whether Orkas's code enters the product, either followed release by release beside T3 Code or as its memory store copied once, or whether Orkas serves only as the worked example for what other cards build. Does the merged product take in any of Orkas's source code, or does it use Orkas only as a worked example for the named agents, agent memory and automations that other cards decide? A: take Orkas's named-agent, memory and automation modules and follow its releases. B: copy its memory store once (`memory.ts`, 647 lines) and own it. C: Orkas as a reference only; no file of it enters the product. Recommended: C, because, of the modules a fusion would take, only `memory.ts` depends on no more than Orkas's logger, path registry and file store, while the named-agent, automation and reflection modules import, directly or lazily, the 12,630-line conversation bus or the model runner. Approve and say A, B or C in the note, or comment. Not needed if **merge-backend** is B, C or D. *After:* product-concept-model, merge-backend, memory-lesson-home. [[analysis/orkas-evaluation#The choice]]
   [2026-12-03 16:34] agent — Posted for the board task `docs/t3code-merge-evaluation`.
 
