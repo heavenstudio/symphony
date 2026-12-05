@@ -303,8 +303,10 @@ one held executor lane, independent review and fresh-session eligibility. A name
 another child thread is no permission to bypass them.
 
 Checks name the delivered commit, task input/version, review round and attempts that produced
-their evidence. A successful run supplies evidence; it grants no stamp by itself. Review stays
-separate from execution, and an agent never supplies a person's design decision or owner stamp.
+their evidence. Completing an agent attempt or chat turn does not prove that tests passed. A
+qualifying green recorded test run at the exact delivered tip can meet the tests stamp. Independent
+review stays separate from execution, and an agent never supplies a person's design decision or
+owner approval.
 A new commit needs checks that cover that commit under the board's existing carry rules. This
 draws on current [attempt records](../../engineering/EXECUTION_ATTEMPTS.md#the-record),
 [gates](../../workflow/TASKS.md#gates) and [stamps](../../workflow/TASKS.md#needed-stamps), not on
