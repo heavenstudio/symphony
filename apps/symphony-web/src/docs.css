@@ -108,7 +108,8 @@
   align-items: center;
   margin: 0;
 }
-.doc-tools {
+.doc-tools,
+.ghost-doc-tools {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
@@ -1474,8 +1475,17 @@ figcaption p {
   font-size: var(--fs-3xl);
   margin: 0.2em 0 0.15em;
 }
-.ghost-doc-head > .ghost-meta {
-  margin: 0;
+/* Text sizes each tool's bone; its ink and disclosure marker stay invisible. */
+.ghost-doc-tools > .bone {
+  width: auto;
+  height: auto;
+  color: transparent;
+  background: linear-gradient(var(--skeleton), var(--skeleton)) center / 100% 0.8em no-repeat;
+}
+.ghost-doc-tools > .ghost-disclosure {
+  display: list-item;
+  list-style-type: disclosure-closed;
+  list-style-position: inside;
 }
 .ghost-doc-body {
   padding: 8px 32px 16px;

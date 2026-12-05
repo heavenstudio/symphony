@@ -366,10 +366,15 @@ fn a_phones_header_is_the_clients() {
     let frame = style
         .find("@media (max-width:760px) {\n  .app-header")
         .expect("the frame's phone header");
-    assert!(
-        style[frame..].contains(".app-pages { order:10; flex-basis:100%; gap:0;"),
-        "the pages' row of its own"
-    );
+    let (_, pages) = style[frame..].split_once(".app-pages {").unwrap();
+    let (pages, _) = pages.split_once('}').unwrap();
+    let declarations: Vec<_> = pages.split(';').map(str::trim).collect();
+    for declaration in ["order:10", "flex-basis:100%", "max-width:none", "gap:0"] {
+        assert!(
+            declarations.contains(&declaration),
+            "the pages' row of its own needs {declaration}: {pages}"
+        );
+    }
     assert!(!PAGES.contains(".app-header"), "{PAGES}");
     assert!(!PAGES.contains(".app-pages"), "{PAGES}");
 }

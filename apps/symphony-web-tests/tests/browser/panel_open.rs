@@ -786,9 +786,9 @@ fn escape_closes_a_loading_sheet_and_gives_the_focus_back_to_its_opener() {
     }
 }
 
-/// Which side panels the panel's module draws open, and `--side-panel`, as JSON, its keys in the
-/// order `serde_json` writes them, so [`one_open`]'s text is the same.
-const SIDE_PANELS: &str = "JSON.stringify({\
+/// Which side panels the panel's module draws open, and `--side-panel`, as an object: JSON map
+/// ordering depends on the runner's feature set and is not part of the panel's state.
+const SIDE_PANELS: &str = "({\
     activity: document.querySelector('#quick-root #activity-panel') !== null, \
     appearance: document.getElementById('appearance-panel') !== null, \
     quick: document.querySelector('#quick-root #quick-sheet')?.hidden === false, \
@@ -805,7 +805,7 @@ fn focus_in(open: &str) -> String {
 }
 
 /// What [`SIDE_PANELS`] says with `open` the one side panel open, at desktop width.
-fn one_open(open: &str) -> String {
+fn one_open(open: &str) -> Value {
     let side = match open {
         "activity" => "400px",
         "quick" => "390px",
@@ -813,7 +813,6 @@ fn one_open(open: &str) -> String {
     };
     json!({"activity": open == "activity", "quick": open == "quick",
            "appearance": open == "appearance", "side": side})
-    .to_string()
 }
 
 /// One side panel is open at a time, however it opens (docs/product/FRAME.md, "Activity"). A draft
@@ -863,7 +862,7 @@ fn the_keyboard_and_a_kept_draft_leave_one_side_panel_open() {
         );
         assert_eq!(
             browser.eval(SIDE_PANELS),
-            json!(one_open(opened)),
+            one_open(opened),
             "{first} at the load that restores an open draft"
         );
         let mut before = opened;
@@ -877,7 +876,10 @@ fn the_keyboard_and_a_kept_draft_leave_one_side_panel_open() {
             press(&mut browser, opener);
             assert!(
                 browser.wait_for(
-                    &format!("{SIDE_PANELS} === {}", json!(one_open(opens))),
+                    &format!(
+                        "((actual) => Object.entries({}).every(([key, value]) => actual[key] === value))({SIDE_PANELS})",
+                        one_open(opens)
+                    ),
                     SHOWN
                 ),
                 "{opener} over {before}: {}",
