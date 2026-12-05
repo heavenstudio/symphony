@@ -302,7 +302,7 @@
     </div>
     <div class="columns">
       <div class="ruled"><h2>What the trials showed</h2><p>In T3 Code, a person could comment on lines of a generated change. In Orkas, the trial created a project rule, two to-dos and an agent without a model. In Paperclip, two browsers saw the same issue change status in all three trials. Symphony’s board and versioned decisions were also traced in source.</p></div>
-      <div class="ruled"><h2>What the trials leave open</h2><p>The 38 documents cover fixed revisions. Orkas never ran a model turn, and Paperclip’s agent trials used a stub. The four products were never joined, and the comparisons give no common quality score. The 16 decision cards remain open.</p></div>
+      <div class="ruled"><h2>What the trials leave open</h2><p>The 38 documents cover fixed revisions. Orkas ran without a model turn, and Paperclip’s agent trials used a stub. The owner asked for all four products to be considered for the <a href="#backend">backend</a> and the <a href="#client">client</a>. Both choices are open.</p></div>
     </div>
     <div class="card-examples" aria-labelledby="card-examples-title">
       <h2 id="card-examples-title">Feature cards from the comparison</h2>
@@ -318,6 +318,7 @@
       <h2 tabindex="-1">Recommendations for every feature</h2>
       <p class="scope">The assessment covers all 1,619 public features and 43 internal mechanisms. A recommendation for each record weighs what to keep, adopt, adapt, defer or omit, with its source evidence and trade-offs.</p>
       <p class="scope" id="recommendation-status">All 1,662 records have an independently reviewed recommendation.</p>
+<p class="scope">The feature strategy below records the recommendations and decision dependencies as published on December 3, 2026. The current host and client choices are in the <a href="#decisions">decisions chapter</a>.</p>
 <!-- product-strategy:start -->
 
 <div class="product-strategy"><h3>Product strategy</h3>
@@ -410,13 +411,13 @@
   </section>
 
   <section id="backend" aria-labelledby="backend-title">
-    <div class="heading"><h1 id="backend-title" tabindex="-1">A backend for Symphony and T3 Code</h1>
-    <p class="lead">One narrower architecture decision asks how to combine these two products. The report recommends adding Symphony’s capabilities to T3 Code’s TypeScript server in stages. One address with two servers is also a live option.</p></div>
+    <div class="heading"><h1 id="backend-title" tabindex="-1">Which app should own the work?</h1>
+    <p class="lead">The host keeps the repositories, runs the agents and decides who can act. Choosing it affects what survives a restart and what a person can reach from a phone. Each of the four starts with a different part of that job already working.</p></div>
     <dl class="options">
-      <div><dt>A · Move into T3 Code</dt><dd>Forward calls to Symphony, then port its capabilities. T3 Code’s server can keep taking upstream merges. The report recommends this path.</dd></div>
-      <div><dt>B · Implement T3 Code’s contracts in Rust</dt><dd>Keep Symphony’s server. An unmodified T3 Code client would need the same replies and live streams it gets today.</dd></div>
-      <div><dt>C · Keep two servers behind one address</dt><dd>Start both services together and route each request to its owner. The product keeps two application backends.</dd></div>
-      <div><dt>D · Link separate applications</dt><dd>Give people links between the two products. Each application keeps its own server and client.</dd></div>
+      <div><dt>T3 Code · Interactive coding</dt><dd>Keep its browser and native iOS and Android connections. Move Symphony’s board and decisions across in stages. A fork needs its own signed mobile releases.</dd></div>
+      <div><dt>Symphony · Repository delivery</dt><dd>Keep the Rust board, Git decisions and independent review on the submitted commit. Add interactive coding sessions. Its responsive web pages already reach phones.</dd></div>
+      <div><dt>Orkas · Personal agents</dt><dd>Keep the Commander, named specialists and project memory. Operating this desktop runtime from a browser or phone would require an authenticated remote service.</dd></div>
+      <div><dt>Paperclip · Company work</dt><dd>Keep named agents, issues, approvals and budgets on its company server. Its phone web app supports home-screen installation. Port Symphony’s decisions and exact-commit checks.</dd></div>
     </dl>
     <div class="columns">
       <figure class="measure">
@@ -434,7 +435,7 @@
     </div>
     <div class="columns">
       <figure class="migration">
-        <figcaption>The proposed server migration</figcaption>
+        <figcaption>How a staged port into T3 Code would work</figcaption>
         <table>
           <thead><tr><th scope="col">Stage</th><th scope="col">T3 Code server</th><th scope="col">Symphony server</th></tr></thead>
           <tbody>
@@ -443,36 +444,42 @@
             <tr><th scope="row">Final</th><td><span class="server-state t3">Runs the product</span></td><td><span class="server-state retired">Retires</span></td></tr>
           </tbody>
         </table>
-        <p class="figure-note">Retiring the Rust HTTP server needs a later decision. The board can still run as a Rust program using PostgreSQL.</p>
+        <p class="figure-note">The <a data-card="merge-backend" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice">original backend card</a> proposed this migration. Retiring the Rust HTTP server would need a later decision. The board could continue to use Rust and PostgreSQL.</p>
       </figure>
-      <div class="finding"><h3>Where Orkas and Paperclip fit</h3><p>Orkas runs its personal agent model inside a local Electron process. Paperclip’s server and PostgreSQL store own agents, issues and budgets for a company. The report treats these designs as references for features. Adopting either codebase raises separate integration and ownership choices.</p><p>Carrying one complete Symphony capability through weekly T3 Code updates would make the cost of this staged approach clearer. One sample board page met conflicts in each of four weekly merges.</p></div>
+      <div class="finding"><h3>One job to compare the four hosts</h3><p>Open a change on a phone, inspect it, approve or reject it, then disconnect and check what was recorded when the phone reconnects. The proposed pilot also restarts the host and checks what a revoked device can still do. It has yet to run.</p><p>Two fallbacks preserve more of the existing software. The servers can share an address, or the separate apps can link to one another.</p></div>
     </div>
-    <div class="reading"><strong>Sources</strong><a data-card="merge-backend" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice">Backend decision</a><a data-card="merge-store" href="https://github.com/heavenstudio/symphony/blob/main/docs/operations/analysis/merge-store.md#the-choice">Board database decision</a></div>
+    <div class="reading"><strong>Sources</strong><a data-card="merge-backend-host" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice" data-excerpt="Choose T3 Code for interactive coding and its existing native clients, Symphony for repository delivery, Orkas for personal specialists, or Paperclip for company work. The card also offers linked apps, two servers behind one address, or the proposed comparison on the same job.">Four-host decision</a><a href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#web-and-phone-delivery" data-excerpt="Start with one authenticated web address for desktop and phones. T3 already has native clients in both stores. A fork needs its own signed releases and native board screens. Paperclip supports home-screen web installation.">Web and phone delivery</a><a data-card="merge-store" href="https://github.com/heavenstudio/symphony/blob/main/docs/operations/analysis/merge-store.md#the-choice">Board database decision</a></div>
   </section>
 
   <section id="client" aria-labelledby="client-title">
-    <div class="heading"><h1 id="client-title" tabindex="-1">Where people follow a change</h1>
-    <p class="lead">T3 Code lets a person inspect a diff and address a line comment to the agent. Symphony ties the change to a task, its checks and delivery. Moving Symphony pages into T3 Code would bring the thread and diff viewer along with their browser cost.</p></div>
+    <div class="heading"><h1 id="client-title" tabindex="-1">Which screen should open first?</h1>
+    <p class="lead">Compare T3 Code’s coding thread, Symphony’s review task, Orkas’s specialist profile and Paperclip’s team inbox as the starting screen. Open a feature to see what each client could bring to the merged app.</p></div>
+    <dl class="options">
+      <div><dt>T3 Code · Start in a coding thread</dt><dd>Read the agent’s changes and send back a comment on the exact diff line. The web client and the separate native iOS and Android apps already share connection and session code. Adding Symphony’s board means building both the web pages and the native review screens. <a href="#features?v=card&amp;f=t3:t3-git-changes.inline-review-comments">Explore line comments</a></dd></div>
+      <div><dt>Symphony · Start at the change under review</dt><dd>A task links to its exact revision, evidence and reviewer. Document cards keep the owner’s decision in Git. This is a strong base for shared delivery. Rich coding conversations and interactive diffs would need integration. <a href="#features?v=card&amp;f=sym:sym-landing-gates.task-gates-view">Explore task checks</a></dd></div>
+      <div><dt>Orkas · Start with a specialist</dt><dd>Open an agent’s profile to inspect its instructions, tools and memory. One specialist can serve several projects with separate contexts. Its desktop screens call Electron directly. A browser client needs a network API, addressable pages and phone navigation. <a href="#features?v=card&amp;f=ork:agents-commander.agent-profile-page">Explore the agent profile</a></dd></div>
+      <div><dt>Paperclip · Start in the team inbox</dt><dd>Follow an issue from assignee to activity and approval. On a phone the home-screen web app keeps Tasks, Inbox and New task close at hand. Porting this React client to another host requires mapping company memberships, issue IDs, approvals and live updates. <a href="#features?v=card&amp;f=pc:governance-decisions.board-approvals">Explore board approvals</a></dd></div>
+    </dl>
     <div class="columns">
       <figure class="measure">
-        <figcaption>HTTP bytes on a first visit</figcaption>
+        <figcaption>HTTP bytes on a first visit to T3 Code and Symphony</figcaption>
         <dl class="bars">
           <div><dt>T3 Code landing <span>3,678,392</span></dt><dd aria-hidden="true" style="--length: 100%"></dd></div>
           <div><dt>Symphony home <span>118,753</span></dt><dd aria-hidden="true" style="--length: calc(100% * 118753 / 3678392)"></dd></div>
         </dl>
-        <p class="method">Median of three empty-cache Chrome visits per landing page. HTTP excludes images, prefetches, cache hits and WebSocket traffic. Symphony used a busy board and T3 Code a quiet data folder.</p>
+        <p class="method">Median of three empty-cache Chrome visits per landing page. HTTP excludes images, prefetches, cache hits and WebSocket traffic. Symphony used a busy board and T3 Code a quiet data folder. Orkas and Paperclip have no comparable measurements in this trial.</p>
       </figure>
       <div>
         <div class="finding"><h3>What carries over</h3><p>Across three generated changes, T3 Code showed split diffs, syntax colours, renames and line comments. The design inventory found 49 shared controls in T3 Code and six in Symphony. Their quality still needs human judgment.</p></div>
-        <div class="finding"><h3>What must be built</h3><p>Eight Symphony pages need rebuilding in the proposed client. A board page kept in its own files still needed registration in 12 T3 Code files and conflicted each week. Neither a full rebuild nor the repair time was measured.</p></div>
+        <div class="finding"><h3>What a T3-based client would cost</h3><p>Eight Symphony pages would need rebuilding. A board page kept in its own files still needed registration in 12 T3 Code files and conflicted each week. Neither a full rebuild nor the repair time was measured.</p></div>
       </div>
     </div>
     <div class="columns">
       <div class="ruled"><h2>Orkas groups work by project</h2><p>The desktop trial put a project rule, two to-dos and a memory entry together. A daily automation could be configured. Its execution and the quality of the agent’s response remain unmeasured.</p></div>
       <div class="ruled"><h2>Paperclip shares the issue</h2><p>The issue page carries run output, comments and per-turn diffs. Two signed-in browsers on one Mac saw the same status update without reloading in three trials. A nonmember instance administrator also received company events in both live-socket checks.</p></div>
     </div>
-    <div class="scope">Two alternatives remain open for the Symphony–T3 Code client. Symphony could adopt T3 Code’s component kit in its own client, or each client could keep its existing pages.</div>
-    <div class="reading"><strong>Sources</strong><a data-card="merge-client-base" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#the-choice">Web client decision</a><a href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#what-each-client-costs-a-browser" data-excerpt="Three fresh Chrome visits measured HTTP transfer, wire bytes, decoded scripts, main-thread CPU and heap separately. The first-visit median was 229 HTTP requests for T3 Code and 21 for Symphony.">Browser measurements</a><a data-card="merge-fork-holding" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-upstream-tracking.md#the-choice">Carrying upstream changes</a></div>
+    <div class="scope"><strong>What to try first.</strong> Use Symphony’s task and decision pages for shared work, open T3-style threads and diffs for personal coding, show Orkas-style specialist profiles, and carry requests into a Paperclip-style approvals inbox. Follow one change across these views on desktop and phone before choosing the client that should own them.</div>
+    <div class="reading"><strong>Sources</strong><a data-card="merge-client-shells" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#the-choice" data-excerpt="The main screen could be a T3 coding thread, a Symphony review task, an Orkas specialist profile or a Paperclip issue inbox. The card also offers complementary screens, separate linked apps, or a comparison on the same job before committing. That comparison is the recommendation. The existing page-load measurements cover T3 Code and Symphony.">Four-client decision</a><a href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#what-each-client-costs-a-browser" data-excerpt="Three fresh Chrome visits measured HTTP transfer, wire bytes, decoded scripts, main-thread CPU and heap separately. The first-visit median was 229 HTTP requests for T3 Code and 21 for Symphony.">Browser measurements</a><a href="https://github.com/heavenstudio/symphony/blob/main/docs/product/analysis/orkas-evaluation.md#what-running-it-showed">Orkas desktop trial</a><a href="https://github.com/heavenstudio/symphony/blob/main/docs/product/analysis/paperclip-evaluation.md#several-people-on-one-instance">Paperclip shared-work trial</a></div>
   </section>
 
   <section id="agents" aria-labelledby="agents-title">
@@ -532,21 +539,21 @@
 
   <section id="decisions" aria-labelledby="decisions-title">
     <div class="heading"><h1 id="decisions-title" tabindex="-1">Which decisions come first?</h1>
-    <p class="lead">Six of the 16 cards can be answered independently. The backend decision shapes the client, board and agent choices. Each card below shows its alternatives and the report’s recommendation. The owner records a verdict in the source document.</p></div>
+    <p class="lead">The owner requested a wider comparison on December 5, 2026. The current decisions ask <a data-card="merge-backend-host" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice" data-excerpt="Choose T3 Code for interactive coding and its existing native clients, Symphony for repository delivery, Orkas for personal specialists, or Paperclip for company work. The card also offers linked apps, two servers behind one address, or the proposed comparison on the same job.">which of four hosts should own the work</a> and <a data-card="merge-client-shells" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#the-choice" data-excerpt="The main screen could be a T3 coding thread, a Symphony review task, an Orkas specialist profile or a Paperclip issue inbox. The card also offers complementary screens, separate linked apps, or a comparison on the same job before committing. That comparison is the recommendation. The existing page-load measurements cover T3 Code and Symphony.">which of four clients should supply the screens</a>. Both are open. The 16 entries below preserve the recommendations and dependencies as originally published on December 3.</p></div>
     <div class="decision-groups">
       <div>
         <h2>Independent choices</h2>
         <details>
           <summary>Backend</summary>
           <div class="decision-body" id="options-merge-backend">
-            <p class="basis">Independent choice.</p>
+            <p class="basis">Original proposal. The owner requested Orkas and Paperclip as host options.</p>
             <ul>
               <li>A · Port Symphony into T3 Code in stages. <strong>Recommended.</strong></li>
               <li>B · Reimplement the T3 Code server contract in Rust.</li>
               <li>C · Keep two servers behind one address.</li>
               <li>D · Keep separate applications and link them.</li>
             </ul>
-            <a data-card="merge-backend" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice">Read the backend card</a>
+            <a data-card="merge-backend" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-one-backend.md#the-choice">Read the original backend card and owner reply</a>
           </div>
         </details>
         <details>
@@ -617,13 +624,13 @@
         <details>
           <summary>Web client</summary>
           <div class="decision-body" id="options-merge-client-base">
-            <p class="basis">After Backend. Skip if the backend answer is D.</p>
+            <p class="basis">Original proposal. The owner requested Orkas and Paperclip throughout the client analysis.</p>
             <ul>
               <li>A · Move Symphony pages into T3 Code’s client. <strong>Recommended.</strong></li>
               <li>B · Bring T3 Code’s component kit into Symphony’s client.</li>
               <li>C · Have each client keep its pages.</li>
             </ul>
-            <a data-card="merge-client-base" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#the-choice">Read the web client card</a>
+            <a data-card="merge-client-base" href="https://github.com/heavenstudio/symphony/blob/main/docs/engineering/analysis/merge-client.md#rejected-proposal-retained">Read the original web client card and owner reply</a>
           </div>
         </details>
         <details>
@@ -737,7 +744,7 @@
         </details>
       </div>
     </div>
-    <div class="reading"><strong>Source</strong><a href="https://github.com/heavenstudio/symphony/blob/main/docs/product/analysis/merge-evaluation.md#decisions-for-the-owner" data-excerpt="The hub lists the recommended answer and direct prerequisites for all 16 cards, including which earlier answers remove the need for a later decision. The owner’s choices define the scope of a separate implementation plan.">Full decision order</a></div>
+    <div class="reading"><strong>Source</strong><a href="https://github.com/heavenstudio/symphony/blob/main/docs/product/analysis/merge-evaluation.md#decisions-for-the-owner" data-excerpt="The hub links the current four-host and four-client choices and retains the original sixteen-card dependency table from December 3. The owner’s choices define the scope of a separate implementation plan.">Full decision order</a></div>
   </section>
 </main>
 <footer class="wrap folio-links"><a id="portable-download" download="merge-evaluation.html" href="merge-evaluation.html?raw">Download the complete offline HTML</a></footer>
