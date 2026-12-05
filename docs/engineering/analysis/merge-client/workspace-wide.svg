@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="930" viewBox="0 0 1280 930" role="img" aria-labelledby="title desc">
+<title id="title">Proposed workspace: task review with a coding child</title><desc id="desc">Unimplemented design. Company and personal navigation flank a revision-bound task review. Coding child shows a scoped command with Allow once and Deny, confirmed reconnect state, selected diff and line-comment draft. Company approvals are separate.</desc>
+<style>text{font-family:system-ui,-apple-system,sans-serif;fill:#202c32}.muted{fill:#596b74}.small{font-size:14px}.body{font-size:16px}.label{font-size:13px;font-weight:700;letter-spacing:1px}.heading{font-size:24px;font-weight:650}.mono{font-family:ui-monospace,monospace;font-size:15px}.white{fill:#fff}</style>
+<rect x="0" y="0" width="1280" height="930" rx="0" fill="#eef2f3" stroke="none"/>
+<rect x="0" y="0" width="1280" height="42" rx="0" fill="#173c35" stroke="none"/>
+<text x="22" y="27" class="label white">PROPOSED · UNIMPLEMENTED UI DESIGN · illustrative fixture</text>
+<rect x="0" y="42" width="236" height="888" rx="0" fill="#f7f9f8" stroke="none"/>
+<text x="22" y="80" class="heading">Symphony</text>
+<text x="22" y="116" class="body">Orchard Works ▾</text>
+<text x="22" y="145" class="small muted">Company space</text>
+<text x="22" y="193" class="label muted">FACTORIES</text>
+<rect x="12" y="207" width="212" height="44" rx="10" fill="#e1ece6" stroke="none"/>
+<text x="26" y="235" class="body">●  Orchard / Delivery</text>
+<text x="26" y="278" class="body">Review queue   3</text>
+<text x="26" y="318" class="body">Documents</text>
+<text x="22" y="385" class="label muted">MY PERSONAL SPACE</text>
+<text x="26" y="427" class="body">Agents → OrchardKeeper</text>
+<rect x="18" y="449" width="198" height="44" rx="7" fill="#fff" stroke="#a6b6ba"/>
+<text x="32" y="477" class="body">+ Fresh chat</text>
+<text x="26" y="519" class="small muted">No factory required</text>
+<text x="22" y="680" class="label muted">COMPANY CONTROLS</text>
+<text x="26" y="722" class="body">Approvals   1</text>
+<text x="26" y="759" class="body">Spend   $24 / $40</text>
+<text x="26" y="788" class="small muted">Reported · current month</text>
+<text x="26" y="818" class="small muted">No budget override here</text>
+<text x="264" y="81" class="small muted">Orchard Works  /  Orchard factory  /  fix/recipe-scale</text>
+<text x="264" y="121" class="heading">Fix recipe scaling</text>
+<rect x="1050" y="96" width="198" height="33" rx="10" fill="#fff4d3" stroke="none"/>
+<text x="1064" y="118" class="small">Review: not yet granted</text>
+<text x="264" y="154" class="body">Root task · shared thread · executor Lark · independent reviewer Jun</text>
+<rect x="260" y="176" width="986" height="51" rx="10" fill="#fff" stroke="none"/>
+<text x="280" y="208" class="body">Overview</text>
+<text x="392" y="208" class="body">Thread</text>
+<rect x="476" y="182" width="190" height="39" rx="5" fill="#e1ece6" stroke="none"/>
+<text x="490" y="208" class="body">Coding session ↗</text>
+<text x="700" y="208" class="body">Changes</text>
+<text x="818" y="208" class="body">Evidence</text>
+<rect x="260" y="242" width="986" height="200" rx="10" fill="#fff" stroke="#c7d3d7"/>
+<text x="280" y="272" class="label muted">INDEPENDENT DELIVERY REVIEW</text>
+<text x="280" y="304" class="heading">Submitted SHA  a17c9e2</text>
+<text x="280" y="334" class="body">Tests ✓   Pictures ✓   Review pending · same revision only</text>
+<rect x="280" y="354" width="219" height="44" rx="7" fill="#205b4b" stroke="#205b4b"/>
+<text x="294" y="382" class="body white">Review SHA a17c9e2</text>
+<rect x="515" y="354" width="182" height="44" rx="7" fill="#fff" stroke="#a6b6ba"/>
+<text x="529" y="382" class="body">Request changes</text>
+<text x="720" y="384" class="small muted">Opens review; does not merge</text>
+<text x="264" y="477" class="heading">Coding session  /  Lark  /  turn 12</text>
+<text x="264" y="507" class="body">← Return to root task · fix/recipe-scale</text>
+<rect x="260" y="525" width="986" height="53" rx="10" fill="#e8effc" stroke="#9bb5d6"/>
+<text x="278" y="547" class="body">Reconnected · revision 28 confirmed · draft preserved</text>
+<text x="278" y="567" class="small muted">Permission p42 still pending · no command resent</text>
+<rect x="260" y="593" width="468" height="305" rx="10" fill="#fff" stroke="#c7d3d7"/>
+<text x="280" y="624" class="label muted">PERMISSION p42 · ONE COMMAND</text>
+<text x="280" y="657" class="mono">node --test test/recipes.test.js</text>
+<text x="280" y="686" class="small">Checkout: /work/orchard/fix-recipe-scale</text>
+<text x="280" y="711" class="small">Task fix/recipe-scale · turn 12 · Lark</text>
+<text x="280" y="746" class="body">Local test execution · no standing grant</text>
+<rect x="274" y="763" width="203" height="62" rx="7" fill="none" stroke="#246dc7"/>
+<rect x="280" y="772" width="191" height="44" rx="7" fill="#205b4b" stroke="#205b4b"/>
+<text x="294" y="800" class="body white">Allow once · p42</text>
+<rect x="495" y="772" width="151" height="44" rx="7" fill="#fff" stroke="#a6b6ba"/>
+<text x="509" y="800" class="body">Deny · p42</text>
+<text x="280" y="860" class="small muted">Pending until host confirms · focus on Allow</text>
+<rect x="744" y="593" width="502" height="305" rx="10" fill="#14252d" stroke="none"/>
+<text x="766" y="625" class="label white">CHANGES · src/recipes.ts · base 09bd6a1</text>
+<text x="766" y="661" class="mono white">13   export function scale(recipe, guests) {</text>
+<rect x="756" y="678" width="478" height="37" rx="0" fill="#493035" stroke="none"/>
+<text x="766" y="702" class="mono white">−14   recipe.serves = guests;</text>
+<rect x="756" y="716" width="478" height="37" rx="0" fill="#244d3b" stroke="none"/>
+<text x="766" y="740" class="mono white">+14   return { ...recipe, serves: guests };</text>
+<text x="766" y="784" class="body white">Comment on line 14</text>
+<rect x="762" y="803" width="468" height="62" rx="10" fill="#f3f7f8" stroke="none"/>
+<text x="778" y="826" class="small">Keep the input unchanged.</text>
+<text x="778" y="848" class="small">Add a frozen-object case.</text>
+<rect x="1055" y="812" width="161" height="44" rx="7" fill="#205b4b" stroke="#205b4b"/>
+<text x="1069" y="840" class="body white">Send to Lark</text>
+</svg>

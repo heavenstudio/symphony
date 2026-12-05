@@ -714,10 +714,12 @@ as the rejected host card's C (Orkas) or D (Paperclip); E/F on that card retain 
 The current proposal names scoped Symphony authority and conditional T3 authority without reusing letters.
 Their existing verdicts and dependencies remain in their own documents for coordinated revision.
 
-- **Client and desktop.** [merge-client-base](merge-client.md#merge-client-base) is separately
-  rejected for omitting Orkas/Paperclip. Its T3-first recommendation cannot supply an agreed
-  client for this host choice. [merge-desktop-app](../../product/analysis/merge-desktop.md#merge-desktop-app)
-  depends on both choices; choosing a host here does not approve a native client or signing.
+- **Client and desktop.** The independent [client workspace proposal](merge-client.md#merge-client-workspace)
+  recommends Symphony task/review root with an on-demand adapted T3 coding child, direct personal
+  chat and scoped company approvals. A complete T3 shell is conditional on coding/upstream priority
+  and the same slice's grants, review, reconnect and current byte caps, or an explicit owner
+  constraint change. Earlier rejected client cards remain history. [merge-desktop-app](../../product/analysis/merge-desktop.md#merge-desktop-app)
+  depends on both choices; a host answer does not approve a client, native app or signing.
 - **Concepts and code reuse.** The [factory/task-root model](../../product/analysis/projects-sessions-agents.md#factory-task-threads)
   combines named agents and conversational work; its open choice is visiting-agent availability,
   independent of hosting. Orkas's personal assistants and Paperclip's company-owned agents are

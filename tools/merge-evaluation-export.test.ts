@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { runInNewContext } from "node:vm";
 import { replaceStrategySlot, strategyContent } from "./merge-evaluation-strategy.ts";
-import { buildPortable, publishGraphData } from "./merge-evaluation-export.ts";
+import { buildPortable, embedReportImages, publishGraphData } from "./merge-evaluation-export.ts";
 
 const analysis = fileURLToPath(new URL("../docs/product/analysis/", import.meta.url));
 const graphDir = join(analysis, "merge-feature-map");
@@ -47,12 +47,16 @@ test("each feature has its explanation and each mapped image carries its origina
   const catalog = JSON.parse(readFileSync(join(graphDir, "feature-screenshots.json"), "utf8"));
   assert.deepEqual(jsonScript(graph, "feature-screenshots"), catalog);
   const images = jsonScript(graph, "portable-images");
-  const paths = [...new Set<string>(catalog.screenshots.map((shot: {image: string}) => shot.image))].sort();
+  const reportDir = join(analysis, "merge-evaluation");
+  const report = readFileSync(join(reportDir, "presentation.html"), "utf8");
+  const galleryPaths = [...report.matchAll(/<(?:img|a) data-report-image (?:src|href)="([^"]+)"/g)]
+    .map(match => relative(graphDir, resolve(reportDir, match[1])));
+  const paths = [...new Set<string>([...catalog.screenshots.map((shot: {image: string}) => shot.image), ...galleryPaths])].sort();
   assert.deepEqual(Object.keys(images).sort(), paths);
   for (const path of paths) {
     const ext = path.split(".").at(-1);
     const bytes = readFileSync(join(graphDir, path));
-    assert.ok(images[path] === "data:image/" + ext + ";base64," + bytes.toString("base64"), path);
+    assert.ok(images[path] === "data:image/" + (ext === "svg" ? "svg+xml" : ext) + ";base64," + bytes.toString("base64"), path);
   }
 });
 
@@ -393,4 +397,43 @@ test("publishing refreshes hosted and portable review counts and card labels fro
   const check = spawnSync(process.execPath, [tool, "--check"], {encoding: "utf8"});
   assert.notEqual(check.status, 0);
   assert.match(check.stderr, /Refresh the report/);
+});
+
+
+test("report full-size links and gallery images share encoded bytes and never fetch local files offline", () => {
+  const images = jsonScript(graph, "portable-images");
+  const gallery = [...portable.matchAll(/<(img|a) data-report-image data-portable-image="([^"]+)"/g)];
+  assert.ok(gallery.filter(match => match[1] === "img").length >= 12);
+  assert.ok(gallery.every(match => images[match[2]]?.startsWith("data:image/")));
+  assert.ok(!/<(?:img|a) data-report-image (?:src|href)=/.test(portable));
+  for (const key of ["../merge-code-changes/t3-diff-small-hunk-dark.webp", "../merge-code-changes/symphony-diff-small-hunk-dark.webp"]) {
+    assert.ok(gallery.some(match => match[1] === "img" && match[2] === key));
+    assert.equal(Object.keys(images).filter(path => path === key).length, 1);
+  }
+  const native = readFileSync(join(analysis, "../../engineering/analysis/merge-client.md"), "utf8");
+  const hub = readFileSync(join(analysis, "merge-evaluation.md"), "utf8");
+  for (const document of [native, hub, portable]) {
+    for (const metric of ["184,926", "4,458,120", "0.040", "0.490", "1,635,659", "2,280,809", "276,896"]) assert.ok(document.includes(metric), metric);
+    assert.ok(document.includes("merge-client-workspace"));
+  }
+});
+
+test("report image embedding handles shared paths, SVG, invalid attributes, unsupported formats and missing files", t => {
+  const folder = mkdtempSync(join(tmpdir(), "symphony-report-images-"));
+  t.after(() => rmSync(folder, {recursive:true, force:true}));
+  writeFileSync(join(folder, "proposal.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  const images = {"../shared.webp": "data:image/webp;base64,AAAA"};
+  const source = '<img data-report-image src="../shared.webp" alt="Existing capture">' +
+    '<a data-report-image href="proposal.svg">Original</a><img data-report-image src="proposal.svg" alt="Proposal">';
+  const result = embedReportImages(source, folder, folder, images);
+  assert.equal(Object.keys(images).length, 2);
+  assert.equal((result.match(/data-portable-image="proposal.svg"/g) || []).length, 2);
+  assert.ok(result.includes('alt="Existing capture"'));
+  assert.ok(images["proposal.svg"].startsWith("data:image/svg+xml;base64,"));
+  for (const tag of ['<img data-report-image href="bad.png"', '<a data-report-image src="bad.png"']) {
+    assert.throws(() => embedReportImages(tag, folder, folder, {}), /Invalid report image attribute/);
+  }
+  assert.throws(() => embedReportImages('<img data-report-image src="bad.tiff"', folder, folder, {}), /Unsupported report image format/);
+  assert.throws(() => embedReportImages('<img data-report-image src="missing.png"', folder, folder, {}), /ENOENT/);
+  assert.equal(embedReportImages('<a href="source.md">Source</a>', folder, folder, {}), '<a href="source.md">Source</a>');
 });

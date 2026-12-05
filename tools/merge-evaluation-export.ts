@@ -118,6 +118,26 @@ function publicReviewRows(studies: Study[], graph: Inventory): string {
   }).join("\n");
 }
 
+// The report gallery and graph use one image dictionary, keyed relative to the graph folder.
+// The portable reader resolves these keys from the already packed graph; an image cited by both
+// readers therefore has one encoded copy, including its full-size link. No file URL is fetched.
+export function embedReportImages(report: string, reportDirectory: string, imageDirectory: string,
+  images: Record<string, string>): string {
+  return report.replace(/<(img|a) data-report-image (src|href)="([^"]+)"/g,
+    (_, tag: string, attribute: string, path: string) => {
+      if ((tag === "img") !== (attribute === "src")) throw new Error("Invalid report image attribute");
+      const file = resolve(reportDirectory, path);
+      const key = relative(imageDirectory, file);
+      if (!images[key]) {
+        const extension = file.split(".").at(-1);
+        const mime = extension === "svg" ? "svg+xml" : extension;
+        if (extension !== "png" && extension !== "webp" && extension !== "svg") throw new Error("Unsupported report image format: " + path);
+        images[key] = "data:image/" + mime + ";base64," + readFileSync(file).toString("base64");
+      }
+      return '<' + tag + ' data-report-image data-portable-image="' + htmlText(key) + '"';
+    });
+}
+
 function buildReportAndDownload(): { report: string; nativeStrategy: string; portable: string } {
   const reportDir = join(analysis, "merge-evaluation");
   const graphDir = join(analysis, "merge-feature-map");
@@ -132,10 +152,7 @@ function buildReportAndDownload(): { report: string; nativeStrategy: string; por
     if (type !== "png" && type !== "webp") throw new Error("Unsupported screenshot format: " + image);
     images[image] = "data:image/" + type + ";base64," + readFileSync(resolve(graphDir, image)).toString("base64");
   }
-  const assets = '<script type="application/json" id="portable-images">' +
-    JSON.stringify(images).replaceAll("<", "\\u003c") + "</script>";
-  const viewer = replaceOnce(graph, "</head>", assets + "\n</head>");
-  const packed = gzipSync(Buffer.from(viewer), { level: 9 }).toString("base64");
+  replaceOnce(graph, "</head>", "</head>");
   const cards: Record<string, { title: string; status: string }> = JSON.parse(
     readFileSync(join(graphDir, "feature-map.cards.json"), "utf8"),
   );
@@ -168,7 +185,12 @@ function buildReportAndDownload(): { report: string; nativeStrategy: string; por
     const { url, card } = onlineSource(href, reportDir);
     return (card ? 'data-card="' + card + '" ' : "") + 'href="' + url + '"';
   });
-  return { report, nativeStrategy: text.native, portable: replaceOnce(withSources, slot + "</script>", slot + packed + "</script>") };
+  const portableReport = embedReportImages(withSources, reportDir, graphDir, images);
+  const assets = '<script type="application/json" id="portable-images">' +
+    JSON.stringify(images).replaceAll("<", "\\u003c") + "</script>";
+  const viewer = replaceOnce(graph, "</head>", assets + "\n</head>");
+  const packed = gzipSync(Buffer.from(viewer), { level: 9 }).toString("base64");
+  return { report, nativeStrategy: text.native, portable: replaceOnce(portableReport, slot + "</script>", slot + packed + "</script>") };
 }
 
 export function buildPortable(): string {
