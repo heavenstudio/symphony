@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="1900" viewBox="0 0 400 1900" role="img" aria-labelledby="title desc">
+<title id="title">One named orchestrator, two factory task roots</title>
+<desc id="desc">Proposed relationships, read downwards. A personal or company space groups zero or more factories; each factory has one governing board. Mira is Ana's personal agent. Studio company manages Vale and Moss. Mira has separate orchestrator assignments to Home/notes and Studio/login; Vale executes Studio/login and Moss reviews it in an independent session. Each task has exactly one root work thread and zero or more child execution or review threads, linked to actors, sessions and attempts. Named-agent and baseline chat need no project or task. Studio/payroll and private chat are not shared by an invitation. This is a semantic proposal, not a shipped permission model.</desc>
+<style>
+:root{--background:#fbfaf7;--foreground:#1d1c1a;--muted:#55524c;--border:#888278;--primary:#2f5d9e;--danger:#a12c21;--card:#fff;--tint:#edf2fa}
+@media(prefers-color-scheme:dark){:root{--background:#161513;--foreground:#e8e4dc;--muted:#bcb6ad;--border:#8c867e;--primary:#9cbeef;--danger:#ffaaa0;--card:#211f1b;--tint:#252f40}}
+text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:18px;fill:var(--foreground)}
+.page{fill:var(--background)}.panel{fill:var(--card);stroke:var(--border);stroke-width:1.3}.work{fill:var(--tint);stroke:var(--primary);stroke-width:1.5}.h{font-size:21px;font-weight:650}.b{font-weight:650}.m{fill:var(--muted)}.blue{fill:var(--primary)}.deny{fill:var(--danger);font-weight:650}.line{stroke:var(--primary);stroke-width:1.8;fill:none}.arrow{marker-end:url(#tip)}
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="var(--primary)" d="M0 0 L10 5 L0 10 Z"/></marker></defs>
+<rect class="page" width="400" height="1900"/>
+<text class="h" x="20" y="34">Factories, roots and agents</text>
+<text class="m" x="20" y="62">Proposed · read downwards</text>
+
+<rect class="panel" x="16" y="88" width="368" height="236" rx="10"/>
+<text class="h" x="32" y="120">1 · Identity outlives a session</text>
+<text class="b" x="32" y="154">Ana → Mira</text>
+<text class="m" x="32" y="180">Personal ownership</text>
+<text class="b" x="32" y="218">Studio company → Vale, Moss</text>
+<text class="m" x="32" y="244">Company management</text>
+<text x="32" y="280">One agent · 0..many sessions</text>
+<text class="m" x="32" y="306">Ownership gives no factory powers.</text>
+
+<rect class="panel" x="16" y="348" width="368" height="272" rx="10"/>
+<text class="h" x="32" y="380">2 · A grant in each factory</text>
+<text class="b" x="32" y="416">Personal space → Home</text>
+<text class="m" x="32" y="442">Local factory · one board</text>
+<text class="b" x="32" y="482">Company space → Studio</text>
+<text class="m" x="32" y="508">Reachable remote · one board</text>
+<text x="32" y="548">One space · 0..many factories</text>
+<text class="m" x="32" y="578">Repo / checkout = work resource</text>
+<text class="m" x="32" y="604">A factory governs admission.</text>
+
+<rect class="panel" x="16" y="644" width="368" height="342" rx="10"/>
+<text class="h" x="32" y="676">3 · One agent, two task roots</text>
+<rect class="work" x="104" y="696" width="240" height="50" rx="8"/>
+<text class="b" x="122" y="728">Mira · named identity</text>
+<path class="line" d="M224 746 V762 H32 V928"/>
+<path class="line arrow" d="M32 818 H54"/>
+<path class="line arrow" d="M32 928 H54"/>
+<rect class="work" x="54" y="780" width="312" height="76" rx="8"/>
+<text class="b" x="70" y="808">Home/notes · task root</text>
+<text x="70" y="836">H1 · orchestrator assignment</text>
+<rect class="work" x="54" y="890" width="312" height="76" rx="8"/>
+<text class="b" x="70" y="918">Studio/login · task root</text>
+<text x="70" y="946">S1 · orchestrator assignment</text>
+
+<text class="h" x="20" y="1026">4 · One work object, two views</text>
+<rect class="work" x="52" y="1050" width="332" height="128" rx="10"/>
+<text class="b" x="68" y="1082">Studio/login · one task root</text>
+<text x="68" y="1110">Board task = root conversation</text>
+<text class="m" x="68" y="1138">Brief · stage · Mira's updates</text>
+<text class="m" x="68" y="1164">Commit · checks · handoffs</text>
+<path class="line" d="M218 1178 V1200 H30 V1380"/>
+<text class="blue" x="64" y="1226">0..many child threads</text>
+<path class="line arrow" d="M30 1290 H52"/>
+<path class="line arrow" d="M30 1380 H52"/>
+<rect class="panel" x="52" y="1246" width="332" height="88" rx="10"/>
+<text class="b" x="68" y="1276">Vale · executor child · S2</text>
+<text x="68" y="1304">Session E · attempt E1</text>
+<rect class="panel" x="52" y="1350" width="332" height="88" rx="10"/>
+<text class="b" x="68" y="1380">Moss · reviewer child · S3</text>
+<text x="68" y="1408">Independent session R · R1</text>
+<text class="m" x="20" y="1472">Both children name Studio/login.</text>
+<text class="m" x="20" y="1498">A run result alone grants no stamp.</text>
+
+<rect class="panel" x="16" y="1522" width="368" height="144" rx="10"/>
+<text class="h" x="32" y="1554">5 · Chat outside work</text>
+<text x="32" y="1586">Talk to Mira or start baseline chat.</text>
+<text class="m" x="32" y="1614">No project · no task required</text>
+<text class="m" x="32" y="1642">Link only selected shared context.</text>
+
+<rect class="panel" x="16" y="1690" width="368" height="184" rx="10"/>
+<text class="h" x="32" y="1722">6 · Scope stays explicit</text>
+<text class="deny" x="32" y="1756">Denied: Mira → Studio/payroll</text>
+<text x="32" y="1784">No grant to that task.</text>
+<text class="deny" x="32" y="1820">Unshared: Mira's private chat</text>
+<text x="32" y="1848">An invitation does not disclose it.</text>
+</svg>

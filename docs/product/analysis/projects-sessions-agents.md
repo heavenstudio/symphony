@@ -1,11 +1,19 @@
 # Projects, chat sessions and named agents
 
-For one product made of the Symphony and T3 Code, option B is recommended, as product direction
-the evidence narrows and the owner decides: projects and named agents as two kinds of thing. A
-named agent has its own name, instructions and permissions, and is given work in several projects.
-Under A, where everything is a project, and C, where the chat thread comes first, a named agent is
-only a setting, so nothing follows one assistant from project to project. Under B, a one-off
-request is a named agent's session with no task, and such a session is no task on any board.
+The current direction combines persistent named agents with a task and its root conversation as
+one logical work object. A factory is the board's boundary for admitting and governing work;
+several factories can belong to a company space or a personal space with no company. An agent
+can be personally owned or company-managed, take assignments across factories, and chat outside
+any task. A fresh baseline chat needs neither a project nor a named persona. This is a semantic
+design for the combined product, not shipped behaviour or a rename of Symphony routes and labels.
+
+The [proposed model](#factories-task-roots-and-agents) follows the direction of the
+[rejected original card and its reply](#product-concept-model). The single open
+[choice](#factory-task-threads) concerns how long a visiting agent is eligible to receive work.
+The former [A/B/C comparison](#three-ways-to-hold-all-three) and its diagrams remain historical
+evidence. Backend hosting and the client remain separate, unresolved decisions:
+[host decision and rejection history](../../engineering/analysis/merge-one-backend.md#merge-backend-host) and
+[merge-client-shells](../../engineering/analysis/merge-client.md#merge-client-shells).
 
 Neither the Symphony nor T3 Code has a named agent today (read, not run). A Symphony agent session
 takes a role on a task, such as executor or reviewer, under a name drawn afresh at each start.
@@ -19,18 +27,13 @@ direct agents is held for people, no task yet, until someone who may speak and d
 passes it on. T3 Code puts a one-off thread, a conversation with an agent, in a real project titled
 "No project", rooted in a scratch folder with no git.
 
-B costs new records: an agent, its permissions in each project and its roles on tasks. It also
-needs a store spanning every board, which neither proposed backend has. On T3 Code's
-server these records are tables added to its database. In the one trial (a recorded run) of such a
-table, a small slice of the board, adding one of its tables to T3 Code, was merged weekly onto T3
-Code's newer code. Each week's build refused the previous week's database until one row of its
-migration table (the list of changes already applied) was deleted, 4 of 4 weeks, on database copies
-with no server started. The table was the board's, so this comes with T3 Code's server under every
-option, and B's tables add to it. Everything not credited to a trial is read from code, not run.
+The combined model needs durable identities, per-factory grants, assignments and links between
+work and execution. Neither proposed backend already supplies that combination. The historical
+table replay below measures a small board addition to T3 Code, not this design's cost.
+Everything not credited to a trial is read from code, not run.
 The Symphony was read at commit `b28ecf796` and checked again at `b67d872b2`, T3 Code at
 `ec128fa4f9`, Orkas at `ac61f61801` and Paperclip at `7636441c46`. No option was built or tried.
-The owner is asked to choose
-A, B or C in [the choice](#the-choice).
+No combined model was built or tried; the following baseline is fixed to those readings.
 
 ## What each system has today
 
@@ -194,7 +197,7 @@ The cells summarize the code and the trials identified above.
 | Project | A git repository with `symphony.toml` and its board (`crates/tasks/src/folders.rs:1`) | A workspace root, required on every thread (`t3code/packages/contracts/src/orchestrationProject.ts:8-27`) | An optional folder admitting agents (`orkas/src/main/features/projects.ts:124-142`) | A company record with a workspace and optional target date |
 | One-off request | An ask on a project's board, or a quick task filed by anyone who may speak, held for people where they may not direct agents (`crates/symphony/src/save/quick.rs:53-70`, `crates/symphony/src/save/quick.rs:116-134`) | A thread in "No project" (`t3code/apps/server/src/project/ManagedProjectFolders.ts:71-72`) | A loose chat in the account (`orkas/src/main/util/project-layout.ts:242-246`) | Direct chat with a named agent, kept as an unnumbered issue scoped to chat (read) |
 | Unit of work | The task, with a brief, nine statuses and a thread (`crates/tasks/src/store/postgres/schema.rs:158-188`) | The thread (`t3code/packages/contracts/src/orchestrationV2.ts:548`) | The conversation; a to-do optional (`orkas/src/main/features/project_tasks.ts:67-97`) | An issue with seven statuses, optionally in a project |
-| Session | A board session with a handle drawn at registration (`crates/tasks/src/store/sessions.rs:218`) | The thread itself (`t3code/packages/contracts/src/orchestrationV2.ts:545-548`) | A conversation with members (`orkas/src/main/features/chats.ts:172`) | A run on each wake, resuming a harness session per agent and issue (`paperclip/packages/db/src/schema/agent_task_sessions.ts:19-28`) |
+| Session / turn | A board session with a handle drawn at registration (`crates/tasks/src/store/sessions.rs:218`) | A thread binds resumable provider sessions; its turns hold inputs, work and responses ([harness path](merge-agent-sessions.md#the-two-agent-paths)) | A conversation with members (`orkas/src/main/features/chats.ts:172`) | A run on each wake, resuming a harness session per agent and issue (`paperclip/packages/db/src/schema/agent_task_sessions.ts:19-28`) |
 | Agent's role on work | Orchestrator, executor, reviewer, held by a session (`crates/tasks/src/store/postgres/schema.rs:222-234`) | None; a child thread records its parent (`delegatedFrom`, `t3code/packages/contracts/src/orchestrationV2.ts:564`) | The Commander routes; a named agent owns a to-do (`orkas/src/main/data/commander.json`) | A person or named agent is assigned. A role can filter eligibility to claim queued work |
 | Named agent | None: handles do not persist across registrations | None: a provider instance has no instructions | `agent.json`, held by the account (`orkas/src/main/features/agents.ts:217`) | A company-owned row with a name, instructions, grants, manager and budget |
 | Instructions an agent follows | Launch prompt, role skill, `AGENTS.md`, `RULES.md`, the brief | Repository and user-level files the harness reads, plus T3 Code's appended text (`t3code/packages/contracts/src/providerInstance.ts:79-87` has no field for them) | The agent's own, then `ORKAS.md`, memory and the repository's `AGENTS.md` | Managed instruction files for each agent, including `AGENTS.md` |
@@ -260,7 +263,179 @@ each project, with usage kept per board and by handle (`crates/tasks/src/usage.r
 agent page shows recent tasks, runs, cost and budget for that company identity. It supplies no
 personal identity across companies. [The agent page](paperclip-evaluation.md#agents-by-role).
 
+## Factories, task roots and agents
+
+This section proposes behaviour. The four product readings above establish precedents, not an
+implementation of these relationships. The diagram uses the same light/dark palette as the
+historical maps, with a vertical reading order for a phone.
+
+![Proposed model, read downwards: Mira is personally owned; Vale and Moss are managed by Studio company. Home is a local personal factory and Studio is a reachable remote factory. Separate assignments put Mira on Home/notes and Studio/login as orchestrator, Vale on Studio/login as executor and Moss on it as independent reviewer. Studio/login has one root seen as board task or conversation, and separate executor and reviewer child threads with attributed runs and attempt evidence. No grant opens Studio/payroll or Mira's private chat.](projects-sessions-agents/model-factory-task-threads.svg)
+
+**Legend.** Boxes are proposed scopes or records, not processes. An arrow means the labelled
+relationship, never authority inherited from the box above. `Factory/task` names one task root
+unambiguously. Repeated Mira labels refer to the same identity; assignment, session and attempt
+ids are different records. The short example below supplies the disclosure and revocation rules.
+
+### Identities and boundaries
+
+| Record | Scope and cardinality proposed |
+|---|---|
+| Space | A personal space has no company; a company space has one company. Either groups 0..many factories and managed identities. Company membership alone opens no factory. A factory belongs to one such space; grants remain explicit in each factory. |
+| Factory / board | Each factory has one governing board and 0..many task roots, its people, workflow, decision queue and grants. It can be local or served remotely. A person may reach several factories in several spaces; reaching one conveys nothing in another. |
+| Project / repository / checkout | A work resource, not the authority boundary. A task can reference 0..many resources; several tasks can reference the same resource. One repository can have several checkouts. Current Symphony still has one board per registered project, usually a git repository; approved projects may share folders while keeping settings, people and queues separate. This proposal does not migrate that mapping or merge their boards. |
+| Named agent | One stable identity, with instructions and one personal owner or company manager, independent of its 0..many sessions. It can have 0..many per-factory grants and task assignments. Management of its profile is separate from permission to operate it on a factory. Factory-provided agents may use company-managed profiles; no company is required for a personal factory to provide one. |
+| Assignment | Links exactly one actor identity to one factory/task root and one role, with grant reference, issuer, lifetime and handoff history. A named orchestrator has several assignments, not several identities or one parent conversation containing every task. Effective powers are checked separately. |
+| Task root | Exactly one task on one board and exactly one root work thread: two views of the same id, brief, workflow position and evidence. It can exist with no agent running and have 0..many child execution/review threads. A task subtask is another work object, not an execution child. |
+| Session, turn, attempt | A session is a resumable conversation/runtime binding for one actor. A turn is one input and response cycle within it. An attempt is an admitted execution with pinned inputs, provider and recovery history; a retry/resume can make another attempt. Neither is the named identity or the task. Each work child records one parent root, actor, role, session and its attempt links. |
+
+### What opening a task shows
+
+From the board, open Studio/login to read the brief, stage, responsible actors and checks.
+From its conversation, open the same root to read decisions, attributable updates, handoffs and
+evidence that explain that state. The board does not derive completion from a final chat reply.
+The root survives session shutdown, a replacement executor and another review round. It keeps
+the board's active workflow position and revision; phases/actions remain defined by the current
+[workflow contract](../../workflow/WORKFLOW.md#admission), not by a fixed set of chat states.
+
+Each executor or reviewer child links back to that root and names its actor, session/run and
+attempt. Separate child transcripts make technical detail inspectable without putting every
+token in the shared root. A handoff records what changed, the commit, evidence and next action
+on the root. A resumed session keeps its lineage; a retry records its predecessor rather than
+rewriting an unsuccessful attempt. A role claim still goes through the board's existing rules:
+one held executor lane, independent review and fresh-session eligibility. A named identity or
+another child thread is no permission to bypass them.
+
+Checks name the delivered commit, task input/version, review round and attempts that produced
+their evidence. A successful run supplies evidence; it grants no stamp by itself. Review stays
+separate from execution, and an agent never supplies a person's design decision or owner stamp.
+A new commit needs checks that cover that commit under the board's existing carry rules. This
+draws on current [attempt records](../../engineering/EXECUTION_ATTEMPTS.md#the-record),
+[gates](../../workflow/TASKS.md#gates) and [stamps](../../workflow/TASKS.md#needed-stamps), not on
+T3's thread completion flag. Current attempt identity already pins board, task, role, handle,
+input, provider and policy revision (`crates/tasks/src/execution.rs`); adding a durable named
+actor and root/child links is proposed.
+
+### Two factories, one orchestrator
+
+Suppose Ana owns Mira. Home is her local personal factory; Studio company operates a remote
+factory, Studio, and can operate other factories without sharing their grants. Studio manages
+Vale and Moss. Ana is invited to Studio with read, speak and direct-agents powers on its shared
+work; a separate factory grant admits Mira to the work Ana can delegate there. Studio also lets
+Ana assign its provided Vale. Neither management of Vale nor Studio company membership makes
+Ana an administrator everywhere.
+
+Mira orchestrates Home/notes and Studio/login under two explicit assignments. Opening either
+root shows Mira's identity, the assignment's scope and only her decisions and updates for that
+task. Studio/login links Vale's executor child and Moss's independent reviewer child; their
+sessions have distinct handles and their evidence names the submitted commit. Opening Mira's
+agent view can aggregate both permitted assignments for Ana. A Studio colleague with no Home
+grant sees only the Studio assignment, with no Home title, count, transcript or search excerpt.
+Mira's cross-task planning is not copied wholesale into either task.
+
+Mira asks to read Studio/payroll, which was not shared with Ana or the assignment: refused.
+Studio's invitation also does not expose Mira's private chats, Home evidence or private
+instructions/memory. A handoff from Home to Studio carries only explicitly selected, permitted
+material with a source and recipient scope; referencing a source never makes its contents public.
+When Studio revokes Mira's grant, new reads, writes, tool calls and deliveries stop being
+authorized, and active subscriptions/runs must be fenced or cancelled with a visible result.
+Already disclosed information cannot be recalled. Ana can still use Mira in Home and private chat.
+No trial here proves that remote enforcement or cancellation.
+
+### Joining and using agents
+
+Local placement is a way to execute, not proof of identity. A reachable remote factory needs an
+authenticated person and agent principal, an explicit invitation/grant for that factory, and an
+accepted assignment. A factory must check issuer and subject, acting person or service, policy
+revision, task, action and expiry at its own boundary. A claimed handle is attribution, not
+authentication. The local harness must also enforce tool, file and secret scope: an HTTP grant
+cannot confine an unrestricted shell on the person's computer.
+
+Bringing Mira means admitting that identity and a bounded delegation, not importing her whole
+profile, account, private sessions, connectors or credentials. Operating provided Vale uses
+Studio's execution environment and secret references, under Ana's permitted actions and Vale's
+grant. Every event records both the initiating person/service and acting agent, plus session,
+assignment and attempt. Secret use is by scoped reference, not transcript copying; private data
+must have its own disclosure permission. An availability grant only makes an agent eligible to
+receive work: it grants no powers or access to another task and changes no person's board access.
+
+The approved [personal-agent principle](users-and-identity.md#review-not-own-agent) still applies:
+the agent acts where its person may. The proposal does not disqualify a fresh independent reviewer
+because it has the same owner as another agent. The existing
+[shared-machine rule](users-and-identity.md#machine-agents-whose) still lets people holding
+direct-agents reach the board's agents; a private profile is no private command channel once an
+agent is operating on shared work. Revocation fences future authority; it does not erase the audit
+of past actions. Proof of a remote agent, enforcement in each harness and revocation of open
+streams remain work to design and test, not capabilities established by the current board.
+
+### Chat without a work object
+
+A person can open a direct conversation with Mira or start a fresh baseline chat selecting a
+harness/model with no named persona. Neither creates an invented project, board task, workflow
+stage or root work thread. Both have conversation ids and bounded session context; the fresh
+chat starts without a named agent's history. A factory-related chat can reference a permitted
+task without becoming that task's root.
+
+Promotion is explicit: create a task/root with a selected brief and attachments, or link a chat to
+an existing root, retaining its identity and provenance. Carry only context the destination may
+receive; show the selected material before sharing, and leave private messages behind. Do not
+silently move an entire personal transcript into a company. Task-related asks still stay away
+from the tasks page under [the ask decision](owner-asks.md#L44); this is no proposal for one
+combined chat/task list. Storage, retention and the exact promotion UI are later design work.
+
+### Evidence, costs and tests still needed
+
+Orkas supplies the persistent specialist and separate user/shared/project/agent memory precedent
+([worked example](#orkas-as-a-worked-example)). Its model behaviour was read, not demonstrated by
+the no-model trial. These are useful semantic scopes; copying its files or automatically recalling
+private agent memory across factories would change Symphony's actual `memory-lives-in-the-repo`
+contract. Keep durable shared knowledge as reviewed repository changes until the separate
+[memory decisions](../../workflow/analysis/memory-layer.md#the-choice-where-a-lesson-lives)
+say otherwise. A context envelope per assignment is proposed; no memory-policy change is approved.
+
+T3 supplies a detailed thread timeline, turns, resumable harness sessions and child lineage, with
+a project still required in its stored thread. Its "No project" is a real scratch project, not
+this proposal's absence of one; its parent link is not a board role or a commit gate
+([thread evidence](merge-threads-and-chat.md#the-timeline),
+[harness evidence](merge-agent-sessions.md#the-two-agent-paths)).
+Symphony supplies per-board powers, role claims, independent review, task versions/attempts,
+stage times and bounces (`crates/tasks/src/store/work/roles.rs`, `crates/tasks/src/stages.rs`).
+It measures cost per landed task, subject to transcript accounting limits. Preserve those work
+denominators and add actor/run attribution rather than replacing them with agent counters.
+
+Paperclip supplies company membership, company-managed agents, assignment grants and run-cost
+receipts. Its cost trial booked a run working on A and B entirely to A, leaving B at zero;
+its issue-page sum and ledger can differ. It does not establish equal per-task attribution with
+Symphony. A proposed cross-factory ledger must identify each allocation by task, actor, attempt,
+source receipt and pricing/completeness status, and avoid counting one shared receipt twice.
+No trial establishes offline remote work, synchronization or parity across these products.
+[Cost evidence and limits](paperclip-evaluation.md#tokens-and-cost-per-task).
+
+The new cost is records and enforcement across boundaries: durable identities and management,
+factory grants and revocation, assignments, chat retention, root/child indexes, controlled
+context transfer and reconciled usage. Any host needs these semantics. T3's required project
+field and migration replay constrain a port; Symphony needs a home outside its per-project
+store; Orkas lacks the public multi-person boundary; Paperclip's company-owned identity cannot
+simply be a personal identity spanning companies. Historical reference counts below are not
+estimates of this work. Reuse selection, licensing and the remote trust protocol remain separate.
+
+| Later validation | Observable pass condition |
+|---|---|
+| One identity, two roots | Each root shows the same orchestrator identity and its own assignment/events; restart/retry preserves lineage and no unrelated transcript appears. |
+| Independent delivery | An executor/filer/orchestrator session cannot approve its own work; an eligible fresh reviewer can; a superseded or cancelled attempt cannot green the delivered commit. |
+| Access and revocation | Two people see only permitted roots in board, agent view, search and live feeds; a revoked remote agent cannot continue reading, invoking tools or delivering evidence as authorized. |
+| Chat and disclosure | Baseline and named-agent chats start with no project/task; linking/promotion shares only selected permitted context and leaks no secrets or private memory. |
+| Accounting and recovery | A shared run's receipts reconcile to disclosed allocations once; pending/unpriced usage stays explicit. Disconnection shows unknown state until reconciled, not fictitious offline success. |
+
+These are future acceptance criteria, not new trials. Factory grouping, stable actor proof,
+storage and migration, secret policy, capacity accounting, context conflict order and detailed
+grant management still need bounded designs. The choice below asks only the availability default.
+
 ## Three ways to hold all three
+
+**Historical comparison.** A, B and C below are the original alternatives, not the current
+recommendation. Their costs and diagrams stay fixed as evidence. The combined direction above
+keeps B's persistent identity and C's conversational work surface without C's persona preset or
+combined chat/task list.
 
 The three are projects, one-off requests and named agents. Each way says where a one-off request
 lives, what a named agent is and where it is kept, and what a task and its board become. What each
@@ -441,24 +616,24 @@ what to take from it are [Orkas as a third system](orkas-evaluation.md).
 
 ## What earlier decisions fixed
 
-Several approved cards bear on this choice; none decides it, and no option overturns one.
+These earlier choices constrain the proposed model; the new availability question does not
+reopen them. Their original letters belong to their own cards.
 
 - **The personal assistant is a blueprint, third in order** after Rust web and Godot
-  ([its card](blueprints.md#blueprint-first)): an order, not what an assistant is. Under B the
-  third blueprint holds an assistant that may work in a personal project and in others.
+  ([its card](blueprints.md#blueprint-first)): an order, not an identity/storage model. Project-free
+  chat and named profiles do not reorder that rollout.
 - **People and powers are kept per board**, with the server and in no repository, under an
-  identifier that is not the database's ([its card](users-and-identity.md#people-kept-where)). B's
-  grants per project can follow that shape, as the variant of an agent as a board member does.
+  identifier that is not the database's ([its card](users-and-identity.md#people-kept-where)). A
+  company or space grants no implicit global powers. Factory-specific membership remains explicit.
 - **A chat with an agent is an ask, never a task, and not on the tasks page**
   ([the ask](owner-asks.md#L44)); open asks show on their card's row in the queue's
   "Waiting on the agent" group (`apps/symphony-web/src/queue.tsx:721-722`, `:899-905`), with no
   page of their own; the count of them on the home page that
   [its place](owner-asks.md#owner-asks-place) designs is not built
-  (`apps/symphony-web/src/home.tsx:282-329`). B's session with no task has that shape; C's one
-  list of chats and tasks runs against the first, and a thread list as main screen would revisit
-  the second.
+  (`apps/symphony-web/src/home.tsx:282-329`). A task root's conversation is its work view;
+  project-free chats remain separate. No combined list or replacement home is proposed.
 
-The others leave this choice open: a person's own agents act where that person may
+The others remain constraints: a person's own agents act where that person may
 ([whose agent may review](users-and-identity.md#review-not-own-agent)); every agent session on the
 machine is both personal and the board's ([whose agents](users-and-identity.md#machine-agents-whose));
 each project has one board ([boards per project](boards-and-projects.md#boards-per-project)) and a
@@ -480,8 +655,18 @@ off unless a project switches it on
 
 ## The choice
 
-The choice is whether one product holds one kind of thing, two kinds, or puts the thread first: a
-choice of product direction, where the code shows what each option costs and loses.
+The combined model is the premise. What remains here is whether inviting a visiting named agent
+makes it continuously eligible for work in that factory or only for the task roots assigned now.
+Eligibility is availability, not an access grant. Either default still requires the person's
+board powers, the factory's effective grants and independent role claims.
+
+- [ ] **factory-task-threads** — When you bring a named agent to a factory, should it remain available for future work there? A: only for explicitly assigned task roots, ending when each assignment is released or its task closes; continued factory-wide availability needs a separate standing grant. B: accepting the factory invitation makes the agent available for future assignments until revoked; each task still needs its own role claim and access. Recommended: A, so an invitation for one piece of work does not leave the agent waiting for more. For example, after Mira finishes Studio/login, A requires a new availability grant before she can receive Studio/search (unless a standing grant was separately given); B leaves her eligible for Studio/search until revoked. B reduces repeat setup for a long-lived team. Neither changes a person's board access, gives authority over another task, or shares private chat/memory. Approve A or B, or adjust the lifetime in a comment. *Replaces:* product-concept-model. [[analysis/projects-sessions-agents#The choice]]
+    Proposed for `docs/factory-task-threads`. The B/C mix, optional company/personal spaces, factories and personal/company-managed agents follow the direction already given on **product-concept-model**: "I think the right approach is a mix between B and C." The archived comment also asks for direct named-agent and fresh baseline chat outside a project; these are premises, not another vote. Only the availability default above is undecided. [Model and two-factory example](#factories-task-roots-and-agents).
+
+    **Boundaries checked.** **review-not-own-agent**: "If the person can interact with agents on a task, so should their own agents too." Both options preserve that rule and fresh independent review; shared ownership alone disqualifies nobody. **machine-agents-whose** A keeps agents operating on shared boards reachable by people who may direct agents. **people-kept-where** keeps powers board-specific. **boards-per-project** and **projects-per-repository** keep separate boards/settings even over shared folders. **held-task-agent-sees** keeps unreleased held work away from agents. Availability changes none of these. A separate standing grant under A, or the invitation under B, admits future assignment; neither is a task access grant or a private memory import.
+
+**Historical proposal.** The rejected card below keeps its original question, evidence, owner verdict and coordinating
+reply. Its A/B/C letters describe the historical alternatives, not the new availability options.
 
 - [-] **product-concept-model** — This decides whether a personal assistant is one agent you set up once and give work in several projects, or a setup you repeat in each project, and whether a one-off request needs a project and a board or can stay outside every board. Should the merged product hold one kind of thing (projects), two kinds (projects and named agents), or put the chat thread first? A: everything is a project, a one-off chat living in a personal project and a named agent set up again in each project. B: projects and named agents, two kinds, with a session shared by both that belongs to a task or to none. C: sessions first, a task being fields on a thread and a named agent a preset a thread starts from. Recommended: B, because under A and C a named agent is configuration, a role per project or a preset per thread, so nothing follows one assistant across projects. Approve and say A, B or C in the note, or comment. [[analysis/projects-sessions-agents#The choice]]
   [2026-12-03 16:34] agent — Posted for the board task `docs/t3code-merge-evaluation`. Each option drawn from the code as read, nothing built: ![The concepts under A](projects-sessions-agents/model-all-projects.svg) ![The concepts under B](projects-sessions-agents/model-two-kinds.svg) ![The concepts under C](projects-sessions-agents/model-sessions-first.svg)
@@ -505,18 +690,19 @@ choice of product direction, where the code shows what each option costs and los
 
 ## What B leaves to later cards
 
-Three decisions follow from B. None is put to the owner now: each waits on the answer above.
+This heading is retained for existing links. The original B-only follow-ons are narrowed by the
+combined direction; these are later designs, not a request to choose the old model first.
 
-- **Where a session with no task is kept.** In a personal project of its owner, in the named
-  agent's own space, or outside a project as in Orkas. Paperclip uses an unnumbered issue
-  for a company member's chat with a named agent.
+- **Where a session with no task is kept.** Named-agent and fresh baseline chats need no project
+  or task. Their durable store, retention and controlled promotion/linking remain to design;
+  mandatory personal projects and mandatory named personas no longer describe this direction.
 - **Where a named agent's memory lives.** In a repository of its own, which keeps
   `memory-lives-in-the-repo`; in the agent's files under an Orkas account or a Paperclip company; or nowhere.
   What memory and lessons each system keeps is [the memory layer](../../workflow/analysis/memory-layer.md).
-- **How a named agent's grants are kept.** As powers on each board, like a person's; as grants of
-  its own narrowed by the project's; or by the project alone, as the Symphony judges agents today.
-  The variant of a named agent as a member of boards is the first of these. What a shared
-  permission model would need, and what else the two kinds would share, is
+- **How a named agent's grants are kept.** The design requires explicit per-factory admission,
+  attribution and revocation within the person's powers. The availability default is the new
+  card; proof of identity, storage and enforcement details remain open. What a shared
+  permission model would need is
   [permissions and pipelines](permissions-and-pipelines.md#what-the-two-kinds-could-share).
 
 ## How it was measured
@@ -580,6 +766,11 @@ The three option diagrams were drawn from the same specification and simplified,
 boxes for A, B and C, with B's one-off home, memory and grants shown as later decisions. All six
 were checked against their rendered pictures. The variant of a named agent as a member of boards
 has no diagram.
+
+The added factory/task-thread diagram illustrates the proposed identities and two-factory
+example, not another source measurement. Its ownership, assignment and parent links have the
+cardinalities in the model table; the original six diagrams remain fixed evidence. Wide and
+390 CSS px phone reader captures, including the picture viewer, are recorded on the task.
 
 ## Not established
 
