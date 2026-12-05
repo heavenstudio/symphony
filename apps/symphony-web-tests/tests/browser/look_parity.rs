@@ -164,9 +164,14 @@ fn the_docs_index_keeps_one_heading_and_the_original_intro_and_folder_spacing() 
         "the README must not mount another page header"
     );
     assert_eq!(
-        browser.eval("document.querySelector('.doc-toc, .doc-tools, .asks') === null"),
+        browser.eval("document.querySelector('.doc-toc, .doc-layout .doc-tools, .asks') === null"),
         json!(true),
         "the introduction uses the folder's navigation"
+    );
+    assert_eq!(
+        browser.eval("[...document.querySelectorAll('.doc-head > nav[aria-label=\"Folder tools\"] a')].map(a => [a.textContent, a.getAttribute('href')])"),
+        json!([["Graph", "/docs/?view=graph"]]),
+        "the folder owns the graph entry, outside its embedded introduction"
     );
     for (selector, property, expected) in [
         ("main", "padding", "24px 24px 120px"),

@@ -105,10 +105,14 @@ describe("a document before its read", () => {
     const html = renderToStaticMarkup(<GhostDocument toc head />);
     expect(html).toMatch(/^<div class="ghost-doc"><div class="ghost-doc-head">/);
     expect(html).toContain('<div class="ghost-title"><span class="bone" style="--w:58%">');
+    expect(html).toContain(
+      '<div class="ghost-doc-tools" aria-hidden="true"><span class="bone">Home</span><span class="bone">All docs</span><span class="bone">Graph</span><span class="bone ghost-disclosure">Versions and diffs</span><span class="bone ghost-disclosure">Links to this document</span></div>',
+    );
     expect(html.match(/<div><span class="bone"><\/span><\/div>/g)).toHaveLength(7);
     expect(html).toContain('<div class="ghost-doc-body">');
     const intro = renderToStaticMarkup(<GhostDocument toc={false} head={false} />);
     expect(intro).not.toContain("ghost-doc-head");
+    expect(intro).not.toContain("ghost-doc-tools");
     expect(intro).not.toContain("ghost-toc");
     expect(intro).toContain("ghost-doc-body");
   });

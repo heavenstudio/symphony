@@ -758,7 +758,7 @@ fn a_document_before_its_read_draws_its_head_its_outline_and_its_body_where_they
         .eval("Math.round(document.querySelector('.doc-body').getBoundingClientRect().left)");
     assert_eq!(
         ghost,
-        json!({"status": "Loading document…", "head": 5, "outline": true, "headings": 2, "bars": 13, "left": left}),
+        json!({"status": "Loading document…", "head": 7, "outline": true, "headings": 2, "bars": 13, "left": left}),
         "the ghost draws the path, title and links, the outline beside the body on a wide screen, and the body's card of headings and paragraphs where the body will be"
     );
 }
