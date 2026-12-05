@@ -12,15 +12,8 @@ import {
   useState,
 } from "react";
 import { Button } from "./button";
-import {
-  type Camera,
-  FIT,
-  type GraphItem,
-  type GraphScene,
-  layout,
-  type Point,
-  zoomAt,
-} from "./document-graph-view-model";
+import { type Camera, FIT, layout, type Point, zoomAt } from "./document-graph-geometry";
+import type { GraphItem, GraphScene } from "./document-graph-view-model";
 
 const TONES = [
   "var(--decision)",
