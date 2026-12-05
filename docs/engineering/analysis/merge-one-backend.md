@@ -80,6 +80,13 @@ Orkas or Paperclip. All four still owe the same integrated jobs and device reado
 
 ## Web and phone delivery
 
+While the host choice remains open, the practical starting recommendation is authenticated
+responsive web at one HTTPS address, serving desktop and phone first. If genuine mobile store
+clients are required on day one, T3 Code has the strongest starting evidence: existing Expo
+clients and upstream store listings. If browser-first company approvals are the priority,
+Paperclip is the closer starting point. These are conditional reasons to favour a candidate,
+not a host selection or proof that its merged app is ready to ship.
+
 The **host** keeps agents, repositories/worktrees, durable state and provider credentials. A
 desktop/mobile browser or installed client displays that state and sends authenticated actions;
 installing it does not put the execution environment on the phone. A proposed deployment uses a
