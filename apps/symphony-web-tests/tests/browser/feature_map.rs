@@ -10,6 +10,7 @@ mod graph_recommendations;
 mod navigation;
 mod recommendations;
 mod report;
+mod report_images;
 mod sandbox;
 mod screenshot_catalog;
 

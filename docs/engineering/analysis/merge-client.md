@@ -1,22 +1,23 @@
 # The client
 
-The merged product can keep **Symphony**, **T3 Code**, **Orkas** or **Paperclip** as its main
-application interface. The choice is what a person opens, navigates and acts through, including
-which existing screens remain whole. It is separate from which application server owns work.
-Neither the [host](merge-one-backend.md#merge-backend-host) nor the
-[interface base](#merge-client-shells) is selected.
+Recommend **Symphony as the first-release shell**: open a factory task and its review evidence,
+then enter a coding child with an adapted T3 turn, permission and diff view. Keep named-agent
+chat and fresh personal chat directly reachable without a project. Put company approvals and
+spend under the selected company. This retains the working web/phone delivery path while adding
+the missing coding interaction on demand. The [pending choice](#merge-client-workspace) selects
+this direction; the [host decision](merge-one-backend.md#merge-backend-authority) stays independent.
 
-Symphony starts closest to Git-backed task delivery and document decisions; T3 Code to coding
-threads, permissions and diffs; Orkas to personal assistants, memory and making small apps;
-Paperclip to company issues, approvals and budgets. Each is a viable base if that is the primary
-job. Each needs new screens and service integration for the others. Sharing React, a database
-engine or domain code does not make screens or permission models interchangeable.
+**T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
+runtime/stock-client continuity become the primary release objective, and the actual combined
+workflow passes current byte, interaction and reconnect gates, or the owner explicitly changes
+the conflicting constraint. Today's shipped T3 browser measurements do not meet those caps.
+Orkas and Paperclip supply valuable agent/context and company-approval patterns; their complete
+shells leave more of the first delivery workflow to build.
 
-The recommendation is the same bounded job/device pilot on all four before committing to a
-replacement. The [reuse recommendations](#screens-components-and-interactions) remain useful
-before that choice: preserve complete screens where their service contracts survive, adapt
-components where their data can be mapped, and redraw useful interactions where those contracts
-do not survive. Keeping two shells, or linking applications, remains a selectable outcome.
+Compare the [authentic screens](#authentic-screens-by-job), inspect the
+[proposed wide and phone UI](#proposed-first-workflow), and read the
+[measured costs and limits](#decision-evidence). These designs are **unimplemented**; no merged
+workflow, host selection, cap change or product retirement has been approved.
 
 Source baselines: Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 `ec128fa4f92a51b7485e94b8590a009c87b4b2f3`; Orkas
@@ -25,6 +26,245 @@ Source baselines: Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 explicitly called current. New source checks establish implementation, not a working merge.
 The prior [architecture](merge-architectures.md), [Orkas](../../product/analysis/orkas-evaluation.md)
 and [Paperclip](../../product/analysis/paperclip-evaluation.md) studies hold the deeper inventories.
+
+## Why this shell first
+
+The root navigation follows the work a person must finish: **space → factory → task/root thread
+→ revision-bound review**. A coding session is a child with its own turn and permission, and a
+return link to that task. Personal space has **Agents** and **Fresh chat** outside the factory.
+Company space has **Approvals** and **Spend**; a company switch changes the scope, not merely the
+heading. This applies the [factory/task-root model](../../product/analysis/projects-sessions-agents.md#factories-task-roots-and-agents)
+without treating it as shipped navigation or resolving visiting-agent eligibility.
+
+| Complete shell | Wins today | Why it wins or loses this first release |
+|---|---|---|
+| **Symphony — recommended** | Existing task/board, independent commit gates, document decisions and responsive web actions; smallest measured browser visits of the two tested | Keeps the first delivery job whole. New coding child, personal chats and company destinations still need implementation. Its long-thread DOM count is a weakness, so do not copy that list into the coding child. |
+| **T3 Code — conditional alternative** | Continuous coding: steer a turn, scoped tool permission, line-attached comment, virtualized thread; keeping its runtime preserves upstream behavior | Best if coding continuity dominates. Rebuilding eight absent Symphony destinations and carrying board grants/review semantics adds work; current whole-shell browser costs exceed current caps. A complete screen retains its service/runtime contracts. |
+| **Orkas** | Discover a durable agent, inspect context/memory, start assistant/app work | Useful personal-work design, but classic-script Electron/IPC screens need an authenticated browser boundary, URLs, phone navigation and delivery review. That is more first-release work; no remote control port or comparable browser load is measured. |
+| **Paperclip** | Company issue/inbox, explicit staffing approvals, scoped cost and budget states | Strong company-operations root if that becomes the primary product. It lacks the Git document/card and independent SHA delivery path and T3-quality coding child; company roles do not replace board powers. Its tested event-access and stale-own-comment gaps require repair. |
+
+**Reuse is specific.** Preserve Symphony's whole task, board, document and queue screens with
+their existing HTTP/feed contracts. Evaluate the pinned T3 diff controls as **component
+adaptations**, supplying explicit base/head/file/comment inputs; its complete thread is coupled
+to client-runtime and cannot be imported as a pure widget. Adapt the turn/permission interaction
+through an owned API if its runtime cannot be retained narrowly. Redraw Orkas's durable-agent
+picker/context and Paperclip's scoped approvals/spend as **interaction patterns**. This proposal
+neither swaps in T3's entire kit nor promises stock-client compatibility on another host.
+
+## Authentic screens by job
+
+These are committed captures of the existing products, **not the design below**. Each full-size
+link opens the original. Desktop captures are 1440 × 900; the Symphony phone fixture is a
+390 × 844 browser emulation at 3× pixels. A report viewed on a phone still shows desktop evidence
+for Orkas/Paperclip, not evidence of either product running on a phone. Pins are those above;
+Symphony's roles capture is the recorded task at submitted `6b6d1e0`, while its phone view uses
+the product-pictures recipe fixture. Screens show available controls; they do not prove an
+integrated workflow, reconnect correctness, accessibility or a performance result.
+
+### Review and deliver
+
+![Authentic Symphony task: executor and independent reviewer, four met gates and a waived owner gate, each tied to recorded evidence and revision](../../product/analysis/merge-threads-and-chat/symphony-task-roles-dark.webp)
+
+**Compare the gate rows, actor and SHA**, rather than the general visual theme. This is why the
+root stays in Symphony: the unit being accepted is submitted work with independent evidence,
+not a successful model turn. The pictured owner gate is waived for that task, not a general
+approval policy. [Full capture](../../product/analysis/merge-threads-and-chat/symphony-task-roles-dark.webp)
+· [Capture context](../../product/analysis/merge-threads-and-chat.md)
+
+![Authentic Symphony phone fixture: recipe task in review, roles and gates showing changes requested, missing pictures and pending owner approval](../../product/pictures/task-phone.png)
+
+The narrow view keeps the task and its blocked gates visible. It demonstrates responsive
+review layout on a fixture, not a physical phone or the proposed coding child.
+[Full phone capture](../../product/pictures/task-phone.png) · [Task screen](../../product/TASK.md)
+
+### Steer, answer a command and inspect the diff
+
+![Authentic T3 Orchard coding turn: plan, edit and Waiting for approval with Decline and Approve inside the thread](../../product/analysis/merge-threads-and-chat/t3-thread-approval-dark.webp)
+
+**Compare the prompt's placement beside the agent's plan.** That continuity is T3's strongest
+case as a full shell. Borrow it inside the child; an Allow/Decline for execution must not become
+a Symphony delivery verdict. This Orchard fixture was run with the trial's harness; the screenshot
+is no new model trial. [Full permission capture](../../product/analysis/merge-threads-and-chat/t3-thread-approval-dark.webp)
+· [Thread evidence](../../product/analysis/merge-threads-and-chat.md)
+
+**Same-job pair: the SMALL change in `src/app.ts`.** Both views use the same generated
+branches. Compare T3's word highlighting/rename grouping with Symphony's raw patch and separate
+delete/add files. These are a direct visual comparison, not two unrelated hero screens.
+
+![Authentic T3 SMALL fixture: src/app.ts syntax colors, changed words, unchanged-line controls and grouped strings.ts to text.ts rename](../../product/analysis/merge-code-changes/t3-diff-small-hunk-dark.webp)
+
+[T3 full SMALL capture](../../product/analysis/merge-code-changes/t3-diff-small-hunk-dark.webp).
+
+![Authentic Symphony SMALL fixture of the same src/app.ts: raw patch text and the rename listed separately as deleted strings.ts and added text.ts](../../product/analysis/merge-code-changes/symphony-diff-small-hunk-dark.webp)
+
+[Symphony full SMALL capture](../../product/analysis/merge-code-changes/symphony-diff-small-hunk-dark.webp).
+Cold open + expand in fresh cache-off Chrome, n=3: median main-thread CPU **0.040 s Symphony /
+0.490 s T3**. T3 reopening cost **0.228 s**, with no new diff script. This buys richer review at
+an on-demand cost, not free root navigation. The shared host load was unrecorded and runs were
+not fully interleaved; neither server was metered. On the same LARGE generated file,
+[T3 reaches line 19,999](../../product/analysis/merge-code-changes/t3-diff-large-end-dark.webp),
+while [Symphony marks its 256 KiB cutoff](../../product/analysis/merge-code-changes/symphony-diff-large-cut-dark.webp),
+about 14,850 lines in. The smaller Symphony workload is not equivalent complete-file rendering.
+[Diff measurement and limits](../../product/analysis/merge-code-changes.md#what-it-costs-to-open).
+
+![Authentic T3 diff trial: changed line 14 with an inline question and the m00.ts L14 reference attached to the composer](../../product/analysis/merge-code-changes/t3-diff-line-comment-chip-dark.webp)
+
+**Compare the selected line and attached composer reference.** Keep that relationship when
+adapting the diff. This generated diff fixture proves visible line-comment controls, not a port
+or independent review authority. [Full diff capture](../../product/analysis/merge-code-changes/t3-diff-line-comment-chip-dark.webp)
+· [Diff method](../../product/analysis/merge-code-changes.md#how-it-was-measured)
+
+### Find a continuing agent or start fresh
+
+![Authentic Orkas AI Team profile for OrchardKeeper with Use, Edit, instructions and an unset workflow](../../product/analysis/orkas-evaluation/orkas-agent-detail.webp)
+
+**Compare the persistent agent identity with Symphony's task-role handles.** A personal agent
+needs its own destination and a fresh context action; a new task session is not that agent.
+This local source run had no model. [Full profile](../../product/analysis/orkas-evaluation/orkas-agent-detail.webp)
+· [Agent trial](../../product/analysis/orkas-evaluation.md#what-running-it-showed)
+
+![Authentic Orkas Orchard project with Commander composer, two to-dos and a saved north-field fact in the project Memory panel](../../product/analysis/orkas-evaluation/orkas-project-memory.webp)
+
+**Compare the visible context scope.** The saved fact says “Every conversation in this project.”
+Carry explicit context selection into direct personal chat; this picture does not establish
+cross-project model recall or project-free chat behavior. [Full context capture](../../product/analysis/orkas-evaluation/orkas-project-memory.webp)
+· [Orkas context](../../product/analysis/orkas-evaluation.md#how-orkas-is-built)
+
+### Approve company work and check spend
+
+![Authentic Paperclip Orchard Works staffing request: hire Sparrow as Engineer, linked issue ORC-87, and Approve, Reject and Request revision actions](../../product/analysis/paperclip-evaluation/paperclip-hire-approval.webp)
+
+**Compare company identity, request payload and linked issue.** This action approves staffing,
+not a shell command or commit. Keep a distinct company approval destination with the right
+actor grant. [Full approval capture](../../product/analysis/paperclip-evaluation/paperclip-hire-approval.webp)
+· [Paperclip trials](../../product/analysis/paperclip-evaluation.md#how-it-was-measured)
+
+![Authentic Paperclip budget fixture: one pending override and paused agent Gus after 4 cents of spending against a 3-cent limit](../../product/analysis/paperclip-evaluation/paperclip-budget-stop.webp)
+
+**Compare recorded spend, limit and resulting state.** Borrow a visible scoped budget signal;
+the screenshot's hard stop is Paperclip behavior, not a proposed Symphony usage throttle.
+Synthetic fixture values are not subscription prices or a merged ledger.
+[Full budget capture](../../product/analysis/paperclip-evaluation/paperclip-budget-stop.webp)
+· [Cost study](../../product/analysis/paperclip-evaluation.md)
+
+## Proposed first workflow
+
+**Proposed, unimplemented UI design — illustrative Orchard fixture.** The wide screen and phone
+layout depict one task with a child coding turn, then a submitted revision ready for independent
+review. They combine states for design inspection; they are not captures of a running merge.
+The phone drawing is a scrollable page, with the primary permission action beside its exact
+command and a return to the root after the child. Open either original to inspect text at 1:1.
+
+![Proposed unimplemented wide workspace: Orchard Works company, Orchard factory root task, independent review of a17c9e2, Lark coding child, one-command Allow once or Deny, reconnect confirmation, selected diff and separate personal and company navigation](merge-client/workspace-wide.svg)
+
+[Full wide design](merge-client/workspace-wide.svg). The blue outline is keyboard focus on
+**Allow once**. The selected diff line stays beside its comment draft. Personal agents and
+fresh chat are separate from the company factory.
+
+![Proposed unimplemented phone workflow: root revision review above Lark coding child; reconnect confirms revision 28, permission p42 is pending, exact test command has Allow once and Deny, selected diff and kept draft, company spend, project-free chats and return navigation](merge-client/workspace-phone.svg)
+
+[Full phone design](merge-client/workspace-phone.svg). The short company approval entry opens
+its scoped request; the budget is reported spend, not a grant. Bottom navigation and the child
+return link retain the root location. This design does not choose the personal-agent eligibility
+policy or a native phone technology.
+
+| Action in this workflow | Exact object and authority | Pending, reconnect and focus behavior to implement |
+|---|---|---|
+| **Allow once / Deny** | Command request `p42`, Lark turn 12, checkout and task shown; host verifies actor and exact request | Submit once, show pending until confirmed. Reconnect reads current status before enabling; a lost reply cannot replay execution. Focus starts at the scoped prompt and returns to its invoking turn. |
+| **Comment on line 14 / Send to Lark** | Draft tied to `src/recipes.ts`, base `09bd6a1`, selected line and child turn; sends steering context | Preserve draft/cursor through reconnect. A changed base requires reattachment, not silently moving the comment. Sending a comment grants no execution permission. |
+| **Review SHA a17c9e2** | Opens the task's independent review at that submitted SHA; reviewer grant and non-author eligibility checked on host | A final Accept or Request changes records that SHA, never a newer head. Pending verdict stays pending until read back; a head change refuses the stale write. This tap opens review and does not merge. |
+| **Company Approvals** | Orchard Works staffing request; company actor/grant checked separately from board and tool powers | Show company and payload before Approve/Reject. Confirm the authoritative request state on return; no inferred success from a toast. |
+| **Continue OrchardKeeper / Fresh baseline chat** | Personal space, optional named agent, no required factory/project/task | Resume that conversation or create a new context. Company memory/grants never leak into personal context by changing a selector. |
+
+## Decision evidence
+
+**Actual browser runs, not a merged workflow.** The client-cost trial on 2026-12-01 used n=3
+fresh Chrome 158 profiles per route, desktop 1440 × 900 and phone emulation 390 × 844, on a shared
+machine at load average 40–250. A CPU model is not recorded here; do not infer a physical-phone speed. First visits exclude images/cache hits/prefetch from HTTP; cap-rule
+bytes add decoded received WebSocket frames, whereas actual wire includes the encoded traffic.
+Quiet means no open HTTP request for 1.5 s (45 s backstop), then Symphony waits for no busy region.
+This is not the budget fixture's ready point. [Full method and spreads](#the-client-cost-trial).
+
+| Observed job / metric · median unless stated | Symphony | T3 Code | What it decides |
+|---|---:|---:|---|
+| Same 155 KB Markdown · cold HTTP bytes | 165,478 | 4,017,598 | Closest content pair; T3 boots app and opens Files; Symphony draws outline and early sections lazily. Not equal reading completion. |
+| Same document · actual wire bytes | 184,926 | 4,458,120 | Transfer cost of these visits, not CPU or a mobile estimate. |
+| Same document · main-thread CPU seconds | 0.28 | 2.52 | Work on this loaded desktop host; no elapsed-time ranking. |
+| Same document · script heap after collection, bytes | 5,467,224 | 51,422,872 | Browser heap, not process RAM or whole-device memory. |
+| Landing · cold HTTP / actual wire bytes | 118,753 / 154,508 | 3,678,392 / 3,852,472 | Busy Symphony board vs quiet seeded T3; unequal jobs/data. |
+| Landing · return HTTP / actual wire bytes | 5,686 / 6,199 | 12,128 / 69,750 | T3 HTTP alone hides the live snapshot cost. |
+| Landing · return cap-rule bytes | 5,699 | 276,896 | Decoded snapshot charge; T3 exceeds the unchanged 20,000 return cap. |
+| Emulated phone landing · cold actual wire / main-thread CPU s | 154,593 / 0.13 | 3,851,695 / 1.23 | Same viewport, unlike fixtures; not physical-phone latency or a coding-child measurement. |
+| Long conversation · page nodes | 9,424 | 1,885 | Different transcripts; favors T3-style virtualization, not a 5× speed claim. |
+| Kit swap · extra board bytes R3 eager / R4 lazy popups | +93,460 / +56,265 | Kit taken from T3 | n=3 byte-identical fixture runs at historical pin; favors on-demand child imports, not blanket kit replacement. |
+
+**Policy, not a new measurement.** Current fixture caps are home **115,500**, board **150,000**,
+task **145,500** first-visit bytes and **20,000** on return (`HOME_FIRST_VISIT_BYTES`,
+`TASKS_FIRST_VISIT_BYTES`, `TASK_FIRST_VISIT_BYTES`, `RETURN_VISIT_BYTES` in
+`apps/symphony-web-tests/tests/browser/main.rs`). Owner whole-visit caps are **300,000** for
+home/board and **20,000** on return. The historical trial used 115,000/150,000/145,000 and live
+until-quiet windows; it is not a current fixture failure. Keeping Symphony's root avoids adopting
+T3's measured shell cost; a new child still owes its own measured gate. No cap is raised here.
+
+**Orkas: a different denominator.** At `ac61f61801`, n=3 fresh and reused data starts of the local
+blocked-egress Electron development app on a loaded arm64 Mac reached visible Search in median
+**10.41 / 4.61 whole-process-tree CPU seconds**; wall times were **38.5 / 12.8 s**. CPU sampling
+missed children that exited between samples. No model ran. These are process startup figures,
+not page CPU/transfer, and cannot rank against the browser table.
+[Setup, ranges and memory scope](../../product/analysis/orkas-evaluation.md#how-it-was-measured).
+
+**Paperclip: static production entry footprint, separately measured.** On 2026-12-05 the coordinator rebuilt
+unmodified `7636441c46` offline with Node **24.23.0**, Vite **8.2.2**, without a backend, account or
+browser. Three independent clean production output builds had matching file hashes. The **four files declared by the entry HTML**, including HTML, main JS, module preload
+and CSS, sum to **5,836,991 raw bytes / 1,635,659 summed per-file gzip-9 bytes**. Main JS is
+**5,123,556 / 1,531,121**, CSS **703,479 / 100,833** (raw/gzip-9). This is not measured browser
+transfer, a phone load time, CPU or heap; an issue route may request more. HTML declarations miss
+T3's dynamic entry and Symphony's route loads, so these totals cannot rank against actual Chrome
+wire. Including two additional issue-detail preload chunks, **six distinct files** sum to
+**8,157,763 raw / 2,280,809 per-file gzip-9 bytes**, before API data. The reproduction is to build
+the pinned production UI offline into three separate clean output folders, hash each output,
+resolve the entry HTML resources (and those two route preloads), then sum raw lengths and each
+file's gzip at level 9, counting shared files once. Coordinator receipt on this task's thread:
+`entry-assets/paperclip.json`; neither denominator includes API/live traffic or browser timings.
+
+**Paperclip: actual interaction evidence stays separate.** At `7636441c46`, authenticated
+loopback, two browsers on one Mac: cross-user status appeared 3/3 by a 30 s observation limit;
+comments from A's other client reached B 3/3 by 20 s, but A's already-open page showed them 0/3
+within a further approximately 5 s; reload recovered 1/1. These bounds are not latency
+percentiles. The Vite screenshot setup reused a profile with a mandatory two-second quiet period;
+its timings are not cold-load evidence. Cross-company HTTP refused 28/28, yet company events
+reached a nonmember administrator in both checks. These findings make reconnect/readback and
+scope checks release gates, not reasons to import the company socket unchanged.
+[Trial](../../product/analysis/paperclip-evaluation.md#several-people-on-one-instance).
+
+## A bounded next implementation criterion
+
+If the owner chooses this direction, the next brief should implement **only the task → coding
+child → independent review return** on a disposable board/checkout. Keep the root screens and
+stored task/review records. No implementation is commissioned by this study. Record the exact
+client/host pins and exercise desktop and 390 × 844 emulation; physical phones are a separate
+device claim. Use a stub command/provider with no credentials or paid work.
+
+**Pass:** the command's Allow once and Deny affect only `p42`; disconnect before confirmation and
+reopen without duplicate execution; revoke the actor while disconnected and refuse the resumed
+write; switch company/factory without exposing another scope; keep the line-comment draft and
+base; accept or refuse the exact submitted SHA as an eligible independent reviewer; return to
+the same root, scroll and focus. Keyboard/Escape and phone primary actions remain operable.
+Measure root cold/repeat visits against the current caps and report child first-open HTTP,
+actual wire, decoded events, CPU/heap separately. A screenshot or four-RPC stub is no pass.
+
+**Switch criterion:** compare a T3 complete-shell version of this same slice only if the pinned
+child needs the full runtime, cannot preserve steering/permission/reconnect behavior, or continuous
+coding with stock-client/upstream continuity becomes mandatory. Choose T3 only after that slice
+preserves board grants, independent SHA review, focus/return and current total-byte caps, or after
+the owner explicitly changes the failing constraint. Port effort and maintenance cost remain
+unmeasured; measure actual edits and checkpoint repairs on that slice rather than extrapolating
+source lines. A host answer alone triggers no switch.
+
+**Fail safely:** leave the child behind a reversible route/feature switch, stop its worker and
+return to the existing task/review pages and retained links to T3. Keep task ids, evidence and
+review authority in place; do not migrate or delete stores as part of the slice. A pending command
+stays pending/refused according to the host record, never assumed accepted during rollback.
 
 ## Jobs and navigation
 
@@ -298,7 +538,7 @@ figures apply to both. What a cap should count on a page drawn in T3 Code's clie
 
 ## A: T3 Code's client, page by page
 
-Historical engineering option A; the current four-app choice is [merge-client-shells](#merge-client-shells).
+Historical engineering option A; the current workspace choice is [merge-client-workspace](#merge-client-workspace).
 
 The fork is the product's own copy of T3 Code, into which T3 Code's new commits, "upstream", keep
 being merged. Under A, T3 Code's client is the base. The Symphony's pages (home, the queue of
@@ -739,20 +979,17 @@ are neither performed nor approved by this interface choice.
 
 ## The choice
 
-Choose the main application interface, after the host comparison, without treating a host as a
-client mandate. **Symphony + T3 host**, for example, means keeping Symphony's screens and serving
-or adapting their HTTP/feed calls; **T3 client + Symphony host** means compatible T3 wire or a
-client-runtime adaptation. **Orkas client + Paperclip host** needs an IPC-to-company-service port;
-**Paperclip client + Orkas host** needs company/issue authority and a remote API. Same-name pairs
-still owe the other jobs. The [pairing table](#pairing-a-client-with-a-host) makes these costs
-explicit without selecting one.
+Choose the first-release navigation and workflow, independently of the
+[host card](merge-one-backend.md#merge-backend-authority). The proposed UI is available now for
+judgment; executing the bounded implementation criterion would need its own subsequent brief.
 
-Four single-base answers are equally real choices, with different priorities: Symphony minimizes
-replacement of delivery/documents; T3 preserves the coding thread/diff experience; Orkas preserves
-the assistant/memory/app workspace; Paperclip preserves company issue/inbox/budget work. None
-contains all four jobs or has a measured integration estimate. Prefer the base of the primary job
-if that priority is already clear. Otherwise run the common pilot below. A dual-shell answer
-retains complete specialized flows; linked apps retain independent products and authorities.
+- [ ] **merge-client-workspace** — Use Symphony as the first-release shell: factory task/review at the root, an on-demand adapted T3 turn/diff/permission child, direct named-agent and fresh personal chat without a project, and separate company approvals/spend. Recommended: A: SHA-bound gates at root, T3 line comments in the child; same small diff, cold open + expand, main-thread CPU 0.040 s Symphony / 0.490 s T3 (median, n=3). A: approve this direction and proposed wide/phone workflow for a bounded implementation brief. B: prioritize the complete T3 shell for continuous coding and upstream runtime/stock-client continuity, only after the same slice preserves grants, SHA review, focus/reconnect and current byte caps, or an explicit owner change to a conflicting constraint. Existing Orkas/Paperclip screens inform interactions; importing their complete shells leaves more delivery work to build. No host, cap increase, retirement or implementation is approved here. Approve A or B, or comment. *Replaces:* merge-client-shells. [Screens](#authentic-screens-by-job) · [Design](#proposed-first-workflow) · [Measured evidence](#decision-evidence) · [Pass/fail and rollback](#a-bounded-next-implementation-criterion). [[analysis/merge-client#The choice]]
+  [2026-12-05 12:00] agent — Proposed for `docs/merge-client-workspace`. The earlier owner verdicts and constraints checked on **merge-client-shells** below remain in force: board-specific powers, external identity, versioned consumer contracts, dependent-card tree/return, React/TypeScript, cache/settings/header behavior and byte caps. A keeps existing root screens; new personal/company/coding views must carry their scoped authority. Neither that evidence nor a host choice selects a shell on the owner's behalf. Both earlier cards and their replies are retained verbatim.
+
+### Rejected four-client proposal retained
+
+The following options, recommendation, dependencies and dated notes are historical. They do not
+bind the independent **merge-client-workspace** proposal above to the host card.
 
 - [-] **merge-client-shells** — Which application interface should be the merged product's main base? A: Symphony, keeping board/delivery/document screens and adding coding, assistants and company views. B: T3 Code, keeping threads/permissions/diffs and adding board/documents, assistants and company views. C: Orkas, keeping the desktop assistant/memory/app workspace while porting its IPC screens to a remote browser/phone boundary and adding board/company work. D: Paperclip, keeping company issues/inbox/budgets and adding coding, document decisions and delivery. E: retain complementary shells, initially Symphony's board/documents beside T3's coding flow, with explicit links and service adapters; other pairings need their own mapping. F: keep separate linked applications and their authorities. G: defer the interface base for the same bounded job/device pilot on all four. Recommended: G; if choosing now, use the base of the primary job and its costs above. No host, retirement, cap change or distribution is approved here. Approve and say A, B, C, D, E, F or G in the note, or comment. *Replaces:* merge-client-base. *After:* merge-backend-host. [[analysis/merge-client#The choice]]
   [2026-12-05 09:56] agent — The owner rejected **merge-client-base** with “missing orkas and paperclip in the whole analysis”. This proposal compares all four actual interface bases. Its letters differ from the historical A/B/C engineering options below and from **merge-backend-host**; plans name client and host. A linked or deferred host answer does not silently choose or dismiss the interface: linked applications can retain their shells, while a pilot can compare them before either choice. A two-authority backend can have one or several clients; a single host can serve two clients. No separately owned card is answered here.
@@ -765,8 +1002,12 @@ retains complete specialized flows; linked apps retain independent products and 
 
     **Other choices remain theirs.** **product-concept-model**, **memory-lesson-home**, **orkas-fusion** and **paperclip-fusion** govern concepts, durable memory and scope of code intake. Keeping Orkas's assistant experience does not approve per-user uncommitted memory; keeping Paperclip's company screens does not approve budget-based throttling or its shipped access model. **merge-desktop-app**, **merge-fork-holding**, **merge-rules-kept** and **merge-page-budgets** still contain the original T3/Symphony conditions. They require coordinated proposals if the new pair changes their premise, not a reinterpretation of their old letters. The rejected card and all its notes remain intact below.
   [2026-12-05 10:36] owner · rejected — Same as another card, information provided here in the card and document does not helps narrow down a choice. There's no screenshot comparison, not ui design, no performance data, generally nothing that helps achieve and actual answer instead of "guess which one is better".
+  [2026-12-05 11:47] agent — I recommend Symphony for the factory board and task page. Opening a task should show the revision, its checks and the decision. T3’s coding thread and annotated diff would sit alongside on desktop and open in a separate view on a phone. I’d borrow Orkas’s named-agent and memory views and Paperclip’s spending and approval cues. In three fresh desktop Chrome visits to the same 155 KB document, median wire traffic was 185 KB for Symphony and 4.46 MB for T3. Symphony drew the opening sections lazily; T3 started its shell and opened Files. I’d choose T3 as the base if continuous coding is the primary workflow and its factory routes meet the existing budgets. [Symphony task](../../product/analysis/merge-threads-and-chat/symphony-task-roles-dark.webp) · [T3 line review](../../product/analysis/merge-code-changes/t3-diff-line-comment-chip-dark.webp) · [Orkas memory](../../product/analysis/orkas-evaluation/orkas-project-memory.webp) · [Paperclip budget incident](../../product/analysis/paperclip-evaluation/paperclip-budget-stop.webp) · [Measurements](#the-client-cost-trial).
 
 ### A comparable interface pilot, proposed
+
+Historical design retained with the rejected proposal; the current next step is the
+[one-workflow criterion](#a-bounded-next-implementation-criterion), not this four-way pilot.
 
 Use one scratch repository change, one board/task and document decision, one named assistant with
 separate project contexts, and one company issue requiring an approval/budget check. Exercise the
@@ -819,7 +1060,7 @@ are not the new proposal's options.
 
 | Dependency | What the selected interface changes |
 |---|---|
-| [Host](merge-one-backend.md#merge-backend-host) | Select the authority or retained-services/pilot fallback; then size the named client/host pairing. The interface card follows it but no answer automatically requires the same-name client. |
+| [Host](merge-one-backend.md#merge-backend-authority) | The proposal recommends Symphony with selected T3 UI on an owned API, with T3 conditional on stock fidelity or failed integration evidence. Size the named client/host pairing separately; the host does not require its same-name client. |
 | [Desktop](../../product/analysis/merge-desktop.md#merge-desktop-app) | Reassess shell, bridge and server lifecycle for the selected pairing. The current card is conditional on a T3 fork; it cannot decide Orkas desktop or Paperclip phone distribution. |
 | [Fork ownership](merge-upstream-tracking.md#merge-fork-holding) and [rules](merge-rules-and-budgets.md#merge-rules-kept) | Decide which upstream code is followed and where owned adapters live. A single client's choice does not approve intake from all four codebases. |
 | [Page budgets](merge-rules-and-budgets.md#merge-page-budgets) | Keep current counting/caps until explicitly changed. Revised applicability must name the actual browser shell, not reuse the old A/B/C conditions. |
@@ -838,7 +1079,7 @@ owner decisions where applicable.
 ## How it was measured
 
 This document owns three runs: the client-cost trial, the kit-lift trial and its picture probe.
-Every measurement here was taken on 2026-12-01, on a shared machine with a load average of 40 to
+Those three original runs were taken on 2026-12-01, on a shared machine with a load average of 40 to
 250; bytes and CPU seconds are quoted, and no wall-clock time is compared.
 
 The Symphony's code and documents were read at `b28ecf796` and checked again at `b67d872b2`, 100
