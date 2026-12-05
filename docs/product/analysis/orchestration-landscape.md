@@ -6,8 +6,8 @@ Both describe their own product and show representative screens: Kandev’s
 [board with stages and cards](https://github.com/kdlbs/kandev/blob/fe894ee24ad8d618abf1e4696d776da65fab226e/docs/screenshots/kanban.png);
 Codeg’s [product description](https://github.com/spacering-net/codeg/blob/0f2731fc7a6a23f8a092a24e6c0623777689480f/README.md) accompanies its
 [agent picker and mobile workspace](https://github.com/spacering-net/codeg/blob/0f2731fc7a6a23f8a092a24e6c0623777689480f/docs/images/workspace-light.png).
-The December 3 survey recorded 1,213 and 4,811 stars respectively, signals of adoption rather than a
-minimum requirement or current measurements.
+The December 3 survey recorded 1,213 and 4,811 stars respectively: GitHub interest, a proxy for
+adoption. Users and installs were not measured, and these counts are historical snapshots.
 
 Hold almeidagabriel01/t3code for source ideas until a fork-specific demonstration is available. It has
 its own [assistants guide](https://github.com/almeidagabriel01/t3code/blob/e768e949e2c26abf7dabf8fe2271086cb98a8f87/docs/user/assistants.md), but its
@@ -499,12 +499,9 @@ also explains separately named products and aliases.
 
 ## The choice
 
-Product-trial readiness combines a product-specific description, representative screens and signs of
-adoption. Within the original smaller shortlist, Kandev and Codeg come first; Almeida awaits a
-fork-specific demonstration, Codecast stays conditional on line-level review, and t3o stays ideas-only.
-No A/B/C/D selection, numerical star threshold or trial authorization follows from the screening note.
-The card below retains the original technical nominations and decision history. Commissioning any
-study needs an explicit scope and its own brief.
+Screening considers product-specific descriptions, representative screens and GitHub interest as a
+proxy for adoption. The criteria leave the star floor and commissioned list open; any future study
+needs its own brief. The card below retains the original technical nominations and decision history.
 
 - [r] **orchestration-full-treatment** — Which other projects should receive the full evaluation given to Orkas and Paperclip? A: the nine set-wide candidates. B: all 36 potential rivals. C: only almeidagabriel01/t3code, kdlbs/kandev and spacering-net/codeg, or the subset you name. D: none for now. Recommended: C, to compare extending T3 Code, a shared Go workbench and a Rust desktop backend. All 24 affirmative set-wide votes for the nine were borderline. Approve and say A, B, C or D in the note, or comment. [[analysis/orchestration-landscape#The choice]]
   [2026-12-03 16:34] agent — Posted for the board task `docs/t3code-merge-evaluation`.
