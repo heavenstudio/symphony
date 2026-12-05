@@ -237,6 +237,30 @@
     .ready section:first-child { break-before: auto; }
     .columns, .systems, .decision-groups { break-inside: avoid; }
   }
+
+  #client h2 { font: 500 clamp(1.6rem, 3vw, 2.3rem)/1.2 var(--serif); margin: 36px 0 14px; }
+  #client h3 { font-size: 1.3rem; margin: 30px 0 12px; }
+  #client > p { max-width: 85ch; margin: 14px 0; }
+  .client-jumps { line-height: 2; }
+  .client-table { overflow: auto; margin: 20px 0; }
+  .client-table table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; font-size: .92rem; }
+  .client-table td, .client-table th { vertical-align: top; padding: 12px; border: 1px solid var(--line); }
+  .client-table th { background: var(--wash); }
+  .client-capture { margin: 22px 0 12px; }
+  .client-capture figcaption { color: var(--muted); margin-bottom: 8px; font-weight: 650; }
+  .capture-window { overflow: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); }
+  .capture-window img { display: block; width: 100%; height: auto; }
+  .wide-capture img { min-width: 1000px; }
+  .phone-capture { max-width: 390px; }
+  .proposal-designs { display: flex; flex-direction: column; }
+  .phone-proposal { order: 2; }
+  @media (max-width: 680px) { .phone-proposal { order: -1; } }
+  #client-picture { color: var(--ink); background: var(--paper); width: min(96vw, 1500px); max-height: 96vh; padding: 16px; border: 1px solid var(--line); border-radius: 6px; }
+  #client-picture .picture-window { overflow: auto; max-height: 76vh; margin: 12px 0; }
+  #client-picture img { display: block; max-width: 100%; height: auto; }
+  #client-picture [data-original] img { max-width: none; }
+  #client-picture button { min-height: 44px; margin-right: 12px; }
+  #client-picture::backdrop { background: #0009; }
 </style>
 </head>
 <body>
@@ -452,34 +476,88 @@
   </section>
 
   <section id="client" aria-labelledby="client-title">
-    <div class="heading"><h1 id="client-title" tabindex="-1">Which screen should open first?</h1>
-    <p class="lead">Compare T3 Code’s coding thread, Symphony’s review task, Orkas’s specialist profile and Paperclip’s team inbox as the starting screen. Open a feature to see what each client could bring to the merged app.</p></div>
-    <dl class="options">
-      <div><dt>T3 Code · Start in a coding thread</dt><dd>Read the agent’s changes and send back a comment on the exact diff line. The web client and the separate native iOS and Android apps already share connection and session code. Adding Symphony’s board means building both the web pages and the native review screens. <a href="#features?v=card&amp;f=t3:t3-git-changes.inline-review-comments">Explore line comments</a></dd></div>
-      <div><dt>Symphony · Start at the change under review</dt><dd>A task links to its exact revision, evidence and reviewer. Document cards keep the owner’s decision in Git. This is a strong base for shared delivery. Rich coding conversations and interactive diffs would need integration. <a href="#features?v=card&amp;f=sym:sym-landing-gates.task-gates-view">Explore task checks</a></dd></div>
-      <div><dt>Orkas · Start with a specialist</dt><dd>Open an agent’s profile to inspect its instructions, tools and memory. One specialist can serve several projects with separate contexts. Its desktop screens call Electron directly. A browser client needs a network API, addressable pages and phone navigation. <a href="#features?v=card&amp;f=ork:agents-commander.agent-profile-page">Explore the agent profile</a></dd></div>
-      <div><dt>Paperclip · Start in the team inbox</dt><dd>Follow an issue from assignee to activity and approval. On a phone the home-screen web app keeps Tasks, Inbox and New task close at hand. Porting this React client to another host requires mapping company memberships, issue IDs, approvals and live updates. <a href="#features?v=card&amp;f=pc:governance-decisions.board-approvals">Explore board approvals</a></dd></div>
-    </dl>
-    <div class="columns">
-      <figure class="measure">
-        <figcaption>HTTP bytes on a first visit to T3 Code and Symphony</figcaption>
-        <dl class="bars">
-          <div><dt>T3 Code landing <span>3,678,392</span></dt><dd aria-hidden="true" style="--length: 100%"></dd></div>
-          <div><dt>Symphony home <span>118,753</span></dt><dd aria-hidden="true" style="--length: calc(100% * 118753 / 3678392)"></dd></div>
-        </dl>
-        <p class="method">Median of three empty-cache Chrome visits per landing page. HTTP excludes images, prefetches, cache hits and WebSocket traffic. Symphony used a busy board and T3 Code a quiet data folder. Orkas and Paperclip have no comparable measurements in this trial.</p>
-      </figure>
-      <div>
-        <div class="finding"><h3>What carries over</h3><p>Across three generated changes, T3 Code showed split diffs, syntax colours, renames and line comments. The design inventory found 49 shared controls in T3 Code and six in Symphony. Their quality still needs human judgment.</p></div>
-        <div class="finding"><h3>What a T3-based client would cost</h3><p>Eight Symphony pages would need rebuilding. A board page kept in its own files still needed registration in 12 T3 Code files and conflicted each week. Neither a full rebuild nor the repair time was measured.</p></div>
-      </div>
-    </div>
-    <div class="columns">
-      <div class="ruled"><h2>Orkas groups work by project</h2><p>The desktop trial put a project rule, two to-dos and a memory entry together. A daily automation could be configured. Its execution and the quality of the agent’s response remain unmeasured.</p></div>
-      <div class="ruled"><h2>Paperclip shares the issue</h2><p>The issue page carries run output, comments and per-turn diffs. Two signed-in browsers on one Mac saw the same status update without reloading in three trials. A nonmember instance administrator also received company events in both live-socket checks.</p></div>
-    </div>
-    <div class="scope"><strong>What to try first.</strong> Use Symphony’s task and decision pages for shared work, open T3-style threads and diffs for personal coding, show Orkas-style specialist profiles, and carry requests into a Paperclip-style approvals inbox. Follow one change across these views on desktop and phone before choosing the client that should own them.</div>
-    <div class="reading"><strong>Sources</strong><a href="../../../engineering/analysis/merge-client.md#merge-client-shells" data-excerpt="The main screen could be a T3 coding thread, a Symphony review task, an Orkas specialist profile or a Paperclip issue inbox. The card also offers complementary screens, separate linked apps, or a comparison on the same job before committing. That comparison is the recommendation. The existing page-load measurements cover T3 Code and Symphony.">Four-client decision</a><a href="../../../engineering/analysis/merge-client.md#what-each-client-costs-a-browser" data-excerpt="Three fresh Chrome visits measured HTTP transfer, wire bytes, decoded scripts, main-thread CPU and heap separately. The first-visit median was 229 HTTP requests for T3 Code and 21 for Symphony.">Browser measurements</a><a href="../orkas-evaluation.md#what-running-it-showed">Orkas desktop trial</a><a href="../paperclip-evaluation.md#several-people-on-one-instance">Paperclip shared-work trial</a></div>
+    <div class="heading"><h1 id="client-title" tabindex="-1">Keep the task at the root</h1>
+    <p class="lead">Recommend Symphony as the first-release shell: factory task/review → on-demand T3-style coding child → independent review at the submitted SHA. Personal named-agent and fresh chat need no project. Company approvals and spend stay scoped. This is a proposed direction and unimplemented UI; the host decision remains separate.</p></div>
+    <div class="scope"><strong>Alternative: the complete T3 shell.</strong> Choose it if continuous coding and upstream runtime/stock-client continuity take priority, after this same slice preserves grants, SHA review, focus/reconnect and current byte caps, or an explicit owner change to the conflicting constraint. Orkas and Paperclip remain agent/context and company-governance design sources.</div>
+    <p id="client-image-error" role="alert" hidden></p>
+    <p class="client-jumps"><a href="#client?part=client-design">Proposed wide/phone design</a> · <a href="#client?part=client-phone-design">Phone design</a> · <a href="#client?part=client-screens">Authentic screens</a> · <a href="#client?part=client-evidence">Measured costs</a> · <a href="#client?part=client-next">Pass/fail and rollback</a></p>
+<h2 id="client-why-this-shell-first" tabindex="-1">Why this shell first</h2>
+<p>The root navigation follows the work a person must finish: <strong>space → factory → task/root thread → revision-bound review</strong>. A coding session is a child with its own turn and permission, and a return link to that task. Personal space has <strong>Agents</strong> and <strong>Fresh chat</strong> outside the factory. Company space has <strong>Approvals</strong> and <strong>Spend</strong>; a company switch changes the scope, not merely the heading. This applies the <a href="../projects-sessions-agents.md#factories-task-roots-and-agents">factory/task-root model</a> without treating it as shipped navigation or resolving visiting-agent eligibility.</p>
+<div class="client-table" tabindex="0" role="region" aria-label="Scrollable comparison table"><table>
+<thead><tr><th scope="col">Complete shell</th><th scope="col">Wins today</th><th scope="col">Why it wins or loses this first release</th></tr></thead><tbody>
+<tr><td><strong>Symphony — recommended</strong></td><td>Existing task/board, independent commit gates, document decisions and responsive web actions; smallest measured browser visits of the two tested</td><td>Keeps the first delivery job whole. New coding child, personal chats and company destinations still need implementation. Its long-thread DOM count is a weakness, so do not copy that list into the coding child.</td></tr>
+<tr><td><strong>T3 Code — conditional alternative</strong></td><td>Continuous coding: steer a turn, scoped tool permission, line-attached comment, virtualized thread; keeping its runtime preserves upstream behavior</td><td>Best if coding continuity dominates. Rebuilding eight absent Symphony destinations and carrying board grants/review semantics adds work; current whole-shell browser costs exceed current caps. A complete screen retains its service/runtime contracts.</td></tr>
+<tr><td><strong>Orkas</strong></td><td>Discover a durable agent, inspect context/memory, start assistant/app work</td><td>Useful personal-work design, but classic-script Electron/IPC screens need an authenticated browser boundary, URLs, phone navigation and delivery review. That is more first-release work; no remote control port or comparable browser load is measured.</td></tr>
+<tr><td><strong>Paperclip</strong></td><td>Company issue/inbox, explicit staffing approvals, scoped cost and budget states</td><td>Strong company-operations root if that becomes the primary product. It lacks the Git document/card and independent SHA delivery path and T3-quality coding child; company roles do not replace board powers. Its tested event-access and stale-own-comment gaps require repair.</td></tr>
+</tbody></table></div>
+<p><strong>Reuse is specific.</strong> Preserve Symphony's whole task, board, document and queue screens with their existing HTTP/feed contracts. Evaluate the pinned T3 diff controls as <strong>component adaptations</strong>, supplying explicit base/head/file/comment inputs; its complete thread is coupled to client-runtime and cannot be imported as a pure widget. Adapt the turn/permission interaction through an owned API if its runtime cannot be retained narrowly. Redraw Orkas's durable-agent picker/context and Paperclip's scoped approvals/spend as <strong>interaction patterns</strong>. This proposal neither swaps in T3's entire kit nor promises stock-client compatibility on another host.</p>
+<h2 id="client-design" tabindex="-1">Proposed first workflow</h2>
+<p><strong>Proposed, unimplemented UI design — illustrative Orchard fixture.</strong> The wide screen and phone layout depict one task with a child coding turn, then a submitted revision ready for independent review. They combine states for design inspection; they are not captures of a running merge. The phone drawing is a scrollable page, with the primary permission action beside its exact command and a return to the root after the child. Open either original to inspect text at 1:1.</p>
+<div class="proposal-designs"><div class="wide-proposal"><figure class="client-capture wide-capture" data-evidence="proposal"><figcaption>Proposed, unimplemented UI design · full-size link below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../../../engineering/analysis/merge-client/workspace-wide.svg" alt="Proposed unimplemented wide workspace: Orchard Works company, Orchard factory root task, independent review of a17c9e2, Lark coding child, one-command Allow once or Deny, reconnect confirmation, selected diff and separate personal and company navigation" loading="lazy"></div></figure>
+<p><a data-report-image href="../../../engineering/analysis/merge-client/workspace-wide.svg">Full wide design</a>. The blue outline is keyboard focus on <strong>Allow once</strong>. The selected diff line stays beside its comment draft. Personal agents and fresh chat are separate from the company factory.</p>
+</div><div class="phone-proposal" id="client-phone-design" tabindex="-1"><figure class="client-capture phone-capture" data-evidence="proposal"><figcaption>Proposed, unimplemented UI design · full-size link below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../../../engineering/analysis/merge-client/workspace-phone.svg" alt="Proposed unimplemented phone workflow: root revision review above Lark coding child; reconnect confirms revision 28, permission p42 is pending, exact test command has Allow once and Deny, selected diff and kept draft, company spend, project-free chats and return navigation" loading="lazy"></div></figure>
+<p><a data-report-image href="../../../engineering/analysis/merge-client/workspace-phone.svg">Full phone design</a>. The short company approval entry opens its scoped request; the budget is reported spend, not a grant. Bottom navigation and the child return link retain the root location. This design does not choose the personal-agent eligibility policy or a native phone technology.</p>
+<div class="client-table" tabindex="0" role="region" aria-label="Scrollable comparison table"><table>
+<thead><tr><th scope="col">Action in this workflow</th><th scope="col">Exact object and authority</th><th scope="col">Pending, reconnect and focus behavior to implement</th></tr></thead><tbody>
+<tr><td><strong>Allow once / Deny</strong></td><td>Command request <code>p42</code>, Lark turn 12, checkout and task shown; host verifies actor and exact request</td><td>Submit once, show pending until confirmed. Reconnect reads current status before enabling; a lost reply cannot replay execution. Focus starts at the scoped prompt and returns to its invoking turn.</td></tr>
+<tr><td><strong>Comment on line 14 / Send to Lark</strong></td><td>Draft tied to <code>src/recipes.ts</code>, base <code>09bd6a1</code>, selected line and child turn; sends steering context</td><td>Preserve draft/cursor through reconnect. A changed base requires reattachment, not silently moving the comment. Sending a comment grants no execution permission.</td></tr>
+<tr><td><strong>Review SHA a17c9e2</strong></td><td>Opens the task's independent review at that submitted SHA; reviewer grant and non-author eligibility checked on host</td><td>A final Accept or Request changes records that SHA, never a newer head. Pending verdict stays pending until read back; a head change refuses the stale write. This tap opens review and does not merge.</td></tr>
+<tr><td><strong>Company Approvals</strong></td><td>Orchard Works staffing request; company actor/grant checked separately from board and tool powers</td><td>Show company and payload before Approve/Reject. Confirm the authoritative request state on return; no inferred success from a toast.</td></tr>
+<tr><td><strong>Continue OrchardKeeper / Fresh baseline chat</strong></td><td>Personal space, optional named agent, no required factory/project/task</td><td>Resume that conversation or create a new context. Company memory/grants never leak into personal context by changing a selector.</td></tr>
+</tbody></table></div>
+</div></div>
+<h2 id="client-screens" tabindex="-1">Authentic screens by job</h2>
+<p>These are committed captures of the existing products, <strong>not the design below</strong>. Each full-size link opens the original. Desktop captures are 1440 × 900; the Symphony phone fixture is a 390 × 844 browser emulation at 3× pixels. A report viewed on a phone still shows desktop evidence for Orkas/Paperclip, not evidence of either product running on a phone. Pins are those above; Symphony's roles capture is the recorded task at submitted <code>6b6d1e0</code>, while its phone view uses the product-pictures recipe fixture. Screens show available controls; they do not prove an integrated workflow, reconnect correctness, accessibility or a performance result.</p>
+<h3 id="client-review-and-deliver" tabindex="-1">Review and deliver</h3>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../merge-threads-and-chat/symphony-task-roles-dark.webp" alt="Authentic Symphony task: executor and independent reviewer, four met gates and a waived owner gate, each tied to recorded evidence and revision" loading="lazy"></div></figure>
+<p><strong>Compare the gate rows, actor and SHA</strong>, rather than the general visual theme. This is why the root stays in Symphony: the unit being accepted is submitted work with independent evidence, not a successful model turn. The pictured owner gate is waived for that task, not a general approval policy. <a data-report-image href="../merge-threads-and-chat/symphony-task-roles-dark.webp">Full capture</a> · <a href="../merge-threads-and-chat.md">Capture context</a></p>
+<figure class="client-capture phone-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../../pictures/task-phone.png" alt="Authentic Symphony phone fixture: recipe task in review, roles and gates showing changes requested, missing pictures and pending owner approval" loading="lazy"></div></figure>
+<p>The narrow view keeps the task and its blocked gates visible. It demonstrates responsive review layout on a fixture, not a physical phone or the proposed coding child. <a data-report-image href="../../pictures/task-phone.png">Full phone capture</a> · <a href="../../TASK.md">Task screen</a></p>
+<h3 id="client-steer-answer-a-command-and-inspect-the-diff" tabindex="-1">Steer, answer a command and inspect the diff</h3>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../merge-threads-and-chat/t3-thread-approval-dark.webp" alt="Authentic T3 Orchard coding turn: plan, edit and Waiting for approval with Decline and Approve inside the thread" loading="lazy"></div></figure>
+<p><strong>Compare the prompt's placement beside the agent's plan.</strong> That continuity is T3's strongest case as a full shell. Borrow it inside the child; an Allow/Decline for execution must not become a Symphony delivery verdict. This Orchard fixture was run with the trial's harness; the screenshot is no new model trial. <a data-report-image href="../merge-threads-and-chat/t3-thread-approval-dark.webp">Full permission capture</a> · <a href="../merge-threads-and-chat.md">Thread evidence</a></p>
+<p><strong>Same-job pair: the SMALL change in <code>src/app.ts</code>.</strong> Both views use the same generated branches. Compare T3's word highlighting/rename grouping with Symphony's raw patch and separate delete/add files. These are a direct visual comparison, not two unrelated hero screens.</p>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="1"><img data-report-image src="../merge-code-changes/t3-diff-small-hunk-dark.webp" alt="Authentic T3 SMALL fixture: src/app.ts syntax colors, changed words, unchanged-line controls and grouped strings.ts to text.ts rename" loading="lazy"></div></figure>
+<p><a data-report-image href="../merge-code-changes/t3-diff-small-hunk-dark.webp">T3 full SMALL capture</a>.</p>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../merge-code-changes/symphony-diff-small-hunk-dark.webp" alt="Authentic Symphony SMALL fixture of the same src/app.ts: raw patch text and the rename listed separately as deleted strings.ts and added text.ts" loading="lazy"></div></figure>
+<p><a data-report-image href="../merge-code-changes/symphony-diff-small-hunk-dark.webp">Symphony full SMALL capture</a>. Cold open + expand in fresh cache-off Chrome, n=3: median main-thread CPU <strong>0.040 s Symphony / 0.490 s T3</strong>. T3 reopening cost <strong>0.228 s</strong>, with no new diff script. This buys richer review at an on-demand cost, not free root navigation. The shared host load was unrecorded and runs were not fully interleaved; neither server was metered. On the same LARGE generated file, <a data-report-image href="../merge-code-changes/t3-diff-large-end-dark.webp">T3 reaches line 19,999</a>, while <a data-report-image href="../merge-code-changes/symphony-diff-large-cut-dark.webp">Symphony marks its 256 KiB cutoff</a>, about 14,850 lines in. The smaller Symphony workload is not equivalent complete-file rendering. <a href="../merge-code-changes.md#what-it-costs-to-open">Diff measurement and limits</a>.</p>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="1"><img data-report-image src="../merge-code-changes/t3-diff-line-comment-chip-dark.webp" alt="Authentic T3 diff trial: changed line 14 with an inline question and the m00.ts L14 reference attached to the composer" loading="lazy"></div></figure>
+<p><strong>Compare the selected line and attached composer reference.</strong> Keep that relationship when adapting the diff. This generated diff fixture proves visible line-comment controls, not a port or independent review authority. <a data-report-image href="../merge-code-changes/t3-diff-line-comment-chip-dark.webp">Full diff capture</a> · <a href="../merge-code-changes.md#how-it-was-measured">Diff method</a></p>
+<h3 id="client-find-a-continuing-agent-or-start-fresh" tabindex="-1">Find a continuing agent or start fresh</h3>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../orkas-evaluation/orkas-agent-detail.webp" alt="Authentic Orkas AI Team profile for OrchardKeeper with Use, Edit, instructions and an unset workflow" loading="lazy"></div></figure>
+<p><strong>Compare the persistent agent identity with Symphony's task-role handles.</strong> A personal agent needs its own destination and a fresh context action; a new task session is not that agent. This local source run had no model. <a data-report-image href="../orkas-evaluation/orkas-agent-detail.webp">Full profile</a> · <a href="../orkas-evaluation.md#what-running-it-showed">Agent trial</a></p>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="1"><img data-report-image src="../orkas-evaluation/orkas-project-memory.webp" alt="Authentic Orkas Orchard project with Commander composer, two to-dos and a saved north-field fact in the project Memory panel" loading="lazy"></div></figure>
+<p><strong>Compare the visible context scope.</strong> The saved fact says “Every conversation in this project.” Carry explicit context selection into direct personal chat; this picture does not establish cross-project model recall or project-free chat behavior. <a data-report-image href="../orkas-evaluation/orkas-project-memory.webp">Full context capture</a> · <a href="../orkas-evaluation.md#how-orkas-is-built">Orkas context</a></p>
+<h3 id="client-approve-company-work-and-check-spend" tabindex="-1">Approve company work and check spend</h3>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../paperclip-evaluation/paperclip-hire-approval.webp" alt="Authentic Paperclip Orchard Works staffing request: hire Sparrow as Engineer, linked issue ORC-87, and Approve, Reject and Request revision actions" loading="lazy"></div></figure>
+<p><strong>Compare company identity, request payload and linked issue.</strong> This action approves staffing, not a shell command or commit. Keep a distinct company approval destination with the right actor grant. <a data-report-image href="../paperclip-evaluation/paperclip-hire-approval.webp">Full approval capture</a> · <a href="../paperclip-evaluation.md#how-it-was-measured">Paperclip trials</a></p>
+<figure class="client-capture wide-capture" data-evidence="authentic"><figcaption>Authentic product capture · pan horizontally on a narrow screen; open full-size below</figcaption><div class="capture-window" tabindex="0" role="region" aria-label="Pan full-size image with touch or arrow keys" data-focus="0.4"><img data-report-image src="../paperclip-evaluation/paperclip-budget-stop.webp" alt="Authentic Paperclip budget fixture: one pending override and paused agent Gus after 4 cents of spending against a 3-cent limit" loading="lazy"></div></figure>
+<p><strong>Compare recorded spend, limit and resulting state.</strong> Borrow a visible scoped budget signal; the screenshot's hard stop is Paperclip behavior, not a proposed Symphony usage throttle. Synthetic fixture values are not subscription prices or a merged ledger. <a data-report-image href="../paperclip-evaluation/paperclip-budget-stop.webp">Full budget capture</a> · <a href="../paperclip-evaluation.md">Cost study</a></p>
+<h2 id="client-evidence" tabindex="-1">Decision evidence</h2>
+<p><strong>Actual browser runs, not a merged workflow.</strong> The client-cost trial on 2026-12-01 used n=3 fresh Chrome 158 profiles per route, desktop 1440 × 900 and phone emulation 390 × 844, on a shared machine at load average 40–250. A CPU model is not recorded here; do not infer a physical-phone speed. First visits exclude images/cache hits/prefetch from HTTP; cap-rule bytes add decoded received WebSocket frames, whereas actual wire includes the encoded traffic. Quiet means no open HTTP request for 1.5 s (45 s backstop), then Symphony waits for no busy region. This is not the budget fixture's ready point. <a href="../../../engineering/analysis/merge-client.md#the-client-cost-trial">Full method and spreads</a>.</p>
+<div class="client-table" tabindex="0" role="region" aria-label="Scrollable comparison table"><table>
+<thead><tr><th scope="col">Observed job / metric · median unless stated</th><th scope="col">Symphony</th><th scope="col">T3 Code</th><th scope="col">What it decides</th></tr></thead><tbody>
+<tr><td>Same 155 KB Markdown · cold HTTP bytes</td><td>165,478</td><td>4,017,598</td><td>Closest content pair; T3 boots app and opens Files; Symphony draws outline and early sections lazily. Not equal reading completion.</td></tr>
+<tr><td>Same document · actual wire bytes</td><td>184,926</td><td>4,458,120</td><td>Transfer cost of these visits, not CPU or a mobile estimate.</td></tr>
+<tr><td>Same document · main-thread CPU seconds</td><td>0.28</td><td>2.52</td><td>Work on this loaded desktop host; no elapsed-time ranking.</td></tr>
+<tr><td>Same document · script heap after collection, bytes</td><td>5,467,224</td><td>51,422,872</td><td>Browser heap, not process RAM or whole-device memory.</td></tr>
+<tr><td>Landing · cold HTTP / actual wire bytes</td><td>118,753 / 154,508</td><td>3,678,392 / 3,852,472</td><td>Busy Symphony board vs quiet seeded T3; unequal jobs/data.</td></tr>
+<tr><td>Landing · return HTTP / actual wire bytes</td><td>5,686 / 6,199</td><td>12,128 / 69,750</td><td>T3 HTTP alone hides the live snapshot cost.</td></tr>
+<tr><td>Landing · return cap-rule bytes</td><td>5,699</td><td>276,896</td><td>Decoded snapshot charge; T3 exceeds the unchanged 20,000 return cap.</td></tr>
+<tr><td>Emulated phone landing · cold actual wire / main-thread CPU s</td><td>154,593 / 0.13</td><td>3,851,695 / 1.23</td><td>Same viewport, unlike fixtures; not physical-phone latency or a coding-child measurement.</td></tr>
+<tr><td>Long conversation · page nodes</td><td>9,424</td><td>1,885</td><td>Different transcripts; favors T3-style virtualization, not a 5× speed claim.</td></tr>
+<tr><td>Kit swap · extra board bytes R3 eager / R4 lazy popups</td><td>+93,460 / +56,265</td><td>Kit taken from T3</td><td>n=3 byte-identical fixture runs at historical pin; favors on-demand child imports, not blanket kit replacement.</td></tr>
+</tbody></table></div>
+<p><strong>Policy, not a new measurement.</strong> Current fixture caps are home <strong>115,500</strong>, board <strong>150,000</strong>, task <strong>145,500</strong> first-visit bytes and <strong>20,000</strong> on return (<code>HOME_FIRST_VISIT_BYTES</code>, <code>TASKS_FIRST_VISIT_BYTES</code>, <code>TASK_FIRST_VISIT_BYTES</code>, <code>RETURN_VISIT_BYTES</code> in <code>apps/symphony-web-tests/tests/browser/main.rs</code>). Owner whole-visit caps are <strong>300,000</strong> for home/board and <strong>20,000</strong> on return. The historical trial used 115,000/150,000/145,000 and live until-quiet windows; it is not a current fixture failure. Keeping Symphony's root avoids adopting T3's measured shell cost; a new child still owes its own measured gate. No cap is raised here.</p>
+<p><strong>Orkas: a different denominator.</strong> At <code>ac61f61801</code>, n=3 fresh and reused data starts of the local blocked-egress Electron development app on a loaded arm64 Mac reached visible Search in median <strong>10.41 / 4.61 whole-process-tree CPU seconds</strong>; wall times were <strong>38.5 / 12.8 s</strong>. CPU sampling missed children that exited between samples. No model ran. These are process startup figures, not page CPU/transfer, and cannot rank against the browser table. <a href="../orkas-evaluation.md#how-it-was-measured">Setup, ranges and memory scope</a>.</p>
+<p><strong>Paperclip: static production entry footprint, separately measured.</strong> On 2026-12-05 the coordinator rebuilt unmodified <code>7636441c46</code> offline with Node <strong>24.23.0</strong>, Vite <strong>8.2.2</strong>, without a backend, account or browser. Three independent clean production output builds had matching file hashes. The <strong>four files declared by the entry HTML</strong>, including HTML, main JS, module preload and CSS, sum to <strong>5,836,991 raw bytes / 1,635,659 summed per-file gzip-9 bytes</strong>. Main JS is <strong>5,123,556 / 1,531,121</strong>, CSS <strong>703,479 / 100,833</strong> (raw/gzip-9). This is not measured browser transfer, a phone load time, CPU or heap; an issue route may request more. HTML declarations miss T3's dynamic entry and Symphony's route loads, so these totals cannot rank against actual Chrome wire. Including two additional issue-detail preload chunks, <strong>six distinct files</strong> sum to <strong>8,157,763 raw / 2,280,809 per-file gzip-9 bytes</strong>, before API data. The reproduction is to build the pinned production UI offline into three separate clean output folders, hash each output, resolve the entry HTML resources (and those two route preloads), then sum raw lengths and each file's gzip at level 9, counting shared files once. Coordinator receipt on this task's thread: <code>entry-assets/paperclip.json</code>; neither denominator includes API/live traffic or browser timings.</p>
+<p><strong>Paperclip: actual interaction evidence stays separate.</strong> At <code>7636441c46</code>, authenticated loopback, two browsers on one Mac: cross-user status appeared 3/3 by a 30 s observation limit; comments from A's other client reached B 3/3 by 20 s, but A's already-open page showed them 0/3 within a further approximately 5 s; reload recovered 1/1. These bounds are not latency percentiles. The Vite screenshot setup reused a profile with a mandatory two-second quiet period; its timings are not cold-load evidence. Cross-company HTTP refused 28/28, yet company events reached a nonmember administrator in both checks. These findings make reconnect/readback and scope checks release gates, not reasons to import the company socket unchanged. <a href="../paperclip-evaluation.md#several-people-on-one-instance">Trial</a>.</p>
+<h2 id="client-next" tabindex="-1">A bounded next implementation criterion</h2>
+<p>If the owner chooses this direction, the next brief should implement <strong>only the task → coding child → independent review return</strong> on a disposable board/checkout. Keep the root screens and stored task/review records. No implementation is commissioned by this study. Record the exact client/host pins and exercise desktop and 390 × 844 emulation; physical phones are a separate device claim. Use a stub command/provider with no credentials or paid work.</p>
+<p><strong>Pass:</strong> the command's Allow once and Deny affect only <code>p42</code>; disconnect before confirmation and reopen without duplicate execution; revoke the actor while disconnected and refuse the resumed write; switch company/factory without exposing another scope; keep the line-comment draft and base; accept or refuse the exact submitted SHA as an eligible independent reviewer; return to the same root, scroll and focus. Keyboard/Escape and phone primary actions remain operable. Measure root cold/repeat visits against the current caps and report child first-open HTTP, actual wire, decoded events, CPU/heap separately. A screenshot or four-RPC stub is no pass.</p>
+<p><strong>Switch criterion:</strong> compare a T3 complete-shell version of this same slice only if the pinned child needs the full runtime, cannot preserve steering/permission/reconnect behavior, or continuous coding with stock-client/upstream continuity becomes mandatory. Choose T3 only after that slice preserves board grants, independent SHA review, focus/return and current total-byte caps, or after the owner explicitly changes the failing constraint. Port effort and maintenance cost remain unmeasured; measure actual edits and checkpoint repairs on that slice rather than extrapolating source lines. A host answer alone triggers no switch.</p>
+<p><strong>Fail safely:</strong> leave the child behind a reversible route/feature switch, stop its worker and return to the existing task/review pages and retained links to T3. Keep task ids, evidence and review authority in place; do not migrate or delete stores as part of the slice. A pending command stays pending/refused according to the host record, never assumed accepted during rollback.</p>
+    <div class="reading"><strong>Current decision</strong><a href="../../../engineering/analysis/merge-client.md#merge-client-workspace" data-excerpt="Pending: A recommends Symphony root plus adapted coding child and direct personal chat/company approvals. B chooses a complete T3 shell under the stated priority and interaction/budget conditions. Host, caps and implementation remain separate decisions.">Pending client workspace card</a><a href="../../../engineering/analysis/merge-client.md#the-choice">Earlier verdicts and preserved options</a><a href="../../../engineering/analysis/merge-client.md#what-each-client-costs-a-browser">Full browser trial</a></div>
   </section>
 
   <section id="agents" aria-labelledby="agents-title">
@@ -538,7 +616,7 @@
 
   <section id="decisions" aria-labelledby="decisions-title">
     <div class="heading"><h1 id="decisions-title" tabindex="-1">Which decisions come first?</h1>
-    <p class="lead">Hosting and the client remain unresolved. The <a href="../../../engineering/analysis/merge-one-backend.md#merge-backend-authority">current host proposal</a> recommends Symphony with selected T3 UI on a narrow owned API; T3 is conditional on stock-client fidelity or failed integration evidence. No host or trial is approved. The <a href="../../../engineering/analysis/merge-client.md#merge-client-shells">client comparison</a> remains separate. Factories, task/root conversations and durable named agents are the concept direction; <a href="../projects-sessions-agents.md#factory-task-threads">visiting-agent availability</a> remains open. The 16 entries below preserve the recommendations, option letters and dependencies as originally published on December 3; backend and product-concept-model entries are historical.</p></div>
+    <p class="lead">Hosting and the client remain unresolved. The <a href="../../../engineering/analysis/merge-one-backend.md#merge-backend-authority">current host proposal</a> recommends Symphony with selected T3 UI on a narrow owned API; T3 is conditional on stock-client fidelity or failed integration evidence. No host or trial is approved. The independent <a href="../../../engineering/analysis/merge-client.md#merge-client-workspace">client proposal</a> recommends Symphony root with an adapted coding child and a conditional complete T3 shell. Factories, task/root conversations and durable named agents are the concept direction; <a href="../projects-sessions-agents.md#factory-task-threads">visiting-agent availability</a> remains open. The 16 entries below preserve the recommendations, option letters and dependencies as originally published on December 3; backend and product-concept-model entries are historical.</p></div>
     <div class="decision-groups">
       <div>
         <h2>Independent choices</h2>
@@ -755,6 +833,7 @@
   <a id="online-source" hidden>Open full source online</a>
 </dialog>
 <!-- The exporter fills this slot with the graph and its mapped screenshots for the offline edition. -->
+<dialog id="client-picture" aria-labelledby="client-picture-title"><button type="button" id="close-client-picture">Close image</button><h2 id="client-picture-title">Full-size capture</h2><div class="picture-window" tabindex="0" role="region" aria-label="Scrollable original image"><img alt=""></div><button type="button" id="client-picture-scale">View at original size</button></dialog>
 <script type="application/octet-stream" id="portable-graph"></script>
 <script>
 // All chapter content is ordinary HTML, including when the file is read without scripts.
@@ -893,6 +972,7 @@ function showChapter(moveFocus) {
   const [id, fragment = ""] = location.hash.slice(1).split(/\?(.*)/s, 2);
   current = Math.max(0, chapters.findIndex(chapter => chapter.id === id));
   const active = chapters[current];
+  if (active.id === "client") prepareGallery();
   const card = active.id === "features" && new URLSearchParams(fragment).get("v") === "card";
   const wasCard = stage.hasAttribute("data-card");
   const backToGraph = wasCard && !card && active.id === "features" && Boolean(cardReturn);
@@ -929,6 +1009,13 @@ function showChapter(moveFocus) {
     if (!stage.matches(":modal")) explorer.scrollIntoView({ block: "nearest" });
   } else if (card) {
     expand.focus({ preventScroll: true });
+  } else if (active.id === "client" && new URLSearchParams(fragment).has("part")) {
+    const part = new URLSearchParams(fragment).get("part");
+    const target = document.getElementById(part === "client-design" && matchMedia("(max-width: 680px)").matches ? "client-phone-design" : part);
+    if (target && active.contains(target)) {
+      target.scrollIntoView();
+      if (moveFocus) target.focus({ preventScroll: true });
+    }
   } else if (active.id === "recommendation" && fragment === "bets") {
     const bets = document.querySelector("#feature-bets");
     bets.scrollIntoView();
@@ -991,6 +1078,66 @@ window.addEventListener("message", event => {
     location.hash = stage.hasAttribute("data-card") ? (cardReturn || lastReading) : lastReading;
   }
 });
+// Portable gallery images share the graph's single packed asset dictionary. Decode only when
+// the client chapter is read; keep the promise for opening the graph later without decoding twice.
+async function galleryAssets() {
+  if (!portableGraph) return;
+  if (!decodedGraph) {
+    const bytes = Uint8Array.from(atob(portableGraph), char => char.charCodeAt(0));
+    decodedGraph = new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  }
+  const html = await decodedGraph;
+  const marker = '<script type="application/json" id="portable-images">';
+  const start = html.indexOf(marker) + marker.length;
+  const images = JSON.parse(html.slice(start, html.indexOf("</scr" + "ipt>", start)));
+  for (const element of document.querySelectorAll("[data-portable-image]")) {
+    const url = images[element.dataset.portableImage];
+    if (!url) throw new Error("Missing portable gallery image: " + element.dataset.portableImage);
+    element.setAttribute(element.tagName === "IMG" ? "src" : "href", url);
+  }
+}
+let galleryReady;
+function prepareGallery() {
+  if (!galleryReady) galleryReady = galleryAssets().catch(error => {
+    const message = document.querySelector("#client-image-error");
+    message.hidden = false;
+    message.textContent = "Could not open report images: " + error.message;
+  });
+  requestAnimationFrame(positionCaptures);
+}
+function positionCaptures() {
+  for (const view of document.querySelectorAll(".capture-window[data-focus]")) {
+    if (view.checkVisibility()) view.scrollLeft = (view.scrollWidth - view.clientWidth) * Number(view.dataset.focus);
+  }
+}
+for (const image of document.querySelectorAll(".capture-window img")) {
+  image.addEventListener("load", positionCaptures);
+}
+window.addEventListener("resize", positionCaptures);
+const picture = document.querySelector("#client-picture");
+const pictureImage = picture.querySelector("img");
+const pictureWindow = picture.querySelector(".picture-window");
+const pictureScale = document.querySelector("#client-picture-scale");
+let pictureOpener;
+document.querySelector("#close-client-picture").addEventListener("click", () => picture.close());
+picture.addEventListener("close", () => pictureOpener?.focus({preventScroll:true}));
+pictureScale.addEventListener("click", () => {
+  const original = pictureWindow.toggleAttribute("data-original");
+  pictureScale.textContent = original ? "Fit image" : "View at original size";
+});
+document.addEventListener("click", event => {
+  const link = event.target.closest("a[data-report-image]");
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  pictureOpener = link;
+  const image = [...document.querySelectorAll(".client-capture img")].find(image => image.src === link.href);
+  pictureImage.src = link.href;
+  pictureImage.alt = image?.alt || link.textContent;
+  document.querySelector("#client-picture-title").textContent = link.textContent;
+  pictureWindow.removeAttribute("data-original");
+  pictureScale.textContent = "View at original size";
+  picture.showModal();
+});
 document.documentElement.classList.add("ready");
 showChapter(false);
 
@@ -1003,8 +1150,8 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && hostExpanded && !source.open && !stage.matches(":modal")) {
     parent.postMessage({ type: "symphony:exit-fullscreen" }, "*");
   }
-  if (stage.matches(":modal") || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || source.open) return;
-  if (event.target.closest("a, button, select, input, textarea, summary, [contenteditable]")) return;
+  if (picture.open || stage.matches(":modal") || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || source.open) return;
+  if (event.target.closest("a, button, select, input, textarea, summary, [contenteditable], .capture-window, .client-table")) return;
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
   event.preventDefault();
   stepBy(event.key === "ArrowRight" ? 1 : -1);
