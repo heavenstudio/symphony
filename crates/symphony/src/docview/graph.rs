@@ -25,7 +25,7 @@ pub fn read(
     Cache::default().read(root, start, visible)
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Key {
     hashes: BTreeMap<String, String>,
     paths: Vec<String>,
@@ -67,11 +67,7 @@ impl Cache {
             self.checkouts.lock().recover().insert(
                 checkout,
                 Kept {
-                    key: Key {
-                        hashes: key.hashes.clone(),
-                        paths: key.paths.clone(),
-                        stamps: key.stamps.clone(),
-                    },
+                    key: key.clone(),
                     graph: Arc::clone(&graph),
                 },
             );

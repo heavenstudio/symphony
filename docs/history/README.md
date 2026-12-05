@@ -19,3 +19,5 @@ reads documents.
 - [The refactor review of 2026-12-02](refactor-reviews/2026-12-02.md) — the first refactor review
   the loop asked for: the 218 Rust and TypeScript files 25 landings changed, read to `b3398be6d`,
   its 13 findings ranked, six carried out and seven filed.
+- [The refactor review of 2026-12-05](refactor-reviews/2026-12-05.md) — 213 handwritten Rust and
+  TypeScript files read to `fed8bfa4f`, four findings ranked, two carried out and two filed.
