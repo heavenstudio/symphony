@@ -349,7 +349,9 @@ async fn closing_a_stopped_provider_expires_then_kills_and_reaps_it() {
     tokio::pin!(closing);
     tokio::select! {
         biased;
-        () = tokio::time::sleep(Duration::from_secs(5)) => (),
+        deadline = tokio::time::timeout(Duration::from_secs(5), std::future::pending::<()>()) => {
+            assert!(deadline.is_err());
+        },
         result = &mut closing => panic!("closed before the five-second deadline: {result:?}"),
     };
     assert_eq!(
