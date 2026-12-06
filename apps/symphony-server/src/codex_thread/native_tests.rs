@@ -352,8 +352,9 @@ async fn closing_a_stopped_provider_expires_then_kills_and_reaps_it() {
         () = tokio::time::sleep(Duration::from_secs(5)) => (),
         result = &mut closing => panic!("closed before the five-second deadline: {result:?}"),
     };
-    assert!(
-        matches!(futures_util::poll!(closing), std::task::Poll::Ready(Ok(()))),
+    assert_eq!(
+        futures_util::FutureExt::now_or_never(closing),
+        Some(Ok(())),
         "closure is due on the five-second deadline"
     );
     assert_reaped(pid);
