@@ -1,17 +1,17 @@
 # One backend
 
-Recommend **Symphony as the single writable application authority per factory**, reusing selected
-T3 Code React components/views through a narrow, owned task/thread API. Keep the working board,
-independent review and landing gates; add a turn/permission/resume adapter to provider workers.
-Those workers may be separate processes, but hold no second authoritative product store. This
-scoped variant differs from historical B, which implements T3's full wire for unmodified clients.
+**Symphony's Rust backend is the selected application authority per factory.** Reuse selected
+T3 Code thread views and the interaction logic needed to watch tools, answer questions, approve
+actions and steer sessions through a narrow, Rust-owned task/thread API. Keep the working board,
+independent review and landing gates. A turn/permission/resume adapter may use separate provider
+workers, without a second authoritative product store.
 
-Choose **T3 Code instead** if stock upstream interactive/mobile client fidelity and provider
-protocol tracking become non-negotiable, or the [first slice](#the-choice) shows that component
-reuse requires rebuilding its application runtime. T3 would be the public authority, calling an
-authenticated Rust board helper, with Symphony's HTTP service off at the target. Today that
-adds a board/identity integration and changes approved server choices to retain functionality
-Symphony already runs. Neither integration is proved. No host, pilot or retirement is approved.
+This selects neither T3's Node backend nor full T3 protocol parity, its entire frontend shell or
+all its features. Keep terminals during the staged thread migration; their complete retirement
+is not selected. The first implementation is a task-linked Codex session, owned by
+`app/task-codex-thread`. The integration and its recovery/permission guarantees remain unproved.
+[The authority decision](#merge-backend-authority) records the scope; the other hosts and the
+conditional T3 comparator below remain research alternatives, not the current direction.
 
 Take Orkas's durable named agents and scoped memory, and Paperclip's governance, approvals and
 cost receipts as behaviors under either authority. [Factory/task roots and grants](../../product/analysis/projects-sessions-agents.md#factories-task-roots-and-agents)
@@ -24,7 +24,8 @@ database server. Keeping two independent applications authoritative over their o
 **A** (staged port into T3), **B** (Symphony implements T3's contracts), **C** (both behind one
 door) and **D** (separate apps) below keep their names and evidence anchors. They are distinct from
 the letters on the rejected seven-option host card: its A/B map to those architectures, E/F to C/D.
-The [current two-option proposal](#merge-backend-authority) names Symphony and T3 Code without new letters.
+The [authority card](#merge-backend-authority) names Symphony and T3 Code without new letters;
+its reply selects Symphony.
 
 The source baselines are Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 `ec128fa4f92a51b7485e94b8590a009c87b4b2f3`; Orkas
@@ -40,9 +41,10 @@ install or release is part of this analysis.
 
 The product must run a factory and client on iOS, Android, macOS, Linux and Windows, as well as
 connect to factories elsewhere. Recommend extracting a shared in-process Rust application
-library with authoritative local SQLite and bundled/native local tools. Keep the React web and
-reusable desktop workspace, evaluate Tauri 2 packaging, and compare its phone editor/thread with
-a native reference before choosing mobile UI. The shared core does not require one UI toolkit.
+library with the selected authoritative local SQLite and bundled/native local tools. Keep the
+React web and reusable desktop workspace, evaluate Tauri 2 packaging, and compare its phone
+editor/thread with a native reference before choosing mobile UI. The shared core does not require
+one UI toolkit.
 An opt-in authenticated HTTP/event listener serves that same factory to peers; the app's own
 local adapter calls the core directly.
 The [shared architecture and acceptance flow](local-and-remote-factories.md) covers files,
@@ -50,7 +52,7 @@ models, credentials and lifecycle. This is proposed extraction/adaptation, not e
 existing server/CLI wholesale or a claim that its board already runs on mobile.
 
 One authority means one writer and authorization boundary **for each factory**, not one global
-server or a replica on every phone. A remote company factory can retain PostgreSQL and its own
+server or a replica on every phone. A shared factory uses authoritative PostgreSQL and its own
 grants/revisions. A phone's local tasks, agents, approvals and tools must work without that host;
 the two modes need no distributed sync. Desktop services can run separately from the UI; iOS
 hosting is foreground and suspension-bound, and Android continuation needs an applicable
@@ -735,7 +737,8 @@ adaptation and native client work remain costs to measure.
 The host choice does not approve a client, a concept model or publication. The following cards
 still use **merge-backend**'s A/B/C/D architecture letters. Their letters must not be interpreted
 as the rejected host card's C (Orkas) or D (Paperclip); E/F on that card retain the old C/D fallbacks.
-The current proposal names scoped Symphony authority and conditional T3 authority without reusing letters.
+The selected direction is scoped Symphony authority; T3 authority remains an alternative in the
+retained comparison, without reusing letters.
 Their existing verdicts and dependencies remain in their own documents for coordinated revision.
 
 - **Client and desktop.** The independent [client workspace proposal](merge-client.md#merge-client-workspace)
@@ -750,12 +753,13 @@ Their existing verdicts and dependencies remain in their own documents for coord
   precedents, not an adopted implementation. [orkas-fusion](../../product/analysis/orkas-evaluation.md#orkas-fusion)
   and [paperclip-fusion](../../product/analysis/paperclip-evaluation.md#paperclip-fusion) evaluate
   selective reuse under a T3 host; choosing either as host requires revisiting that premise.
-- **Store and agents.** [merge-store](../../operations/analysis/merge-store.md#merge-store) keeps
-  its own boundary. The approved [board-agent direction](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting)
+- **Store and agents.** [merge-store](../../operations/analysis/merge-store.md#merge-store) selects
+  C: authoritative SQLite for standalone factories and PostgreSQL for shared factories, reached
+  through their API. The approved [board-agent direction](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting)
   is A: open the agent's T3 thread from its task to watch tools, answer, approve and steer it.
   The initial launcher stays in terminals; recovery and permission behavior remain unproved
-  migration requirements. A Node or Electron host need not move board PostgreSQL, and choosing
-  a host or session manager does not implement that thread path.
+  migration requirements. Selected thread UI and interaction logic run against Rust authority;
+  choosing that direction does not implement the thread path or SQLite port.
 - **Maintenance and budgets.** [merge-fork-holding](merge-upstream-tracking.md#merge-fork-holding),
   [merge-rules-kept](merge-rules-and-budgets.md#merge-rules-kept) and
   [merge-page-budgets](merge-rules-and-budgets.md#merge-page-budgets) have T3/client-specific
@@ -785,6 +789,17 @@ approval. Company/personal space selection after sign-in is context, never a boa
 
 ## The choice
 
+**Symphony is selected as the application authority.** Selected T3 frontend views and necessary
+interaction logic use a Rust-owned session contract. The first slice is a task-linked Codex
+thread with live messages, tool activity and human responses or approvals, retaining terminals
+during migration. It does not select T3's Node backend, full wire parity, the complete client
+shell or the rest of its feature catalogue. Implementation belongs to `app/task-codex-thread`.
+
+### Original authority proposal and validation
+
+The proposal wording and its comparator below are retained with the decision replies. They do
+not authorize replacing the selected Rust backend.
+
 The deciding boundary is who accepts an application write. Symphony already runs per-board
 powers, independent review and commit-bound delivery ([gate implementation](../../../crates/tasks/src/land/needs.rs),
 [consumer compile guards](../../../crates/symphony/tests/consumer_api.rs)). Adapting selected T3 UI
@@ -809,7 +824,8 @@ priority makes stock fidelity mandatory yet.
   [2026-12-06 06:55] agent — You selected Symphony as the application authority: “continue using rust backend.” Your scope for T3 Code is “only the front-end and logic of T3Code” and “not all the features.” Selected thread views and interaction behavior can run against a Rust-owned session contract. The T3 Node server and wholesale API compatibility are outside this choice.
 
 Both rejected proposals and their comments follow verbatim as history; their recommendations are
-superseded by the pending proposal above.
+superseded by the selected Symphony direction above. The authority card's original comparator and
+validation proposal are preserved; they do not authorize a switch to T3's backend.
 
 - [-] **merge-backend-host** — The host determines which work stays and which must be ported, including the route to a phone. Which application server should own the merged product's work? A: T3 Code, keeping interactive agents and Expo clients while porting Symphony in stages (architecture A). B: Symphony, keeping review/delivery and consumer contracts while adding chat and T3 compatibility (architecture B). C: Orkas, keeping personal assistants while building a remote service, board/delivery and phone clients. D: Paperclip, keeping company work and run infrastructure while adapting board authority, documents and interactive/native clients. E: both servers behind one door (architecture C), retaining two authorities. F: separate linked apps (architecture D), retaining two products. G: defer the host for the same bounded job/device pilot on all four. Recommended: G; existing trials do not compare the complete jobs or phone delivery. No host is approved by this proposal. Approve and say A, B, C, D, E, F or G in the note, or comment. *Replaces:* merge-backend. [[analysis/merge-one-backend#Four hosts on the same terms]]
   [2026-12-05 09:35] agent — Source-pinned four-host comparison and proposed device pilot. Earlier framework, consumer API, identity and board verdicts constrain the implementation; none selects its host. The separate client rejection and dependent reuse cards need coordinated revisions, as explained above.

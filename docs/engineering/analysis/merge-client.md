@@ -5,10 +5,14 @@ then enter a coding child with an adapted T3 turn, permission and diff view. Kee
 chat and fresh personal chat directly reachable without a project. Put company approvals and
 spend under the selected company. This retains the working web/phone delivery path while adding
 the missing coding interaction on demand. The [pending choice](#merge-client-workspace) selects
-this direction; the [host decision](merge-one-backend.md#merge-backend-authority) stays independent.
+this shell direction. The [host decision](merge-one-backend.md#merge-backend-authority) selects
+Symphony's Rust backend and selected T3 thread UI/interaction logic; it leaves the complete shell
+choice open. Full T3 protocol parity and the Node backend are outside that scope.
 The product also requires a standalone local factory and remote factory access on iOS, Android,
-macOS, Linux and Windows. Recommend a shared Rust local engine, authoritative local SQLite and
-opt-in peer hosting, as [local and connected factories](local-and-remote-factories.md) specifies.
+macOS, Linux and Windows. The selected store design uses authoritative SQLite for a standalone
+factory and PostgreSQL for a shared factory reached through its API. A shared Rust local engine
+and opt-in peer hosting remain proposed implementation, as
+[local and connected factories](local-and-remote-factories.md) specifies.
 Keep the React web/desktop workspace; Tauri 2 is a packaging candidate. Compare existing T3
 mobile/RN as the first implementation baseline and packaged WebView UI over the same Rust engine
 with SwiftUI on iPhone and Kotlin/Compose on Android before choosing the phone toolkit. Sharing
@@ -24,7 +28,8 @@ shells leave more of the first delivery workflow to build.
 Compare the [authentic screens](#authentic-screens-by-job), inspect the
 [proposed wide and phone UI](#proposed-first-workflow), and read the
 [measured costs and limits](#decision-evidence). These designs are **unimplemented**; no merged
-workflow, host selection, cap change or product retirement has been approved.
+workflow is proved. The Rust authority and staged thread direction are selected; the complete
+shell, cap changes and terminal retirement remain separate.
 
 Source baselines: Symphony `b28ecf796`, rechecked at `b67d872b2`; T3 Code
 `ec128fa4f92a51b7485e94b8590a009c87b4b2f3`; Orkas
