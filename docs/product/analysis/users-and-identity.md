@@ -276,9 +276,11 @@ The core's check, and a sign-in service of its own
   fetches no key: a signer of the header goes between them
   ([which services fit](../../operations/SIGNED_IN.md#which-services-fit)).
 - **Then a sign-in service of the Symphony's.** A separate program, outside the core, that
-  stands in front of the server, does OAuth 2 with Google or GitHub, keeps the client secret and
+  stands in front of the server, does OAuth 2 with Google or GitHub or configured OIDC, keeps the client secret and
   the session, and signs the same header. It works once a client id is set
   ([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)).
+- **Native clients use the same boundary.** Its opt-in system-browser code and S256 exchange
+  keeps factory credentials in the native host ([NATIVE_SIGN_IN](../../operations/NATIVE_SIGN_IN.md)).
 - **Any other replaces it.** A service that signs the same header is taken as the Symphony's own
   is. The format is therefore a contract the Symphony keeps stable across releases.
 - **It stands in front, not beside.** Every request passes through it. The core gains no
@@ -1711,7 +1713,7 @@ Each step can ship alone, and a machine with one person sees none of them.
    to each board's powers as any named person; where no key is set, a header is refused
    ([SIGNED_IN](../../operations/SIGNED_IN.md)). And the Symphony's own sign-in service,
    `symphony-sign-in`, a separate program in front that signs visitors in with Google by OpenID
-   Connect or with GitHub by OAuth 2 and signs that header for each request it passes on
+   Connect, GitHub by OAuth 2 or configured OIDC and signs that header for each request it passes on
    ([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)). Not yet: hosted saves through the
    same writes.
 7. **Shared agents' hosts**, then a board's agent credentials.

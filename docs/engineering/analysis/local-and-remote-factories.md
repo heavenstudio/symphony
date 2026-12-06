@@ -31,6 +31,10 @@ factory. Switching factories never transfers a grant or silently moves a job.
 | Opt-in peer listener | Expose that same factory through an actual authenticated HTTP API and event stream, independently of the native bridge. Pair/revoke devices, scope credentials and grants to this factory, validate revisions and deduplicate requests. Network binding, TLS, origin checks and reachability need implementation and device evidence. |
 | Remote adapter | Connect to a selected factory's API; retain drafts/read caches separately. Its host authorizes each action and owns execution and durable state. A company host can retain PostgreSQL and its existing grants/revision checks. |
 
+The hosted gateway's native browser sign-in, factory credential lifecycle and optional
+Auth0/OIDC configuration are [NATIVE_SIGN_IN](../../operations/NATIVE_SIGN_IN.md). That
+contract assigns no membership and does not replace local device identity or peer pairing.
+
 SQLite is the personal factory's **authority**, not a replica of every connected host. Remote
 company records remain authoritative there. These modes require neither distributed database
 sync nor automatic conflict merging. Explicitly sending files or delegating a job to another

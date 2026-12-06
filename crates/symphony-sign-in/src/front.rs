@@ -27,7 +27,10 @@ use crate::flow::{FLOW_SECONDS, Flow, Seal};
 use crate::kept::{Kept, SESSION_SECONDS};
 use crate::settings::{self, Client, Key, Settings};
 use crate::word::{self, Who};
-use crate::{github, google};
+use crate::{github, google, oidc};
+
+#[path = "front_native.rs"]
+mod native;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use http_body_util::combinators::UnsyncBoxBody;
@@ -77,6 +80,7 @@ pub(crate) fn serve(machine: &Path) -> Result<(), String> {
     let settings = Settings::read(machine)?;
     let key = Key::read(machine)?;
     settings::matches_server(machine, &key, &settings.origin)?;
+    let providers = Providers::configured(&settings)?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -87,7 +91,7 @@ pub(crate) fn serve(machine: &Path) -> Result<(), String> {
             .await
             .map_err(|error| format!("listen {listen}: {error}"))?;
         let log: Log = Arc::new(Mutex::new(std::io::stderr()));
-        let front = Arc::new(Front::new(settings, key, Providers::real(), log)?);
+        let front = Arc::new(Front::new(settings, key, providers, log)?);
         front.say(format_args!(
             "listening on {listen} for {}, passing on to {}",
             front.settings.origin, front.settings.upstream
@@ -102,14 +106,27 @@ pub(crate) fn serve(machine: &Path) -> Result<(), String> {
 pub(crate) struct Providers {
     pub(crate) google: google::Provider,
     pub(crate) github: github::Provider,
+    pub(crate) oidc: Option<oidc::Provider>,
 }
 
 impl Providers {
+    fn configured(settings: &Settings) -> Result<Self, String> {
+        let mut providers = Self::real();
+        providers.oidc = settings
+            .auth0
+            .as_ref()
+            .or(settings.oidc.as_ref())
+            .map(oidc::Provider::discover)
+            .transpose()?;
+        Ok(providers)
+    }
+
     /// Google's and GitHub's own.
     pub(crate) fn real() -> Providers {
         Providers {
             google: google::Provider::google(),
             github: github::Provider::github(),
+            oidc: None,
         }
     }
 }
@@ -119,17 +136,19 @@ impl Providers {
 enum By {
     Google,
     GitHub,
+    Oidc,
 }
 
 impl By {
-    /// Both, in the order a visitor is offered them.
-    const ALL: [By; 2] = [By::Google, By::GitHub];
+    /// All supported providers, in the order a visitor is offered them.
+    const ALL: [By; 3] = [By::Google, By::GitHub, By::Oidc];
 
     /// Its name, as a visitor reads it.
     fn name(self) -> &'static str {
         match self {
             By::Google => "Google",
             By::GitHub => "GitHub",
+            By::Oidc => "OpenID Connect",
         }
     }
 
@@ -138,6 +157,7 @@ impl By {
         match self {
             By::Google => google::SERVICE,
             By::GitHub => github::SERVICE,
+            By::Oidc => "oidc",
         }
     }
 
@@ -146,6 +166,7 @@ impl By {
         match self {
             By::Google => CALLBACK,
             By::GitHub => GITHUB_CALLBACK,
+            By::Oidc => "/.sign-in/oidc-callback",
         }
     }
 }
@@ -166,6 +187,8 @@ pub(crate) struct Front {
     /// What signs each flow cookie.
     seal: Seal,
     kept: Mutex<Kept>,
+    native: Mutex<crate::native::Native>,
+    oidc_client: Option<Client>,
     log: Log,
     /// The origin's host and port, which every request passed on names in its `Host`.
     host: HeaderValue,
@@ -196,12 +219,25 @@ impl Front {
             .map_err(|error| format!("the origin's host is no header value: {error}"))?;
         let seal = Seal::new()
             .map_err(|error| format!("the system's randomness did not read: {error}"))?;
+        let oidc_client = settings
+            .auth0
+            .as_ref()
+            .or(settings.oidc.as_ref())
+            .map(|c| Client {
+                id: c.client_id.clone(),
+                secret: settings::Secret::new(c.client_secret.clone()),
+            });
+        if oidc_client.is_some() != providers.oidc.is_some() {
+            return Err("OIDC provider discovery is required".into());
+        }
         Ok(Front {
             settings,
             key,
             providers,
             seal,
             kept: Mutex::new(Kept::default()),
+            native: Mutex::default(),
+            oidc_client,
             log,
             host,
             secure,
@@ -244,6 +280,15 @@ impl Front {
     /// The answer to `request`.
     async fn answer(&self, request: Request<Incoming>) -> Response<Body> {
         let path = request.uri().path().to_string();
+        if [
+            crate::native::AUTHORIZE,
+            crate::native::TOKEN,
+            crate::native::REVOKE,
+        ]
+        .contains(&path.as_str())
+        {
+            return self.native_answer(request).await;
+        }
         if path == PREFIX {
             return self.page(&request);
         }
@@ -257,6 +302,15 @@ impl Front {
         }
         if path.starts_with(PREFIX) || path == PREFIX.trim_end_matches('/') {
             return plain(StatusCode::NOT_FOUND, "Not Found\n");
+        }
+        if request.headers().contains_key(header::AUTHORIZATION) {
+            return match self.native_who(request.headers()) {
+                Some(who) => self.pass(request, &who).await,
+                None => plain(
+                    StatusCode::UNAUTHORIZED,
+                    "Unauthorized: native session refused\n",
+                ),
+            };
         }
         match self.session(request.headers()) {
             Some(who) => self.pass(request, &who).await,
@@ -440,6 +494,7 @@ impl Front {
     ) -> Result<String, Unsigned> {
         let (providers, client, redirect) =
             (self.providers.clone(), client.clone(), self.redirect(by));
+        let oidc_config = self.settings.auth0.clone().or(self.settings.oidc.clone());
         let (nonce, verifier) = (flow.nonce.clone(), flow.verifier.clone());
         let signed = tokio::task::spawn_blocking(move || match by {
             By::Google => {
@@ -447,6 +502,21 @@ impl Front {
                     .exchange(&client, &redirect, &code, &verifier)
                     .map_err(Unsigned::Unanswered)?;
                 google::subject(&token, &client.id, &nonce, now()).map_err(Unsigned::Refused)
+            }
+            By::Oidc => {
+                let config = oidc_config.ok_or(Unsigned::Refused("OIDC is not configured"))?;
+                let provider = providers
+                    .oidc
+                    .ok_or(Unsigned::Refused("OIDC is not configured"))?;
+                let flow = Flow {
+                    state: String::new(),
+                    nonce,
+                    verifier,
+                    to: String::new(),
+                };
+                provider
+                    .subject(&config, &redirect, &code, &flow, now())
+                    .map_err(Unsigned::Unanswered)
             }
             By::GitHub => {
                 let token = (providers.github)
@@ -510,6 +580,21 @@ impl Front {
 
     /// `request` passed on to the server as `who`, and the server's answer.
     async fn pass(&self, mut request: Request<Incoming>, who: &Who) -> Response<Body> {
+        let ends = if request.headers().contains_key(header::AUTHORIZATION) {
+            let lease = self.native_bearer(request.headers()).and_then(|id| {
+                self.native
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .sessions
+                    .lease(id, now())
+            });
+            let Some((signal, seconds)) = lease else {
+                return plain(StatusCode::UNAUTHORIZED, "Unauthorized\n");
+            };
+            Ends::Session(signal, Instant::now() + Duration::from_secs(seconds))
+        } else {
+            self.ends.clone()
+        };
         let upgrade = upgrading(request.headers()).then(|| hyper::upgrade::on(&mut request));
         let opened = Instant::now();
         let Ok(word) =
@@ -532,6 +617,7 @@ impl Front {
         hop_by_hop(headers, upgrade.is_some());
         headers.remove(word::HEADER);
         headers.remove(header::COOKIE);
+        headers.remove(header::AUTHORIZATION);
         headers.insert(header::HOST, self.host.clone());
         headers.insert(word::HEADER, word);
         let mut response = match self.send(request).await {
@@ -547,7 +633,7 @@ impl Front {
         if response.status() == StatusCode::SWITCHING_PROTOCOLS {
             if let Some(client) = upgrade {
                 let server = hyper::upgrade::on(&mut response);
-                tokio::spawn(splice(client, server, self.ends.clone(), opened));
+                tokio::spawn(splice(client, server, ends, opened));
             }
             let (parts, _) = response.into_parts();
             return Response::from_parts(parts, Empty::new().map_err(never).boxed_unsync());
@@ -556,7 +642,6 @@ impl Front {
         private(response.headers_mut());
         let stream = (response.headers().get(header::CONTENT_TYPE))
             .is_some_and(|kind| kind.as_bytes().starts_with(b"text/event-stream"));
-        let ends = self.ends.clone();
         response.map(|body| {
             if stream {
                 until(body, ends, opened)
@@ -601,6 +686,7 @@ impl Front {
                 let client = match by {
                     By::Google => self.settings.google.as_ref(),
                     By::GitHub => self.settings.github.as_ref(),
+                    By::Oidc => self.oidc_client.as_ref(),
                 };
                 client.map(|client| (by, client))
             })
@@ -613,6 +699,13 @@ impl Front {
         match by {
             By::Google => self.providers.google.authorize(client, &redirect, flow),
             By::GitHub => self.providers.github.authorize(client, &redirect, flow),
+            By::Oidc => self
+                .providers
+                .oidc
+                .as_ref()
+                .zip(self.settings.auth0.as_ref().or(self.settings.oidc.as_ref()))
+                .map(|(p, c)| p.authorize(c, &redirect, flow))
+                .unwrap_or_default(),
         }
     }
 
@@ -655,6 +748,8 @@ impl Front {
 enum Ends {
     /// When the word the request was passed on with expires.
     Expiry,
+    /// A native session ends at revocation, expiry, or the signed request deadline.
+    Session(tokio::sync::watch::Receiver<bool>, Instant),
     /// When a test turns its signal true.
     #[cfg(test)]
     Signal(tokio::sync::watch::Receiver<bool>),
@@ -664,6 +759,18 @@ impl Ends {
     /// What `work` comes to, unless the streams of a request passed on at `opened` end first.
     async fn bound<F: Future>(&self, opened: Instant, work: F) -> Option<F::Output> {
         match self {
+            Ends::Session(signal, until) => {
+                let deadline = (*until).min(expiry(opened));
+                if signal.has_changed().is_err() || *signal.borrow() || Instant::now() >= deadline {
+                    return None;
+                }
+                let mut signal = signal.clone();
+                tokio::select! {
+                    biased;
+                    _ = signal.wait_for(|ended| *ended) => None,
+                    done = tokio::time::timeout_at(deadline, work) => done.ok(),
+                }
+            }
             Ends::Expiry => tokio::time::timeout_at(expiry(opened), work).await.ok(),
             #[cfg(test)]
             Ends::Signal(ended) => {
