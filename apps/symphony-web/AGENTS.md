@@ -27,10 +27,10 @@ A page kind is an entry under `kinds/` that exports `run` and `stop`, named in `
   `board-held.tsx`, the tasks held for people its `concept` column draws first
   ([the board's design](../../docs/product/analysis/board-design.md)).
 - `task`, `/task/SLUG`: `task-page.tsx`, `task-live.ts`, `parts.ts`, `gates.tsx`, `kind.ts`,
-  `timeline.tsx`, `timeline-cost.ts`, `task-diff.tsx`, `task-diff-files.tsx`, `attempts.tsx`, for
-  a task with an owner `owner-part.tsx`, for a holder with a session `session-part.tsx`, for a
-  cut brief `task-brief-more.tsx`, for the explicitly opened Codex thread `task-codex-thread.tsx`, and for a
-  custom workflow's task `nextactions.tsx`, `guards.tsx` ([TASKS](../../docs/workflow/TASKS.md#gates),
+  `timeline.tsx`, `timeline-cost.ts`, `task-diff.tsx`, `task-diff-files.tsx`, `attempts.tsx`.
+  Conditional controls live in `owner-part.tsx`, `session-part.tsx`, `task-brief-more.tsx`
+  and `task-codex-thread.tsx`. Custom workflows use `nextactions.tsx` and `guards.tsx`
+  ([TASKS](../../docs/workflow/TASKS.md#gates),
   [the timeline](../../docs/workflow/TASKS.md#the-timeline),
   [WORKFLOW](../../docs/workflow/WORKFLOW.md#the-app)).
 - `agents`, `/agents`: `agents.tsx`, `agents-live.ts`, `session.tsx` (which control a session is
@@ -99,9 +99,8 @@ Each is one a lint or a test does not hold by itself, or names the one that does
 - **Async work checks its signal after each wait**, before it touches the page, the window, the
   storage or the address: an effect's own, or the kind's mount (`useMount()`, `mount.ts`) for a
   handler with no cleanup. A stopped kind does nothing more.
-- **Every read is passed the signal of what asked** (`getJson(url, signal)`, `getIf`,
-  `getDocument`), including the Codex thread watch sent by POST. Closing the view aborts its
-  reads. A mutation finishes after navigation because the server may already have acted on it.
+- **Pass the caller's abort signal to every read** (`getJson`, `getIf`, `getDocument`, the
+  Codex POST watch). A mutation may already have taken effect and finishes after navigation.
 - **A read is guarded where it arrives**, for the fields the page draws and nothing else, so a
   field a newer server adds changes nothing; a block, span or media kind the client does not know
   is drawn as unsupported content, the rest of the page with it.
@@ -122,18 +121,15 @@ Each is one a lint or a test does not hold by itself, or names the one that does
 - **A request for a popup or the picture viewer is data**, the shell's `reviewOverlay`, never a
   component of the page's; a page that shows media mounts the media layer.
 - **This client opens no IndexedDB transaction of its own**: the store is the shell's.
-- **Drafts are local to their component**, saved through `storage.ts` on every input, and never
-  replaced by a snapshot. Codex thread drafts and retry nonces stay in memory while the thread is open.
+- **Components own their drafts.** Snapshots preserve edits. Save ordinary drafts through
+  `storage.ts` on input. An open Codex thread keeps drafts and retry nonces in memory.
 - **New fields extend the shared controls.** Colours use the canonical shadcn token names
   (`styles/controls-theme.css` maps them); a hover that moves or raises a thing sits under
   `(hover: hover) and (pointer: fine)`.
-- **A chunk imported later imports nothing of its kind's own** (the timeline, a task's attempts):
-  one that did splits the kind's entry in two, a file more on every first visit. It brings its
-  own sheet as `?inline` and puts it in the page, as the build links no chunk's sheet and a plain
-  CSS import there builds and never loads; when its import fails it asks the shell's `gone()`
-  before offering Retry (`chunk.tsx`). What runs only once the owner presses or attaches, or once
-  a comparison has files to list, is such a chunk too (`session-press.ts`, `attach-upload.ts`,
-  `task-diff-files.tsx`).
+- **A deferred chunk imports nothing from its kind**, so first visits load one entry file.
+  Insert its stylesheet with `?inline`. After import failure check the shell's `gone()`
+  before offering Retry (`chunk.tsx`). Defer click, attachment and file-detail code
+  (`session-press.ts`, `attach-upload.ts`, `task-diff-files.tsx`).
 - **A change to `styles/board.css`'s tokens or `styles/frame.css` is copied to the server's
   copies** (`apps/symphony-server/src/`); `crates/symphony/tests/packages.rs` fails until it is.
 - **A dependency added is argued on its task's thread first.** The pins are the latest stable
