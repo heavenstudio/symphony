@@ -267,3 +267,49 @@ async fn an_unanswered_control_request_times_out_without_resending() {
         .unwrap_err();
     assert!(error.contains("timed out"));
 }
+
+/// This child publishes its own PID and then stops. Closing its input cannot make it exit.
+/// SIGKILL can always end it, including when its owner is cancelled during the grace period.
+async fn stopped_provider() -> (Exit, Wire, i32) {
+    let mut command = symphony_board::sys::command("/bin/sh");
+    command.args(["-c", r#"echo "$$"; kill -STOP "$$""#]);
+    let (exit, mut wire) = Wire::spawn(command).unwrap();
+    let pid: i32 = serde_json::from_value(wire.next().await.unwrap()).unwrap();
+    assert!(pid > 0);
+    (exit, wire, pid)
+}
+
+fn assert_reaped(pid: i32) {
+    test_time::until_true(
+        format!("Codex fixture PID {pid} reaped"),
+        test_time::backstop(Duration::from_secs(30)),
+        || {
+            // SAFETY: signal zero probes the fixture's PID without sending a signal. A zombie
+            // still exists; ESRCH means the OS has also removed its process-table entry.
+            (unsafe { libc::kill(pid, 0) } == -1)
+                && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+        },
+    )
+    .unwrap_or_else(|stall| panic!("{stall}"));
+}
+
+#[tokio::test]
+async fn closing_a_stopped_provider_expires_then_kills_and_reaps_it() {
+    let (exit, wire, pid) = stopped_provider().await;
+    tokio::time::pause();
+    let began = tokio::time::Instant::now();
+    close(exit, wire).await.unwrap();
+    assert_eq!(began.elapsed(), Duration::from_secs(5));
+    assert_reaped(pid);
+}
+
+#[tokio::test]
+async fn cancelling_during_grace_kills_and_reaps_the_provider() {
+    let (exit, wire, pid) = stopped_provider().await;
+    tokio::select! {
+        biased;
+        result = close(exit, wire) => panic!("stopped provider exited during grace: {result:?}"),
+        () = std::future::ready(()) => (),
+    };
+    assert_reaped(pid);
+}

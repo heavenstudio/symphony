@@ -3,13 +3,14 @@
 
 use super::Session;
 use serde_json::{Value, json};
+use std::io;
 use std::path::Path;
-use std::process::Stdio;
 use std::time::{Duration, Instant};
+use symphony_board::sys::{Command, Exit, Stdio};
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader,
 };
-use tokio::process::{Child, Command};
+use tokio::net::unix::pipe::{Receiver, Sender};
 
 const MAX_FRAME: usize = 16 * 1024 * 1024;
 const DISCONNECTED: &str = "The local Codex process disconnected.";
@@ -22,41 +23,66 @@ struct Wire {
 }
 
 impl Wire {
-    fn launch(root: &Path) -> Result<(Child, Self), String> {
-        use symphony_board::sys::{GIT_VARS, MARKS, SESSION_VARS};
+    fn launch(root: &Path) -> Result<(Exit, Self), String> {
         // Resolve the host's program before selecting a task checkout. A relative PATH entry
         // must never cause a file in the selected project to become the provider.
         let binary = symphony_board::builds::on_path("codex", std::env::var_os("PATH").as_deref())
             .and_then(|path| path.canonicalize().ok())
             .ok_or("Could not find the Codex CLI on the host PATH.")?;
-        let mut command = Command::new(binary);
-        for name in SESSION_VARS
-            .into_iter()
-            .chain(MARKS)
-            .chain(GIT_VARS)
-            .chain(["TASKS_TASK", "CODEX_THREAD_ID"])
-        {
-            command.env_remove(name);
+        let mut command = symphony_board::sys::command(binary);
+        // The provider authenticates through the host CLI's own profile. Its child receives
+        // no inherited board identity, connector grants, provider tokens or process secrets.
+        command.env_clear();
+        for name in [
+            "HOME",
+            "PATH",
+            "CODEX_HOME",
+            "TMPDIR",
+            "TMP",
+            "TEMP",
+            "LANG",
+            "LC_ALL",
+            "LC_CTYPE",
+            "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME",
+            "XDG_STATE_HOME",
+            "XDG_CACHE_HOME",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                command.env(name, value);
+            }
         }
         command
             .args(["app-server", "--listen", "stdio://"])
-            .current_dir(root)
+            .current_dir(root);
+        Self::spawn(command).map_err(|_| {
+            "Could not start the local Codex CLI. Check that codex is installed on this host."
+                .into()
+        })
+    }
+
+    fn spawn(mut command: Command) -> io::Result<(Exit, Self)> {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .kill_on_drop(true);
-        // Tokio spawns through std. Hold the workspace's descriptor guard during the spawn.
-        let mut child = {
-            let _spawning = symphony_board::sys::spawning();
-            command.spawn()
-        }
-        .map_err(
-            |_| "Could not start the local Codex CLI. Check that codex is installed on this host.",
-        )?;
-        let reader = Box::new(child.stdout.take().ok_or(DISCONNECTED)?);
-        let writer = Box::new(child.stdin.take().ok_or(DISCONNECTED)?);
+            .spawn()?;
+        let stdout = child
+            .stdout
+            .take()
+            .expect("requested the child's stdout pipe");
+        let stdin = child
+            .stdin
+            .take()
+            .expect("requested the child's stdin pipe");
+        // Exit owns and reaps the child even if registering either pipe fails or this turn is cancelled.
+        let exit = Exit::of(child)?;
+        let reader = Box::new(Receiver::from_owned_fd(stdout.into())?);
+        let writer = Box::new(Sender::from_owned_fd(stdin.into())?);
         Ok((
-            child,
+            exit,
             Self {
                 line: Vec::new(),
                 reader: BufReader::new(reader),
@@ -428,9 +454,10 @@ async fn drive(
     observe(wire, session, thread, turn, early).await
 }
 
-/// Close the stdio connection first so the provider can finish its journal and exit. Drain
-/// trailing notifications while waiting, then forcibly reap a provider that kept running.
-async fn close(mut child: Child, wire: Wire) -> Result<(), String> {
+/// Close stdin so Codex can flush its journal while we drain its remaining output. A clean
+/// exit is reaped before returning. On timeout or cancellation, dropping Exit sends SIGKILL
+/// to the still-owned child and its waiting thread finishes the reap.
+async fn close(mut exit: Exit, wire: Wire) -> Result<(), String> {
     let Wire {
         writer, mut reader, ..
     } = wire;
@@ -438,16 +465,13 @@ async fn close(mut child: Child, wire: Wire) -> Result<(), String> {
     let graceful = async {
         let mut sink = tokio::io::sink();
         tokio::select! {
-            waited = child.wait() => waited,
-            _ = tokio::io::copy(&mut reader, &mut sink) => child.wait().await,
+            waited = &mut exit => waited,
+            _ = tokio::io::copy(&mut reader, &mut sink) => (&mut exit).await,
         }
     };
     match tokio::time::timeout(Duration::from_secs(5), graceful).await {
-        Ok(Ok(_)) => Ok(()),
-        _ => child
-            .kill()
-            .await
-            .map_err(|_| "The local Codex process could not be reaped.".into()),
+        Ok(Err(_)) => Err("The local Codex process could not be reaped.".into()),
+        _ => Ok(()),
     }
 }
 
@@ -462,13 +486,13 @@ pub(super) async fn run(
     if shared.stopping() {
         return Err(STOPPED.into());
     }
-    let (child, mut wire) = Wire::launch(&shared.root)?;
+    let (exit, mut wire) = Wire::launch(&shared.root)?;
     let result = tokio::select! {
         biased;
         () = shared.until_stopped() => Err(STOPPED.into()),
         result = drive(&mut wire, &shared.root, slug, session, nonce, text) => result,
     };
-    close(child, wire).await?;
+    close(exit, wire).await?;
     result
 }
 
@@ -476,7 +500,7 @@ pub(super) async fn recover(root: &Path, session: &Session) -> Result<(), String
     let Some(bound) = session.native_id().await else {
         return Ok(());
     };
-    let (child, mut wire) = Wire::launch(root)?;
+    let (exit, mut wire) = Wire::launch(root)?;
     let result = async {
         wire.initialize().await?;
         let read = wire
@@ -493,7 +517,7 @@ pub(super) async fn recover(root: &Path, session: &Session) -> Result<(), String
         replay(session, &read["thread"]).await
     }
     .await;
-    close(child, wire).await?;
+    close(exit, wire).await?;
     result
 }
 

@@ -14,6 +14,7 @@ use crate::spawn::Child;
 use std::future::Future;
 use std::io;
 use std::mem::MaybeUninit;
+use std::os::unix::process::ExitStatusExt;
 use std::pin::Pin;
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -86,25 +87,26 @@ impl Exit {
 
 /// The waiting thread: the child's end, then its reap and answer under the lock.
 fn watch(watched: &Mutex<Watched>, pid: u32) {
-    let ended = ended(pid);
-    let waker = {
+    let waker = loop {
+        let changed = wait_change(pid);
         let mut held = lock(watched);
-        let reaped = ended.and_then(|()| held.child.try_wait());
+        let outcome = match changed.and_then(|()| consume_change(pid)) {
+            Ok(Some(status)) => Ok(status),
+            Ok(None) => continue,
+            Err(error) => Err(error),
+        };
         held.over = true;
-        held.outcome = Some(reaped.and_then(|status| {
-            status.ok_or_else(|| {
-                io::Error::other(format!("child {pid} ended but could not be reaped"))
-            })
-        }));
-        held.waker.take()
+        held.outcome = Some(outcome);
+        break held.waker.take();
     };
     if let Some(waker) = waker {
         waker.wake();
     }
 }
 
-/// Blocks until child `pid` has ended, leaving it waitable: its pid stays this child's.
-fn ended(pid: u32) -> io::Result<()> {
+/// Blocks for a child state change and leaves it waitable. In particular, macOS can report a
+/// stop even when only WEXITED is requested. The protected consumer distinguishes termination.
+fn wait_change(pid: u32) -> io::Result<()> {
     loop {
         let mut info = MaybeUninit::<libc::siginfo_t>::uninit();
         // SAFETY: waits on this process's own unreaped child only; waitid writes the siginfo it is
@@ -114,11 +116,37 @@ fn ended(pid: u32) -> io::Result<()> {
                 libc::P_PID,
                 pid,
                 info.as_mut_ptr(),
-                libc::WEXITED | libc::WNOWAIT,
+                libc::WEXITED | libc::WSTOPPED | libc::WCONTINUED | libc::WNOWAIT,
             )
         };
         if waited == 0 {
             return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        if error.kind() != io::ErrorKind::Interrupted {
+            return Err(error);
+        }
+    }
+}
+
+/// Consume an observed event under the same lock as the owner's SIGKILL. A stop or continue
+/// leaves the PID owned; a terminal event reaps it and its caller immediately marks it over.
+fn consume_change(pid: u32) -> io::Result<Option<ExitStatus>> {
+    let pid = libc::pid_t::try_from(pid).expect("a child PID fits pid_t");
+    let mut status = 0;
+    loop {
+        // SAFETY: this is our own unreaped child. status is writable and WNOHANG never holds the
+        // lock waiting for a later event if the observed state has since changed.
+        let changed = unsafe {
+            libc::waitpid(
+                pid,
+                &raw mut status,
+                libc::WNOHANG | libc::WUNTRACED | libc::WCONTINUED,
+            )
+        };
+        if changed >= 0 {
+            let ended = changed == pid && (libc::WIFEXITED(status) || libc::WIFSIGNALED(status));
+            return Ok(ended.then(|| ExitStatus::from_raw(status)));
         }
         let error = io::Error::last_os_error();
         if error.kind() != io::ErrorKind::Interrupted {
@@ -165,7 +193,6 @@ mod tests {
     use super::*;
     use crate::spawn::{Command, Stdio, output, pipe};
     use std::io::{Read, Write};
-    use std::os::unix::process::ExitStatusExt;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::Wake;
     use std::thread::Thread;
@@ -232,6 +259,29 @@ mod tests {
             !listed(pid)
         })
         .unwrap_or_else(|stall| panic!("{stall}"));
+    }
+
+    #[test]
+    fn consuming_a_stop_keeps_the_pid_owned_until_the_child_exits() {
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", "kill -STOP $$; exit 23"])
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        wait_change(pid).unwrap();
+        let stopped = consume_change(pid);
+        if !matches!(stopped, Ok(None)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("stop was mistaken for an exit: {stopped:?}");
+        }
+        // SAFETY: the child is stopped and still ours; its PID cannot have been reused.
+        assert_eq!(
+            unsafe { libc::kill(pid.try_into().unwrap(), libc::SIGCONT) },
+            0
+        );
+        let mut exit = Exit::of(child).unwrap();
+        assert_eq!(answer(&mut exit).unwrap().code(), Some(23));
     }
 
     #[test]
