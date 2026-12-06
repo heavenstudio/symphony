@@ -8,7 +8,6 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { expect, vi } from "vitest";
 import { BACKSTOP_MS } from "./unit-run";
 import type {
-  Agent,
   Block,
   MachineObservation,
   MachineWork,
@@ -105,11 +104,6 @@ export const CASES = cases as unknown as {
     bareTaskChange: unknown;
     taskAdded: unknown;
     taskRemoved: unknown;
-    agentPage: unknown;
-    emptyAgentPage: unknown;
-    agentChange: unknown;
-    bareAgent: unknown;
-    agentProbes: unknown;
     agentFocus: unknown;
     agentScreen: unknown;
     reports: unknown;
@@ -203,40 +197,6 @@ export const feedEvent = (...changes: [string, unknown][]) => ({
   version: 1,
   changes: changes.map(([region, data]) => ({ region, data })),
 });
-
-/** `handle`, an idle worker holding nothing, with nothing known of its session; `fields` say
- * otherwise. */
-export function anAgent(handle: string, fields: Partial<Agent> = {}): Agent {
-  return {
-    handle,
-    kind: "worker",
-    model: "opus",
-    parent: null,
-    task: null,
-    role: null,
-    tasks: [],
-    following: 0,
-    worktree: "",
-    branch: "",
-    agent: null,
-    session_id: null,
-    pane: null,
-    callback: null,
-    chat: false,
-    state: "idle",
-    state_detail: null,
-    health: "live",
-    last_tool_call: null,
-    last_message: null,
-    slots: null,
-    session_url: null,
-    in_process: false,
-    go: null,
-    tokens: null,
-    cost: null,
-    ...fields,
-  };
-}
 
 /** A role `handle` holds, live unless `health` says otherwise. */
 export function aRole(role: string, handle: string, health = "live"): Role {

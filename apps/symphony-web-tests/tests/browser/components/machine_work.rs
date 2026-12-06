@@ -1,4 +1,4 @@
-//! The release client shares two-machine resource phases across cards, agents and task detail.
+//! The release client shares two-machine resource phases across cards and task detail.
 
 use crate::{SHOWN, chrome, look_parity, site, texts, wait_for_feed};
 use serde_json::{Value, json};
@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 mod columns;
 
 /// The work as each page reads it: the task board apart (`/api/machine-work`, its listings being
-/// read with `work=0`), the task and agent pages in their own views.
+/// read with `work=0`), the task page in its own view.
 fn install_work(site: &crate::Site, work: &Value) {
     site.set_json("/api/machine-work", work);
     for (endpoint, mut response) in look_parity::responses() {
@@ -20,7 +20,6 @@ fn install_work(site: &crate::Site, work: &Value) {
                 ]);
             }
             "/api/task-page" => response["machine_work"] = work.clone(),
-            "/api/agent-page" => response["view"]["machine_work"] = work.clone(),
             _ => continue,
         }
         site.set_json(&endpoint, &response);
@@ -57,132 +56,83 @@ fn labels(chrome: &mut crate::Chrome, selector: &str, expected: &[&str]) {
 }
 
 #[test]
-fn machine_work_phases_and_advisory_targets_stay_consistent_through_live_completion_and_feed_loss()
-{
+fn machine_work_phases_stay_consistent_through_live_completion_and_feed_loss() {
     let site = site();
     let Some(mut chrome) = chrome() else { return };
     let mut version = 4183;
-    for (path, selector, reveal) in [
-        (
-            "/agents",
-            ".agent .work-phase",
-            "document.getElementById('agent-example')",
-        ),
-        (
-            "/task/visual/in-progress",
-            ".task-head .work-phase",
-            "document.querySelector('.task-head')",
-        ),
-    ] {
-        site.hold_route("/api/board", false);
-        let mut work = snapshot();
-        for (endpoint, mut response) in look_parity::responses() {
-            match endpoint.as_str() {
-                "/api/task-board" | "/api/task-page" => response["machine_work"] = work.clone(),
-                "/api/agent-page" => response["view"]["machine_work"] = work.clone(),
-                _ => {}
-            }
-            site.set_json(&endpoint, &response);
-        }
-        install_work(&site, &work);
-        if path == "/agents" {
-            chrome.viewport(1280, 900, false);
-            chrome.scheme("light");
-        }
-        chrome.open(&site.url(path));
-        assert!(
-            chrome.wait_for(&format!("({reveal}) !== null"), SHOWN),
-            "{path} did not mount its resource owner"
-        );
-        chrome.eval(&format!("({reveal}).scrollIntoView({{block:'center'}})"));
-        labels(
-            &mut chrome,
-            selector,
-            &[
-                "Observed Build queued · alpha · partial inventory",
-                "Observed Test running · beta · partial inventory",
-            ],
-        );
-        if path == "/agents" {
-            chrome.eval("scrollTo(0,0)");
-            columns::screenshot(&mut chrome, "agents-desktop");
-        }
-        wait_for_feed(&site).expect("the page never followed the feed");
-        if path == "/agents" {
-            let targets = texts(&mut chrome, ".machine-guidance summary");
-            assert_eq!(
-                targets,
-                [
-                    "Advisory targets · builds 2 · tests 1",
-                    "Advisory targets · builds 1 · tests 3"
-                ]
-            );
-        }
-        let beta = texts(&mut chrome, ".machine-work-row[data-machine-id=beta]");
-        work["machines"][0]["operations"][0]["state"] = json!("running");
-        install_work(&site, &work);
-        site.push(
-            version,
-            &json!({"version":version,"changes":[{"region":"machine-work","data":work}]})
-                .to_string(),
-        );
-        version += 1;
-        labels(
-            &mut chrome,
-            selector,
-            &[
-                "Observed Build running · alpha · partial inventory",
-                "Observed Test running · beta · partial inventory",
-            ],
-        );
-        work["machines"][0]["operations"] = json!([]);
-        install_work(&site, &work);
-        site.push(
-            version,
-            &json!({"version":version,"changes":[{"region":"machine-work","data":work}]})
-                .to_string(),
-        );
-        version += 1;
-        labels(
-            &mut chrome,
-            selector,
-            &["Observed Test running · beta · partial inventory"],
-        );
-        assert_eq!(
-            texts(&mut chrome, ".machine-work-row[data-machine-id=beta]"),
-            beta,
-            "alpha consumed another machine's displayed work or guidance"
-        );
-        work["machines"][1]["freshness"] = json!("stale");
-        install_work(&site, &work);
-        site.push(
-            version,
-            &json!({"version":version,"changes":[{"region":"machine-work","data":work}]})
-                .to_string(),
-        );
-        version += 1;
-        labels(
-            &mut chrome,
-            selector,
-            &["Observed Test running · beta · stale"],
-        );
-        site.hold_route("/api/board", true);
-        site.drop_feeds();
-        labels(
-            &mut chrome,
-            selector,
-            &["Observed Test running · beta · disconnected"],
-        );
-        assert_eq!(
-            chrome.eval("document.querySelector('main')?.dataset.feed"),
-            json!("stale")
-        );
-        assert!(
-            !chrome
-                .eval("document.body.innerText")
-                .as_str()
-                .unwrap()
-                .contains("Builds: 0 running")
-        );
-    }
+    let path = "/task/visual/in-progress";
+    let selector = ".task-head .work-phase";
+    let mut work = snapshot();
+    install_work(&site, &work);
+    chrome.open(&site.url(path));
+    assert!(
+        chrome.wait_for("document.querySelector('.task-head') !== null", SHOWN),
+        "{path} did not mount its resource owner"
+    );
+    chrome.eval("document.querySelector('.task-head').scrollIntoView({block:'center'})");
+    labels(
+        &mut chrome,
+        selector,
+        &[
+            "Observed Build queued · alpha · partial inventory",
+            "Observed Test running · beta · partial inventory",
+        ],
+    );
+    wait_for_feed(&site).expect("the page never followed the feed");
+    work["machines"][0]["operations"][0]["state"] = json!("running");
+    install_work(&site, &work);
+    site.push(
+        version,
+        &json!({"version":version,"changes":[{"region":"machine-work","data":work}]}).to_string(),
+    );
+    version += 1;
+    labels(
+        &mut chrome,
+        selector,
+        &[
+            "Observed Build running · alpha · partial inventory",
+            "Observed Test running · beta · partial inventory",
+        ],
+    );
+    work["machines"][0]["operations"] = json!([]);
+    install_work(&site, &work);
+    site.push(
+        version,
+        &json!({"version":version,"changes":[{"region":"machine-work","data":work}]}).to_string(),
+    );
+    version += 1;
+    labels(
+        &mut chrome,
+        selector,
+        &["Observed Test running · beta · partial inventory"],
+    );
+    work["machines"][1]["freshness"] = json!("stale");
+    install_work(&site, &work);
+    site.push(
+        version,
+        &json!({"version":version,"changes":[{"region":"machine-work","data":work}]}).to_string(),
+    );
+    labels(
+        &mut chrome,
+        selector,
+        &["Observed Test running · beta · stale"],
+    );
+    site.hold_route("/api/board", true);
+    site.drop_feeds();
+    labels(
+        &mut chrome,
+        selector,
+        &["Observed Test running · beta · disconnected"],
+    );
+    assert_eq!(
+        chrome.eval("document.querySelector('main')?.dataset.feed"),
+        json!("stale")
+    );
+    assert!(
+        !chrome
+            .eval("document.body.innerText")
+            .as_str()
+            .unwrap()
+            .contains("Builds: 0 running")
+    );
 }

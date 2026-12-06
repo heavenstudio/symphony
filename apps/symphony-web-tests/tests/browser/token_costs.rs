@@ -701,34 +701,6 @@ fn pictured_costs() -> Value {
     ]})
 }
 
-/// An orchestrator and an executor with tokens, and a worker with none yet.
-fn pictured_agents() -> Value {
-    let agent = |handle: &str, kind: &str, tokens: Value, cost: Value| {
-        json!({"handle": handle, "kind": kind, "model": "claude-opus-5-5", "parent": null,
-            "task": null, "role": null, "tasks": [], "worktree": "/fixture", "branch": "main",
-            "agent": null, "session_id": null, "pane": null, "callback": format!("codex:{handle}"),
-            "chat": false, "state": "working", "state_detail": null, "health": "live",
-            "last_tool_call": null, "last_message": null, "tokens": tokens, "cost": cost})
-    };
-    let agents = [
-        agent(
-            "coral-badger-11",
-            "orchestrator",
-            kinds(9_000, 310_000, 8_050_000, 41_000, 412),
-            priced(31.2, &[]),
-        ),
-        agent(
-            "glacial-sparrow-263",
-            "worker",
-            kinds(1_600, 57_000, 1_440_000, 24_500, 85),
-            priced(5.97, &[("gpt-x", 96_000)]),
-        ),
-        agent("fresh-wren-5", "worker", Value::Null, Value::Null),
-    ];
-    json!({"view": {"generated": 1.0, "probes": {"panes": "ok", "slots": "ok"}, "agents": agents},
-        "tasks": [], "total": agents.len(), "next": null})
-}
-
 /// A week by the day from the Reports fixture, each day's tokens by role, one day with no record,
 /// and the tasks landed in it.
 fn pictured_reports() -> Value {
@@ -800,7 +772,6 @@ fn pictured_site() -> Site {
     site.set_json(TASK_TOKENS_PATH, &worked_tokens());
     site.set_json("/api/task-board", &pictured_board(now));
     site.set_json(TASK_COSTS_PATH, &pictured_costs());
-    site.set_json("/api/agent-page", &pictured_agents());
     // The week by the day, and the same as the last 24 hours, the window a first visit opens on
     // before the pictures choose the week (`CHOOSE_A_WEEK`).
     let week = pictured_reports();
@@ -865,7 +836,7 @@ fn shoot(
     }
 }
 
-/// The task's timeline with its cost, the total's words said, a board's cards, the Agents page and Reports' tokens and
+/// The task's timeline with its cost, the total's words said, a board's cards and Reports' tokens and
 /// cost, from the stand-in server, wide and on a phone, light and dark: `symphony shot`, the
 /// workspace's build run as an agent runs it, into the folder `SYMPHONY_TOKEN_SHOTS` names.
 /// Without it the case takes none.
@@ -936,7 +907,6 @@ fn pictures_of_the_tokens_when_a_folder_is_named() {
             "document.querySelector('[data-slug=\"tools/attempt-history-presentation\"]')?.scrollIntoView({block: 'center', inline: 'center'})",
         ],
     );
-    shoot("agents", "/agents", &["--wait-for", ".agent-spent"]);
     for (name, scroll) in [
         (
             "reports",

@@ -791,8 +791,7 @@ const SESSION_BOX: CSSProperties = { width: "5.7rem", boxSizing: "border-box" };
 const SESSION_LINK = bone("11ch");
 
 /**
- * A role's holder's Go to session control, a chunk of its own (session.tsx's control, which the
- * agents page draws too), imported for a holder the page names a control for alone (chunk.tsx):
+ * A role's holder's Go to session control, a chunk of its own, imported for a holder the page names a control for alone (chunk.tsx):
  * none, and nothing imported, for one whose session it names none of or with no way in. Until it
  * has come, its place is held as the control it will be (session-control.ts): a button's box, or a
  * bar in the chip's line for a link, then whose session it is, for a subagent's, as it says it.

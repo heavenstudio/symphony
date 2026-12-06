@@ -470,7 +470,7 @@ fn a_search_orders_by_score_then_slug() {
     assert_eq!(best.compare(&best, Order::Match), Ordering::Equal);
 }
 
-/// A task's subtasks, the groups and a holder's tasks order by priority alone, then by slug: their
+/// A task's subtasks and the groups order by priority alone, then by slug: their
 /// stage and their time decide nothing.
 #[test]
 fn a_listing_by_priority_passes_over_stage_and_time() {

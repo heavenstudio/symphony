@@ -17,6 +17,7 @@ import {
   referred,
   type Tried,
 } from "./guards";
+import * as projectViews from "./project";
 import { CASES, type Found, fire } from "./testing";
 import type {
   WorkflowGuardAuthority,
@@ -139,11 +140,25 @@ describe("what an authority points at", () => {
       { link: "/docs/DECISIONS.md#design-signoff", text: "decision design-signoff" },
       " by its owner",
     ]);
-    expect(referred("/runs?run=r-12")).toEqual([{ link: "/runs?run=r-12", text: "run r-12" }]);
+    expect(referred("recorded /runs?run=r-12")).toEqual(["recorded /runs?run=r-12"]);
     expect(referred("/docs/PLAN.md#scope")).toEqual([
       { link: "/docs/PLAN.md#scope", text: "document PLAN.md" },
     ]);
     expect(referred("see /queue")).toEqual(["see ", { link: "/queue", text: "/queue" }]);
+  });
+
+  it("links to a project that serves its own runs page", () => {
+    const address = "/runs?run=r-12";
+    const plugin = { label: "Builds", title: "Builds", href: "/runs", document: "docs/builds.md" };
+    const current = vi.spyOn(projectViews, "project");
+    try {
+      for (const view of [{ nav: [plugin] }, { entrypoints: ["runs"] }]) {
+        current.mockReturnValueOnce({ ...projectViews.PLAIN, ...view });
+        expect(referred(address)).toEqual([{ link: address, text: address }]);
+      }
+    } finally {
+      current.mockRestore();
+    }
   });
 
   it("puts a web address at its end on the words before it, marked by its host", () => {

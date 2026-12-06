@@ -4,11 +4,9 @@
 //! for. Its recorder ([`crate::cli::recorder`]) reads piped streams as they come, copying each on to
 //! where it went ([`Copying`]), or what a caller's regular files gained once the command ended
 //! ([`Files`]). Day folders more than [`KEPT_DAYS`] days old go as the day files' own do, under
-//! their lock ([`prune`]); [`read`] answers part of one for the Symphony's read
-//! ([`symphony_api::RUN_LOG_PATH`]).
+//! their lock ([`prune`]).
 
 use crate::channel;
-use crate::cli::machine_work::recorded;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
@@ -17,7 +15,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use symphony_api::{RUN_LOG_MOST, RunLog, run_day};
+use symphony_api::run_day;
 
 /// The logs' folder in the day files' folder.
 pub const FOLDER: &str = "logs";
@@ -432,92 +430,6 @@ pub(crate) fn prune(runs: &Path, now: f64, kept_days: u32) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
-}
-
-/// What a read of a log asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asked {
-    /// Its last bytes, this many.
-    Tail(u64),
-    /// Its bytes from one place, to another or its end.
-    Range { from: u64, to: Option<u64> },
-}
-
-/// Why a log was not read.
-#[derive(Debug)]
-pub enum Unread {
-    /// The run named is no run's id: 32 hex digits.
-    NotARun,
-    /// No log of that run is there to read: none made, gone with its day, or not a regular file.
-    Missing(String),
-    /// It is there, and its read failed.
-    Failed(io::Error),
-}
-
-/// The part `asked` of the log of `run` in the day files' folder `runs`, never more than
-/// [`RUN_LOG_MOST`] bytes: read only from a regular file in a day folder of the logs, never through
-/// a link, and never waiting on a FIFO.
-pub fn read(runs: &Path, run: &str, asked: Asked) -> Result<RunLog, Unread> {
-    if !recorded::nonce(run) {
-        return Err(Unread::NotARun);
-    }
-    let (log, file) = find(runs, run)?;
-    let size = file.metadata().map_err(Unread::Failed)?.len();
-    let (from, to) = match asked {
-        Asked::Tail(bytes) => (size.saturating_sub(bytes.min(RUN_LOG_MOST)), size),
-        Asked::Range { from, to } => {
-            let from = from.min(size);
-            let to = to.unwrap_or(size).clamp(from, size);
-            (from, to.min(from.saturating_add(RUN_LOG_MOST)))
-        }
-    };
-    let mut bytes = vec![
-        0;
-        usize::try_from(to - from)
-            .map_err(io::Error::other)
-            .map_err(Unread::Failed)?
-    ];
-    file.read_exact_at(&mut bytes, from)
-        .map_err(Unread::Failed)?;
-    Ok(RunLog {
-        run: run.to_owned(),
-        log,
-        size,
-        from,
-        to,
-        text: String::from_utf8_lossy(&bytes).into_owned(),
-    })
-}
-
-/// The log of `run` in `runs`, by its name and opened: in the newest day folder that holds one.
-fn find(runs: &Path, run: &str) -> Result<(String, File), Unread> {
-    let logs = runs.join(FOLDER);
-    let missing = || Unread::Missing(format!("no log of the run {run}"));
-    let entries = match fs::read_dir(&logs) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(missing()),
-        Err(error) => return Err(Unread::Failed(error)),
-    };
-    let mut days: Vec<String> = entries
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| crate::runs::date(name))
-        .collect();
-    crate::order::sort_by(&mut days, &|a, b| b.cmp(a));
-    for day in days {
-        let path = logs.join(&day).join(format!("{run}.log"));
-        match crate::runs::regular(&path, OpenOptions::new().read(true)) {
-            Ok(file) => return Ok((format!("{FOLDER}/{day}/{run}.log"), file)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => {
-                return Err(Unread::Missing(format!(
-                    "the log of the run {run} is not a regular file in the logs' folder: {error}"
-                )));
-            }
-        }
-    }
-    Err(missing())
 }
 
 #[cfg(test)]

@@ -44,19 +44,6 @@ fn listing() -> Value {
     listing
 }
 
-pub(super) fn screenshot(chrome: &mut crate::Chrome, name: &str) {
-    chrome.frames();
-    let shot = chrome.call("Page.captureScreenshot", json!({"format":"png"}));
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../artifacts/app/board-at-a-glance");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(
-        folder.join(format!("{name}.base64")),
-        shot["data"].as_str().unwrap(),
-    )
-    .unwrap();
-}
-
 fn ready(chrome: &mut crate::Chrome) {
     assert!(chrome.wait_for(
         &format!("document.querySelector('.waiting-columns .taskcard') !== null && {READY}"),

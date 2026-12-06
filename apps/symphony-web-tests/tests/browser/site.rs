@@ -315,13 +315,6 @@ impl Site {
                 serde_json::json!({"held": [], "passes": true}),
             ),
             (
-                "/api/agent-page",
-                serde_json::json!({
-                    "view": {"generated": 0.0, "probes": {"panes": "ok", "slots": "ok"}, "agents": []},
-                    "tasks": [], "total": 0, "next": null
-                }),
-            ),
-            (
                 "/api/folder",
                 serde_json::json!({
                     "path": "docs", "title": "Documents", "crumbs": [], "docs": 0,
@@ -344,10 +337,6 @@ impl Site {
                     "grain": "day", "days": 14, "from": 1_799_884_800.0,
                     "to": 1_800_003_600.0, "buckets": [], "first": null
                 }),
-            ),
-            (
-                symphony_api::RUNS_PATH,
-                serde_json::json!({"runs": [], "more": false, "pipelines": [], "unread": []}),
             ),
             (
                 symphony_api::SETTINGS_PATH,

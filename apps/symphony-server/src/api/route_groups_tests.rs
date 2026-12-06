@@ -119,37 +119,17 @@ async fn before_the_hub_the_reads_off_the_board_say_the_server_is_starting() {
     assert_eq!(sent(*shared.hub().err().unwrap()).await, starting);
     for route in [
         "/api/health".to_string(),
-        symphony_api::SCHEMA_UPDATES_PATH.to_string(),
         symphony_api::REPORTS_PATH.to_string(),
         symphony_api::REPORTS_LANDED_PATH.to_string(),
-        format!("{}?run=r1", symphony_api::RUN_LOG_PATH),
-        symphony_api::RUNS_PATH.to_string(),
-        format!("{}?run=r1", symphony_api::RUN_PATH),
         symphony_api::SETTINGS_PATH.to_string(),
     ] {
         let request = crate::testing::at_the_machine(&shared, get(&route));
         let response = answer(&shared, request).await.unwrap();
         assert_eq!(sent(response).await, starting, "{route}");
     }
-    for (route, said) in [
-        (
-            format!("{}?grain=century", symphony_api::REPORTS_PATH),
-            None,
-        ),
-        (
-            format!("{}?days=many", symphony_api::REPORTS_LANDED_PATH),
-            None,
-        ),
-        (symphony_api::RUN_LOG_PATH.to_string(), None),
-        (format!("{}?end=never", symphony_api::RUNS_PATH), None),
-        (
-            symphony_api::RUN_PATH.to_string(),
-            Some("run is required: a run's id"),
-        ),
-        (
-            format!("{}?run=", symphony_api::RUN_PATH),
-            Some("run is required: a run's id"),
-        ),
+    for route in [
+        format!("{}?grain=century", symphony_api::REPORTS_PATH),
+        format!("{}?days=many", symphony_api::REPORTS_LANDED_PATH),
     ] {
         let request = crate::testing::at_the_machine(&shared, get(&route));
         let (status, cache, body) = sent(answer(&shared, request).await.unwrap()).await;
@@ -160,9 +140,6 @@ async fn before_the_hub_the_reads_off_the_board_say_the_server_is_starting() {
         );
         let body: Value = serde_json::from_str(&body).unwrap();
         assert_ne!(body["error"], "the Symphony server is starting", "{route}");
-        if let Some(said) = said {
-            assert_eq!(body["error"], said, "{route}");
-        }
     }
     assert!(shared.api.get().is_none(), "no hub was started");
 }

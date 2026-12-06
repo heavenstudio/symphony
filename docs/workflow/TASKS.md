@@ -87,7 +87,7 @@ page says so, in the refusal's words, in place of the board until a read answers
 | `just tasks pull --as HANDLE` | the whole PULL digest as HANDLE hears it now; a callback carries only what changed since the last PULL it received |
 | `just tasks wait --as HANDLE [--timeout S]` | for a session with no channel: exits printing what a callback would have pushed it since its last read, once there is any; run it as a background command and again when it exits |
 | `just agent-send HANDLE "text" [--as SENDER]` | message an agent directly through its registered channel |
-| `just symphony` → **Board**, **Agents** | the board, each task's page and thread, and who is connected |
+| `just symphony` → **Board** | the board and each task's page, role holders and thread |
 
 ## Tasks and roles
 
@@ -2861,7 +2861,7 @@ It uses the callback outbox, identity checks, retries and inbox fallback. Output
 distinguishes sent from queued; sent confirms native transport only. An agent
 without a channel is refused with the command to register one and the option
 to send on a task with `just tasks say SLUG TEXT --to HANDLE` for its inbox.
-The Agents page shows each native address and the command to reach it. Scratch
+`just tasks agents --json` lists each session's native address. Scratch
 boards use `just agent-send --database NAME HANDLE "text" --as SENDER`.
 
 `just tasks callback --chat` registers the app's chat recipient. Chat selects
@@ -3329,8 +3329,8 @@ counts as a sign of life, and so does every tool call of a subagent (below):
 or `in_progress`, and what it reviews that is still in `review`. A session
 whose part is finished (its task done, or waiting in review for someone else)
 ends quietly as `left`; if its task comes back with `changes`, it is `lost`
-again, and that task can be claimed. `just tasks who`, the Symphony's
-**Agents** and the attach monitor read the same health.
+again, and that task can be claimed. `just tasks who`, `just tasks agents`
+and the attach monitor read the same health.
 
 Callback registration does not expire. The legacy attach stream remains only
 for sessions with no native channel. Tool calls are still the heartbeat.
@@ -3404,7 +3404,7 @@ see only what is committed.
 
 ### Going to a session
 
-Every agent on the agents page, and every role chip on a task's page, carries a **Go to session**
+Each role chip on a task's page offers a **Go to session**
 control when the board knows a way into that agent's session. The server works out each agent's
 way in at each tick of its clock (`symphony_api::resolve_sessions`; the Symphony's wire carries it
 as the agent's `go`, `{"handle", "url", "pane"}`, and a task page's `sessions` for its role
@@ -4077,7 +4077,6 @@ money spent ([What the tokens cost](#what-the-tokens-cost)):
   (`/api/task-costs?slugs=[…]`, at most `TASK_COSTS_MOST`, 200, a read: `Store::spent_under`, one
   round trip), each once until its record changes, so no heartbeat that adds tokens reads again.
   A task with none shows no figure.
-- **The Agents page** gives each agent its tokens and cost under its line, from the agents API.
 - **Reports** has *Tokens and cost*: the cost and the tokens of each hour, day or week by role
   (orchestrators, executors, reviewers and the rest), and each period's landed tasks: the median
   and the p90 cost of one, and what 100 of their lines cost, each beside its **All in**, every

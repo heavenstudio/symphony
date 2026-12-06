@@ -1,15 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  amount,
-  calls,
-  costSaid,
-  dollars,
-  estimate,
-  isCost,
-  isTokens,
-  total,
-  unpricedSaid,
-} from "./spend";
+import { amount, calls, dollars, estimate, isCost, isTokens, total, unpricedSaid } from "./spend";
 import type { AgentCost, AgentTokens } from "./wire";
 
 const tokens = (n: number): AgentTokens => ({
@@ -71,10 +61,6 @@ it("says dollars to the cent, half a cent up", () => {
 it("names what had no price beside the cost, never in it", () => {
   const sol = { model: "gpt-x", speed: "standard", tokens: tokens(1) };
   const fast = { model: "claude-opus-5-5", speed: "fast", tokens: tokens(1200) };
-  expect(costSaid(cost(1.23))).toBe("$1.23");
-  expect(costSaid(cost(1.23, [sol]))).toBe("$1.23 + unpriced");
-  expect(costSaid(cost(0, [sol]))).toBe("unpriced");
-  expect(costSaid(cost(0))).toBe("$0.00");
   expect(unpricedSaid(cost(0, [sol, fast]))).toBe(
     "gpt-x 1k tokens · claude-opus-5-5 fast 1.2M tokens",
   );

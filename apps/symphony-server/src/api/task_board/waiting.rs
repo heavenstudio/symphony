@@ -126,14 +126,16 @@ fn key(task: &Task, stage: &str, across: bool) -> Key {
 }
 
 fn refusal(request: &Request) -> Option<String> {
-    if ["parent", "holder", "role", "roots"]
+    if ["parent", "roots"]
         .iter()
         .any(|name| query(request, name).is_some())
         || query(request, "status")
             .as_deref()
             .is_some_and(|status| ["signoff", "blocked"].contains(&status))
     {
-        return Some("view=waiting selects board columns, not hierarchy, holders, signoff or a blocked column".into());
+        return Some(
+            "view=waiting selects board columns, not hierarchy, signoff or a blocked column".into(),
+        );
     }
     query(request, "wait")
         .filter(|kind| {
