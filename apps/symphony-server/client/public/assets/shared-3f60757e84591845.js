@@ -1,0 +1,1 @@
+import{Tt as e,an as t,in as n}from"./shared-3e3bb3e9c1b055c9.js";function r({children:r}){return t(`p`,{className:`first-steps`,children:[r,` `,n(`a`,{href:e,target:`_blank`,rel:`noopener noreferrer`,children:`Getting started`})]})}function i(e){return e.every(([,e])=>e===0)}export{i as n,r as t};

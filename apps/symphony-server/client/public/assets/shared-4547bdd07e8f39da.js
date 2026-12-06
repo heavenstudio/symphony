@@ -1,0 +1,1 @@
+import{in as e}from"./shared-3e3bb3e9c1b055c9.js";function t({className:t,onChange:n,...r}){return e(`input`,{className:t===void 0?`dx-input`:`dx-input ${t}`,...r,onInput:n===void 0?void 0:e=>n(e)})}export{t};
