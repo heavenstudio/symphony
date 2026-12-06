@@ -16,6 +16,9 @@ pub struct Factory {
     db: Connection,
 }
 
+// JSON revisions must remain exact in JavaScript clients as well as native clients.
+const MAX_REVISION: i64 = 9_007_199_254_740_991;
+
 const SCHEMA: &str = "
 CREATE TABLE factory(identity TEXT PRIMARY KEY NOT NULL);
 INSERT INTO factory VALUES(lower(hex(randomblob(16))));
@@ -208,10 +211,13 @@ fn operation(db: &Connection, c: &Value, op: &str) -> Result<Value, String> {
                 let revision = c
                     .get("expected_revision")
                     .and_then(Value::as_i64)
-                    .filter(|n| *n > 0)
-                    .ok_or("Missing positive expected_revision")?;
+                    .filter(|n| (1..=MAX_REVISION).contains(n))
+                    .ok_or("expected_revision must be an exact positive JSON integer")?;
                 if record["revision"].as_i64() != Some(revision) {
                     return Err("Stale task revision".into());
+                }
+                if revision == MAX_REVISION {
+                    return Err("Task revision limit reached".into());
                 }
                 if op == "message" {
                     event(db, id, "message", text(c, "text", 16384)?).map_err(|e| e.to_string())?;

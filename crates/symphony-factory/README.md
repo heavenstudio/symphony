@@ -26,6 +26,8 @@ a fresh UUID for each new write and retain it when retrying that write. Message 
 increment the task revision. A stale revision, wrong authority, unknown task, invalid input
 or modified approval fails without a partial write. A write transaction includes its receipt.
 Concurrent stale writes are rejected or return SQLite busy, never silently overwrite.
+Revisions are positive integers up to 9007199254740991, exact in JavaScript JSON consumers.
+A write at that limit fails without changing the task or recording a receipt.
 
 The local worker trims whitespace, uppercases the first Unicode character and adds terminal
 punctuation to the task document. Preview is read-only. Apply recomputes the worker result

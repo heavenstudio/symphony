@@ -2,6 +2,34 @@
 use crate::Factory;
 use serde_json::{Value, json};
 
+pub(super) struct Database(pub(super) std::path::PathBuf);
+
+impl Database {
+    pub(super) fn new() -> Self {
+        let nonce: String = rusqlite::Connection::open_in_memory()
+            .unwrap()
+            .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
+            .unwrap();
+        let dir = std::env::temp_dir().join(format!("symphony-factory-{nonce}"));
+        std::fs::create_dir(&dir).unwrap();
+        Self(dir.join("factory.sqlite"))
+    }
+}
+
+impl Drop for Database {
+    fn drop(&mut self) {
+        for suffix in ["", "-wal", "-shm"] {
+            let path = self.0.with_file_name(format!("factory.sqlite{suffix}"));
+            match std::fs::remove_file(path) {
+                Ok(()) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => panic!("fixture cleanup: {e}"),
+            }
+        }
+        std::fs::remove_dir(self.0.parent().unwrap()).unwrap();
+    }
+}
+
 fn call(factory: &mut Factory, value: &Value) -> Value {
     serde_json::from_str(
         &factory
@@ -23,9 +51,8 @@ fn setup() -> (Factory, String, Value) {
 
 #[test]
 fn durable_tasks_messages_and_approved_worker_results_reopen() {
-    let dir = std::env::temp_dir().join(format!("symphony-factory-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("valid test fixture");
-    let path = dir.join("factory.sqlite");
+    let fixture = Database::new();
+    let path = &fixture.0;
     let mut factory = Factory::open(&path).expect("valid test fixture");
     let authority = call(&mut factory, &json!({"version":1,"op":"list"}))["factory"].clone();
     let created = call(
@@ -61,13 +88,6 @@ fn durable_tasks_messages_and_approved_worker_results_reopen() {
         3
     );
     drop(reopened);
-    for name in ["factory.sqlite", "factory.sqlite-wal", "factory.sqlite-shm"] {
-        let file = dir.join(name);
-        if file.exists() {
-            std::fs::remove_file(file).expect("valid test fixture");
-        }
-    }
-    std::fs::remove_dir(dir).expect("valid test fixture");
 }
 
 #[test]
@@ -130,7 +150,8 @@ fn validates_inputs_and_separates_factory_and_task_identity() {
 #[test]
 fn rejects_future_schema_and_failed_open() {
     assert!(Factory::open("/no/such/symphony/factory.sqlite").is_err());
-    let path = std::env::temp_dir().join(format!("symphony-future-{}.sqlite", std::process::id()));
+    let fixture = Database::new();
+    let path = &fixture.0;
     let db = rusqlite::Connection::open(&path).expect("valid test fixture");
     db.execute_batch("PRAGMA user_version=2")
         .expect("valid test fixture");
@@ -141,7 +162,6 @@ fn rejects_future_schema_and_failed_open() {
             .expect("valid test fixture")
             .contains("Unsupported factory schema 2")
     );
-    std::fs::remove_file(path).expect("valid test fixture");
 }
 
 #[test]
@@ -199,4 +219,138 @@ fn worker_handles_unicode_and_existing_punctuation() {
     ] {
         assert_eq!(crate::edit(input), expected);
     }
+}
+
+#[test]
+fn revisions_are_bounded_and_failures_leave_no_message_or_receipt() {
+    let (mut f, a, t) = setup();
+    for revision in [
+        json!(-1),
+        json!(0),
+        json!(1.5),
+        json!("1"),
+        json!(null),
+        json!(crate::MAX_REVISION + 1),
+        json!(u64::MAX),
+    ] {
+        let command = json!({"version":1,"op":"message","factory":a,"task":t["id"],"expected_revision":revision,"text":"hello","request_id":"bounded"});
+        assert!(
+            f.execute(&command.to_string())
+                .unwrap_err()
+                .contains("exact positive JSON integer")
+        );
+    }
+    f.db.execute("UPDATE tasks SET revision=?1", [crate::MAX_REVISION - 1])
+        .unwrap();
+    let command = json!({"version":1,"op":"message","factory":a,"task":t["id"],"expected_revision":crate::MAX_REVISION - 1,"text":"last","request_id":"last"});
+    let receipt = call(&mut f, &command);
+    assert_eq!(receipt["result"]["task"]["revision"], crate::MAX_REVISION);
+    assert_eq!(call(&mut f, &command), receipt);
+    for op in ["message", "apply"] {
+        let command = json!({"version":1,"op":op,"factory":a,"task":t["id"],"expected_revision":crate::MAX_REVISION,"text":"overflow","after":"Élève ships.","request_id":"overflow"});
+        assert_eq!(
+            f.execute(&command.to_string()).unwrap_err(),
+            "Task revision limit reached"
+        );
+    }
+    assert_eq!(
+        f.db.query_row("SELECT count(*) FROM messages", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        f.db.query_row("SELECT count(*) FROM receipts", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+}
+
+#[test]
+fn competing_connections_share_authority_and_replay_one_write() {
+    let fixture = Database::new();
+    let mut f = Factory::open(&fixture.0).unwrap();
+    let a = call(&mut f, &json!({"version":1,"op":"list"}))["factory"].clone();
+    let created = call(
+        &mut f,
+        &json!({"version":1,"op":"create","factory":a,"request_id":"create","title":"Task","body":"draft"}),
+    );
+    let id = created["result"]["task"]["id"].clone();
+    let mut other = Factory::open(&fixture.0).unwrap();
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+    let command = json!({"version":1,"op":"message","factory":a,"task":id,"request_id":"race","expected_revision":1,"text":"once"});
+    let b = barrier.clone();
+    let c = command.clone();
+    let thread = std::thread::spawn(move || {
+        b.wait();
+        other.execute(&c.to_string())
+    });
+    barrier.wait();
+    let first = f.execute(&command.to_string());
+    let second = thread.join().unwrap();
+    // A busy result is retryable; a committed command is always replayable.
+    for result in [&first, &second] {
+        if let Err(error) = result {
+            assert!(
+                error.contains("locked") || error.contains("busy"),
+                "{error}"
+            );
+        }
+    }
+    assert!(first.is_ok() || second.is_ok());
+    let replay = call(&mut f, &command);
+    for result in [first, second].into_iter().flatten() {
+        assert_eq!(serde_json::from_str::<Value>(&result).unwrap(), replay);
+    }
+    assert_eq!(replay["result"]["task"]["revision"], 2);
+    let mut stale = command.clone();
+    stale["request_id"] = json!("different-write");
+    assert_eq!(
+        f.execute(&stale.to_string()).unwrap_err(),
+        "Stale task revision"
+    );
+    let thread = call(
+        &mut f,
+        &json!({"version":1,"op":"thread","factory":a,"task":id}),
+    );
+    assert_eq!(thread["result"]["messages"].as_array().unwrap().len(), 2);
+    let other_fixture = Database::new();
+    let mut foreign = Factory::open(&other_fixture.0).unwrap();
+    assert_eq!(
+        foreign.execute(&command.to_string()).unwrap_err(),
+        "Wrong factory authority"
+    );
+}
+
+#[test]
+fn sqlite_lock_and_receipt_failure_are_atomic_and_retryable() {
+    let fixture = Database::new();
+    let mut f = Factory::open(&fixture.0).unwrap();
+    let a = call(&mut f, &json!({"version":1,"op":"list"}))["factory"].clone();
+    let command = json!({"version":1,"op":"create","factory":a,"request_id":"retry","title":"Task","body":"draft"});
+    let lock = rusqlite::Connection::open(&fixture.0).unwrap();
+    lock.execute_batch("BEGIN IMMEDIATE").unwrap();
+    f.db.busy_timeout(std::time::Duration::ZERO).unwrap();
+    assert!(
+        f.execute(&command.to_string())
+            .unwrap_err()
+            .contains("locked")
+    );
+    lock.execute_batch("ROLLBACK").unwrap();
+    f.db.execute_batch("CREATE TRIGGER refuse_receipt BEFORE INSERT ON receipts BEGIN SELECT RAISE(ABORT, 'receipt refusal'); END;").unwrap();
+    assert!(
+        f.execute(&command.to_string())
+            .unwrap_err()
+            .contains("receipt refusal")
+    );
+    assert_eq!(
+        call(&mut f, &json!({"version":1,"op":"list"}))["tasks"],
+        json!([])
+    );
+    assert_eq!(
+        f.db.query_row("SELECT count(*) FROM messages", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    f.db.execute_batch("DROP TRIGGER refuse_receipt").unwrap();
+    assert_eq!(call(&mut f, &command)["result"]["task"]["revision"], 1);
 }

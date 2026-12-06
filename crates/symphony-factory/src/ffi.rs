@@ -94,3 +94,54 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn call(path: &str, command: &Value) -> Value {
+        let path = CString::new(path).unwrap();
+        let command = CString::new(command.to_string()).unwrap();
+        // SAFETY: Both strings live through the call; the returned string is read then freed once.
+        unsafe {
+            let result = symphony_factory_call(path.as_ptr(), command.as_ptr());
+            assert!(!result.is_null());
+            let envelope = serde_json::from_slice(CStr::from_ptr(result).to_bytes()).unwrap();
+            symphony_factory_free(result);
+            envelope
+        }
+    }
+
+    #[test]
+    fn each_c_call_reopens_the_same_authority_and_returns_owned_errors() {
+        let fixture = crate::tests::Database::new();
+        let path = fixture.0.to_str().unwrap();
+        let a = call(path, &json!({"version":1,"op":"list"}))["value"]["factory"].clone();
+        let create = json!({"version":1,"op":"create","factory":a,"request_id":"ffi","title":"C task","body":"draft"});
+        let receipt = call(path, &create);
+        assert_eq!(receipt["ok"], true);
+        assert_eq!(call(path, &create), receipt);
+        let listed = call(path, &json!({"version":1,"op":"list"}));
+        assert_eq!(listed["value"]["factory"], a);
+        assert_eq!(
+            listed["value"]["tasks"][0],
+            receipt["value"]["result"]["task"]
+        );
+        let mut wrong = create;
+        wrong["factory"] = json!("wrong");
+        assert_eq!(
+            call(path, &wrong),
+            json!({"ok":false,"error":"Wrong factory authority"})
+        );
+        let absent = fixture.0.parent().unwrap().join("absent/database.sqlite");
+        let failure = call(absent.to_str().unwrap(), &json!({"version":1,"op":"list"}));
+        assert_eq!(failure["ok"], false);
+        assert!(
+            failure["error"]
+                .as_str()
+                .unwrap()
+                .contains("unable to open")
+        );
+    }
+}
