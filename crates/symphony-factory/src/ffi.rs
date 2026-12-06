@@ -103,14 +103,15 @@ mod persistence_tests {
     fn call(path: &str, command: &Value) -> Value {
         let path = CString::new(path).unwrap();
         let command = CString::new(command.to_string()).unwrap();
-        // SAFETY: Both strings live through the call; the returned string is read then freed once.
-        unsafe {
-            let result = symphony_factory_call(path.as_ptr(), command.as_ptr());
-            assert!(!result.is_null());
-            let envelope = serde_json::from_slice(CStr::from_ptr(result).to_bytes()).unwrap();
-            symphony_factory_free(result);
-            envelope
-        }
+        // SAFETY: Both strings live through the call.
+        let result = unsafe { symphony_factory_call(path.as_ptr(), command.as_ptr()) };
+        assert!(!result.is_null());
+        // SAFETY: The returned allocation is live until freed below.
+        let envelope =
+            serde_json::from_slice(unsafe { CStr::from_ptr(result) }.to_bytes()).unwrap();
+        // SAFETY: This is an unfreed allocation from the bridge, freed exactly once.
+        unsafe { symphony_factory_free(result) };
+        envelope
     }
 
     #[test]

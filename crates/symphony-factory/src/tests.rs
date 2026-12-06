@@ -53,7 +53,7 @@ fn setup() -> (Factory, String, Value) {
 fn durable_tasks_messages_and_approved_worker_results_reopen() {
     let fixture = Database::new();
     let path = &fixture.0;
-    let mut factory = Factory::open(&path).expect("valid test fixture");
+    let mut factory = Factory::open(path).expect("valid test fixture");
     let authority = call(&mut factory, &json!({"version":1,"op":"list"}))["factory"].clone();
     let created = call(
         &mut factory,
@@ -73,7 +73,7 @@ fn durable_tasks_messages_and_approved_worker_results_reopen() {
     let receipt = call(&mut factory, &apply);
     assert_eq!(receipt["result"]["task"]["revision"], 3);
     drop(factory);
-    let mut reopened = Factory::open(&path).expect("valid test fixture");
+    let mut reopened = Factory::open(path).expect("valid test fixture");
     assert_eq!(call(&mut reopened, &apply), receipt);
     let thread = call(
         &mut reopened,
@@ -152,12 +152,12 @@ fn rejects_future_schema_and_failed_open() {
     assert!(Factory::open("/no/such/symphony/factory.sqlite").is_err());
     let fixture = Database::new();
     let path = &fixture.0;
-    let db = rusqlite::Connection::open(&path).expect("valid test fixture");
+    let db = rusqlite::Connection::open(path).expect("valid test fixture");
     db.execute_batch("PRAGMA user_version=2")
         .expect("valid test fixture");
     drop(db);
     assert!(
-        Factory::open(&path)
+        Factory::open(path)
             .err()
             .expect("valid test fixture")
             .contains("Unsupported factory schema 2")
