@@ -418,7 +418,7 @@ in PostgreSQL. A phone can use either mode through the appropriate local core or
 The [Rust authority](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
 owns application writes in both modes. The port and migration work remain unimplemented.
 
-### Original comparison and recommendation
+**Original comparison and recommendation.**
 
 The table, recommendation and card text below preserve the original staged-port assumptions.
 The reply on the card records the current C direction.

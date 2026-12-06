@@ -795,7 +795,7 @@ thread with live messages, tool activity and human responses or approvals, retai
 during migration. It does not select T3's Node backend, full wire parity, the complete client
 shell or the rest of its feature catalogue. Implementation belongs to `app/task-codex-thread`.
 
-### Original authority proposal and validation
+**Original authority proposal and validation.**
 
 The proposal wording and its comparator below are retained with the decision replies. They do
 not authorize replacing the selected Rust backend.
