@@ -726,10 +726,12 @@ Their existing verdicts and dependencies remain in their own documents for coord
   precedents, not an adopted implementation. [orkas-fusion](../../product/analysis/orkas-evaluation.md#orkas-fusion)
   and [paperclip-fusion](../../product/analysis/paperclip-evaluation.md#paperclip-fusion) evaluate
   selective reuse under a T3 host; choosing either as host requires revisiting that premise.
-- **Store and agents.** [merge-store](../../operations/analysis/merge-store.md#merge-store) and
-  [merge-agent-hosting](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting) still
-  decide their own boundaries. A Node or Electron host need not move board PostgreSQL, and
-  choosing T3/Paperclip's session manager does not silently move board agents into it.
+- **Store and agents.** [merge-store](../../operations/analysis/merge-store.md#merge-store) keeps
+  its own boundary. The approved [board-agent direction](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting)
+  is A: open the agent's T3 thread from its task to watch tools, answer, approve and steer it.
+  The initial launcher stays in terminals; recovery and permission behavior remain unproved
+  migration requirements. A Node or Electron host need not move board PostgreSQL, and choosing
+  a host or session manager does not implement that thread path.
 - **Maintenance and budgets.** [merge-fork-holding](merge-upstream-tracking.md#merge-fork-holding),
   [merge-rules-kept](merge-rules-and-budgets.md#merge-rules-kept) and
   [merge-page-budgets](merge-rules-and-budgets.md#merge-page-budgets) have T3/client-specific
@@ -741,8 +743,9 @@ Earlier approved choices constrain implementation rather than select a host.
 A T3 public server replaces Axum and needs explicit owner approval to reverse that choice;
 it must reproduce the socket hand-over or obtain explicit approval to reverse it. A Rust helper
 alone preserves neither the public server framework nor that hand-over. Symphony keeps the
-existing process separation and socket hand-over; hosting board workers differently remains the
-[agent-hosting decision](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting).
+existing process separation and socket hand-over; the approved
+[agent-thread direction](../../product/analysis/merge-agent-sessions.md#merge-agent-hosting)
+requires its own work to preserve live work and approvals across restarts.
 [consumer-contract-versioning](consumer-contract.md#consumer-contract-versioning) and
 [plugin-delivery-choice](plugin-delivery.md#plugin-delivery-choice) retain published Rust helpers
 and process plugins: a new host must preserve the consumer APIs through their two-release rule,

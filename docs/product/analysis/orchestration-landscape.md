@@ -462,7 +462,8 @@ evidence. This bears on [rules for the product’s own code](../../engineering/a
 2026-12-03 survey, a shadow answer is compared with the person’s subsequent choice before that person
 decides whether to graduate the agent. This offers the [Paperclip fusion choice](paperclip-evaluation.md#paperclip-fusion) a way to specify how an
 agent acquires a grant. The survey did not compare a board terminal with a server-hosted thread at
-restart, the distinction that decides [agent hosting](merge-agent-sessions.md#merge-agent-hosting). The relevant path is `noop/src/decisions.ts`.
+restart, a recovery requirement still to prove for the approved
+[agent-thread direction](merge-agent-sessions.md#merge-agent-hosting). The relevant path is `noop/src/decisions.ts`.
 [Pinned decision comparison](https://github.com/huacnlee/noop/blob/cba4c57d23c00f8052fec1770654753f525c6bd0/src/decisions.ts#L79)
 
 **Recheck the evidence before rewriting a lesson.** The source of [hyperb1iss/sibyl](orchestration-landscape-memory.md#hyperb1isssibyl-read-for-ideas) checks the source

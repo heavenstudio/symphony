@@ -649,9 +649,10 @@ re-read by hand. `server/src/services/run-cost-accounting.ts` is 574 lines with 
 to 8 breaking changes per minor stable release, and quiet files in busy code. T3 Code changes
 faster still (11,835 commits in the same 12 weeks), but it is the base the fork merges from; A adds
 a second project to follow, with nothing to merge from. The ledger books only runs Paperclip
-starts, while the recommended answer to
-[the agent-hosting card](merge-agent-sessions.md#merge-agent-hosting) keeps board agents in
-interactive agent-session terminals; `cost_events` has no cache-write column; sign-in keeps e-mail and password in the
+starts, while [the approved agent-hosting direction](merge-agent-sessions.md#merge-agent-hosting)
+starts with the existing terminal launcher and targets board agents in T3 Code threads.
+That migration has not run and does not adopt Paperclip's runner or prove its restart recovery;
+`cost_events` has no cache-write column; sign-in keeps e-mail and password in the
 server core; people are kept per company. Two pieces near these parts meet the repository's
 standing rules: Paperclip's agent skill tells agents "Above 80%, focus on critical tasks only."
 (`skills/paperclip/SKILL.md:683`), against `workflow/no-slowing-for-usage-limits`, and its agent

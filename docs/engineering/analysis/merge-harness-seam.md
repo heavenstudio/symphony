@@ -792,9 +792,10 @@ Set against T3 Code hosting Claude Code and Codex natively, and against terminal
   `docs/engineering/analysis/pi-as-a-board-agent.md:317-361`).
 
 **For the hosting card.** [Which program hosts the board's
-agents](../../product/analysis/merge-agent-sessions.md#the-choice) holds two options, board agents
-as threads or in terminals, and recommends terminals. Of the costs it counts against threads, these
-are the facts for a pi thread: T3 Code still releases an idle pi, after 30 minutes rather than 2,
+agents](../../product/analysis/merge-agent-sessions.md#the-choice) approves A: open the agent's T3
+thread from its task to watch tools, answer questions, approve actions and steer it. The first
+stage keeps the terminal launcher; recovery and permissions remain unproved migration requirements.
+For a pi thread, the evidence is: T3 Code still releases an idle pi, after 30 minutes rather than 2,
 and the extension's inbox closes then (read); T3 Code's modes give no per-command allow rules,
 though the extension's guard could carry a deny list (read); a stop of the server with a catchable
 signal ended pi, as the card's first cost says of a Claude agent, and after the restart the thread
