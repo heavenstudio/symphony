@@ -29,6 +29,8 @@ selected. The complete [client shell](../../engineering/analysis/merge-client.md
 [terminal retirement and provider choices](#what-a-later-card-decides) keep their own decisions.
 The thread scope includes neither T3's Node backend nor full protocol parity or all its features.
 
+For external account access, see [what a task thread can do with a connected account](../../engineering/analysis/thread-connectors.md).
+
 ## What it rests on
 
 Commits read: the Symphony at `b28ecf796`, checked again at `b67d872b2`, T3 Code at `ec128fa4f9`

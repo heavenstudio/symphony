@@ -71,4 +71,5 @@ An analysis holds a proposal and its evidence: an approved design can still awai
   cost of opening its pages.
 - [Keeping up with upstream](analysis/merge-upstream-tracking.md) examines what happens to changes
   during later merges. [Harnesses as the seam](analysis/merge-harness-seam.md) compares direct
-  adapters, extensions and the Agent Client Protocol.
+  adapters, extensions and the Agent Client Protocol. [Task thread connectors](analysis/thread-connectors.md)
+  compares external accounts, operation grants and credential handling.
