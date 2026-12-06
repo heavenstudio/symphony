@@ -23,12 +23,31 @@ struct Wire {
 
 impl Wire {
     fn launch(root: &Path) -> Result<(Child, Self), String> {
-        let mut child = Command::new("codex")
+        use symphony_board::sys::{GIT_VARS, MARKS, SESSION_VARS};
+        let mut command = Command::new("codex");
+        for name in SESSION_VARS
+            .into_iter()
+            .chain(MARKS)
+            .chain(GIT_VARS)
+            .chain(["TASKS_TASK", "CODEX_THREAD_ID"])
+        {
+            command.env_remove(name);
+        }
+        command
             .args(["app-server", "--listen", "stdio://"])
             .current_dir(root)
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-            .kill_on_drop(true).spawn()
-            .map_err(|_| "Could not start the local Codex CLI. Check that codex is installed on this host.")?;
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        // Tokio spawns through std. Hold the workspace's descriptor guard during the spawn.
+        let mut child = {
+            let _spawning = symphony_board::sys::spawning();
+            command.spawn()
+        }
+        .map_err(
+            |_| "Could not start the local Codex CLI. Check that codex is installed on this host.",
+        )?;
         let reader = Box::new(child.stdout.take().ok_or(DISCONNECTED)?);
         let writer = Box::new(child.stdin.take().ok_or(DISCONNECTED)?);
         Ok((
@@ -109,13 +128,15 @@ impl Wire {
         loop {
             let frame = self.next().await?;
             if frame.get("method").is_some() {
-                if frame.get("id").is_some() {
-                    self.reject(&frame).await?;
-                } else if let Some(events) = early.as_deref_mut() {
+                if let Some(events) = early.as_deref_mut() {
+                    // The native peer can publish a tool request before acknowledging turn/start.
+                    // Its thread and turn are checked once the acknowledgement identifies both.
                     if events.len() >= 128 {
                         return Err(INVALID.into());
                     }
                     events.push(frame);
+                } else if frame.get("id").is_some() {
+                    self.reject(&frame).await?;
                 }
                 continue;
             }
@@ -202,6 +223,9 @@ async fn replay(session: &Session, thread: &Value) -> Result<(), String> {
         for item in turn["items"].as_array().ok_or(INVALID)? {
             record_item(session, id, item).await?;
         }
+    }
+    if turns.iter().any(|turn| turn["status"] == "inProgress") {
+        return Err("The saved Codex thread still has an active turn.".into());
     }
     Ok(())
 }
@@ -385,13 +409,6 @@ async fn drive(
     let thread = identifier(&opened["thread"]["id"])?;
     session.bind(thread).await?;
     replay(session, &opened["thread"]).await?;
-    if opened["thread"]["turns"]
-        .as_array()
-        .is_some_and(|turns| turns.iter().any(|t| t["status"] == "inProgress"))
-    {
-        return Err("The saved Codex thread still has an active turn.".into());
-    }
-
     let mut early = vec![];
     let started = wire
         .request(

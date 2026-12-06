@@ -250,6 +250,7 @@ async fn the_task_route_sends_decides_and_redelivers_through_native_stdio() {
         let tree = Tree::new();
         let script = tree.write("bin/codex", r#"#!/bin/sh
 set -eu
+test -z "${CODEX_THREAD_ID-}${HC_SCOPE-}"
 read -r initialize
 printf '%s\n' '{"id":1,"result":{}}'
 read -r initialized
@@ -260,8 +261,8 @@ if printf '%s\n' "$start" | jq -e '.method == "thread/read"' >/dev/null; then
 fi
 printf '%s\n' "$start" | jq -c '{id:2,result:{thread:{id:"fixture",turns:[]},approvalPolicy:.params.approvalPolicy,approvalsReviewer:"user",sandbox:{type:"readOnly",networkAccess:false}}}'
 read -r turn
-printf '%s\n' '{"id":3,"result":{"turn":{"id":"turn"}}}'
 printf '%s\n' '{"id":17,"method":"item/commandExecution/requestApproval","params":{"threadId":"fixture","turnId":"turn","itemId":"tool","command":"pwd"}}'
+printf '%s\n' '{"id":3,"result":{"turn":{"id":"turn"}}}'
 read -r decision
 printf '%s\n' "$decision" | jq -ce 'select(.id == 17 and .result.decision == "accept")' >/dev/null
 printf '%s\n' '{"method":"turn/completed","params":{"threadId":"fixture","turn":{"id":"turn","status":"completed","items":[{"id":"reply","type":"agentMessage","text":"Fixture complete"}]}}}'
@@ -277,6 +278,8 @@ printf '%s\n' "flushed" > fixture-flushed
             "codex_thread::tests::the_task_route_sends_decides_and_redelivers_through_native_stdio",
             &[
                 ("PATH", path.to_str().unwrap()),
+                ("CODEX_THREAD_ID", "starter-thread"),
+                ("HC_SCOPE", "starter-pane"),
                 (
                     symphony::machine::DIR_ENV,
                     tree.path("machine").to_str().unwrap(),
