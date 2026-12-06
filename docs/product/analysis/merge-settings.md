@@ -445,6 +445,10 @@ commit the local file holds 14 keys and the store 15.
 | Machine folder files | 26 over 8 files: `sign-in.toml` 2, `sign-in-service.toml` 7, `notices/programs.toml` 3, `email.toml` 3, `whatsapp.toml` 8, three token files | the machine folder, owner only | no | yes | no |
 | **Rows** | **209** | | | | |
 
+The machine-file counts above are the inventory at the measured commit. The optional
+OIDC/Auth0 and native-client keys are specified in
+[NATIVE_SIGN_IN](../../operations/NATIVE_SIGN_IN.md#operator-configuration).
+
 Keys per table of `symphony.toml`: `[project]` 6, `[[entrypoints]]` 6, `[plugins]` 3, `[theme]` 6,
 `[agents]` 4, `[agents.launch]` 4, `[agents.launch.on]` 2, `[agents.models]` 4, `[verdicts]` 4,
 `[land]` 10, `[land.upstream]` 2, `[[land.generators]]` 4, `[board]` 17,

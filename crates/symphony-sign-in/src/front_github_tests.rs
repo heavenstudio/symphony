@@ -63,6 +63,7 @@ impl Through {
         let providers = Providers {
             google: google_stand_in.provider(),
             github: github_stand_in.provider(),
+            oidc: None,
         };
         let log = Arc::new(Mutex::new(Vec::new()));
         let front = Arc::new(Front::new(settings, key(), providers, log.clone()).unwrap());
@@ -487,6 +488,7 @@ async fn with_both_set_a_visitor_is_offered_two_links_and_nothing_else() {
         }
         let state = &github["state"];
         let back = match by {
+            By::Oidc => unreachable!("this regression enumerates Google and GitHub"),
             By::GitHub => {
                 through
                     .github

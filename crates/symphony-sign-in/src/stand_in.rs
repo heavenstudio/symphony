@@ -122,6 +122,9 @@ pub(crate) fn settings(upstream: SocketAddr, origin: &str) -> Settings {
             secret: Secret::stand_in(CLIENT_SECRET),
         }),
         github: None,
+        auth0: None,
+        oidc: None,
+        native: Vec::new(),
     }
 }
 

@@ -40,3 +40,17 @@ fn a_session_ends_at_its_sign_out_and_past_its_end() {
     assert_eq!(kept.who(&id, NOW), None);
     assert_eq!(kept.who(&other, NOW), Some(ana()));
 }
+
+#[test]
+fn a_native_lease_carries_absolute_expiry_and_ends_when_revoked() {
+    let mut kept = Kept::default();
+    let id = kept.open(ana(), NOW).unwrap();
+    let (signal, until) = kept.lease(&id, NOW + 1).unwrap();
+    assert_eq!(until, NOW + SESSION_SECONDS);
+    assert!(kept.lease(&id, until).is_none());
+    assert!(kept.lease("unknown", NOW).is_none());
+    assert!(signal.has_changed().is_ok());
+    kept.close(&id);
+    assert!(signal.has_changed().is_err());
+    assert!(kept.lease(&id, NOW).is_none());
+}

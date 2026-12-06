@@ -1,6 +1,6 @@
 //! The Symphony's own sign-in service (`docs/operations/SIGN_IN_SERVICE.md`): a program that stands
 //! in front of the server, signs each visitor in with Google by OpenID Connect or with GitHub by
-//! OAuth 2, keeps the client secrets and the session, and passes every request on signed with the
+//! OAuth 2 or explicitly configured OIDC, keeps the client secrets and the session, and passes every request on signed with the
 //! one header the server verifies (`docs/operations/SIGNED_IN.md`). Nothing links it and it links nothing of the core: the
 //! server knows it only by the public key the machine folder's `sign-in.toml` names, and any other
 //! service that signs the same header replaces it.
@@ -23,6 +23,8 @@ mod front;
 mod github;
 mod google;
 mod kept;
+mod native;
+mod oidc;
 mod random;
 pub mod settings;
 mod word;
