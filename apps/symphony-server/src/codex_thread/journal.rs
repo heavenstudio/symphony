@@ -10,6 +10,7 @@ use std::io::{ErrorKind, Write};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use symphony_board::lock::Recovered as _;
 use symphony_board::sys::FileLock;
@@ -118,6 +119,7 @@ impl Files {
 
 struct Inner {
     files: Files,
+    write_failed: AtomicBool,
     record: Mutex<Arc<Journal>>,
     transaction: Mutex<()>,
     recovery: tokio::sync::Mutex<()>,
@@ -163,6 +165,7 @@ impl Session {
         let changes = watch::Sender::new(record.revision);
         Ok(Self(Arc::new(Inner {
             files,
+            write_failed: AtomicBool::new(false),
             record: Mutex::new(Arc::new(record)),
             transaction: Mutex::new(()),
             recovery: tokio::sync::Mutex::new(()),
@@ -170,19 +173,35 @@ impl Session {
         })))
     }
 
+    pub(super) fn usable(&self) -> Result<(), String> {
+        if self.0.write_failed.load(Ordering::Acquire) {
+            Err("The Codex journal could not be saved. Reopen the thread to recover its last recorded state.".into())
+        } else {
+            Ok(())
+        }
+    }
+
     /// Complete a transaction on the blocking pool even if the HTTP client disconnects.
     async fn change<T: Send + 'static>(
         &self,
         change: impl FnOnce(&mut Journal) -> Result<(T, bool), String> + Send + 'static,
     ) -> Result<T, String> {
-        let inner = self.0.clone();
+        let session = self.clone();
         crate::spawn::blocking(move || {
+            let inner = &session.0;
             let _transaction = inner.transaction.lock().recover();
+            session.usable()?;
             let mut next = (**inner.record.lock().recover()).clone();
             let (result, changed) = change(&mut next)?;
             if changed {
                 next.revision += 1;
-                inner.files.save(&next)?;
+                if let Err(why) = inner.files.save(&next) {
+                    // A rename may already have happened. Reopen from disk rather than writing
+                    // over that revision or leaving a live prompt attached to a cancelled turn.
+                    inner.write_failed.store(true, Ordering::Release);
+                    inner.changes.send_replace(u64::MAX);
+                    return Err(why);
+                }
                 let revision = next.revision;
                 *inner.record.lock().recover() = Arc::new(next);
                 inner.changes.send_replace(revision);
@@ -348,6 +367,7 @@ impl Session {
         let mut changes = self.0.changes.subscribe();
         let answer = format!("decision:{id}");
         loop {
+            self.usable()?;
             {
                 let record = self.0.record.lock().recover();
                 if let Some(e) = record.events.iter().find(|e| e.key == answer) {
@@ -390,5 +410,40 @@ impl Session {
             Ok(((), true))
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Tree;
+
+    #[tokio::test]
+    async fn failed_approval_write_wakes_the_waiter_and_recovers_the_last_receipt() {
+        let (machine, project) = (Tree::new(), Tree::new());
+        let open = || Session::open(&machine.root, &project.root, "task").unwrap();
+        let session = open();
+        session.start("once", "Inspect fixture").await.unwrap();
+        let id = session
+            .request_approval("native", "Read fixture")
+            .await
+            .unwrap();
+        let revision = session.snapshot()["revision"].as_u64().unwrap();
+        let staging = session.0.files.folder.join("writing");
+        fs::create_dir(&staging).unwrap();
+        let ((), result, decision) = tokio::join!(
+            session.watch(revision),
+            session.wait_approval(&id),
+            session.decide(&id, true)
+        );
+        assert!(result.is_err());
+        assert!(decision.is_err());
+        assert!(session.usable().is_err());
+        fs::remove_dir(&staging).unwrap();
+        drop(session);
+        let restored = open();
+        assert!(restored.received("once", "Inspect fixture").unwrap());
+        assert!(restored.snapshot()["pending"].is_null());
+        assert!(restored.decide(&id, true).await.is_err());
     }
 }

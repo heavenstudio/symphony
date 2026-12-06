@@ -29,6 +29,7 @@ impl Threads {
     fn open(&self, machine: &Path, root: &Path, slug: &str) -> Result<Arc<Session>, String> {
         let mut threads = self.0.lock().recover();
         if let Some(session) = threads.get(slug).and_then(Weak::upgrade) {
+            session.usable()?;
             return Ok(session);
         }
         threads.retain(|_, session| session.strong_count() > 0);
@@ -152,6 +153,9 @@ async fn handle(shared: &Arc<Shared>, asked: Asked) -> Result<serde_json::Value,
             .await
             .map_err(|e| (StatusCode::CONFLICT, e))?,
     }
+    session
+        .usable()
+        .map_err(|why| (StatusCode::SERVICE_UNAVAILABLE, why))?;
     Ok(session.snapshot())
 }
 
