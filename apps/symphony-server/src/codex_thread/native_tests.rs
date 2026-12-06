@@ -268,6 +268,52 @@ async fn an_unanswered_control_request_times_out_without_resending() {
     assert!(error.contains("timed out"));
 }
 
+#[tokio::test]
+async fn a_provider_and_its_helpers_use_only_absolute_host_search_directories() {
+    use std::os::unix::fs::PermissionsExt as _;
+    const CHILD: &str = "SYMPHONY_TEST_CODEX_PATH_CHILD";
+    const ROOT: &str = "SYMPHONY_TEST_CODEX_PATH_ROOT";
+    if std::env::var_os(CHILD).is_none() {
+        let tree = Tree::new();
+        for (name, script) in [
+            ("codex", "#!/bin/sh\necho checkout-provider\n"),
+            ("relative-bin/codex", "#!/bin/sh\necho relative-provider\n"),
+            (
+                "host-bin/codex",
+                "#!/bin/sh\nprintf 'host %s\\n' \"$PATH\"\n",
+            ),
+        ] {
+            let path = tree.write(name, script);
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let host = tree.path("host-bin");
+        let path = std::env::join_paths([
+            Path::new("."),
+            Path::new("relative-bin"),
+            Path::new(""),
+            host.as_path(),
+        ])
+        .unwrap();
+        crate::testing::child_with(
+            CHILD,
+            "codex_thread::native::tests::a_provider_and_its_helpers_use_only_absolute_host_search_directories",
+            &[
+                (ROOT, tree.root.to_str().unwrap()),
+                ("PATH", path.to_str().unwrap()),
+            ],
+        );
+        return;
+    }
+    let root = std::path::PathBuf::from(std::env::var_os(ROOT).unwrap());
+    // Only this single-test child changes its cwd; both relative entries now contain a real executable.
+    std::env::set_current_dir(&root).unwrap();
+    let (exit, mut wire) = Wire::launch(&root).unwrap();
+    let mut line = String::new();
+    wire.reader.read_line(&mut line).await.unwrap();
+    close(exit, wire).await.unwrap();
+    assert_eq!(line, format!("host {}\n", root.join("host-bin").display()));
+}
+
 /// This child publishes its own PID and then stops. Closing its input cannot make it exit.
 /// SIGKILL can always end it, including when its owner is cancelled during the grace period.
 async fn stopped_provider() -> (Exit, Wire, i32) {

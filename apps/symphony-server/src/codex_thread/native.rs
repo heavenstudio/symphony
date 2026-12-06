@@ -24,18 +24,22 @@ struct Wire {
 
 impl Wire {
     fn launch(root: &Path) -> Result<(Exit, Self), String> {
-        // Resolve the host's program before selecting a task checkout. A relative PATH entry
-        // must never cause a file in the selected project to become the provider.
-        let binary = symphony_board::builds::on_path("codex", std::env::var_os("PATH").as_deref())
+        // Resolve both Codex and its helpers from explicitly named host directories, including
+        // when the server already stands in the task checkout or the script uses /usr/bin/env.
+        let path = std::env::join_paths(
+            std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+                .filter(|dir| dir.is_absolute()),
+        )
+        .map_err(|_| "The host PATH is invalid.")?;
+        let binary = symphony_board::builds::on_path("codex", Some(&path))
             .and_then(|path| path.canonicalize().ok())
             .ok_or("Could not find the Codex CLI on the host PATH.")?;
         let mut command = symphony_board::sys::command(binary);
         // The provider authenticates through the host CLI's own profile. Its child receives
         // no inherited board identity, connector grants, provider tokens or process secrets.
-        command.env_clear();
+        command.env_clear().env("PATH", path);
         for name in [
             "HOME",
-            "PATH",
             "CODEX_HOME",
             "TMPDIR",
             "TMP",
