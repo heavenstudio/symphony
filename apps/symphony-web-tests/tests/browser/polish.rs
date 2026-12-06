@@ -433,34 +433,6 @@ fn a_tasks_send_is_the_sheets_filled_send() {
 }
 
 #[test]
-fn an_agents_line_leaves_out_what_is_not_known_and_its_finished_tasks_end_on_the_last() {
-    let site = site();
-    let finished: Vec<Value> = (1..=2)
-        .map(|n| json!({"slug":format!("done/{n}"),"title":format!("Finished {n}"),"body":"","status":"done",
-            "priority":1,"parent":null,"created_by":"owner","created":1.0,"updated":f64::from(n),"links":[],"depends":[],
-            "roles":[{"handle":"example","role":"executor","since":1.0,"expires":null,"health":"live"}],"instruction":false}))
-        .collect();
-    // A worker whose model, branch and worktree are not known.
-    let agent = json!({"handle":"example","kind":"worker","model":"","parent":null,"task":null,"role":null,"tasks":[],
-        "worktree":"","branch":"","agent":null,"session_id":null,"pane":null,"callback":null,"chat":false,"state":"working",
-        "state_detail":null,"health":"live","last_tool_call":null,"last_message":null});
-    site.set_json(
-        "/api/agent-page",
-        &json!({"view":{"generated":1.0,"probes":{"panes":"ok","slots":"ok"},"agents":[agent]},"tasks":finished,"total":1,"next":null}),
-    );
-    let Some(mut page) = chrome() else { return };
-    page.open(&site.url("/agents"));
-    assert!(page.wait_for("document.querySelector('.agent') !== null", SHOWN));
-    let lines =
-        page.eval("[...document.querySelectorAll('.agent > p.muted')].map(p => p.textContent)");
-    assert_eq!(
-        lines,
-        json!(["worker · working", "Finished: Finished 2 · Finished 1"]),
-        "no gap between two dots, and none after the last task"
-    );
-}
-
-#[test]
 fn the_count_of_todays_replies_opens_the_activity_panel_where_they_are_listed() {
     let site = site();
     let Some(mut page) = chrome() else { return };
@@ -687,12 +659,6 @@ fn a_missing_document_says_so_and_a_failed_read_says_it_failed_with_a_retry() {
             "document.querySelector('article.task') !== null",
         ),
         (
-            "/agents",
-            "/api/agent-page",
-            "The agents could not be loaded",
-            "document.querySelector('.trouble') === null && document.querySelector('main h1')?.textContent === 'Agents'",
-        ),
-        (
             "/",
             symphony_api::BOARD_PATH,
             "The board could not be loaded",
@@ -837,12 +803,6 @@ fn a_missing_or_failed_page_says_which_and_no_region_is_left_loading() {
             "no task 'product/nope'",
             json!(["board", "missing"]),
         ),
-        (
-            "/runs",
-            symphony_api::RUNS_PATH,
-            "this project keeps no runs where this server reads",
-            json!(["missing"]),
-        ),
     ] {
         bare.miss_route(read, Some(error));
         page.open(&bare.url(route));
@@ -858,11 +818,9 @@ fn a_missing_or_failed_page_says_which_and_no_region_is_left_loading() {
             "/api/task-page",
             json!(["board", "failed"]),
         ),
-        ("/agents", "/api/agent-page", json!(["board", "failed"])),
         ("/", symphony_api::BOARD_PATH, json!(["failed"])),
         ("/queue", "/api/queue", json!(["board", "failed"])),
         ("/reports", symphony_api::REPORTS_PATH, json!(["failed"])),
-        ("/runs", symphony_api::RUNS_PATH, json!(["failed"])),
     ] {
         site.fail_route(read, true);
         page.open(&site.url(route));
@@ -1138,7 +1096,6 @@ fn buttons_share_one_shape_and_one_focus_ring_and_pages_one_heading() {
         "/",
         "/tasks",
         "/queue",
-        "/agents",
         "/task/visual/in-progress",
         "/docs/",
     ] {
@@ -1207,28 +1164,10 @@ fn buttons_share_one_shape_and_one_focus_ring_and_pages_one_heading() {
 }
 
 #[test]
-fn smaller_ones_land_on_their_anchor_stay_on_screen_and_read_as_sentences() {
+fn the_tooltip_fits_and_the_phone_filters_and_task_thread_are_accessible() {
     let site = site();
     let Some(mut page) = chrome() else { return };
-    // a) A link to the machine context lands on it once the agents arrive.
-    page.viewport(1280, 420, false);
-    page.open(&site.url("/agents#machine-context"));
-    assert!(
-        page.wait_for("(() => {const d=document.getElementById('machine-context');const top=d?.getBoundingClientRect().top;return d !== null && d.open && top >= 0 && top < 140;})()", SHOWN),
-        "{}",
-        page.eval("(() => {const d=document.getElementById('machine-context');return {open:d?.open,top:d?.getBoundingClientRect().top,scroll:scrollY};})()")
-    );
-    // c) The agents page labels its probes and counts its followed tasks in words.
-    let agents = page.eval("document.querySelector('main').innerText");
-    let text = agents.as_str().unwrap();
-    assert!(
-        text.contains("Terminal panes: unavailable · Test slots: ok"),
-        "{text}"
-    );
-    // The fixture's one agent follows nothing, so it offers no "Following 0 open tasks".
-    assert!(!text.contains("Following"), "{text}");
-
-    // b) The collapse button's tooltip stays inside the window.
+    // The collapse button's tooltip stays inside the window.
     page.viewport(1280, 900, false);
     page.open(&site.url("/"));
     open_panel(&mut page);
@@ -1248,7 +1187,7 @@ fn smaller_ones_land_on_their_anchor_stay_on_screen_and_read_as_sentences() {
         "the tip reads as a sentence, not a column of words: {tip}"
     );
 
-    // d) The phone's search/filter button names the region and its expanded state.
+    // The phone's search/filter button names the region and its expanded state.
     page.viewport(390, 844, true);
     page.open(&site.url("/tasks"));
     assert!(page.wait_for(
@@ -1259,7 +1198,7 @@ fn smaller_ones_land_on_their_anchor_stay_on_screen_and_read_as_sentences() {
     page.eval("document.querySelector('.board-filters-toggle').click()");
     assert!(page.wait_for("document.querySelector('.board-filters-toggle').getAttribute('aria-expanded') === 'true' && document.querySelector('#board-filters').checkVisibility()",SHOWN));
 
-    // e) A task's thread is one timeline.
+    // A task's thread is one timeline.
     page.open(&site.url("/task/visual/in-progress"));
     assert!(page.wait_for(
         "document.querySelector('#task-thread .entry') !== null",

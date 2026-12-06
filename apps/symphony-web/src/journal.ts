@@ -1,6 +1,4 @@
-// What a page that reads the board's lists while its feed runs keeps of the feed meanwhile: the task
-// board's and the agents page's, so no other kind carries it. An answer read while events came is
-// drawn with them replayed onto it.
+// The board keeps feed events that arrive while a list is being read, then replays them onto the answer.
 
 /**
  * The feed's events since a read began, for each read still out: an answer read meanwhile is drawn

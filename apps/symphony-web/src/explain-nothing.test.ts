@@ -64,7 +64,7 @@ function code(text: string): string {
 describe("a page explains nothing of itself", () => {
   it("reads every page's module and stylesheet", () => {
     expect(Object.keys(sources)).toEqual(
-      expect.arrayContaining(["./settings.tsx", "./people.tsx", "./chart.tsx", "./runs.css"]),
+      expect.arrayContaining(["./settings.tsx", "./people.tsx", "./chart.tsx", "./queue.css"]),
     );
     expect(Object.keys(sources).filter((file) => file.includes(".test."))).toEqual([]);
   });

@@ -81,9 +81,7 @@
         ["/tasks", "Board"],
         ["/reports", "Reports"],
         ["/settings", "Settings"],
-        ["/people", "People"],
-        ["/runs", "Runs"],
-        ["/agents", "Agents"]
+        ["/people", "People"]
       ],
       "readme": "docs/README.md"
     },
@@ -139,9 +137,7 @@
         ["/tasks", "Board"],
         ["/reports", "Reports"],
         ["/settings", "Settings"],
-        ["/people", "People"],
-        ["/runs", "Runs"],
-        ["/agents", "Agents"]
+        ["/people", "People"]
       ],
       "readme": "docs/README.md"
     },
@@ -196,9 +192,7 @@
         ["/tasks", "Board"],
         ["/reports", "Reports"],
         ["/settings", "Settings"],
-        ["/people", "People"],
-        ["/runs", "Runs"],
-        ["/agents", "Agents"]
+        ["/people", "People"]
       ],
       "readme": "docs/README.md"
     },
@@ -253,9 +247,7 @@
         ["/tasks", "Board"],
         ["/reports", "Reports"],
         ["/settings", "Settings"],
-        ["/people", "People"],
-        ["/runs", "Runs"],
-        ["/agents", "Agents"]
+        ["/people", "People"]
       ],
       "readme": "README.md"
     },
@@ -313,9 +305,7 @@
         ["/tasks", "Board"],
         ["/reports", "Reports"],
         ["/settings", "Settings"],
-        ["/people", "People"],
-        ["/runs", "Runs"],
-        ["/agents", "Agents"]
+        ["/people", "People"]
       ],
       "readme": "docs/README.md"
     }
@@ -3708,267 +3698,6 @@
       ]
     },
     "attemptLink": { "url": "https://provider.invalid/res-2", "valid_for_ms": 10000 },
-    "agentPage": {
-      "view": {
-        "machine_work": {
-          "freshness": "fresh",
-          "machines": [
-            {
-              "machine_id": "alpha",
-              "label": "alpha",
-              "producer_id": "fixture",
-              "sequence": 1,
-              "age_ms": 0,
-              "freshness": "fresh",
-              "complete": true,
-              "reason": "",
-              "counts": null,
-              "operations": [
-                {
-                  "machine_id": "alpha",
-                  "operation_id": "b",
-                  "parent_id": null,
-                  "handle": "amber",
-                  "task": "w/a",
-                  "checkout": "/opaque",
-                  "recipe": "fixture",
-                  "kind": "build",
-                  "state": "running",
-                  "resource": "run_slot",
-                  "reason": "",
-                  "phase_since": null
-                }
-              ]
-            }
-          ],
-          "unassigned": [],
-          "guidance": {}
-        },
-        "generated": 3.0,
-        "probes": { "panes": "ok", "herdr": "ok", "slots": "unavailable" },
-        "agents": [
-          {
-            "handle": "amber",
-            "kind": "worker",
-            "model": "a model",
-            "parent": "birch",
-            "task": "w/a",
-            "role": "executor",
-            "tasks": [{ "slug": "w/a", "role": "executor", "status": "in_progress" }],
-            "following": 2,
-            "worktree": "/tmp/w/a",
-            "branch": "w/a",
-            "agent": "claude",
-            "session_id": "s1",
-            "pane": "w1:p2",
-            "callback": "unix:/tmp/amber.sock",
-            "chat": true,
-            "state": "working",
-            "state_detail": { "recipe": "test-rs", "phase": "running", "since": 1.0 },
-            "health": "live",
-            "last_tool_call": 2.0,
-            "last_message": { "slug": "w/a", "ts": 2.0, "text": "Built." },
-            "slots": { "open": 3, "cap": 8 },
-            "session_url": "https://example.com/s",
-            "in_process": true,
-            "go": { "handle": "birch", "url": "https://example.com/s", "pane": "w1:p2" },
-            "tokens": {
-              "input": 12,
-              "cache_write_5m": 3400,
-              "cache_write_1h": 560,
-              "cache_read": 78900,
-              "output": 1200,
-              "calls": 7
-            },
-            "cost": {
-              "dollars": 0.061308,
-              "input": 0.000048,
-              "cache_write_5m": 0.017,
-              "cache_write_1h": 0.00448,
-              "cache_read": 0.01578,
-              "output": 0.024,
-              "unpriced": [
-                {
-                  "model": "gpt-x",
-                  "speed": "standard",
-                  "tokens": {
-                    "input": 5,
-                    "cache_write_5m": 0,
-                    "cache_write_1h": 0,
-                    "cache_read": 0,
-                    "output": 1,
-                    "calls": 1
-                  }
-                }
-              ],
-              "prices": "2026-11-16"
-            }
-          },
-          {
-            "handle": "birch",
-            "kind": "",
-            "model": "",
-            "parent": null,
-            "task": null,
-            "role": null,
-            "tasks": [],
-            "following": 0,
-            "worktree": "",
-            "branch": "",
-            "agent": null,
-            "session_id": null,
-            "pane": null,
-            "callback": null,
-            "chat": false,
-            "state": "",
-            "state_detail": null,
-            "health": "lost",
-            "last_tool_call": null,
-            "last_message": null,
-            "slots": null,
-            "session_url": null,
-            "in_process": false,
-            "go": null,
-            "tokens": null,
-            "cost": null
-          }
-        ]
-      },
-      "tasks": [
-        {
-          "slug": "w/a",
-          "title": "A task",
-          "body": "",
-          "status": "in_progress",
-          "priority": 2,
-          "parent": null,
-          "created_by": "owner",
-          "created": 1.0,
-          "updated": 2.0,
-          "links": ["docs/A.md"],
-          "depends": [],
-          "roles": [
-            {
-              "handle": "amber",
-              "role": "executor",
-              "since": 1.0,
-              "expires": null,
-              "health": "live"
-            }
-          ],
-          "instruction": false
-        }
-      ],
-      "total": 2,
-      "next": "birch",
-      "local": true
-    },
-    "emptyAgentPage": {
-      "view": {
-        "machine_work": {
-          "freshness": "unknown",
-          "machines": [],
-          "unassigned": [],
-          "guidance": {}
-        },
-        "generated": 0.0,
-        "probes": { "panes": "ok", "herdr": "ok", "slots": "unavailable" },
-        "agents": []
-      },
-      "tasks": [],
-      "total": 0,
-      "next": null,
-      "local": false
-    },
-    "agentChange": {
-      "key": "amber",
-      "value": {
-        "handle": "amber",
-        "kind": "worker",
-        "model": "a model",
-        "parent": "birch",
-        "task": "w/a",
-        "role": "executor",
-        "tasks": [{ "slug": "w/a", "role": "executor", "status": "in_progress" }],
-        "following": 2,
-        "worktree": "/tmp/w/a",
-        "branch": "w/a",
-        "agent": "claude",
-        "session_id": "s1",
-        "pane": "w1:p2",
-        "callback": "unix:/tmp/amber.sock",
-        "chat": true,
-        "state": "working",
-        "state_detail": { "recipe": "test-rs", "phase": "running", "since": 1.0 },
-        "health": "live",
-        "last_tool_call": 2.0,
-        "last_message": { "slug": "w/a", "ts": 2.0, "text": "Built." },
-        "slots": { "open": 3, "cap": 8 },
-        "session_url": "https://example.com/s",
-        "in_process": true,
-        "go": { "handle": "birch", "url": "https://example.com/s", "pane": "w1:p2" },
-        "tokens": {
-          "input": 12,
-          "cache_write_5m": 3400,
-          "cache_write_1h": 560,
-          "cache_read": 78900,
-          "output": 1200,
-          "calls": 7
-        },
-        "cost": {
-          "dollars": 0.061308,
-          "input": 0.000048,
-          "cache_write_5m": 0.017,
-          "cache_write_1h": 0.00448,
-          "cache_read": 0.01578,
-          "output": 0.024,
-          "unpriced": [
-            {
-              "model": "gpt-x",
-              "speed": "standard",
-              "tokens": {
-                "input": 5,
-                "cache_write_5m": 0,
-                "cache_write_1h": 0,
-                "cache_read": 0,
-                "output": 1,
-                "calls": 1
-              }
-            }
-          ],
-          "prices": "2026-11-16"
-        }
-      }
-    },
-    "bareAgent": {
-      "handle": "birch",
-      "kind": "",
-      "model": "",
-      "parent": null,
-      "task": null,
-      "role": null,
-      "tasks": [],
-      "following": 0,
-      "worktree": "",
-      "branch": "",
-      "agent": null,
-      "session_id": null,
-      "pane": null,
-      "callback": null,
-      "chat": false,
-      "state": "",
-      "state_detail": null,
-      "health": "lost",
-      "last_tool_call": null,
-      "last_message": null,
-      "slots": null,
-      "session_url": null,
-      "in_process": false,
-      "go": null,
-      "tokens": null,
-      "cost": null
-    },
-    "agentProbes": { "panes": "ok", "herdr": "ok", "slots": "unavailable" },
     "agentFocus": { "said": "Shown in the Herdr app" },
     "agentScreen": { "handle": "amber", "pane": "w1:p2", "text": "$ just test-rs", "read_at": 4.0 },
     "reports": {
@@ -5981,8 +5710,8 @@
       "rust": "crates/symphony-api/src/project.rs own_pages",
       "typescript": "ownPages, src/project.ts",
       "source": [
-        "    pub fn own_pages(&self) -> [(String, &'static str); 9] {",
-        "        use page_names::{AGENTS, BOARD, DOCS, HOME, PEOPLE, QUEUE, REPORTS, RUNS, SETTINGS};",
+        "    pub fn own_pages(&self) -> [(String, &'static str); 7] {",
+        "        use page_names::{BOARD, DOCS, HOME, PEOPLE, QUEUE, REPORTS, SETTINGS};",
         "        [",
         "            (\"/\".into(), HOME),",
         "            (\"/queue\".into(), QUEUE),",
@@ -5991,8 +5720,6 @@
         "            (\"/reports\".into(), REPORTS),",
         "            (\"/settings\".into(), SETTINGS),",
         "            (\"/people\".into(), PEOPLE),",
-        "            (\"/runs\".into(), RUNS),",
-        "            (\"/agents\".into(), AGENTS),",
         "        ]",
         "    }"
       ]

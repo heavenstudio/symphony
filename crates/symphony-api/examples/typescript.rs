@@ -113,13 +113,6 @@ fn constants() -> String {
         ("CARD_OWNERS_PATH", text(api::CARD_OWNERS_PATH)),
         ("TASK_HAND_ROUTE", text(api::TASK_HAND_ROUTE)),
         ("CARD_HAND_ROUTE", text(api::CARD_HAND_ROUTE)),
-        ("RUNS_PATH", text(api::RUNS_PATH)),
-        ("RUN_PATH", text(api::RUN_PATH)),
-        ("RUN_LOG_PATH", text(api::RUN_LOG_PATH)),
-        ("RUN_LOG_TAIL", api::RUN_LOG_TAIL.to_string()),
-        ("RUN_LOG_MOST", api::RUN_LOG_MOST.to_string()),
-        ("RUNS_DAYS", api::RUNS_DAYS.to_string()),
-        ("SCHEMA_UPDATES_PATH", text(api::SCHEMA_UPDATES_PATH)),
         ("VERSION_HEADER", text(api::VERSION_HEADER)),
         ("GETTING_STARTED", text(api::GETTING_STARTED)),
         ("VERDICT_TASKS", text(api::VERDICT_TASKS)),
@@ -193,8 +186,6 @@ fn page_constants(out: &mut String) {
         "REPORTS": api::page_names::REPORTS,
         "SETTINGS": api::page_names::SETTINGS,
         "PEOPLE": api::page_names::PEOPLE,
-        "RUNS": api::page_names::RUNS,
-        "AGENTS": api::page_names::AGENTS,
         "PROJECTS": api::page_names::PROJECTS,
     });
     let _ = writeln!(out, "export const PAGE_NAMES = {pages} as const;");
@@ -269,7 +260,7 @@ fn board_declarations(cfg: &Config) -> Vec<Declared> {
     ]
 }
 
-/// The types the People page, the Runs page, the task board and the agents page read, after the
+/// The types the People page and the task board read, after the
 /// board's in wire.ts.
 fn page_declarations(cfg: &Config) -> Vec<Declared> {
     vec![
@@ -291,18 +282,6 @@ fn page_declarations(cfg: &Config) -> Vec<Declared> {
         declared::<api::HeldComment>(cfg),
         declared::<api::HeldTasks>(cfg),
         declared::<api::HeldQuickTask>(cfg),
-        // The Runs page's, its schema updates too.
-        declared::<api::RunsPage>(cfg),
-        declared::<api::RunPage>(cfg),
-        declared::<api::RunLine>(cfg),
-        declared::<api::End>(cfg),
-        declared::<api::Suite>(cfg),
-        declared::<api::FailedTest>(cfg),
-        declared::<api::RunLog>(cfg),
-        declared::<api::SchemaUpdates>(cfg),
-        declared::<api::SchemaUpdate>(cfg),
-        declared::<api::UpdateState>(cfg),
-        declared::<api::UpdateTime>(cfg),
         // The task board's, its tasks and the machines' work.
         declared::<api::TaskListing>(cfg),
         declared::<api::WaitingBoard>(cfg),
@@ -325,14 +304,6 @@ fn page_declarations(cfg: &Config) -> Vec<Declared> {
         declared::<api::WorkFreshness>(cfg),
         declared::<api::WorkKind>(cfg),
         declared::<api::WorkState>(cfg),
-        // The agents page's: its agents, the tasks they hold and where Go to session goes.
-        declared::<api::AgentPage>(cfg),
-        declared::<api::Agents>(cfg),
-        declared::<api::Agent>(cfg),
-        declared::<api::HeldTask>(cfg),
-        declared::<api::AgentRun>(cfg),
-        declared::<api::AgentSaid>(cfg),
-        declared::<api::AgentSlots>(cfg),
         declared::<api::AgentTokens>(cfg),
         declared::<api::AgentCost>(cfg),
         declared::<api::AgentUnpriced>(cfg),
@@ -456,8 +427,7 @@ fn task_declarations(cfg: &Config) -> Vec<Declared> {
         declared::<api::workflow::GuardStanding>(cfg),
         declared::<api::workflow::Attested>(cfg),
         declared::<api::workflow::Attestee>(cfg),
-        // A task's page: its brief, thread, landing offer and gates (its holders' sessions are the
-        // agents page's types).
+        // A task's page: its brief, thread, landing offer and gates.
         declared::<api::TaskPage>(cfg),
         declared::<api::TaskEntry>(cfg),
         declared::<api::HeldWords>(cfg),
@@ -1404,7 +1374,7 @@ fn samples() -> Value {
     samples.extend(task_board_samples());
     samples.extend(workflow_samples());
     samples.extend(attempt_samples());
-    samples.extend(agents_samples());
+    samples.extend(session_samples());
     samples.insert("reports".into(), json!(reports()));
     samples.insert("emptyReports".into(), json!(api::ReportsPage::default()));
     samples.insert("landed".into(), json!(landed_page()));
@@ -1987,53 +1957,9 @@ fn held_listing() -> api::TaskListing {
     }
 }
 
-/// The agents page's reads, as [`samples`] holds them: its page with every field and with none it
-/// can leave empty, an agent the feed changes, one with nothing known of it, the probes, a focus
-/// and a screen.
-fn agents_samples() -> Vec<(String, Value)> {
-    let agent = sampled_agent();
-    let bare = bare_agent();
-    let probes = api::AgentProbes {
-        panes: "ok".into(),
-        slots: "unavailable".into(),
-    };
-    let page = api::AgentPage {
-        view: api::Agents {
-            machine_work: work(vec![operation("alpha", "b", "w/a", "build", "running")]),
-            generated: 3.0,
-            probes: probes.clone(),
-            agents: vec![agent.clone(), bare.clone()],
-        },
-        tasks: vec![task("w/a", "in_progress", None)],
-        total: 2,
-        next: Some("birch".into()),
-        local: true,
-    };
-    let empty = api::AgentPage {
-        view: api::Agents {
-            machine_work: api::MachineWork::default(),
-            generated: 0.0,
-            probes: probes.clone(),
-            agents: Vec::new(),
-        },
-        tasks: Vec::new(),
-        total: 0,
-        next: None,
-        local: false,
-    };
+/// The responses when a task holder's session is focused or its screen read.
+fn session_samples() -> Vec<(String, Value)> {
     [
-        ("agentPage", json!(page)),
-        ("emptyAgentPage", json!(empty)),
-        (
-            "agentChange",
-            json!(api::ItemChange {
-                key: "amber".into(),
-                value: Some(agent),
-                removed: false,
-            }),
-        ),
-        ("bareAgent", json!(bare)),
-        ("agentProbes", json!(probes)),
         (
             "agentFocus",
             json!(api::AgentFocus {
@@ -2053,114 +1979,6 @@ fn agents_samples() -> Vec<(String, Value)> {
     .into_iter()
     .map(|(name, value)| (name.to_owned(), value))
     .collect()
-}
-
-/// An agent with every field the agents page reads set: a subagent of `birch` holding `w/a`,
-/// running a test, gone to through its parent's session.
-fn sampled_agent() -> api::Agent {
-    api::Agent {
-        handle: "amber".into(),
-        kind: "worker".into(),
-        model: "a model".into(),
-        parent: Some("birch".into()),
-        task: Some("w/a".into()),
-        role: Some("executor".into()),
-        tasks: vec![api::HeldTask {
-            slug: "w/a".into(),
-            role: "executor".into(),
-            status: "in_progress".into(),
-        }],
-        following: 2,
-        worktree: "/tmp/w/a".into(),
-        branch: "w/a".into(),
-        agent: Some("claude".into()),
-        session_id: Some("s1".into()),
-        pane: Some("w1:p2".into()),
-        callback: Some("unix:/tmp/amber.sock".into()),
-        chat: true,
-        state: "working".into(),
-        state_detail: Some(api::AgentRun {
-            recipe: "test-rs".into(),
-            phase: "running".into(),
-            since: Some(1.0),
-        }),
-        health: "live".into(),
-        last_tool_call: Some(2.0),
-        last_message: Some(api::AgentSaid {
-            slug: "w/a".into(),
-            ts: 2.0,
-            text: "Built.".into(),
-        }),
-        slots: Some(api::AgentSlots { open: 3, cap: 8 }),
-        session_url: Some("https://example.com/s".into()),
-        in_process: true,
-        go: Some(api::SessionGo {
-            handle: "birch".into(),
-            url: Some("https://example.com/s".into()),
-            pane: Some("w1:p2".into()),
-        }),
-        tokens: Some(api::AgentTokens {
-            input: 12,
-            cache_write_5m: 3_400,
-            cache_write_1h: 560,
-            cache_read: 78_900,
-            output: 1_200,
-            calls: 7,
-        }),
-        cost: Some(api::AgentCost {
-            dollars: 0.061_308,
-            input: 0.000_048,
-            cache_write_5m: 0.017,
-            cache_write_1h: 0.004_48,
-            cache_read: 0.015_78,
-            output: 0.024,
-            unpriced: vec![api::AgentUnpriced {
-                model: "gpt-x".into(),
-                speed: "standard".into(),
-                tokens: api::AgentTokens {
-                    input: 5,
-                    cache_write_5m: 0,
-                    cache_write_1h: 0,
-                    cache_read: 0,
-                    output: 1,
-                    calls: 1,
-                },
-            }],
-            prices: "2026-11-16".into(),
-        }),
-    }
-}
-
-/// An agent with nothing known of it but its handle and its health.
-fn bare_agent() -> api::Agent {
-    api::Agent {
-        handle: "birch".into(),
-        kind: String::new(),
-        model: String::new(),
-        parent: None,
-        task: None,
-        role: None,
-        tasks: Vec::new(),
-        following: 0,
-        worktree: String::new(),
-        branch: String::new(),
-        agent: None,
-        session_id: None,
-        pane: None,
-        callback: None,
-        chat: false,
-        state: String::new(),
-        state_detail: None,
-        health: "lost".into(),
-        last_tool_call: None,
-        last_message: None,
-        slots: None,
-        session_url: None,
-        in_process: false,
-        go: None,
-        tokens: None,
-        cost: None,
-    }
 }
 
 /// A value of each read a document's or a folder's page checks, as the server writes it: every

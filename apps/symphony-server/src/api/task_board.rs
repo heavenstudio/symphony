@@ -22,7 +22,7 @@ const FINISHED: [&str; 2] = ["done", "cancelled"];
 enum Order {
     /// A search's: the best match first.
     Match,
-    /// A task's subtasks, the task groups and a holder's tasks: by priority.
+    /// A task's subtasks and the task groups: by priority.
     Priority,
     /// The board's: by stage, a finished stage's rows newest first and any other's by priority.
     Stage,
@@ -154,9 +154,8 @@ fn project(
     let all = query(request, "all").as_deref() == Some("1");
     // `status` is one a listing selects ([`status_argument`], checked before the board is read).
     let status = query(request, "status");
-    // The board opts into display stages. Existing lifecycle queries (including holder and
-    // hierarchy readers) retain their status/count/cursor semantics without that opt-in, a task a
-    // custom workflow holds at its status: only the waiting view puts it in its phase's column.
+    // Without the display stages, a task stays in its lifecycle status. Only the waiting view
+    // puts a task held by a custom workflow in its phase's column.
     let activity = query(request, "activity").as_deref() == Some("1");
     let stage = |task: &symphony_api::Task| work.task_stage(task, activity).as_str().to_string();
     if !search.is_empty() {
@@ -175,11 +174,8 @@ fn project(
         .as_secs_f64()
         - days * 86_400.0;
     let parent = query(request, "parent");
-    let holder = query(request, "holder");
-    let role = query(request, "role");
-    let open_only = query(request, "open").as_deref() == Some("1");
     let roots = query(request, "roots").as_deref() == Some("1");
-    let top_level = parent.is_none() && holder.is_none();
+    let top_level = parent.is_none();
     // A task's subtasks and the task groups list a subtask only while it is a row of its own: a
     // finished instruction that staffed its parent's work or review is the parent's row.
     let listed = |task: &symphony_api::Task| {
@@ -200,12 +196,6 @@ fn project(
             && (parent
                 .as_ref()
                 .is_none_or(|p| task.parent.as_ref() == Some(p) && listed(task)))
-            && (!open_only || !task.is_finished())
-            && holder.as_ref().is_none_or(|handle| {
-                task.roles.iter().any(|r| {
-                    r.handle == *handle && role.as_ref().is_none_or(|role| r.role == *role)
-                })
-            })
             && (!roots
                 || (parents.contains(&task.slug)
                     && task.parent.as_ref().is_none_or(|p| !ids.contains(p))))
@@ -229,7 +219,7 @@ fn project(
     };
     let order = if !search.is_empty() {
         Order::Match
-    } else if parent.is_some() || roots || holder.is_some() {
+    } else if parent.is_some() || roots {
         Order::Priority
     } else {
         Order::Stage
@@ -270,11 +260,7 @@ fn project(
                 parent_index += 1;
             }
             index
-        } else if parent.is_some()
-            || roots
-            || holder.is_some()
-            || (status.as_deref() == Some("signoff") && selected)
-        {
+        } else if parent.is_some() || roots || (status.as_deref() == Some("signoff") && selected) {
             let index = parent_index;
             parent_index += 1;
             index

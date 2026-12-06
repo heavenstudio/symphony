@@ -108,7 +108,7 @@ fn a_preview_in_a_worktree_of_a_newer_build_never_moves_the_main_checkouts_board
          of "
     );
     // The board's page, read from the hub (which says first that the board is starting), and the
-    // agents' page, which opens the board itself: each unavailable, saying why. A server of its
+    // agents API, which reads the same hub: each unavailable, saying why. A server of its
     // own serves its one checkout at `/`.
     assert_eq!(actual.projects, Vec::<String>::new());
     for page in ["/api/tasks", "/api/agents"] {

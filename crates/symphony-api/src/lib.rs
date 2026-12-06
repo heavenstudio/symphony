@@ -62,7 +62,6 @@ pub mod report_page;
 pub mod reports;
 mod runs;
 pub mod runs_rollup;
-mod schema_updates;
 pub mod settings;
 mod task_diff;
 mod task_queries;
@@ -89,14 +88,9 @@ pub use people::{
 pub use report_page::{Grain, REPORTS_LANDED_PATH, REPORTS_PATH, ReportBucket, ReportsPage};
 pub use reports::{REPORT_SCHEMA, ReportDay, ReportHour, report_file};
 pub use runs::{
-    End, FailedTest, PIPELINES, RUN_LOG_MOST, RUN_LOG_PATH, RUN_LOG_TAIL, RUN_PATH, RUN_SCHEMA,
-    RUNS_DAYS, RUNS_FILE_BYTES, RUNS_PAGE, RUNS_PATH, RUNS_READ_BYTES, RunLine, RunLog, RunPage,
-    RunsPage, Suite, TRIGGERS, fold, run_day, run_name,
+    End, FailedTest, PIPELINES, RUN_SCHEMA, RunLine, Suite, TRIGGERS, fold, run_day, run_name,
 };
 pub use runs_rollup::{RUNS_DAY_SCHEMA, RUNS_ROLLUP, RunsDay};
-pub use schema_updates::{
-    SCHEMA_UPDATES_PATH, SCHEMA_UPDATES_SHOWN, SchemaUpdate, SchemaUpdates, UpdateState, UpdateTime,
-};
 pub use settings::{
     EntryNeed, EntryState, SETTING_WRITE_PATH, SETTINGS_PATH, Setting, SettingAction, SettingClass,
     SettingKind, SettingScope, SettingSource, SettingValue, SettingWrite, SettingWritten,
@@ -907,18 +901,6 @@ pub struct TaskHistory {
     pub entries: Vec<TaskEntry>,
     pub before: Option<i64>,
     pub after: Option<i64>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-pub struct AgentPage {
-    pub view: Agents,
-    pub tasks: Vec<Task>,
-    pub total: usize,
-    pub next: Option<String>,
-    /// The page was asked from the server's own machine ([`SessionGo::control`]).
-    #[serde(default)]
-    pub local: bool,
 }
 
 /// A document snapshot and the feed cursor taken atomically with it.

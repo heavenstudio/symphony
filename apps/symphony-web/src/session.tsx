@@ -1,5 +1,4 @@
-// An agent's Go to session control (docs/workflow/TASKS.md, "Going to a session"), which the agents page's
-// rows and a task's role chips draw: an ordinary link to its session's web address; for a page on
+// A task holder's Go to session control (docs/workflow/TASKS.md): a link to its web address; on
 // the server's machine, a button that has the Herdr app show its pane; for a page anywhere else, a
 // button that shows the pane's screen, read only. A subagent's goes to its parent's session and says
 // so; with nothing known there is none.
@@ -16,19 +15,6 @@ import { type SessionControl, sessionControl, viaParent } from "./session-contro
 import type { press } from "./session-press";
 import { snapshot } from "./shared";
 import type { AgentScreen, SessionGo } from "./wire";
-
-/** Unicode's White_Space but its one range (U+2000 to U+200A), by their code points. */
-const SPACES = [0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f];
-const MORE_SPACES = [0x205f, 0x3000];
-
-/**
- * Whether `code`, a UTF-16 unit, is a space as Rust's `char::is_whitespace` names one: Unicode's
- * White_Space. No surrogate is one, and U+FEFF, a space to JavaScript's `\s` and `trim`, is not;
- * U+0085 is.
- */
-export function whiteSpace(code: number): boolean {
-  return (code >= 0x2000 && code <= 0x200a) || SPACES.includes(code) || MORE_SPACES.includes(code);
-}
 
 /** What a press of Go to session shows: whether it is on its way, what it said, and a screen read. */
 export interface Going {

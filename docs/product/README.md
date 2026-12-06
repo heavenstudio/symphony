@@ -16,8 +16,6 @@ of it.
 - [A task's page](TASK.md) — its gates, timeline, brief, changes and thread, and the owner's approval.
 - [Reports](REPORTS.md) — the project's work over time: what was done, by how many agents, at what cost.
 - [Settings](SETTINGS.md) — what is in force and where each value comes from, and the preferences kept on the board.
-- [Runs](RUNS.md) — every recorded build and test, what runs now, and one run's steps, failures and log.
-- [The agents page](AGENTS.md) — who is at work, who went quiet, and how to reach each.
 - [Themes and appearance](THEMES.md) — a project's own name, icon and colours, and one device's own look.
 
 ## The form of a spec
@@ -51,8 +49,8 @@ on a phone (390x844), wide (1280x800) or both, as the line says, in the light sc
 `pictures/NAME-phone.png` and `pictures/NAME-wide.png`. The fixture has a board of its own, which
 `tools/product-pictures/board.sh` fills with a few tasks, one at least in every stage and waiting
 on each kind of thing the board names, and with agents live, stale and lost, and
-`tools/product-pictures/records.sh` writes there what its machine recorded: the runs of the last
-days and twelve days of hours, for Runs and Reports. The pictures after the list's `=machine` line
+`tools/product-pictures/records.sh` writes there what its machine recorded: twelve days of hourly figures
+for Reports. The pictures after the list's `=machine` line
 are of the machine's one server, started then over a machine folder of the script's own that
 holds the fixture and a second project with no board (`tools/product-pictures/pantry`), so its `/`
 is the project picker with one of each. Those after its `=theme` line are of the fixture's own
@@ -68,7 +66,7 @@ first.
 - **A new picture** is a line in `pictures.txt`: its name, the widths a document shows it at, the
   page's path and, for a state that takes a press to reach, the steps of `symphony shot` that
   reach it (`--click`, `--type`, `--key`). A state the fixture lacks is added to the fixture, a
-  task's to `board.sh`, a run's or an hour's to `records.sh`. Only a picture a document shows is taken and committed.
+  task's to `board.sh`, an hour's to `records.sh`. Only a picture a document shows is taken and committed.
 - **One command retakes them all**, or those named: `tools/product-pictures.sh queue`.
 - **No picture says the board is unwell.** A failed pass of the fixture board's callback dispatch,
   as a loaded machine can make, has every page say so for a minute or more. So the script reads
@@ -86,7 +84,7 @@ first.
   about 0.1 MB and a phone picture, at three pixels to the point, about 0.3 MB.
 - **Every picture is taken at one moment**, a Monday at 09:30 UTC that the script names: the
   fixture's board and its machine's records are written at moments counted back from it, the
-  server's board clock and its reads of those records (Reports' window, Runs' days) are held
+  server's board clock and its reads of those records (the Reports window) are held
   there, and `symphony shot --clock` holds the page's own. So a page that shows an age or a time
   ("oldest 6 d", a thread's dates) is the same picture on any day. Every date the fixture's files
   write (a card's dated lines, the commits) is before that moment, so an age reads as days and

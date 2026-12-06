@@ -156,11 +156,11 @@ describe("a built shell's manifest", () => {
 
 describe("the dev server's manifest", () => {
   it("serves the checkout's kinds from their sources, with the build's shared stylesheet", () => {
-    const manifest = devManifest(SERVED, { ...KINDS, agents: "src/kinds/agents.tsx" }, BASE);
+    const manifest = devManifest(SERVED, { ...KINDS, people: "src/kinds/people.tsx" }, BASE);
     expect(manifest).toEqual({
       board: { script: "/@symphony-web/src/kinds/board.tsx", imports: [], styles: [SHARED] },
       queue: { script: "/@symphony-web/src/kinds/queue.tsx", imports: [], styles: [SHARED] },
-      agents: { script: "/@symphony-web/src/kinds/agents.tsx", imports: [], styles: [SHARED] },
+      people: { script: "/@symphony-web/src/kinds/people.tsx", imports: [], styles: [SHARED] },
     });
     // A kind the checkout no longer has is gone, whatever the server's build holds.
     expect(manifest).not.toHaveProperty("reports");

@@ -1132,21 +1132,19 @@ fn feed_fixture(fake: &Arc<Fake>) -> (crate::testing::Tree, Arc<crate::live::Hub
         page.board.version = 8;
         page.history.clear();
         let work = diagnostic_work();
-        let probes = serde_json::json!({"panes": "inventory-reader-secret", "slots": "/private/inventory-reader"});
         let ordinary = serde_json::json!({"region": "task", "op": "upsert", "key": "tools/visible",
             "data": {"slug": "tools/visible", "title": "ordinary-project-data"}});
         page.history.push_back(crate::live::Event {
             version: 7,
-            json: serde_json::json!({"changes":[ordinary, {"region":"machine-work","data":work},
-                {"region":"agent-probes","data":probes}],"version":7})
+            json: serde_json::json!({"changes":[ordinary, {"region":"machine-work","data":work}],"version":7})
             .to_string(),
             waits: None,
         });
         page.history.push_back(crate::live::Event {
             version: 8,
-            json: serde_json::json!({"changes":[{"region":"machine-work","data":work},
-                {"region":"agent-probes","data":probes}],"version":8})
-            .to_string(),
+            json:
+                serde_json::json!({"changes":[{"region":"machine-work","data":work}],"version":8})
+                    .to_string(),
             waits: None,
         });
     }

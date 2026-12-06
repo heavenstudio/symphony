@@ -646,6 +646,27 @@ fn every_header_and_home_link_lands_in_a_project_whose_guide_is_docs_review() {
     );
 }
 
+/// A copied bookmark to a retired page opens the project's ordinary 404. Its header links back
+/// to the running app, including when the bookmark names a run or a machine section.
+#[test]
+fn retired_pages_show_not_found_and_the_header_leads_back_to_the_project() {
+    let server = shared();
+    let Some(mut browser) = chrome() else { return };
+    for path in ["/alpha/agents#machine-context", "/alpha/runs?run=0123"] {
+        browser.open(&server.url(path));
+        assert!(browser.wait_for("document.title.startsWith('Not found') && document.body.innerText.includes('Nothing is here')", SHOWN), "{path}");
+        assert_eq!(browser.eval("document.querySelectorAll('header a[href$=\"/agents\"], header a[href$=\"/runs\"]').length"), json!(0));
+        browser.eval("document.querySelector('header a[href=\"/alpha/\"]').click()");
+        assert!(
+            browser.wait_for(
+                "location.pathname === '/alpha/' && document.querySelector('.hero-title') !== null",
+                SHOWN
+            ),
+            "{path}"
+        );
+    }
+}
+
 /// The page's links and pictures on this server as a new tab, a copy or a long-press opens them
 /// (`a.href`, `img.src`, the address resolved against the page): each by its path and fragment,
 /// and, apart, the markup of those whose address leaves the project at `base` without being its
@@ -737,12 +758,7 @@ fn every_link_of_a_projects_pages_names_its_page_under_the_projects_base() {
         (
             "/alpha/tasks",
             ".taskcard a[href$='/task/links/parent']",
-            &[
-                "/alpha/task/links/parent",
-                "/alpha/agents",
-                // No machine reports alpha's builds: the Build and Test rail's link.
-                "/alpha/agents#machine-context",
-            ],
+            &["/alpha/task/links/parent"],
         ),
         (
             "/alpha/task/links/child",
@@ -830,30 +846,24 @@ fn href_of(browser: &mut Chrome, selector: &str) -> Value {
     ))
 }
 
-/// The rest of a project's pages write their links under its base too: the agents page, the toast
+/// The rest of a project's pages write their links under its base too: the toast
 /// and the activity panel that show an agent's reply, a folder, another project's document and its
 /// picture, a plugin's page and a missing task's way back. A copied picture address, opened with
 /// no page to refer it, loads the picture.
 #[test]
-fn the_agents_activity_folder_plugin_and_missing_pages_name_their_links_under_the_base() {
+fn the_activity_folder_plugin_and_missing_pages_name_their_links_under_the_base() {
     let board = ScratchBoard::start();
+    // Make the board before its missing-task link is read.
+    board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
     let server = OneServer::start(board.address());
-    let actor = board.call_in_database(DATABASE, "register", json!({"kind":"worker"}));
-    let by = &actor["handle"];
-    board.call_in_database(
-        DATABASE,
-        "create",
-        json!({"slug":"links/held","title":"Held","by":by}),
-    );
-    board.call_in_database(DATABASE, "claim", json!({"slug":"links/held","handle":by}));
     let Some(mut browser) = chrome() else { return };
-    browser.open(&server.url("/alpha/agents"));
+    browser.open(&server.url("/alpha/"));
     links_stay(
         &mut browser,
-        "/alpha/agents",
+        "/alpha/",
         "/alpha",
-        ".agents-now a[href$='/task/links/held']",
-        &["/alpha/task/links/held"],
+        ".hero-title",
+        &["/alpha/tasks"],
     );
     // An agent's reply under the register's card, written as `symphony reply` writes it, arrives
     // as a toast; the bell lists it.
@@ -1237,10 +1247,8 @@ impl HeaderProfile {
 /// Beside an open side panel on a narrow desk the one server's header, the projects switch in it,
 /// stays one row inside the width the panel leaves it, on a document five folders deep and on the
 /// board, read by the person at the machine under a name as long as a name is shown. One part
-/// gives way at a time: the crumbs drop out and the pages keep the shown page whole; the reader's
-/// name shortens to its least; then the project's name beside the mark gives way, the bell's name
-/// still drawn at 960; and at 901 the bell is drawn alone, beside the chat sheet the room that
-/// frees the project's name whole again. At 1024 the project's name is whole.
+/// gives way at a time: the crumbs drop out, the shown page stays whole, and the bell label
+/// gives way only when the project switch and the rest no longer fit.
 #[test]
 fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
     use super::header::{FIVE, LONG_NAME, LONGEST, beside, beside_panel};
@@ -1279,10 +1287,9 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
                     browser.eval("document.querySelector('.app-you').textContent"),
                     json!(LONGEST)
                 );
-                let expected = match width {
-                    901 if panel == "#quick-sheet" => beside(trail, false, true, true),
-                    901 => beside(trail, true, false, true),
-                    960 => beside(trail, true, false, false),
+                let expected = match (width, panel, trail) {
+                    (901, "#activity-panel", None) => beside(trail, false, true, true),
+                    (901 | 960, _, _) => beside(trail, true, false, false),
                     _ => beside(trail, false, true, false),
                 };
                 assert_eq!(

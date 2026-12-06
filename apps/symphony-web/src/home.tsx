@@ -319,12 +319,10 @@ const Tiles = memo(function Tiles({ counts }: { counts: Counts }) {
         label="tasks in progress · in review"
         tone="tasks"
       />
-      <Tile
-        to="/agents"
-        value={tasks ? String(tasks.agents_live) : "–"}
-        label="agents live"
-        tone="agents"
-      />
+      <div className="tile card tone-agents">
+        <b>{tasks?.agents_live ?? "–"}</b>
+        <span>agents live</span>
+      </div>
     </div>
   );
 });
