@@ -7,10 +7,11 @@ spend under the selected company. This retains the working web/phone delivery pa
 the missing coding interaction on demand. The [pending choice](#merge-client-workspace) selects
 this direction; the [host decision](merge-one-backend.md#merge-backend-authority) stays independent.
 The product also requires a standalone local factory and remote factory access on iOS, Android,
-macOS, Linux and Windows. Recommend a shared Rust local engine and bundled React/TypeScript UI in
-a Tauri 2 system-webview shell, with authoritative local SQLite and opt-in peer hosting, as
-[local and connected factories](local-and-remote-factories.md) specifies. Browser delivery alone
-does not meet that requirement. This is proposed implementation, subject to its bounded slice.
+macOS, Linux and Windows. Recommend a shared Rust local engine, authoritative local SQLite and
+opt-in peer hosting, as [local and connected factories](local-and-remote-factories.md) specifies.
+Keep the React web/desktop workspace; Tauri 2 is a packaging candidate, with mobile editor/thread
+suitability to compare against a native reference before choosing the phone toolkit. Sharing
+the engine requires no single UI toolkit. Browser delivery alone does not meet the requirement.
 
 **T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
 runtime/stock-client continuity become the primary release objective, and the actual combined

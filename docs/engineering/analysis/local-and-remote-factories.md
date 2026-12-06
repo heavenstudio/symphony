@@ -5,13 +5,15 @@ A phone must do simple work on its own files and also control a factory on anoth
 A remote-only client or a SQLite read cache does not meet that requirement.
 
 **Recommended implementation, not a delivered app:** share an in-process Rust application
-library, an authoritative local SQLite store and bundled/native tools. Bundle the existing
-React/TypeScript UI in a **Tauri 2 system-webview shell** on all five platforms, with native file,
-credential and lifecycle integrations. Keep the React browser client for remote access and rich
-documents/diffs. This preserves UI and application behavior through adapters; it does not embed
-the whole Symphony server, board CLI, PostgreSQL installation or desktop agent runtime in a phone.
-[Tauri's platform and bridge documentation](https://v2.tauri.app/start/) supports this construction,
-not its performance or readiness for this product. One bounded slice must establish both.
+library, an authoritative local SQLite store and bundled/native tools across all five OSes.
+Keep the React/TypeScript web UI and reusable desktop workspace; evaluate **Tauri 2** first for
+desktop packaging. Compare its mobile editor/thread workflow with a native phone reference
+before choosing the phone UI toolkit. Native file, credential and lifecycle adapters are needed
+either way. Sharing a product engine does not require one UI toolkit, and every platform must
+still host and connect to factories independently. This preserves behavior through adapters;
+it does not embed the whole Symphony server, board CLI, PostgreSQL installation or desktop agent
+runtime in a phone. [Tauri's platform/bridge documentation](https://v2.tauri.app/start/) establishes
+a construction route, not five-OS UI suitability or readiness for this product.
 
 ## One factory authority, two client adapters
 
@@ -39,6 +41,30 @@ documents, previews and factory content outside that privilege boundary. Tauri's
 [capabilities](https://v2.tauri.app/security/capabilities/) restrict bridge access; they do not
 implement peer authentication or factory authorization. A web browser uses the remote adapter;
 it does not acquire native local tools by loading the page.
+
+## Frontend choice to prove
+
+The deployed examples support several approaches; they do not establish a universal winner or
+market share. Keep framework suitability separate from the required local/remote factory model.
+
+| Evidence | What it means for this recommendation |
+|---|---|
+| T3 ships Electron desktop and Expo/React Native mobile. Its founder cites cross-platform performance ([statement](https://x.com/theo/status/2030780730582933635)); no comparative timings are supplied there. | Existing Node server startup and native bridge behavior carry real integration work; the founder's judgment is not a benchmark of Symphony. |
+| Orkas's studied source uses Electron/Node for its window and agents ([manifest](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/package.json)). No maintainer rationale against Tauri is established by the checked sources. | Preserving its process/native-module integrations is an engineering reason to keep that stack, not an attributed rejection of Tauri. |
+| Paperclip's proposed [Tauri shell PR](https://github.com/paperclipai/paperclip/pull/15122#issuecomment-6829347533) launches its existing server. Closure cites inactivity/codebase drift. | It is an unmerged packaging proposal; that closure does not decide the technical merits of Tauri. |
+| [OpenCode's engineer](https://dev.to/brendonovich/moving-opencode-desktop-to-electron-4hip) reports a Tauri-to-Electron move over their WebKit rendering/styling and separate CLI startup. [Fluxzy's maintainer](https://www.fluxzy.io/resources/blogs/electron-to-tauri-migration-fluxzy-desktop) reports shipping Electron-to-Tauri with its Angular UI/.NET engine, reducing its Windows installer from about 190 MB to 55 MB. | Rendering and process architecture matter. Opposite migrations and one installer result cannot predict this editor's latency, memory or phone behavior. |
+| [Shopify](https://shopify.engineering/shopify-app-rebuild) reports a deployed 2026 React Native-to-Swift/Kotlin rebuild. [Discord's production notes](https://discord.com/blog/discord-patch-notes-september-8-2026) report continued mobile React Native upgrades. | Native migration is real; so is continuing production use of React Native. Neither establishes the right phone UI for this workload. |
+| [1Password's engineering account](https://1password.com/blog/1password-8-the-story-so-far) separates a Rust core across five OSes from native phone UIs and Electron desktop. | A shared Rust factory with platform-specific UI is a concrete architecture, not a failure to share the product. |
+
+Use the same Rust/SQLite core, fixed long thread and large diff on the oldest supported iPhone
+and a midrange Android phone: compare the packaged WebView editor/thread with a thin native
+reference. Include editable cold launch, typing/selection during streaming, scroll/frame times,
+peak memory, Files/SAF import/save, lock/resume, keyboards and screen-reader navigation. On
+desktop compare the React workload in WebKit/WebKitGTK and Chromium, including Linux; Tauri's
+[WebView versions](https://v2.tauri.app/reference/webview-versions/) follow different platform
+update paths. Keep existing budgets and measure native adapter cost. Adopt shared views where
+that slice passes; retain the same engine/protocol if phones need native screens. This comparison
+is proposed, not a new owner card or an assertion that either UI has passed.
 
 ## Files, models and tools
 
@@ -122,7 +148,7 @@ that any complete runtime is mobile-embeddable.
 | `connected-simulator-xLfMg2/receipt.json` · separate macOS process to foreground iOS Simulator | One HTTP health request reached the app's Rust listener over same-machine loopback. This separate bundle did not integrate the task prototype, authentication, TLS, physical LAN peers, simultaneous clients or background availability. |
 | `on-device-model/README.md`, `macos.json`, `ios-simulator.json` · Apple Silicon Mac/macOS 26.6.2 and iPhone 16 Pro Simulator/iOS 26.5 | Separate Foundation Models probes called a local read-only tool for a synthetic task title and returned it. Each called the tool twice; model-driven writes still need duplicate protection. This was not the deterministic factory test or an airplane-mode physical phone. |
 
-The SwiftUI harness proves its tested core operations, not the proposed React/Tauri UI. None
+The SwiftUI harness proves its tested core operations, not the candidate React/Tauri UI. None
 ported the Symphony board, tested mobile background hosting or measured Android, Linux or Windows
 execution. A simulator running on a Mac is not a physical iPhone or a second physical network
 device, and these separate successes do not constitute one integrated factory acceptance run.
@@ -137,8 +163,8 @@ phone, then reconnect and read the host's continuing result with its source fact
 Reject a stale or revoked approval there. Test a phone as the foreground host too, then suspend
 it and show unavailability/recovery rather than claiming uninterrupted service.
 
-This slice owes real-device Files/SAF, network and suspend/relaunch evidence; Tauri rendering,
-touch, accessibility and existing browser byte/interaction budgets; model identity, provisioning,
+This slice owes real-device Files/SAF, network and suspend/relaunch evidence; the candidate UI
+comparison, touch, accessibility and existing browser byte/interaction budgets; model identity, provisioning,
 quality, memory and thermal evidence; and desktop service tests on all three OSes. Simulator
 link/persistence proof, source inventories and a model answer cannot sign off those capabilities
 or desktop coding quality. The architecture is a recommendation; no architecture option, store

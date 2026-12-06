@@ -40,9 +40,11 @@ install or release is part of this analysis.
 
 The product must run a factory and client on iOS, Android, macOS, Linux and Windows, as well as
 connect to factories elsewhere. Recommend extracting a shared in-process Rust application
-library with authoritative local SQLite and bundled/native local tools, accessed by a bundled
-React/TypeScript UI in a Tauri 2 system-webview shell. An opt-in authenticated HTTP/event
-listener serves that same factory to peers; the app's own local adapter calls the core directly.
+library with authoritative local SQLite and bundled/native local tools. Keep the React web and
+reusable desktop workspace, evaluate Tauri 2 packaging, and compare its phone editor/thread with
+a native reference before choosing mobile UI. The shared core does not require one UI toolkit.
+An opt-in authenticated HTTP/event listener serves that same factory to peers; the app's own
+local adapter calls the core directly.
 The [shared architecture and acceptance flow](local-and-remote-factories.md) covers files,
 models, credentials and lifecycle. This is proposed extraction/adaptation, not embedding the
 existing server/CLI wholesale or a claim that its board already runs on mobile.
