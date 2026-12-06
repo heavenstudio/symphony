@@ -56,7 +56,7 @@ board 150,000, task 145,500 cold and 20,000 return; owner caps home/board 300,00
 Historical live until-quiet visits used different pins/caps/windows from the current fixture.
 No budget is raised. The [client evidence](../../engineering/analysis/merge-client.md#decision-evidence)
 holds exact pins, denominators, methods, heap figures, production reproduction and remaining gaps.
-No merged workflow, host, implementation or retirement is approved. The report's client chapter
+The host, client shell, implementation trial and retirement remain separate decisions. The report's client chapter
 shows the same actual captures and proposed designs, with full-size views in the offline edition.
 
 ## Explore features
@@ -106,11 +106,11 @@ Independent review covers all 1,662 records.
 
 ### Product strategy
 
-Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.
+Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. The approved board-agent direction is A: open the agent's thread from its task to watch tools, answer questions, approve actions and steer it. Keep the terminal launcher for the initial stage; the thread migration is unimplemented. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.
 
 Paperclip contributes two especially valuable patterns: name the run before starting it, and record who must acknowledge or act on an outcome. Rebuild those patterns against board-specific membership. Orkas contributes the ability to inspect what a named worker knows, what it can use and which output came from its reply. Take these as interaction designs. The Orkas trial did not execute a model, and Paperclip's exercised runs used stubs. No evidence here warrants installing either product's whole runtime to obtain these behaviors.
 
-The 21 reviewed studies cover 1,619 user-facing features and 43 internal mechanisms. Of the 1,662 decisions, 325 preserve a working contract, 245 take a behavior substantially as designed, 855 adapt it, 175 defer it pending evidence and 62 omit it. These counts describe individual choices. They do not estimate how much code can be reused.
+The 21 reviewed studies cover 1,619 user-facing features and 43 internal mechanisms. Of the 1,662 decisions, 325 preserve a working contract, 245 take a behavior substantially as designed, 855 adapt it, 175 defer it pending evidence and 62 omit it. These counts describe individual choices. They do not estimate how much code can be reused. The agent-session study retains its original terminal recommendation as research history; the approved product direction is A.
 
 The comparison starts with the commitments Symphony already makes to its users. Of its 360 user-facing features, 303 keep their contract and 57 need adaptation. None received defer or omit. Keeping the job can require replacing the implementation. For instance, Symphony's Mac host suppresses page notifications while its own sender writes to stderr. Keep the obligation to notify the right person, replace that delivery path with T3's working alerts, and suppress page delivery only after a selected sender can deliver the event. The distribution reflects the decision to preserve existing board and project obligations. It cannot establish that Symphony has the better implementation in every case.
 
@@ -152,9 +152,9 @@ Record total and incremental cold transfer, repeat navigation, live message byte
 
 #### 4. Make interruptions and costs explainable
 
-Keep board workers in independent terminals for now. Borrow Paperclip's run-bound usage receipts, durable deadlines and delivery status, plus Symphony's task, role, round and separate cache-write counts. Surface the provider's quota separately from recorded task use. Give an operator a drain and show whether each worker continued, resumed or retried.
+Keep board workers in independent terminals in the initial stage, then migrate roles to the approved T3 thread UI as recovery and permission requirements are proved. Borrow Paperclip's run-bound usage receipts, durable deadlines and delivery status, plus Symphony's task, role, round and separate cache-write counts. Surface the provider's quota separately from recorded task use. Give an operator a drain and show whether each worker continued, resumed or retried.
 
-With at least six active board workers, restart the service while an approval and an addressed message are pending. Inspect process identity, side effects and receipt replay before considering moving board workers into server-hosted threads. T3's active agent stopped in two shutdown trials. In 11 matched stub scenarios Paperclip's opt-in CLI got whole totals onto the right task in ten, Symphony in seven. Symphony preserved separate cache writes in five comparable complete cases where Paperclip folded them into input. Both mishandled an unreleased task switch. Repeat with task switching, late usage and missing prices before using results for spending decisions. [Work continuity](merge-agent-sessions.md) · [Comparable token scenarios](paperclip-evaluation.md#cost-compare)
+With at least six active board workers, restart the service while an approval and an addressed message are pending. Inspect process identity, side effects and receipt replay before migrating roles to threads. The sessions trial cut a build and its continuation repeated the work and approval (n=1); the native-workflow trial ended a workflow at shutdown (n=1). In the complement trial a message missed the idle agent and all 20 board commands required approval in Supervised mode. No board-launched agent has run as a T3 thread; recovery, idle delivery and the selected permission policy remain unproved migration requirements. In 11 matched stub scenarios Paperclip's opt-in CLI got whole totals onto the right task in ten, Symphony in seven. Symphony preserved separate cache writes in five comparable complete cases where Paperclip folded them into input. Both mishandled an unreleased task switch. Repeat with task switching, late usage and missing prices before using results for spending decisions. [Work continuity](merge-agent-sessions.md) · [Comparable token scenarios](paperclip-evaluation.md#cost-compare)
 
 [Tokens recorded per agent, task, role and round](merge-feature-map/feature-map.html#v=card&f=sym%3Aboard-agents.token-usage "symphony-feature")
 
@@ -230,13 +230,13 @@ Preserve inspectable project policy, live board settings, device preferences and
 
 [Default permission mode](merge-feature-map/feature-map.html#v=card&f=t3%3Aweb-settings.permission-defaults "symphony-feature")
 
-#### The 16 owner decisions remain open
+#### Decision order and current answers
 
-The dependencies below follow the published decision table. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.
+The dependencies below follow the original 16-card decision table, whose recommendations and option letters remain history. Board-agent hosting is approved as A: a thread UI opened from the task. Backend and client remain separate unresolved choices; use their current linked cards. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.
 
-Six decisions can be made independently. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.
+The original table groups six decisions as independent. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.
 
-After the backend choice, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion govern the client, board store, worker lifetime and extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.
+In that table, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion follow the backend choice. The hosting answer now sets the thread UI direction; it does not select the client shell, board store, permission policy, provider or extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.
 
 After the choices of concept model, backend and lesson home, orkas-fusion determines how heavily to depend on Orkas. Its visible profiles and memory editing can inform a design even if no upstream code is taken.
 
@@ -290,10 +290,14 @@ constraint. The proposed next step is that one bounded workflow, not a four-way 
 client card remains pending and independent of the host choice.
 [Client decision](../../engineering/analysis/merge-client.md#merge-client-workspace)
 
-A person’s own conversations would use T3 Code threads. The recommendation keeps board-launched agents
-in terminals. The source reading shows that a server reload leaves those terminals running. T3 Code
-ended its agent when its server stopped in two trials. The consequence of keeping terminals is that the
-thread view would show the person’s own conversations while board agents would remain in terminals.
+Board agents will use T3 Code threads under the approved A direction. Open an agent’s thread from
+its task to see tool activity, answer questions, approve actions and steer the agent. The initial
+stage keeps the terminal launcher; moving agents into threads requires recovery and permission
+work that has not been implemented or proved. In the sessions trial a server stop cut a build,
+then a continuation repeated the build and its approval; a second shutdown trial ended a workflow.
+In the complement trial an addressed board message missed the agent after idle release, and all
+20 board commands required approval in Supervised mode. Symphony’s terminals outlive a server
+reload by source reading. These findings set migration requirements for A.
 [Agent sessions and harnesses](merge-agent-sessions.md#merge-agent-hosting)
 
 ## What could change the recommendation
@@ -308,8 +312,9 @@ replay met 9/10/9/7 conflicting files over four updates; all four copied databas
 ledger-row deletion before migration, without server starts, not a safe production procedure.
 [Proposed slice and reversal](../../engineering/analysis/merge-one-backend.md#the-choice)
 
-A trial in which six or more board agents held as threads continue across a server restart, with
-their work and approvals preserved, would weigh in favor of hosting those agents as threads.
+For the approved board-thread direction, a migration check still needs six or more board agents
+to continue across a server restart without repeating work or approvals, receive addressed
+messages after idle release and apply the selected permission policy. No such trial has run.
 [Agent sessions and harnesses](merge-agent-sessions.md#merge-agent-hosting)
 
 A Rust fork has already declared branches for 257 of T3 Code’s 267 RPC names, including 33 of 34
@@ -362,7 +367,10 @@ describes the board, while its hero is inherited and its separate board picture 
 
 ## Decisions for the owner
 
-Hosting and the client remain unresolved. The current host proposal recommends Symphony with
+Board-agent hosting is A: open the agent’s T3 Code thread from its task, watch tools, answer
+questions, approve actions and steer it. Terminals carry the initial stage. Recovery and
+permission behavior remain unproved migration requirements. Backend and client remain
+unresolved. The current host proposal recommends Symphony with
 selected T3 UI and a narrow owned API; T3 is conditional on stock-client fidelity or failed
 integration evidence. The proposed first slice is isolated and reversible. Both earlier rejected
 cards remain history. [Host proposal and history](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
@@ -371,6 +379,8 @@ cards remain history. [Host proposal and history](../../engineering/analysis/mer
 The concept direction combines factories, task/root conversations and durable named agents.
 Its current question is [visiting-agent availability](projects-sessions-agents.md#factory-task-threads),
 independent of host or client. The old product-concept-model links and letters below are historical.
+The agent-hosting row also preserves the submitted B recommendation; the approved answer is A
+on its linked card.
 
 ### Original decision order, December 3, 2026
 

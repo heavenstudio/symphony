@@ -1,34 +1,29 @@
 # Agent sessions and harnesses
 
-In a merged product built as a fork of T3 Code, as
-[one backend](../../engineering/analysis/merge-one-backend.md#the-choice) recommends, the agents
-the Symphony's task board staffs should stay in terminals that outlive the server, as today. That
-is answer B, recommended on the card below; answer A would make each one a T3 Code thread, a
-conversation with one agent shown live in T3 Code's page. A fork is T3 Code's code copied and
-changed into one product; the board is the Symphony's shared list of tasks, units of work that
-agents claim and report on. The board launches three kinds of agent: Claude Code, Codex and, where
-a project switches it on, Pi, another coding agent (`crates/tasks/src/launch/defaults.rs:47`). Pi
-reaches Claude models only through pi-claude-bridge, which runs Claude Code on the machine's own
-`claude` sign-in (`docs/operations/PI.md:47-51`).
+The approved direction is A: open a board agent's T3 Code thread from its task to see tool
+activity, answer questions, approve actions and steer the agent. The task keeps the shared brief,
+role and review record; the agent's thread is its live conversation. The first stage keeps the
+current terminal launcher. Roles move to threads only as their migration requirements are met;
+the thread provider has not been built or tried. [The choice](#the-choice) records the approval
+and preserves the submitted B recommendation as history.
 
-The main reason: T3 Code ended its agent when its server stopped, once in each of two trials (run).
-The Symphony's agents keep working while its server reloads (read in code and documents, not run),
-and it reloads at each green release, one whose checks passed. This repository made 33 release
-tags in the 19 days from 2026-11-13 to 2026-12-01; the merged product's cadence is not known. A
-release run here starts about every 27 landings, as it counts only those of tasks agents worked
-(`docs/workflow/RELEASES.md:1214`, `:1234-1236`). T3 Code also ended each idle Claude Code process
-two minutes after its last turn, in all 30 threads timed (run). After that idle release, a board
-message stopped reaching the agent (one run). In T3 Code's Supervised mode, which asks before
-commands and file changes, all 20 board commands waited for an approval (one trial). Under A, the
-project's allow rules, the commands an agent may run without asking, would stop being what lets a
-command through. Closing these gaps under A would take fork code whose size nobody has estimated;
-under B, T3 Code's thread view would show a person's own chats but not the board's agents.
+Recovery and permissions remain requirements to prove. In the sessions trial, stopping T3 Code's
+server ended its Claude agent and cut a build; an automatic continuation repeated the build and
+asked for its approval again (n=1). The native-workflow trial ended a running workflow at shutdown
+(n=1). The concurrency trial timed idle release in all 30 Claude threads at about two minutes.
+In the complement trial, an addressed board message missed the agent after idle release (one
+run), and all 20 board commands needed approval in Supervised mode (one trial). Symphony's
+terminals outlive its server by code and document reading, not a trial. Moving a role requires
+preserving work and approvals through restart, delivering idle messages and applying the chosen
+permission policy. Their implementation and cost remain unproved.
 
-The Symphony was read at commit `b28ecf796` and checked again at `b67d872b2`, T3 Code at
-`ec128fa4f9`. The page also rests on trials of T3 Code's side with few real turns of the cheapest
-models, on a loaded machine. No board-launched agent has run in a T3 Code thread; one trial worked
-a scratch board by hand from T3 Code threads. [The choice](#the-choice) puts A and B to the owner
-on [its card](#merge-agent-hosting); the evidence narrows the choice and does not decide it.
+The Symphony was read at `b28ecf796` and checked again at `b67d872b2`, T3 Code at `ec128fa4f9`.
+The trials used few real turns of cheap models on a loaded machine. No board-launched agent has
+run in a T3 Code thread; the complement trial worked a scratch board by hand from threads.
+[Backend](../../engineering/analysis/merge-one-backend.md#the-choice),
+[client shell](../../engineering/analysis/merge-client.md#the-choice),
+[permission policy](permissions-and-pipelines.md) and
+[terminal retirement and provider choices](#what-a-later-card-decides) keep their own decisions.
 
 ## What it rests on
 
@@ -339,7 +334,7 @@ commits, not of conflicts). How the fork holds such code is
 [keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md#the-choice), which
 recommends keeping the product's code in modules of its own with thin hooks into T3 Code's files.
 
-**What it breaks for the board's agents.** Surviving a restart: T3 Code ended its agent when its
+**Migration requirements from the trials.** Surviving a restart: T3 Code ended its agent when its
 server stopped (n=1 in each of two trials). The board's own delivery after the idle release (one
 run). The allow rules as the gate (one trial). In one two-session run the board showed a rounded
 2M tokens in 30 calls and the transcripts held about 2.25M in 35.
@@ -389,8 +384,8 @@ is not evidence that the interrupted turn continues once, with the same pending 
 Foredeck's optional Devin Cloud path is a useful counterexample to equating remote sessions with
 that guarantee. Its adapter explicitly declares `pendingRequestsSurviveRestart: false` and no
 local command/file approvals. Approval happens remotely; the provider defaults off and requires
-configured access. The board's hosting question remains B on the current evidence. The stated
-trial that could change it still needs to exercise restart, duplicate work, delivery and approval
+configured access. These examples do not prove the approved A direction's recovery requirements.
+A migration trial still needs to exercise restart, duplicate work, delivery and approval
 preservation together.
 [Adapter capabilities](https://github.com/artembatutin/foredeck-t3code/blob/9403ba0e9f375b77f2e12fd644b7af51145b7b52/apps/server/src/fd/devin-cloud/adapter.ts#L44-L94)
 and
@@ -399,31 +394,25 @@ and
 
 ## No third answer, and the other backends
 
-"Terminals only", with T3 Code's threads holding no agent, is not offered: under the recommended
-backend and client T3 Code's server and threads are in the product in any case, so it means either
-removing T3 Code's chat from the fork, one of the main things the merge would bring, or leaving it,
-which is B. Retiring the terminals is not part of A: it is the step with no cheap way back, asked by
-a later card before it is taken.
-
-Under the other answers to [one backend](../../engineering/analysis/merge-one-backend.md#the-choice)
-the recommendation stays B. If the Symphony's server re-implements T3 Code's, it holds board agents
-as threads only by re-implementing T3 Code's provider adapters. With two backends behind one door,
-T3 Code is taken as released, so its idle release and stop at a restart cannot change, and the
-board could start threads only over the `/mcp` endpoint that refused the credentials tried. With
-no merge, the two linked, this card is not needed: the board's agents stay in terminals.
+The approved thread UI direction does not select a server or client shell. The current
+[backend proposal](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+weighs Symphony authority with selected T3 UI against T3 authority; either must provide the
+board-to-thread launch, permission and recovery path. A thread view alone establishes none of
+those capabilities. Keeping two unchanged systems behind one address also leaves the observed
+idle-delivery and restart behavior unresolved. With no merge, the original card is not needed.
+Retiring local terminals remains a later decision, before that step is taken.
 
 ## The choice
 
-The card decides where the board's agents live at the end of the merge: as threads of the one
-server, or in terminals that outlive it. Conditions not on the card bear on it too. Fork code shown
-to deliver a board message into a thread after the idle release, with T3 Code's auto mode or a
-trusted folder shown to keep the allow rules' effect, would remove two of A's objections and leave
-the restart one. A count showing that most concurrent board agents are sub-agents of a few
-orchestrator sessions would lower both A's restart cost and its gain. A TypeScript port of the
-board, chosen by the later card on where the board ends, would shrink B's carry advantage at the
-end, though not at the first or middle stages.
+The approved card sets A as the end state: the board agent's thread opens from its task, with
+live tools, questions, approvals and steering in the product. The initial terminal launcher
+remains until roles can move with their work, approvals and addressed messages preserved.
+No board-to-thread migration has run. Auto mode or a trusted folder has not been shown to keep
+the project's allow rules' effect in this path; the permission policy needs its own decision.
+The card below retains its original options, recommendation and evidence, followed by the
+owner's verdict and the reply.
 
-- [x] **merge-agent-hosting** — Board agents start in terminals during the first stage. Where should they run once the merge is complete? A: run them as T3 Code threads, with their tool calls and approvals in the product. This requires a way to preserve live work over server restarts. B: keep board agents in terminals opened from the board and use T3 Code threads for your own chats. Recommended: B. T3 Code ended its agent when its server stopped in each of two trials. The Symphony’s terminals outlive its server, which reloads on a green release. The size of a thread implementation that preserves their work and approvals is unknown. Approve and say A or B in the note, or comment. Not needed if **merge-backend** is D. *After:* merge-backend. [[analysis/merge-agent-sessions#The choice]]
+- [r] **merge-agent-hosting** — Board agents start in terminals during the first stage. Where should they run once the merge is complete? A: run them as T3 Code threads, with their tool calls and approvals in the product. This requires a way to preserve live work over server restarts. B: keep board agents in terminals opened from the board and use T3 Code threads for your own chats. Recommended: B. T3 Code ended its agent when its server stopped in each of two trials. The Symphony’s terminals outlive its server, which reloads on a green release. The size of a thread implementation that preserves their work and approvals is unknown. Approve and say A or B in the note, or comment. Not needed if **merge-backend** is D. *After:* merge-backend. [[analysis/merge-agent-sessions#The choice]]
   [2026-12-03 16:34] agent — Posted for the board task `docs/t3code-merge-evaluation`.
 
     **What was measured.** A SIGTERM to T3 Code's server mid-turn ended its Claude agent and cut the running build at step 40 of 90, and after the restart a continuation started by itself re-ran the build and asked again for the approval already given (n=1); a running workflow ended the same way (n=1). T3 Code released an idle Claude process 120.02 / 120.15 / 120.85 s after its last result (least / median / most, n=30), and after that release a board message stayed in the board's inbox until the thread was written to by hand (one run). In Supervised mode 20 of 20 board commands met an approval, 11 of them single commands the allow rule matches (one trial). With 6 to 25 threads at once all 231 completed, at 25 4 of 175 starts were refused on a locked SQLite file, and the last thread started 28 to 127 s after its request (7 runs, wall clock, loaded machine), against the board's 0 / 6 / 25 running agents an hour. No agent the board launched has run in a T3 Code thread: what was run is the reverse, a board task worked by hand from inside T3 Code threads, where the project's hooks ran on all 32 tool calls of two sessions and the heartbeat hook passed its 10 s limit in 3 of the 5 turns that ran tools, on a loaded machine. The Symphony's side was read in code and documents, not run.
@@ -440,10 +429,12 @@ end, though not at the first or middle stages.
 
     **Where the detail is.** [The two agent paths](#the-two-agent-paths), [what was run](#what-was-run), [what the Symphony needs](#what-the-symphony-needs-of-whatever-holds-an-agent), [A](#a-board-agents-as-threads), [B](#b-board-agents-in-terminals), [what a later card decides](#what-a-later-card-decides), [how it was measured](#how-it-was-measured); [one backend](../../engineering/analysis/merge-one-backend.md#the-choice), [keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md#the-choice), [Claude Code inside T3 Code](merge-claude-code-parity.md#beside-the-symphony).
   [2026-12-05 22:26] owner · approved — A - the whole point of T3 code is to have a better UI based approach instead of relying solely on terminal based usage
+  [2026-12-05 22:28] agent — A is the target for board agents. Open a task’s agent thread in T3 Code to see tool calls as they happen, answer questions, approve actions, and steer the work. The first stage keeps the current terminal launcher. Before moving a role to threads, we need to show that a server restart preserves its work and approvals, and that messages reach it after it goes idle.
+  [2026-12-05 22:28] agent · resolved
 
 ## What a later card decides
 
-These decisions exist only under A. They are named here and not posted; each row gives the
+These implementation decisions follow the approved A direction. They are named here and not posted; each row gives the
 evidence there is and what is missing.
 
 | Decision | Evidence | Missing |
@@ -718,4 +709,5 @@ repaired and the repair checked.
 - What ends a Codex app-server under T3 Code (ends at 113 and 116 s).
 - How often the merged product's releases would restart the fork's server: 33 tags in the 19 days
   from 2026-11-13 to 2026-12-01 is this repository's cadence over that window.
-- Whether the board's agents must outlive a server restart: the owner has not said.
+- How to meet the migration requirement to preserve a board agent's work and approvals through
+  a server restart.
