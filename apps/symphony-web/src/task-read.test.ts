@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readBrief } from "./task-brief-more";
 import {
   heardEntry,
-  readBrief,
   readEntry,
   readHeld,
   readHistory,

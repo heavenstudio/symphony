@@ -19,6 +19,8 @@ fi
 {
     printf 'Third-party notices for the Symphony client\n\n'
     jq -r 'sort_by(.name, .version)[] | "\(.name)@\(.version) (\(.identifier))\n\n\(.text)\n"' "$inventory"
+    cat "$here/t3-codex-thread-notice.txt"
+    printf '\n'
     cat "$here/copied-controls.txt"
     printf '\n'
     cat "$here/src/styles/LICENSE-MIT"

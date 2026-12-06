@@ -315,6 +315,20 @@ describe("a post", () => {
     expect(marks.at(-1)).toMatch(/ ok$/);
   });
 
+  it("posts a watch as a cancellable read without mutation marks or keepalive", async () => {
+    fetched.mockResolvedValue(answer(200, { revision: 3 }));
+    const watch = new AbortController();
+    expect(await post("/api/task-codex-thread", { action: "watch" }, watch.signal)).toEqual({
+      revision: 3,
+    });
+    expect(fetched.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      keepalive: false,
+      body: '{"action":"watch"}',
+    });
+    expect(performance.mark).not.toHaveBeenCalled();
+  });
+
   it("says the server's own words alone, or its status", async () => {
     fetched.mockResolvedValue(answer(409, { error: "The card moved." }));
     await expect(post("/api/postpone", {})).rejects.toEqual(

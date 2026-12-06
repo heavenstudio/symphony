@@ -28,7 +28,8 @@ A page kind is an entry under `kinds/` that exports `run` and `stop`, named in `
   ([the board's design](../../docs/product/analysis/board-design.md)).
 - `task`, `/task/SLUG`: `task-page.tsx`, `task-live.ts`, `parts.ts`, `gates.tsx`, `kind.ts`,
   `timeline.tsx`, `timeline-cost.ts`, `task-diff.tsx`, `task-diff-files.tsx`, `attempts.tsx`, for
-  a task with an owner `owner-part.tsx`, for a holder with a session `session-part.tsx`, and for a
+  a task with an owner `owner-part.tsx`, for a holder with a session `session-part.tsx`, for a
+  cut brief `task-brief-more.tsx`, for the explicitly opened Codex thread `task-codex-thread.tsx`, and for a
   custom workflow's task `nextactions.tsx`, `guards.tsx` ([TASKS](../../docs/workflow/TASKS.md#gates),
   [the timeline](../../docs/workflow/TASKS.md#the-timeline),
   [WORKFLOW](../../docs/workflow/WORKFLOW.md#the-app)).
@@ -99,8 +100,8 @@ Each is one a lint or a test does not hold by itself, or names the one that does
   storage or the address: an effect's own, or the kind's mount (`useMount()`, `mount.ts`) for a
   handler with no cleanup. A stopped kind does nothing more.
 - **Every read is passed the signal of what asked** (`getJson(url, signal)`, `getIf`,
-  `getDocument`), so a read given up is aborted on the wire. A post takes none: the server may
-  have acted on it.
+  `getDocument`), including the Codex thread watch sent by POST. Closing the view aborts its
+  reads. A mutation finishes after navigation because the server may already have acted on it.
 - **A read is guarded where it arrives**, for the fields the page draws and nothing else, so a
   field a newer server adds changes nothing; a block, span or media kind the client does not know
   is drawn as unsupported content, the rest of the page with it.
@@ -122,7 +123,7 @@ Each is one a lint or a test does not hold by itself, or names the one that does
   component of the page's; a page that shows media mounts the media layer.
 - **This client opens no IndexedDB transaction of its own**: the store is the shell's.
 - **Drafts are local to their component**, saved through `storage.ts` on every input, and never
-  replaced by a snapshot.
+  replaced by a snapshot. Codex thread drafts and retry nonces stay in memory while the thread is open.
 - **New fields extend the shared controls.** Colours use the canonical shadcn token names
   (`styles/controls-theme.css` maps them); a hover that moves or raises a thing sits under
   `(hover: hover) and (pointer: fine)`.

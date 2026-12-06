@@ -89,6 +89,7 @@ mod site;
 mod skeleton;
 mod tabs;
 mod task_attempts;
+mod task_codex_thread;
 mod task_diff;
 mod task_gates;
 mod task_posts;

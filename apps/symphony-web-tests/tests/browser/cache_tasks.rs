@@ -206,6 +206,49 @@ fn api_bytes(chrome: &mut Chrome) -> Vec<(String, i64, f64)> {
 }
 
 #[test]
+fn a_truncated_brief_keeps_its_first_blocks_and_reads_the_remainder_on_request() {
+    let site = site();
+    let mut detail = page();
+    detail["brief_revision"] = json!("r1");
+    detail["brief_next"] = json!(24_000);
+    detail["brief_omitted"] = json!(800);
+    site.set_json("/api/task-page", &detail);
+    site.set_json(
+        "/api/task-brief?slug=visual%2Fin-progress&from=24000",
+        &json!({
+            "revision":"r1","next":24800,"omitted":0,
+            "blocks":[{"type":"paragraph","spans":[{"type":"text","text":"Last paragraph."}]}]
+        }),
+    );
+    let Some(mut chrome) = crate::chrome() else {
+        return;
+    };
+    crate::open(&mut chrome, &site, &route(SLUG), 390);
+    shows(
+        &mut chrome,
+        "document.querySelector('#brief-more')?.disabled === false",
+        "the continuation control",
+    );
+    assert_eq!(
+        chrome.eval("document.querySelector('.brief-cut').textContent"),
+        json!("800 bytes of the brief are not shown yet. Show more of the brief")
+    );
+    assert_eq!(chrome.eval("performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/task-brief?')).length"), json!(0));
+    chrome.eval("document.querySelector('#brief-more').click()");
+    shows(
+        &mut chrome,
+        "!document.querySelector('#brief-more') && document.querySelector('.task-body')?.textContent.endsWith('Last paragraph.')",
+        "the final paragraph",
+    );
+    assert!(
+        chrome
+            .eval("document.querySelector('.task-body').textContent.startsWith('Task brief')")
+            .as_bool()
+            .unwrap()
+    );
+}
+
+#[test]
 fn a_warm_task_page_draws_its_brief_and_newest_messages_before_any_answer_and_an_unchanged_task_is_a_304_with_no_body()
  {
     let site = site();
