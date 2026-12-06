@@ -9,8 +9,9 @@ this direction; the [host decision](merge-one-backend.md#merge-backend-authority
 The product also requires a standalone local factory and remote factory access on iOS, Android,
 macOS, Linux and Windows. Recommend a shared Rust local engine, authoritative local SQLite and
 opt-in peer hosting, as [local and connected factories](local-and-remote-factories.md) specifies.
-Keep the React web/desktop workspace; Tauri 2 is a packaging candidate, with mobile editor/thread
-suitability to compare against a native reference before choosing the phone toolkit. Sharing
+Keep the React web/desktop workspace; Tauri 2 is a packaging candidate. Compare existing T3
+mobile/RN as the first implementation baseline and packaged WebView UI over the same Rust engine
+with SwiftUI on iPhone and Kotlin/Compose on Android before choosing the phone toolkit. Sharing
 the engine requires no single UI toolkit. Browser delivery alone does not meet the requirement.
 
 **T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
@@ -970,6 +971,11 @@ screens. Sharing `packages/client-runtime` shares connection/domain logic, not R
 Its native navigation, touch controls, permissions and board/card/deep-link routes need their own
 implementation and device tests. Background push uses T3 Connect; a direct connection does not
 supply that relay ([phone delivery](merge-one-backend.md#web-and-phone-delivery)).
+
+The [mobile reuse comparison](local-and-remote-factories.md#t3-mobile-reuse) distinguishes T3's
+existing native diff/composer pieces from React Native screens that need new SwiftUI views.
+It keeps the later Nitro/Hermes host trial separate from both the evaluated mobile pin and the
+isolated native reuse tests; none is a completed local-factory mobile migration.
 
 Orkas's pinned
 [`README.en.md`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/README.en.md#L85-L125)

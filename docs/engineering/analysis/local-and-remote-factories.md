@@ -7,8 +7,10 @@ A remote-only client or a SQLite read cache does not meet that requirement.
 **Recommended implementation, not a delivered app:** share an in-process Rust application
 library, an authoritative local SQLite store and bundled/native tools across all five OSes.
 Keep the React/TypeScript web UI and reusable desktop workspace; evaluate **Tauri 2** first for
-desktop packaging. Compare its mobile editor/thread workflow with a native phone reference
-before choosing the phone UI toolkit. Native file, credential and lifecycle adapters are needed
+desktop packaging. Use the existing T3 Expo/React Native mobile UI as the first implementation
+baseline, adding a local Rust adapter. Compare it and the WebView candidate over that identical
+engine with SwiftUI on iPhone and Kotlin/Compose on Android before choosing the phone UI toolkit.
+Native file, credential and lifecycle adapters are needed
 either way. Sharing a product engine does not require one UI toolkit, and every platform must
 still host and connect to factories independently. This preserves behavior through adapters;
 it does not embed the whole Symphony server, board CLI, PostgreSQL installation or desktop agent
@@ -54,17 +56,47 @@ market share. Keep framework suitability separate from the required local/remote
 | Paperclip's proposed [Tauri shell PR](https://github.com/paperclipai/paperclip/pull/15122#issuecomment-6829347533) launches its existing server. Closure cites inactivity/codebase drift. | It is an unmerged packaging proposal; that closure does not decide the technical merits of Tauri. |
 | [OpenCode's engineer](https://dev.to/brendonovich/moving-opencode-desktop-to-electron-4hip) reports a Tauri-to-Electron move over their WebKit rendering/styling and separate CLI startup. [Fluxzy's maintainer](https://www.fluxzy.io/resources/blogs/electron-to-tauri-migration-fluxzy-desktop) reports shipping Electron-to-Tauri with its Angular UI/.NET engine, reducing its Windows installer from about 190 MB to 55 MB. | Rendering and process architecture matter. Opposite migrations and one installer result cannot predict this editor's latency, memory or phone behavior. |
 | [Shopify](https://shopify.engineering/shopify-app-rebuild) reports a deployed 2026 React Native-to-Swift/Kotlin rebuild. [Discord's production notes](https://discord.com/blog/discord-patch-notes-september-8-2026) report continued mobile React Native upgrades. | Native migration is real; so is continuing production use of React Native. Neither establishes the right phone UI for this workload. |
-| [1Password's engineering account](https://1password.com/blog/1password-8-the-story-so-far) separates a Rust core across five OSes from native phone UIs and Electron desktop. | A shared Rust factory with platform-specific UI is a concrete architecture, not a failure to share the product. |
+| [1Password's engineering account](https://1password.com/blog/1password-8-the-story-so-far) separates a Rust core across five OSes from native phone UIs and Electron desktop, sharing view models and component design across multiple renderer implementations. | Share application behavior and design without assuming every view is shared code. Its Mac SwiftUI work also encountered component/feature duplication. |
 
 Use the same Rust/SQLite core, fixed long thread and large diff on the oldest supported iPhone
-and a midrange Android phone: compare the packaged WebView editor/thread with a thin native
-reference. Include editable cold launch, typing/selection during streaming, scroll/frame times,
+and a midrange Android phone. Compare the existing T3 mobile UI through a new local-engine
+adapter, the packaged WebView candidate, and SwiftUI on iPhone / Kotlin/Compose on Android.
+Include editable cold launch, typing/selection during streaming, scroll/frame times,
 peak memory, Files/SAF import/save, lock/resume, keyboards and screen-reader navigation. On
 desktop compare the React workload in WebKit/WebKitGTK and Chromium, including Linux; Tauri's
 [WebView versions](https://v2.tauri.app/reference/webview-versions/) follow different platform
 update paths. Keep existing budgets and measure native adapter cost. Adopt shared views where
 that slice passes; retain the same engine/protocol if phones need native screens. This comparison
-is proposed, not a new owner card or an assertion that either UI has passed.
+is proposed, not a new owner card or an assertion that any integrated UI has passed.
+
+### T3 mobile reuse
+
+**Next implementation baseline:** connect one existing T3 mobile/RN thread to the local Rust
+factory and run it beside the native reference with the same data and commands. This is not a
+mobile rewrite. A SwiftUI application can carry its interactions and some native implementation,
+but cannot import its React Native screens as SwiftUI views. Keep the desktop React choice
+separate. In either phone UI, the local adapter and remote connection select the same factory
+actions and enforce the authority boundaries above.
+Shared view models should describe ordered messages, tool activity and whether an approval
+remains actionable; navigation, editing and accessibility focus stay with each renderer. A
+matching T3 command shape does not itself implement factory grants, revisions or retry rules.
+
+| Existing T3 layer at the study's `ec128fa4` pin | What carries into a SwiftUI reference |
+|---|---|
+| [Swift/UIKit diff layout](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/apps/mobile/modules/t3-review-diff/ios/ReviewDiffCodeLayout.swift) | The drawing/layout code can run outside Expo/RN; the isolated simulator test below establishes that narrow reuse. A full diff needs row building, scrolling, events, actions and accessibility adapters. |
+| [UIKit composer](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorView.swift) and its [Expo module](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorModule.swift) | Reuse the native editing pieces through a UIKit/SwiftUI host, replacing controlled-property/event, clipboard and lifecycle bindings. The partial Catalyst test below is not a complete composer port. |
+| React Native [thread/composer screen](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/apps/mobile/src/features/threads/ThreadDetailScreen.tsx), navigation, approval cards | New SwiftUI views around the retained behavior/state contract. Keeping RN instead preserves those renderers, with a new Rust local adapter still due. Neither route automatically adds standalone execution. |
+| TypeScript `client-runtime`, connection and domain logic | Retain it through a JavaScript runtime with an explicit bridge, or implement the necessary native adapter. It does not turn into Swift with the UI. Keep Rust responsible for local authority and durable effects. |
+
+**Upstream trial, separately pinned:** T3's
+[Nitro UI README at `758c14b3`, lines 3–15](https://github.com/pingdotgg/t3code/blob/758c14b397b917d90c09ef0c86db0e12852f5c3f/apps/mobile-nitro/README.md#L3-L15)
+describes a different native host using Hermes, retaining TypeScript and unchanged
+`@t3tools/client-runtime` without React Native. Its
+[diff section, lines 59–64](https://github.com/pingdotgg/t3code/blob/758c14b397b917d90c09ef0c86db0e12852f5c3f/apps/mobile-nitro/README.md#L59-L64)
+documents copying iOS diff drawing unchanged behind a HybridView, with row/event adapters;
+Android's diff is a stub. This is evidence of an upstream reuse approach, not a SwiftUI port,
+production migration, measured advantage or a trial run by this study. It preserves a JS runtime
+rather than requiring all TypeScript logic to be rewritten in Swift.
 
 ## Files, models and tools
 
@@ -147,8 +179,12 @@ that any complete runtime is mobile-embeddable.
 | `offline-factory-xLfMg2/receipt.json` · iPhone 17 Simulator, iOS 26.1 | SwiftUI buttons drove in-process Rust/system SQLite: create a task/thread, propose a deterministic ASCII edit, approve its displayed revision, suppress a duplicate, reject a stale proposal, export real Markdown, terminate/reopen and reread history/file. This used app-owned Documents, no model or application network dependency; the simulator network was not disabled. It did not test Files grants or a connected factory. |
 | `connected-simulator-xLfMg2/receipt.json` · separate macOS process to foreground iOS Simulator | One HTTP health request reached the app's Rust listener over same-machine loopback. This separate bundle did not integrate the task prototype, authentication, TLS, physical LAN peers, simultaneous clients or background availability. |
 | `on-device-model/README.md`, `macos.json`, `ios-simulator.json` · Apple Silicon Mac/macOS 26.6.2 and iPhone 16 Pro Simulator/iOS 26.5 | Separate Foundation Models probes called a local read-only tool for a synthetic task title and returned it. Each called the tool twice; model-driven writes still need duplicate protection. This was not the deterministic factory test or an airplane-mode physical phone. |
+| `t3-native-diff/README.md`, `probe.swift` · iPhone 17 Simulator/iOS 26.1 | The pinned `ec128fa4` layout file was verified byte-identical to upstream, compiled without Expo/RN and passed ASCII wrapping, Unicode/tab TextKit layout and decorated rendering checks. This exercised one layout/drawing unit, not a complete review screen or physical phone. |
+| `native-thread-reuse/composer-catalyst/README.md`, `sources.json`, `run.log`, `paste-diagnostic.log` · Mac Catalyst | Pinned upstream composer tests with Expo/clipboard stubs passed editing and image-drop eligibility groups. The full suite exited 1 at pasted-image equality: the diagnostic observed a readable 16×16 HEIC instead of the expected PNG bytes. Pixel equality was not measured; later async paste checks did not complete. This is a partial result, not a green composer suite or iPhone UI proof. |
+| `native-thread-reuse/swiftui-approval/receipt.json`, `oracle-result.json` · iPhone 17 Simulator/iOS 26.1, T3 contracts at `758c14b3` | Two XCUITests passed for newly written SwiftUI message/approval views: show user/assistant text and a streaming flag, disable nonresumable/read-only actions, capture Allow once as `runtime-request.respond`. Original pinned T3 decoders accepted four synthetic input records and the captured command, and rejected invalid role/state/decision controls. No TSX renderer was imported; the command was not dispatched. No Rust/SQLite, live stream, network, provider or integrated authorization ran in this fixture. |
 
-The SwiftUI harness proves its tested core operations, not the candidate React/Tauri UI. None
+The factory harness and the new SwiftUI UI fixture prove their separate listed operations, not
+an integrated phone client or the candidate React/Tauri UI. None
 ported the Symphony board, tested mobile background hosting or measured Android, Linux or Windows
 execution. A simulator running on a Mac is not a physical iPhone or a second physical network
 device, and these separate successes do not constitute one integrated factory acceptance run.

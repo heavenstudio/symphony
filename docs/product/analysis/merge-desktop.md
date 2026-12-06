@@ -2,8 +2,9 @@
 
 The product requires both a local factory and remote factory access on iOS, Android, macOS,
 Linux and Windows. Recommend the shared Rust engine and existing React web/desktop workspace,
-with Tauri 2 as the first desktop packaging candidate. Compare the phone editor/thread in target
-WebViews against a native reference before choosing mobile UI, as described in
+with Tauri 2 as the first desktop packaging candidate. Compare existing T3 mobile/RN and target
+WebView UI over the same Rust core with SwiftUI on iPhone and Kotlin/Compose on Android before
+choosing mobile UI, as described in
 [local and connected factories](../../engineering/analysis/local-and-remote-factories.md).
 Desktop service lifetime, mobile foreground hosting and remote control are separate contracts;
 neither a phone wrapper nor the current Mac shell supplies them all. This proposal preserves
