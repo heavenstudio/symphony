@@ -1,0 +1,1 @@
+import{g as e}from"./shared-896ed0407ed8fe19.js";function t(t,n){let r=t.url!==null&&e(t.url)?t.url:null;return t.pane!==null&&n?{kind:`focus`,pane:t.pane}:r===null?t.pane===null?null:{kind:`screen`,pane:t.pane}:{kind:`link`,url:r}}function n(e,t){return e.handle!==t}export{n,t};
