@@ -270,7 +270,7 @@ read -r eof || :
 printf '%s\n' "flushed" > fixture-flushed
 "#);
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let mut path = vec![tree.path("bin")];
+        let mut path = vec![std::path::PathBuf::from("."), tree.path("bin")];
         path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
         let path = std::env::join_paths(path).unwrap();
         crate::testing::child_with(
@@ -289,6 +289,8 @@ printf '%s\n' "flushed" > fixture-flushed
         return;
     }
     let tree = Tree::checkout();
+    let project_program = tree.write("codex", "#!/bin/sh\nexit 77\n");
+    std::fs::set_permissions(&project_program, std::fs::Permissions::from_mode(0o700)).unwrap();
     let shared = Shared::new(1, 8123, &tree.root, None, open_gate());
     let board = Fixture::new(
         Seed::default()

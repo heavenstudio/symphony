@@ -24,7 +24,12 @@ struct Wire {
 impl Wire {
     fn launch(root: &Path) -> Result<(Child, Self), String> {
         use symphony_board::sys::{GIT_VARS, MARKS, SESSION_VARS};
-        let mut command = Command::new("codex");
+        // Resolve the host's program before selecting a task checkout. A relative PATH entry
+        // must never cause a file in the selected project to become the provider.
+        let binary = symphony_board::builds::on_path("codex", std::env::var_os("PATH").as_deref())
+            .and_then(|path| path.canonicalize().ok())
+            .ok_or("Could not find the Codex CLI on the host PATH.")?;
+        let mut command = Command::new(binary);
         for name in SESSION_VARS
             .into_iter()
             .chain(MARKS)
