@@ -6,6 +6,11 @@ chat and fresh personal chat directly reachable without a project. Put company a
 spend under the selected company. This retains the working web/phone delivery path while adding
 the missing coding interaction on demand. The [pending choice](#merge-client-workspace) selects
 this direction; the [host decision](merge-one-backend.md#merge-backend-authority) stays independent.
+The product also requires a standalone local factory and remote factory access on iOS, Android,
+macOS, Linux and Windows. Recommend a shared Rust local engine and bundled React/TypeScript UI in
+a Tauri 2 system-webview shell, with authoritative local SQLite and opt-in peer hosting, as
+[local and connected factories](local-and-remote-factories.md) specifies. Browser delivery alone
+does not meet that requirement. This is proposed implementation, subject to its bounded slice.
 
 **T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
 runtime/stock-client continuity become the primary release objective, and the actual combined
@@ -943,6 +948,10 @@ the detail of one address is [remote access](../../product/analysis/merge-access
 
 ## The desktop app and phones
 
+The table inventories the studied products, not the complete target. The
+[recommended local/remote design](local-and-remote-factories.md) lets each of the five platforms
+run its own factory and select a paired one; mobile hosting has platform lifetime limits.
+
 | Base | Desktop and browser | Phone web / installed PWA | Actual native iOS/Android distribution |
 |---|---|---|---|
 | **Symphony** | Responsive React web and a Mac shell showing the server's own pages; the shell follows servers and pending counts | Existing phone web layouts. A deliberate PWA needs manifest/icons, installation/update and offline policy; an added home-screen shortcut does not establish these | No native phone control project or store artifact is evidenced here. A wrapper or new native UI still needs authenticated remote APIs, safe sessions, links and platform permissions |
@@ -971,10 +980,13 @@ and mobile navigation are source evidence, not a physical-phone install or store
 [Desktop tradeoffs](../../product/analysis/merge-desktop.md) and
 [remote access](../../product/analysis/merge-access-and-identity.md) cover the retained probes.
 
-For every base the repository, agents, credentials and board remain on an awake, reachable host.
-A phone needs admitted HTTPS access, authenticated subscriptions, reconnect/revocation and safe
-link handling. Desktop file bytes do not predict mobile transfer, CPU or touch usability. Signing,
-store accounts/submission, fork branding, push services and update channels are later work and
+For the remote mode described by these source inventories, the repository, agents, credentials
+and board remain on the selected execution host. Remote phone access needs admitted HTTPS,
+authenticated subscriptions, reconnect/revocation and safe link handling. The proposed local
+mode owns its own tasks/tools/SQLite on the phone and needs no external server; the opt-in peer
+listener serves that local factory to others. Desktop file bytes do not predict mobile transfer,
+CPU or touch usability. Signing, store accounts/submission, fork branding, push services and
+update channels are later work and
 are neither performed nor approved by this interface choice.
 
 ## The choice

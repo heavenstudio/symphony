@@ -1,11 +1,24 @@
 # The desktop app
 
+The product requires both a local factory and remote factory access on iOS, Android, macOS,
+Linux and Windows. Recommend the shared Rust engine and bundled React/TypeScript UI in a Tauri 2
+system-webview shell described in
+[local and connected factories](../../engineering/analysis/local-and-remote-factories.md).
+Desktop service lifetime, mobile foreground hosting and remote control are separate contracts;
+neither a phone wrapper nor the current Mac shell supplies them all. This proposal preserves
+task/thread/review behavior and native integrations without copying a whole desktop runtime.
+
+## Conditional desktop-shell comparison
+
+The comparison and options below concern a T3 fork's desktop packaging. They do not select the
+five-platform implementation or satisfy standalone phone execution.
+
 If the product becomes a fork of T3 Code (its own copy of T3 Code's code), the recommended
 desktop app is A, T3 Code's app renamed, not B, the Symphony's Mac shell. A is recommended in a
 narrow form: built on the owner's Mac, with no installer, signing, updates or other platforms
 unless a later card says so. The choice arises only if
-[the backend card](../../engineering/analysis/merge-one-backend.md#merge-backend) takes its
-recommended answer: T3 Code's server, in a fork that keeps merging T3 Code's own changes. That
+[the retained backend option](../../engineering/analysis/merge-one-backend.md#merge-backend) takes
+T3 Code's server, in a fork that keeps merging T3 Code's own changes. That
 server is reached by a staged port, with two backends until its last stage.
 
 The reason is that the fork holds T3 Code's app in any case, and that app starts the fork's server

@@ -1,14 +1,22 @@
 # The store
 
-If the Symphony and T3 Code become one product with one backend (one server program), this page
-recommends A: keep the board, the Symphony's record of tasks and their threads, in PostgreSQL, as
-today. A SQLite file, the kind T3 Code keeps, serves the programs of one machine; a board shared by
+For the existing shared board, this page recommends A: keep the Symphony's record of tasks and
+their threads in PostgreSQL. The product's separate
+[local-factory requirement](../../engineering/analysis/local-and-remote-factories.md) recommends
+authoritative SQLite inside each personal factory on iOS, Android, macOS, Linux and Windows.
+That store owns local tasks, agents, approvals and tool receipts; it is not a remote read cache.
+An optional authenticated listener serves its factory to peers. A connected company factory can
+keep PostgreSQL and validate its own grants/revisions. Selecting factories requires no database
+replication or distributed sync. This proposed application/store adapter is new work, not a
+claim that today's board runs on SQLite or that an existing engine choice has been approved.
+
+A SQLite file, the kind T3 Code keeps, serves the programs of one machine; a board shared by
 several machines would need a networked owner of the file, which nobody has built or sized. SQLite
 has no server, as the programs using a file open it directly, so that owner would be a process in
 front of the file, reached over the network. B puts SQLite in place of PostgreSQL, and C uses
 SQLite on one machine and PostgreSQL for a shared board; either is reached only by a rewrite of the
-board's store. Under the staged port that
-[one backend](../../engineering/analysis/merge-one-backend.md#the-choice) recommends, T3 Code's
+board's store. Under the historical staged-port option retained in
+[one backend](../../engineering/analysis/merge-one-backend.md#the-choice), T3 Code's
 server takes over the Symphony's work one capability at a time, the board in a stage of its own.
 Until that stage A ports nothing of the store, and B and C are targets for that stage, not work to
 do sooner ([what each answer means at each stage](#what-each-answer-means-at-each-stage-of-a-port)).

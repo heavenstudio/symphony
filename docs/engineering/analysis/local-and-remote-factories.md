@@ -1,0 +1,145 @@
+# Local and connected factories
+
+The product must run both a factory and its client on **iOS, Android, macOS, Linux and Windows**.
+A phone must do simple work on its own files and also control a factory on another device.
+A remote-only client or a SQLite read cache does not meet that requirement.
+
+**Recommended implementation, not a delivered app:** share an in-process Rust application
+library, an authoritative local SQLite store and bundled/native tools. Bundle the existing
+React/TypeScript UI in a **Tauri 2 system-webview shell** on all five platforms, with native file,
+credential and lifecycle integrations. Keep the React browser client for remote access and rich
+documents/diffs. This preserves UI and application behavior through adapters; it does not embed
+the whole Symphony server, board CLI, PostgreSQL installation or desktop agent runtime in a phone.
+[Tauri's platform and bridge documentation](https://v2.tauri.app/start/) supports this construction,
+not its performance or readiness for this product. One bounded slice must establish both.
+
+## One factory authority, two client adapters
+
+The same user actions select **This iPhone / This Android / This Mac / This Linux PC / This
+Windows PC** or a named paired factory. Show the source factory on tasks, threads, approvals and
+results, including cached views. Identifiers, drafts and pending actions are scoped to that
+factory. Switching factories never transfers a grant or silently moves a job.
+
+| Boundary | Recommended responsibility |
+|---|---|
+| Local adapter | Call the Rust application library through the native bridge; receive its events. The local app needs no HTTP listener to use its own factory. |
+| Local factory | Own SQLite transactions for tasks, named agents, turns, approvals, revisions and durable tool receipts; read/write only authorized local files. Validate actions here, including locally originated ones. |
+| Opt-in peer listener | Expose that same factory through an actual authenticated HTTP API and event stream, independently of the native bridge. Pair/revoke devices, scope credentials and grants to this factory, validate revisions and deduplicate requests. Network binding, TLS, origin checks and reachability need implementation and device evidence. |
+| Remote adapter | Connect to a selected factory's API; retain drafts/read caches separately. Its host authorizes each action and owns execution and durable state. A company host can retain PostgreSQL and its existing grants/revision checks. |
+
+SQLite is the personal factory's **authority**, not a replica of every connected host. Remote
+company records remain authoritative there. These modes require neither distributed database
+sync nor automatic conflict merging. Explicitly sending files or delegating a job to another
+factory is a separate operation with a destination and receipt. A later synchronization feature
+would need its own semantics. The [store analysis](../../operations/analysis/merge-store.md)
+retains the existing PostgreSQL migration choices and trial limits.
+
+Bundle trusted UI assets locally. Give its native bridge only the commands it needs; keep remote
+documents, previews and factory content outside that privilege boundary. Tauri's
+[capabilities](https://v2.tauri.app/security/capabilities/) restrict bridge access; they do not
+implement peer authentication or factory authorization. A web browser uses the remote adapter;
+it does not acquire native local tools by loading the page.
+
+## Files, models and tools
+
+Simple local jobs include reading/editing user-authorized files, writing Markdown summaries,
+keeping durable tasks and named agents, and asking for and recording approvals. Bundle the
+file/Markdown/task tools into the app rather than requiring a shell, Node, Python or a desktop
+coding CLI on a phone. Keep pending tool operations and their results durable so a resumed agent
+can reconcile an interrupted effect instead of repeating it blindly.
+
+Use app-owned folders by default. On Apple platforms, Files-picker grants give access to selected
+external folders through security-scoped URLs/bookmarks; native code must manage access and file
+coordination, and handle revoked or stale grants. A picked cloud-provider folder is usable offline
+only when its required files are actually available locally.
+[Apple's directory-access guide](https://developer.apple.com/documentation/uikit/providing-access-to-directories)
+describes that boundary. On Android, use the
+[Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files)
+and persist offered URI grants; provider URIs need a native adapter, not conversion into arbitrary
+filesystem paths. Handle provider absence, moved files and revoked grants on relaunch.
+
+| Execution choice | What it supplies and what must be provisioned |
+|---|---|
+| Device model | Optional local inference for short language work, using an available system model or a separately provisioned compatible model/runtime. Check hardware/OS eligibility, downloaded assets and model availability before advertising offline generation. |
+| Direct cloud model | Optional calls from this device to a configured provider using credentials held in native secure storage. The local factory still owns tasks/tools; inference needs a network and the user's provider access. It requires no desktop relay. |
+| Durable local tools | Deterministic file and task operations work offline with bundled code and local inputs even without a model. An unavailable model leaves generation pending with a clear reason. |
+| Mac/other worker | Long builds, desktop coding CLIs and sustained jobs can run on an explicitly selected capable factory/worker. Its durable job survives the phone connection; this is an execution choice, not a prerequisite for local phone work. |
+
+Apple's [Foundation Models guide](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models)
+requires checking availability and describes summarization while cautioning against code-generation
+use. No local-model choice establishes desktop coding quality. Offline acceptance requires
+preinstalled UI/tools, local files and, for generated summaries, a ready device model; a fresh
+install may need provisioning online. No provider subscription is selected by this recommendation.
+
+## Hosting and lifetime by platform
+
+Running a local engine, accepting inbound peers, controlling a remote host, and staying awake
+are four distinct capabilities. A native package or a successful bind establishes none of the
+others. A listener also needs an admitted network path; a phone on a private network is not
+automatically reachable from the internet.
+Apple's [local-network privacy note](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+distinguishes incoming TCP listening from native outgoing connections and Bonjour discovery.
+Test applicable permission denial/recovery on real devices; the simulator does not implement
+that privacy boundary.
+
+| Platform | Proposed execution and hosting contract |
+|---|---|
+| macOS, Linux, Windows | Run the core inside the app for personal work. A separately managed service can own the same factory when work must outlive the UI; use one writer/owner, not simultaneous app and service authorities. Sleep, shutdown and service recovery still need handling. |
+| iOS | Run simple local jobs and the opt-in peer listener while the app is active. Checkpoint before suspension and reconcile on relaunch. Do not promise an always-on server or inbound availability while asleep. Background APIs cover eligible bounded work, not a general desktop daemon. |
+| Android | Run local jobs and foreground peer hosting. Continued user-visible work needs an applicable foreground-service type, permissions and notification, with start/time restrictions and user/system stops handled. No service type or blanket background-server entitlement is established for this factory. |
+
+Apple documents [suspension](https://developer.apple.com/documentation/uikit/about-the-background-execution-sequence)
+and [bounded/system-scheduled background work](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app).
+Android documents [foreground-service types](https://developer.android.com/develop/background-work/services/fgs/service-types)
+and [launch restrictions and notifications](https://developer.android.com/develop/background-work/services/fgs/launch).
+Neither mobile platform promises desktop uptime. A remote job survives a phone disconnect only
+because its execution host persists and runs it independently.
+
+## What the existing products establish
+
+The [client inventory](merge-client.md#the-desktop-app-and-phones) and
+[desktop trials](../../product/analysis/merge-desktop.md) retain their original pins and methods.
+T3's Expo/React Native phone app is a paired **remote client**, not a local factory; sharing its
+connection runtime does not reuse React DOM screens or desktop execution. Orkas's studied
+Electron main process owns desktop agents and scoped memory; its public-release
+[service description](https://orkas.ai/views/legal/terms.html) says the iOS remote-control relay
+is disabled. Paperclip supplies responsive web/PWA and scoped company approvals; its
+[service worker](https://github.com/paperclipai/paperclip/blob/7636441c4619cd233cc884dee43e9e11ace5aa8e/ui/public/sw.js)
+bypasses API/non-GET work, so cached assets do not establish offline task execution. Symphony's
+current Mac shell uses system WebKit to show server pages (`apps/symphony-desktop/src/bin/symphony-desktop/app.rs`);
+it is not this proposed local engine or a Tauri app. Carry the useful behaviors without claiming
+that any complete runtime is mobile-embeddable.
+
+## Evidence and acceptance
+
+**Actual proof, separate experiments:** receipts and hashed sources are retained under
+`artifacts/docs/apple-app-architecture/` in the main checkout.
+
+| Receipt / target | Observed result and boundary |
+|---|---|
+| `probe-20261205-bUYG8F/receipt.json` · iPhone 17 Simulator, iOS 26.1 | UIKit called Rust through C ABI; SQLite data survived a new process; native URLSession reached one foreground loopback route. A separate arm64 iOS executable linked, without release signing or physical-device execution. |
+| `offline-factory-xLfMg2/receipt.json` · iPhone 17 Simulator, iOS 26.1 | SwiftUI buttons drove in-process Rust/system SQLite: create a task/thread, propose a deterministic ASCII edit, approve its displayed revision, suppress a duplicate, reject a stale proposal, export real Markdown, terminate/reopen and reread history/file. This used app-owned Documents, no model or application network dependency; the simulator network was not disabled. It did not test Files grants or a connected factory. |
+| `connected-simulator-xLfMg2/receipt.json` · separate macOS process to foreground iOS Simulator | One HTTP health request reached the app's Rust listener over same-machine loopback. This separate bundle did not integrate the task prototype, authentication, TLS, physical LAN peers, simultaneous clients or background availability. |
+| `on-device-model/README.md`, `macos.json`, `ios-simulator.json` · Apple Silicon Mac/macOS 26.6.2 and iPhone 16 Pro Simulator/iOS 26.5 | Separate Foundation Models probes called a local read-only tool for a synthetic task title and returned it. Each called the tool twice; model-driven writes still need duplicate protection. This was not the deterministic factory test or an airplane-mode physical phone. |
+
+The SwiftUI harness proves its tested core operations, not the proposed React/Tauri UI. None
+ported the Symphony board, tested mobile background hosting or measured Android, Linux or Windows
+execution. A simulator running on a Mac is not a physical iPhone or a second physical network
+device, and these separate successes do not constitute one integrated factory acceptance run.
+
+**Proposed acceptance flow:** provision local tools/model and two local Markdown files. In airplane
+mode choose This iPhone, create a durable task and named agent, produce a summary with the ready
+device model, inspect/approve its file write and save the result locally. Terminate/reopen the app:
+task, agent, approval and tool receipt remain, and an interrupted write is reconciled without a
+duplicate effect. Repeat on Android and the three desktop systems. Online, explicitly enable
+one factory's peer listener and pair another device to it; start a remote job, disconnect the
+phone, then reconnect and read the host's continuing result with its source factory and revision.
+Reject a stale or revoked approval there. Test a phone as the foreground host too, then suspend
+it and show unavailability/recovery rather than claiming uninterrupted service.
+
+This slice owes real-device Files/SAF, network and suspend/relaunch evidence; Tauri rendering,
+touch, accessibility and existing browser byte/interaction budgets; model identity, provisioning,
+quality, memory and thermal evidence; and desktop service tests on all three OSes. Simulator
+link/persistence proof, source inventories and a model answer cannot sign off those capabilities
+or desktop coding quality. The architecture is a recommendation; no architecture option, store
+submission, new subscription or production implementation is approved here.
