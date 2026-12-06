@@ -3405,15 +3405,17 @@ see only what is committed.
 ### A task's Codex thread
 
 On the host machine, **Codex thread** beside a task's role controls opens a separate conversation
-for that task. Send a message there to start a native Codex turn in the project checkout. The
-task's discussion and **Go to session** remain available alongside it. A browser may close while
+for that task. Sign in with the host's Codex CLI, then send a message to start a native turn in
+the project checkout. The task's discussion and **Go to session** remain available alongside it. A browser may close while
 Codex works or waits for a decision. Reopening the thread shows its ordered messages, tool
 activity and any pending approval.
 
 The Rust server uses the local `codex app-server` program over private standard input and output.
 The first turn creates a thread and later turns resume the recorded native identifier. The server
-sets a read-only sandbox. A supported approval applies once to the displayed request. Access is
-limited to the person at the host machine on the project's unscoped task page. The browser sends
+sets a read-only sandbox. Codex uses its host profile for model sign-in and native tools.
+Symphony passes profile locations and platform settings to the process. It supplies no Symphony
+connector, broker grant or environment token. A supported approval applies once to the displayed
+request. Access is limited to the person at the host machine on the project's unscoped task page. The browser sends
 a task slug, message receipt or pending approval identifier through `POST /api/task-codex-thread`.
 The server selects the checkout, checks that the task exists and verifies its normal Host,
 Origin, identity and local-machine rules on every request.

@@ -75,7 +75,10 @@ impl Journal {
             .iter()
             .map(|e| json!({"kind":e.kind,"text":e.text}))
             .collect();
-        json!({"revision":self.revision,"busy":self.active.is_some(),"pending":self.pending,"events":events})
+        let mut view =
+            json!({"revision":self.revision,"busy":self.active.is_some(),"pending":self.pending});
+        view["events"] = Value::Array(events);
+        view
     }
 }
 
@@ -85,10 +88,7 @@ struct Files {
 }
 
 fn digest(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn open_private(path: &Path) -> std::io::Result<File> {
@@ -125,6 +125,24 @@ struct Inner {
     recovery: tokio::sync::Mutex<()>,
     changes: watch::Sender<u64>,
 }
+
+impl Inner {
+    fn publish(&self, mut next: Journal) -> Result<(), String> {
+        next.revision += 1;
+        if let Err(why) = self.files.save(&next) {
+            // A rename may already have happened. A new lease must read the durable revision.
+            self.write_failed.store(true, Ordering::Release);
+            self.changes.send_replace(u64::MAX);
+            return Err(why);
+        }
+        let revision = next.revision;
+        *self.record.lock().recover() = Arc::new(next);
+        self.changes.send_replace(revision);
+        Ok(())
+    }
+}
+
+type Edit<T> = Box<dyn FnOnce(&mut Journal) -> Result<(T, bool), String> + Send>;
 
 /// The session bound by its private journal. Its native identifier never crosses the HTTP boundary.
 #[derive(Clone)]
@@ -181,11 +199,16 @@ impl Session {
         }
     }
 
-    /// Complete a transaction on the blocking pool even if the HTTP client disconnects.
-    async fn change<T: Send + 'static>(
+    fn change<T: Send + 'static>(
         &self,
         change: impl FnOnce(&mut Journal) -> Result<(T, bool), String> + Send + 'static,
-    ) -> Result<T, String> {
+    ) -> impl Future<Output = Result<T, String>> + Send + '_ {
+        self.commit(Box::new(change))
+    }
+
+    /// Share one durable transaction implementation for edits with the same result. Once
+    /// admitted to the blocking pool, a transaction survives an HTTP disconnect.
+    async fn commit<T: Send + 'static>(&self, change: Edit<T>) -> Result<T, String> {
         let session = self.clone();
         crate::spawn::blocking(move || {
             let inner = &session.0;
@@ -194,17 +217,7 @@ impl Session {
             let mut next = (**inner.record.lock().recover()).clone();
             let (result, changed) = change(&mut next)?;
             if changed {
-                next.revision += 1;
-                if let Err(why) = inner.files.save(&next) {
-                    // A rename may already have happened. Reopen from disk rather than writing
-                    // over that revision or leaving a live prompt attached to a cancelled turn.
-                    inner.write_failed.store(true, Ordering::Release);
-                    inner.changes.send_replace(u64::MAX);
-                    return Err(why);
-                }
-                let revision = next.revision;
-                *inner.record.lock().recover() = Arc::new(next);
-                inner.changes.send_replace(revision);
+                inner.publish(next)?;
             }
             Ok(result)
         })

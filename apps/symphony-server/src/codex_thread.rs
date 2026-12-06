@@ -11,7 +11,7 @@ use axum::body::to_bytes;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse as _, Json, Response};
-use serde::Deserialize;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
@@ -39,20 +39,41 @@ impl Threads {
     }
 }
 
-#[derive(Deserialize)]
 struct Asked {
     slug: String,
-    #[serde(flatten)]
     action: Action,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 enum Action {
     Open,
     Watch { revision: u64 },
     Send { nonce: String, text: String },
     Approve { request: String, allow: bool },
+}
+
+impl Asked {
+    fn parse(bytes: &[u8]) -> Option<Self> {
+        let mut fields = serde_json::from_slice::<Value>(bytes).ok()?;
+        let fields = fields.as_object_mut()?;
+        let mut take = |key: &str| fields.remove(key);
+        let slug = take("slug")?.as_str()?.to_owned();
+        let action = match take("action")?.as_str()? {
+            "open" => Action::Open,
+            "watch" => Action::Watch {
+                revision: take("revision")?.as_u64()?,
+            },
+            "send" => Action::Send {
+                nonce: take("nonce")?.as_str()?.to_owned(),
+                text: take("text")?.as_str()?.to_owned(),
+            },
+            "approve" => Action::Approve {
+                request: take("request")?.as_str()?.to_owned(),
+                allow: take("allow")?.as_bool()?,
+            },
+            _ => return None,
+        };
+        fields.is_empty().then_some(Self { slug, action })
+    }
 }
 
 fn valid_send(nonce: &str, text: &str) -> bool {
@@ -178,7 +199,7 @@ pub(crate) async fn answer(shared: &Arc<Shared>, scope: &str, request: Request) 
             );
         }
     };
-    let Ok(asked) = serde_json::from_slice::<Asked>(&bytes) else {
+    let Some(asked) = Asked::parse(&bytes) else {
         return crate::api::error(StatusCode::BAD_REQUEST, "Invalid Codex thread request.");
     };
     match handle(shared, asked).await {

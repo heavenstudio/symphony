@@ -155,18 +155,18 @@ fn malformed_turns_are_refused() {
     for text in [" ".to_owned(), "a".repeat(16 * 1024 + 1)] {
         assert!(!valid_send("ok", &text));
     }
-    assert!(
-        serde_json::from_value::<Asked>(
-            json!({"action":"approve","request":"x","allow":"yes","slug":"a"})
-        )
-        .is_err()
-    );
-    assert!(
-        serde_json::from_value::<Asked>(
-            json!({"action":"send","nonce":"ok","text":"hi","threadId":"elsewhere","slug":"a"})
-        )
-        .is_err()
-    );
+    for invalid in [
+        json!({"action":"approve","request":"x","allow":"yes","slug":"a"}),
+        json!({"action":"send","nonce":"ok","text":"hi","threadId":"elsewhere","slug":"a"}),
+        json!({"action":"open","slug":"a","scope":"other"}),
+        json!({"action":"watch","revision":-1,"slug":"a"}),
+        json!({"action":"other","slug":"a"}),
+        json!({"action":"open"}),
+        json!([]),
+    ] {
+        assert!(Asked::parse(invalid.to_string().as_bytes()).is_none());
+    }
+    assert!(Asked::parse(b"{").is_none());
 }
 
 fn post(shared: &Shared, fields: Value, peer: &str) -> Request {
@@ -250,7 +250,7 @@ async fn the_task_route_sends_decides_and_redelivers_through_native_stdio() {
         let tree = Tree::new();
         let script = tree.write("bin/codex", r#"#!/bin/sh
 set -eu
-test -z "${CODEX_THREAD_ID-}${HC_SCOPE-}"
+test -z "${CODEX_THREAD_ID-}${HC_SCOPE-}${SYMPHONY_TEST_BROKER_TOKEN-}${OPENAI_API_KEY-}"
 read -r initialize
 printf '%s\n' '{"id":1,"result":{}}'
 read -r initialized
@@ -280,6 +280,8 @@ printf '%s\n' "flushed" > fixture-flushed
                 ("PATH", path.to_str().unwrap()),
                 ("CODEX_THREAD_ID", "starter-thread"),
                 ("HC_SCOPE", "starter-pane"),
+                ("SYMPHONY_TEST_BROKER_TOKEN", "synthetic-connector-token"),
+                ("OPENAI_API_KEY", "synthetic-provider-token"),
                 (
                     symphony::machine::DIR_ENV,
                     tree.path("machine").to_str().unwrap(),
