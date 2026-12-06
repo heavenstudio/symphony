@@ -136,7 +136,7 @@ means as today, and "As C" that D does what C does. The A column's rows on hooks
 rules and agent launch, and the `callback` step of its skills row, hold only where the board's
 agents become T3 Code threads, answer A of
 [the agent-hosting choice](../../product/analysis/merge-agent-sessions.md#the-choice); at A's first
-stage, and at every stage under that card's recommended B, the launcher starts them in terminals
+stage, and at every stage under that card's alternative B, the launcher starts them in terminals
 that outlive the server, those four rows read as they do under B and the `callback` step does not
 change.
 
@@ -197,8 +197,10 @@ tried. The detail is
 [agent sessions](../../product/analysis/merge-agent-sessions.md#the-board-worked-from-a-t3-code-thread);
 what collides is under [side by side](#side-by-side).
 
-Who starts and holds the agents in a merged product is
-[the agent-hosting choice](../../product/analysis/merge-agent-sessions.md#the-choice).
+The approved [agent-hosting direction](../../product/analysis/merge-agent-sessions.md#the-choice)
+is A: open the agent's T3 thread from its task, watch tools, answer questions, approve actions and
+steer it. The terminal launcher carries the initial stage. Recovery, idle-message delivery and
+permission behavior remain migration requirements, with no board-launched thread trial.
 
 ## The live state
 
