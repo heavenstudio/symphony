@@ -593,6 +593,7 @@ experiments.
 
     **Earlier verdicts checked.** No card decides a dream or its rollout.
   [2026-12-01 09:52] owner · approved — A
+  [2026-12-06 07:19] agent — Your A was carried out. The first two dreams filed findings as tasks, and their results are in the Then judged section below. The separate memory cards ask where future lessons live and whether each closed task needs a stored account.
 
 ### Then judged
 
