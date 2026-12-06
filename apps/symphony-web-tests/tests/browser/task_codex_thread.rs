@@ -73,6 +73,11 @@ fn exercise(width: u32, allow: bool) {
         SHOWN
     ));
     assert_eq!(page.eval("performance.getEntriesByType('resource').filter(e=>e.name.includes('/task-codex-thread')).length"), json!(0));
+    page.call("Profiler.enable", json!({}));
+    page.call(
+        "Profiler.startPreciseCoverage",
+        json!({"callCount": true, "detailed": true}),
+    );
     page.eval(PROVIDER);
     page.eval(&format!("{BUTTON}.focus()"));
     key(&mut page, "Enter", "Enter", 13);
@@ -161,6 +166,26 @@ fn exercise(width: u32, allow: bool) {
     ));
     page.eval("provider.denyWatch()");
     assert!(page.wait_for("document.querySelector('.codex-thread [role=alert]')?.textContent.includes('Thread access revoked') && !document.querySelector('.codex-thread [role=log]') && !document.querySelector('#codex-message')", SHOWN));
+    let coverage = page.call("Profiler.takePreciseCoverage", json!({}));
+    let script = coverage["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|script| {
+            script["url"]
+                .as_str()
+                .is_some_and(|url| url.contains("/task-codex-thread-"))
+        })
+        .expect("the opted-in interaction loaded the Codex thread module");
+    let functions = script["functions"].as_array().unwrap();
+    let ran = functions
+        .iter()
+        .filter(|function| function["ranges"][0]["count"].as_u64().unwrap() > 0)
+        .count();
+    eprintln!(
+        "Codex thread at {width}px: {ran}/{} JavaScript functions executed in Chrome",
+        functions.len()
+    );
 }
 
 /// Also usable against the previous distribution to capture the same role area.
