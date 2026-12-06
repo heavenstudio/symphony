@@ -297,9 +297,19 @@ fn assert_reaped(pid: i32) {
 async fn closing_a_stopped_provider_expires_then_kills_and_reaps_it() {
     let (exit, wire, pid) = stopped_provider().await;
     tokio::time::pause();
-    let began = tokio::time::Instant::now();
-    close(exit, wire).await.unwrap();
-    assert_eq!(began.elapsed(), Duration::from_secs(5));
+    // Compare the two deadlines on the same paused timer wheel. Reading elapsed wall-clock
+    // units instead can include the wheel's millisecond rounding at wakeup.
+    let closing = close(exit, wire);
+    tokio::pin!(closing);
+    tokio::select! {
+        biased;
+        () = tokio::time::sleep(Duration::from_secs(5)) => (),
+        result = &mut closing => panic!("closed before the five-second deadline: {result:?}"),
+    };
+    assert!(
+        matches!(futures_util::poll!(closing), std::task::Poll::Ready(Ok(()))),
+        "closure is due on the five-second deadline"
+    );
     assert_reaped(pid);
 }
 
