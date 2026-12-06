@@ -431,6 +431,7 @@ owner's verdict and the reply.
   [2026-12-05 22:26] owner · approved — A - the whole point of T3 code is to have a better UI based approach instead of relying solely on terminal based usage
   [2026-12-05 22:28] agent — A is the target for board agents. Open a task’s agent thread in T3 Code to see tool calls as they happen, answer questions, approve actions, and steer the work. The first stage keeps the current terminal launcher. Before moving a role to threads, we need to show that a server restart preserves its work and approvals, and that messages reach it after it goes idle.
   [2026-12-05 22:28] agent · resolved
+  [2026-12-06 06:55] agent — You confirmed A: “start using t3code’s threads for our sessions (instead of only using herdr/terminal).” Reuse the selected thread UI and interaction logic with Symphony’s Rust backend. Start with a task-linked Codex session, live messages and tool activity, and human responses or approvals. Keep the terminal path during migration. This scope does not select the rest of the T3 feature catalogue.
 
 ## What a later card decides
 
