@@ -588,10 +588,13 @@ impl Front {
                     .sessions
                     .lease(id, now())
             });
-            let Some((signal, seconds)) = lease else {
+            let Some((signal, until)) = lease else {
                 return plain(StatusCode::UNAUTHORIZED, "Unauthorized\n");
             };
-            Ends::Session(signal, Instant::now() + Duration::from_secs(seconds))
+            let remaining = (UNIX_EPOCH + Duration::from_secs(until))
+                .duration_since(SystemTime::now())
+                .unwrap_or_default();
+            Ends::Session(signal, Instant::now() + remaining)
         } else {
             self.ends.clone()
         };

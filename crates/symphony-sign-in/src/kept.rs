@@ -56,7 +56,7 @@ impl Kept {
         now: u64,
     ) -> Option<(tokio::sync::watch::Receiver<bool>, u64)> {
         let session = self.sessions.get(&digest(id)).filter(|s| s.until > now)?;
-        Some((session.ended.subscribe(), session.until - now))
+        Some((session.ended.subscribe(), session.until))
     }
 
     /// Ends the session `id`: whether one was kept under it.

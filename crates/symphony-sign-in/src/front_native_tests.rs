@@ -239,9 +239,9 @@ async fn native_endpoints_are_opt_in_and_bad_redirects_never_leave_factory() {
 async fn native_streams_end_on_revocation_and_expiry() {
     let mut kept = Kept::default();
     let token = kept.open(ana(), 100).unwrap();
-    let (signal, seconds) = kept.lease(&token, 100).unwrap();
+    let (signal, until) = kept.lease(&token, 100).unwrap();
     let opened = Instant::now();
-    let ends = Ends::Session(signal, opened + Duration::from_secs(seconds));
+    let ends = Ends::Session(signal, opened + Duration::from_secs(until - 100));
     kept.close(&token);
     assert!(ends.bound(opened, std::future::ready(())).await.is_none());
     assert!(
