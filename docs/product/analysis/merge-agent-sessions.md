@@ -2,8 +2,11 @@
 
 The approved direction is A: open a board agent's T3 Code thread from its task to see tool
 activity, answer questions, approve actions and steer the agent. The task keeps the shared brief,
-role and review record; the agent's thread is its live conversation. The first stage keeps the
-current terminal launcher. Roles move to threads only as their migration requirements are met;
+role and review record; the agent's thread is its live conversation. Selected T3 frontend views
+and necessary interaction logic use Symphony's Rust-owned session contract. The first slice is
+a task-linked Codex session with live messages, tool activity and human responses or approvals,
+owned by `app/task-codex-thread`. The first stage keeps the current terminal launcher.
+Roles move to threads only as their migration requirements are met;
 the thread provider has not been built or tried. [The choice](#the-choice) records the approval
 and preserves the submitted B recommendation as history.
 
@@ -20,10 +23,11 @@ permission policy. Their implementation and cost remain unproved.
 The Symphony was read at `b28ecf796` and checked again at `b67d872b2`, T3 Code at `ec128fa4f9`.
 The trials used few real turns of cheap models on a loaded machine. No board-launched agent has
 run in a T3 Code thread; the complement trial worked a scratch board by hand from threads.
-[Backend](../../engineering/analysis/merge-one-backend.md#the-choice),
-[client shell](../../engineering/analysis/merge-client.md#the-choice),
+[Rust authority](../../engineering/analysis/merge-one-backend.md#merge-backend-authority) is
+selected. The complete [client shell](../../engineering/analysis/merge-client.md#the-choice),
 [permission policy](permissions-and-pipelines.md) and
 [terminal retirement and provider choices](#what-a-later-card-decides) keep their own decisions.
+The thread scope includes neither T3's Node backend nor full protocol parity or all its features.
 
 ## What it rests on
 

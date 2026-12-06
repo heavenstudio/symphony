@@ -102,8 +102,6 @@ describe("the header", () => {
     expect(lit("reports", false)).toEqual(["Reports"]);
     expect(lit("settings", false)).toEqual(["Settings"]);
     expect(lit("people", false)).toEqual(["People"]);
-    expect(lit("runs", false)).toEqual(["Runs"]);
-    expect(lit("agents", false)).toEqual(["Agents"]);
   });
 
   it("lights a plugin's page, not the documents', on its document", () => {
@@ -119,8 +117,6 @@ describe("the header", () => {
       "/reports",
       "/settings",
       "/people",
-      "/runs",
-      "/agents",
       "/shelf",
       "/maps/",
     ]);

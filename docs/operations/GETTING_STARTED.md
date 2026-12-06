@@ -211,8 +211,8 @@ only in a folder you trust) and type a skill's name, with `/` in Claude Code and
 One orchestrator session is the usual start: tell it what you want built, and it files the tasks
 and staffs them with subagents of its own, each in a worktree of its task's branch. You follow
 along in the app: [**Board**](../product/BOARD.md) shows who
-holds what and what is stuck on whom, **Agents** who is alive, and [a task's page](../product/TASK.md)
-its thread, where a message you write reaches the agent holding it.
+holds what and what is stuck on whom. [A task's page](../product/TASK.md) shows its role holders
+and thread, where a message you write reaches the agent holding it.
 
 [Pi](PI.md) can work a task too, started by hand, once the project turns it on.
 

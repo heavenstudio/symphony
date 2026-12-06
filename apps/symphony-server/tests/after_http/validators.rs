@@ -49,12 +49,12 @@ fn until<T>(route: &str, what: &str, condition: impl FnMut() -> Option<T>) -> T 
 }
 
 /// Whether `route`'s view carries the machine's work as the board tick last scanned it: the
-/// machine work, the agents' views, a task's page and a task listing that does not leave the work
+/// machine work, the agents API, a task's page and a task listing that does not leave the work
 /// out (`work=0`). Each tick moves it.
 fn ticking(route: &str) -> bool {
     let path = route.split_once('?').map_or(route, |(path, _)| path);
     match path {
-        "/api/machine-work" | "/api/agents" | "/api/agent-page" | "/api/task-page" => true,
+        "/api/machine-work" | "/api/agents" | "/api/task-page" => true,
         "/api/task-board" => !route.contains("work=0"),
         _ => false,
     }
@@ -195,7 +195,6 @@ pub(super) fn json_reads(f: &Fixture) {
         format!("/api/task-history?slug={TASK}"),
         format!("/api/task-thread?slug={TASK}"),
         "/api/agents".into(),
-        "/api/agent-page".into(),
     ];
     let json = [("Accept", "application/json")];
     let reads = reads

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BoardContext,
   BoardLanes,
   BoardRow,
   boardShape,
@@ -58,6 +59,19 @@ const board = (props: Partial<TaskBoardProps> = {}) =>
   );
 const columns = (html: string) => [...html.matchAll(/data-status="([^"]*)"/g)].map((m) => m[1]);
 const rows = (html: string) => [...html.matchAll(/id="row-([^"]*)"/g)].map((m) => m[1]);
+
+it("keeps the machine observation on the board without a link to another page", () => {
+  const work = aWork([aMachine("alpha", [])]);
+  for (const [connected, text] of [
+    [true, "Observation status · fresh"],
+    [false, "Disconnected · capacity unknown"],
+  ] as const) {
+    const context = render(<BoardContext work={work} connected={connected} />);
+    expect(context).toContain("<summary>Machine context</summary>");
+    expect(context).toContain(`<p>${text}</p>`);
+    expect(context).not.toContain("<a ");
+  }
+});
 
 describe("a board with no task", () => {
   const empty: [string, number][] = [

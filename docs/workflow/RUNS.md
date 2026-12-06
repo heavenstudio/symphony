@@ -2,8 +2,8 @@
 
 The board's recorder (`tasks run`, [MACHINE_WORK](MACHINE_WORK.md)) keeps a line for
 each run of a pipeline and for each named step of one, in day files a project keeps
-for 90 days. The Runs page, its roll-ups and a send to another machine's server read
-them; nothing here is on the board, and the board's schema is unchanged. The wire
+for 90 days. Task evidence and daily roll-ups read these files. A machine can also send its records
+to another machine's server. The wire
 type is `symphony_api::RunLine`, schema 1.
 
 ## A run and its steps
@@ -183,14 +183,6 @@ Of a log kept either way:
 - **Kept** 14 days: a day folder of logs more than 14 days old goes with the day files'
   own pruning (above).
 
-`GET /api/run-log?run=ID` (`symphony_api::RUN_LOG_PATH`), on a project's server, reads
-one: by default its last 64 KiB, `&tail=N` its last N bytes, `&from=A` (and `&to=B`) the
-bytes from A (to B), never more than 1 MiB at once. It answers a `symphony_api::RunLog`:
-`run`, `log`, `size` (the log's length as read), `from`, `to` and `text`, those bytes as
-text. A `run` that is not 32 hex digits is refused (400); a log that is not there, or is
-no regular file in a day folder of `logs/` (a link, a FIFO), is none (404). It reads the
-project's day files' folder alone, never the board.
-
 ## Tests
 
 A run's or a step's end line says what its log says of its tests, read once as the
@@ -292,79 +284,6 @@ suites shown:
 ```json
 {"schema":1,"run":"8a21…","parent":"5f0c…","project":"symphony","machine":"9e1d…","pipeline":"verify","step":"tests","label":"tests","task":"tools/run-record","handle":"ember-osprey","trigger":"ember-osprey","branch":"tools/run-record","commit":"7ad7…","tree":"c41b…","dirty":false,"queued":1794400090.1,"started":1794400090.2,"ended":1794400412.9,"end":"red","exit":101,"signal":null,"cpu_s":1873.412,"cpu_partial":false,"rerun_of":"77e0…","log":"logs/2026-11-11/8a21….log","log_bytes":48211,"suites":[{"name":"unittests src/lib.rs (symphony_board)","passed":935,"failed":0,"ignored":0,"s":41.2},{"name":"tests/cli/main.rs (cli)","passed":642,"failed":1,"ignored":0,"s":301.52}],"failed":[{"suite":"tests/cli/main.rs (cli)","name":"recorder::a_run_says_how_it_ended","line":"assertion `left == right` failed"}]}
 ```
-
-## The Runs page
-
-`/runs` (the web client's `runs` kind, `apps/symphony-web/src/runs.tsx`) shows a
-project's runs on the server that serves it; what it is for and how it behaves, with its
-pictures, is [its spec](../product/RUNS.md). What it reads:
-
-- **Now:** each machine's word (its freshness and how long ago it came), then each
-  operation running or queued, with its recipe, task, who started it and since when.
-  This is the machine work the board reads (`/api/machine-work`), read every 5 s.
-- **Schema updates:** each registered project's board reaching a new schema, from the
-  machine folder's ledger a release's refresh writes, the open ones first, marked
-  waiting: its board and schema, how long from reaching the schema until the machine's
-  server wrote it and how much of that came after the release serving it was installed,
-  when each came (the record each comes from named under them, its words on hover), and
-  a failed one's refreshes, the last one's words and its task. Read every 15 s.
-- **Every run,** newest first, a line each: its result, label (on one line, a long one
-  cut short), task or branch and commit, who started it, how long it took and how many
-  tests it failed. It can be filtered by pipeline, result (an end, or `started` for
-  none), task and branch, each matched whole, and this browser keeps the filters
-  chosen. Its first page is read
-  every 15 s, naming the last answer's tag, and Load more reads the page from the
-  last run shown on. A line with no end reads as running while an operation of the
-  machine's work has its id, else as started ([Start and end](#start-and-end)).
-- **A run** (`/runs?run=ID`, a step's too): its facts, its steps (and theirs) in
-  order, each with its time as a bar on the run's span, the tests its lines failed
-  with the line each failed on, its suites' counts (a binary that ended with no result
-  line saying so), and its log. The log shows its last 64 KiB, with the output before it
-  1 MiB at a time on demand; a log the server no longer keeps is said so, quietly. While
-  the run or a step of it has not ended, the run is read again every 5 s and its log is
-  read on from where it stopped.
-
-Each of these reads waits while the page is hidden (another tab in front) and is made
-again as soon as it shows.
-
-`GET /api/runs` (`symphony_api::RUNS_PATH`) answers a `symphony_api::RunsPage`: up to
-50 runs (`RUNS_PAGE`), steps left out, each run once as `fold` keeps it, newest asked
-for first; `more` when more match; the pipelines read, for the filter; and `unread`,
-each day file not read, by its name, and why. Its query names `pipeline`, `end` (an end
-or `started`), `task`, `branch` and `before` (seconds: only runs asked for at or before
-it, so the page after one holds its last run again and none asked for in the same
-second is lost between them; the client shows each run once).
-It reads the day files newest first, back 14 days (`RUNS_DAYS`) from the moment
-`TASKS_NOW` holds the board's clock at when the server's environment sets it, else
-from the server's clock, and stops after the day that filled the page. A day file over 16 MiB (`RUNS_FILE_BYTES`) is not read, nor
-is any once 64 MiB were read for the one answer (`RUNS_READ_BYTES`); each is named in
-`unread`. `GET /api/run?run=ID` (`symphony_api::RUN_PATH`) answers a
-`symphony_api::RunPage`: the run, and every step under it, depth first, each after
-the one it ran inside, read from the newest day back to the one the run was asked for.
-A `run` that is not 32 lower-case hex digits is refused (400), and one in none of those
-days is none (404). Both read only regular files, never through a link, and never the
-board; a project that keeps no runs where its server reads has none (404).
-
-`GET /api/schema-updates` (`symphony_api::SCHEMA_UPDATES_PATH`) answers a
-`symphony_api::SchemaUpdates`, the same from any project's server: the ledger's updates
-newest first, its 20 newest (`SCHEMA_UPDATES_SHOWN`) and every open one, each with its
-times and where each comes from, its waits in the owner's words, its failures and the
-page of its task on that server (under the one server while its project is registered;
-on a server of its own, its own project's alone). A ledger that cannot be read, or no
-machine folder, is said in `unread` in place of any update. The hosted board refuses it.
-
-The server keeps what it folded of each day file in memory, a project's own, by the
-file's length, modification time and inode: of each run only what the filters, the fold
-and the steps' order read, and where its line is in the file. An answer's lines are read
-again from the file, and a line no longer the run kept there has its day parsed again. A
-file that only grew, on the same inode and still holding the last line read, is read on
-from there, and any other change parses it again: a closed day is parsed once, today's a
-line at a time as the recorder writes them, however many answers read it at once (one
-waits for the other and takes what it kept). An earlier line changed in place as the file
-grew, the last line read left where it was, is seen only once an answer reads it back or
-the file is parsed again: the recorder only appends, so only a hand edit makes one. It
-keeps the days of the 14-day window alone, and nothing of a file gone or refused
-(`apps/symphony-server/src/api/runs.rs`, `Index`).
 
 ## The roll-up
 

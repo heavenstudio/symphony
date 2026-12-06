@@ -65,16 +65,6 @@ fn a_text_field_is_sixteen_pixels_on_a_touch_screen_and_keeps_its_size_on_a_desk
             [size; 2],
             "touch {touch}: the board's search field and a task's composer, in px"
         );
-        // A page's own sheet, linked after the shared one, sizes its fields too: the runs page's
-        // two selects and two search fields.
-        page.open(&site.url("/runs"));
-        font_size(&mut page, ".runs-filters input[name=branch]");
-        let runs: Vec<f64> = serde_json::from_value(page.eval("[...document.querySelectorAll('.runs-filters select, .runs-filters input')].map(e => parseFloat(getComputedStyle(e).fontSize))"))
-            .expect("the runs filters' font sizes");
-        assert_eq!(
-            runs, [size; 4],
-            "touch {touch}: the runs filters' Pipeline, Result, Task and Branch, in px"
-        );
     }
 }
 

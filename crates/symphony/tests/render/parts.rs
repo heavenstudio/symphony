@@ -31,7 +31,7 @@ fn html(parts: &[(usize, String)]) -> Vec<&str> {
 const BLOCKS: &str = "\
 # Notes
 
-Open [the board][board], then [the agents][agents].
+Open [the board][board], then [the reports][reports].
 
 ~~~
 [board]: /wrong
@@ -40,7 +40,7 @@ Open [the board][board], then [the agents][agents].
 [board]: /tasks
 
 ```text
-[agents]: /wrong
+[reports]: /wrong
 ```
 
 > A quote that names [the board][board].
@@ -54,8 +54,8 @@ Open [the board][board], then [the agents][agents].
 
 <div class=\"note\">raw HTML</div>
 
-[agents]:
-  /agents
+[reports]:
+  /reports
 
 # Notes
 
@@ -88,7 +88,7 @@ fn a_text_cut_between_its_blocks_renders_part_after_part_what_the_whole_renders(
             .any(|(_, html)| html.contains("<h1 id=\"notes_1\">"))
     );
     assert!(!whole.contains("href=\"/wrong\"") && whole.matches("href=\"/tasks\"").count() == 2);
-    assert!(whole.contains("href=\"/agents\""));
+    assert!(whole.contains("href=\"/reports\""));
 }
 
 #[test]

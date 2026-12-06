@@ -12,15 +12,15 @@ use super::chrome::Chrome;
 use super::site::Site;
 use super::{SHOWN, chrome, common, look_parity, site};
 
-/// The seven tabs, by their address and what shows each drawn: every page kind, the task board
-/// twice, the last the tab the test drives.
+/// The seven tabs, by their address and what shows each drawn: pages that follow the feed, the board and home
+/// each twice, the last the tab the test drives.
 const TABS: [(&str, &str); 7] = [
     ("/", "[data-ready=board] .hero-title"),
     ("/tasks", "[data-slug='tools/example']"),
     ("/task/visual/in-progress", "article.task"),
     ("/docs/look-parity.md", ".doc-card"),
     ("/queue", "[data-ready=queue]"),
-    ("/agents", ".agents"),
+    ("/", "[data-ready=board] .hero-title"),
     ("/tasks", "[data-slug='tools/example']"),
 ];
 

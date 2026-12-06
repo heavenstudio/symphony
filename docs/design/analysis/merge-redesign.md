@@ -73,7 +73,7 @@ The Symphony's words:
   **+** (`apps/symphony-web/src/frame.tsx:421-427`, `apps/symphony-web/src/quick.tsx:1-3`).
 - **Agents and runs**: the agents page lists the agents at work; **Go to session** opens an agent's
   own terminal session ([TASKS](../../workflow/TASKS.md#going-to-a-session)). The runs page lists the
-  builds and tests the machine recorded ([runs](../../product/RUNS.md)).
+  builds and tests the machine recorded ([runs](https://github.com/heavenstudio/symphony/blob/73535e925b424faf5dcd71f55fac93e4515bb689/docs/product/RUNS.md)).
 
 T3 Code's words:
 
@@ -390,7 +390,7 @@ Neither page is pictured here ([why](#the-symphony-every-surface-read-only)).
   (`t3code/apps/web/src/components/workflows/WorkflowRunFeed.tsx`) and `LargeTextViewer` for a log
   could be reused. New: the list of every run, its filters, one run with its CPU seconds, and the
   schema updates, each board of the machine that moved to a new layout of its database and how long
-  that took ([runs](../../product/RUNS.md)).
+  that took ([runs](https://github.com/heavenstudio/symphony/blob/73535e925b424faf5dcd71f55fac93e4515bb689/docs/product/RUNS.md)).
 - **Agents.** Nearest: the sidebar's rows with *Working*, *Input* and *Approval*, and Settings →
   Providers. They cover the agents T3 Code started; the Symphony's agents, their health, role, task,
   tokens and cost, and **Go to session** are new.

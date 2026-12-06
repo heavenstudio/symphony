@@ -53,7 +53,7 @@ the pages: no server is started, stopped or changed.
 
 positional arguments:
   BASE                 the project's address (http://127.0.0.1:8765/symphony)
-  PATH                 the pages under BASE (default: / /tasks /queue /reports /agents
+  PATH                 the pages under BASE (default: / /tasks /queue /reports
                        /docs/workflow/TASKS.md; a task's page is named, /task/SLUG)
 
 options:
@@ -73,12 +73,11 @@ Exit 0 with the table printed, 1 when the browser failed, 2 for a command line i
 
 /// The pages measured when none is named: one of each kind every project has. A task's page
 /// (`/task/SLUG`) is named, as no task is on every board.
-const PAGES: [&str; 6] = [
+const PAGES: [&str; 5] = [
     "/",
     "/tasks",
     "/queue",
     "/reports",
-    "/agents",
     "/docs/workflow/TASKS.md",
 ];
 
@@ -203,7 +202,7 @@ const PROBE: &str = r#"(() => {
     };
   }
   // The pages that follow no feed, by their regions' words.
-  const unfed = new Set(["reports", "runs", "run", "settings", "html", "folder"]);
+  const unfed = new Set(["reports", "settings", "html", "folder"]);
   const look = () => {
     const ready = [...document.querySelectorAll("[data-ready]")].map((node) => node.getAttribute("data-ready"));
     const device = document.querySelector('[data-cache="device"]') !== null;

@@ -42,7 +42,7 @@ The columns, left to right, are the stages a task goes through: **concept**, **d
   while a machine reports that it builds or tests it now, and returns to **in progress** when
   that ends. Running work counts before queued work, and a test before a build. A blocked task
   is never moved there. Under **build**, **Machine context** says how fresh the machines' report
-  is and links to the agents page.
+  is.
 - **done** holds the tasks finished in the last 24 hours, newest first. Under its name,
   **N cancelled · today** opens the cancelled tasks of the same window as a list in the board's
   place. **Finished tasks**, behind **Search and filters**, changes the window to **Last week**.

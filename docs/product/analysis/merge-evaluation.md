@@ -17,10 +17,14 @@ and what makes the result ready to ship? The four apps give different answers.
 
 The evaluation asks which of these four apps should own the work and which should provide the screens
 people use. Those choices can differ. For example, a person could review a change in a T3-style diff
-while Symphony records which commit they approved. The current proposal recommends Symphony as
-the single application writer with selected T3 UI pieces, and T3 authority if stock interactive/native
-fidelity is mandatory or the narrow adapter fails. No host is approved.
-[Host recommendation](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+while Symphony records which commit they approved. The selected application authority is
+**Symphony's Rust backend**, with selected T3 thread views and necessary interaction logic on an
+owned session contract. The selected store is **C: authoritative SQLite for standalone factories,
+PostgreSQL for shared factories**; a phone can use its local factory or a shared factory's API.
+The thread migration keeps terminals initially. This selects neither T3's Node backend, full
+protocol parity, the entire frontend shell nor all its features.
+[Authority decision](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+· [Storage decision](../../operations/analysis/merge-store.md#merge-store)
 · [Compare the four clients](../../engineering/analysis/merge-client.md#merge-client-workspace)
 
 ## First-release client recommendation
@@ -56,7 +60,8 @@ board 150,000, task 145,500 cold and 20,000 return; owner caps home/board 300,00
 Historical live until-quiet visits used different pins/caps/windows from the current fixture.
 No budget is raised. The [client evidence](../../engineering/analysis/merge-client.md#decision-evidence)
 holds exact pins, denominators, methods, heap figures, production reproduction and remaining gaps.
-The host, client shell, implementation trial and retirement remain separate decisions. The report's client chapter
+The Rust host is selected; the complete client shell, implementation validation and terminal
+retirement remain separate. The report's client chapter
 shows the same actual captures and proposed designs, with full-size views in the offline edition.
 
 ## Explore features
@@ -106,7 +111,7 @@ Independent review covers all 1,662 records.
 
 ### Product strategy
 
-Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Use T3 Code's thread, terminal, diff and line comments for personal coding. The approved board-agent direction is A: open the agent's thread from its task to watch tools, answer questions, approve actions and steer it. Keep the terminal launcher for the initial stage; the thread migration is unimplemented. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.
+Give a person a fast place to explore a change, and give a team a durable account of the work it agreed to ship. Symphony's Rust backend is the selected application authority. Adapt selected T3 Code thread views and the interaction logic needed for messages, tools, questions, approvals and steering through a Rust-owned session contract. Storage is C: authoritative SQLite for a standalone factory and PostgreSQL for a shared factory; a phone can use its local factory offline or connect to a shared factory through its API. The T3 Node backend, full protocol parity, complete frontend shell and whole feature catalogue are outside this scope. The approved board-agent direction is A: open the agent's thread from its task to watch tools, answer questions, approve actions and steer it. Keep the terminal launcher for the initial stage; the thread migration is unimplemented. Use Symphony's project, task, document decision and revision-bound proofs for shared work. Link a thread to a task when its author asks to bring work onto the board. Preserve the original audience when linking, check the destination grant, and show the exact files or messages being shared. A private draft may exist before a board is chosen.
 
 Paperclip contributes two especially valuable patterns: name the run before starting it, and record who must acknowledge or act on an outcome. Rebuild those patterns against board-specific membership. Orkas contributes the ability to inspect what a named worker knows, what it can use and which output came from its reply. Take these as interaction designs. The Orkas trial did not execute a model, and Paperclip's exercised runs used stubs. No evidence here warrants installing either product's whole runtime to obtain these behaviors.
 
@@ -140,7 +145,9 @@ Change the submitted head after a review, close a PR without merging, and delive
 
 #### 3. Test a representative product page and service boundary
 
-If the owner chooses a T3 fork, start by serving the board through its existing authority and forwarding selected calls. Port one complete board or review flow into the T3 client, retaining document routes, focus, touch navigation, assets, stale-write recovery and plugin contributions. Compare keeping the board program and PostgreSQL behind the service with each later migration step.
+Build the selected task-linked Codex thread slice against Symphony's Rust authority, adapting only the needed T3 frontend views and interaction logic. Keep board grants, independent review, document routes, focus, touch navigation, assets, stale-write recovery and plugin contributions. Preserve the terminal path during migration. Separately validate authoritative local SQLite, shared PostgreSQL, both engines' migrations and access to a shared factory through its API. The slice belongs to app/task-codex-thread and is not implemented by this report.
+
+Historical fork-trial context and recommendation, retained with its original limits:
 
 Record total and incremental cold transfer, repeat navigation, live message bytes and actual time to resolve conflicts as separate quantities. The three-visit cold HTTP medians were 3,678,392 bytes for the T3 landing and 118,753 for Symphony home. A small board slice touched 12 integration files and conflicted in four of four weekly merges. Neither result sizes all missing pages. Sixty-two rewritten SQL statements agreed on tested results; separately exercise concurrent claims, backups and the network owner for a multi-machine board. Keep the two-server boundary if it already satisfies the chosen objective. [Client measurement](../../engineering/analysis/merge-client.md) · [Weekly fork trial](../../engineering/analysis/merge-upstream-tracking.md) · [Store trial](../../operations/analysis/merge-store.md)
 
@@ -232,11 +239,11 @@ Preserve inspectable project policy, live board settings, device preferences and
 
 #### Decision order and current answers
 
-The dependencies below follow the original 16-card decision table, whose recommendations and option letters remain history. Board-agent hosting is approved as A: a thread UI opened from the task. Backend and client remain separate unresolved choices; use their current linked cards. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.
+The dependencies below follow the original 16-card decision table, whose recommendations and option letters remain history. Symphony's Rust backend is selected as the application authority. Storage is C: authoritative SQLite for standalone factories and PostgreSQL for shared factories, reached through their API. Board-agent hosting is approved as A: selected T3 thread UI and interaction logic opened from the task, with terminals kept during migration. The complete client shell remains open; use the current linked cards. Some answers remove a downstream choice entirely. [Owner's decision table](merge-evaluation.md#decisions-for-the-owner) These recommendations preserve prior decisions on external identity, board-specific membership, separate boards over one folder, independent reviews and counted project improvement work.
 
 The original table groups six decisions as independent. merge-backend determines what an eventual single service means. product-concept-model determines whether a named agent can own one-off work. memory-lesson-home and memory-episode-written independently determine where a durable lesson and a derived episode belong. product-name selects a naming direction. orchestration-full-treatment selects further comparative studies.
 
-In that table, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion follow the backend choice. The hosting answer now sets the thread UI direction; it does not select the client shell, board store, permission policy, provider or extent of Paperclip reuse. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.
+In that table, merge-client-base, merge-store, merge-agent-hosting and paperclip-fusion follow the backend choice. The current answers select Rust authority, C storage and the thread UI direction; they do not select the complete client shell, permission policy, all providers or extent of Paperclip reuse. The first task-linked Codex slice remains implementation work in app/task-codex-thread. Comparable behavior in two clients does not establish interchangeable storage, process survival or grant semantics.
 
 After the choices of concept model, backend and lesson home, orkas-fusion determines how heavily to depend on Orkas. Its visible profiles and memory editing can inform a design even if no upstream code is taken.
 
@@ -267,17 +274,23 @@ the owner's decision cards.
 This evaluation compares the Symphony, T3 Code, Orkas and Paperclip at fixed commits, alongside a
 survey of open-source orchestration projects. The 38 original documents included 16 decision cards.
 The four codebases were evaluated without implementing a merge. The implementation plan is a
-separate task after the owner has answered the cards.
+separate task; the selected direction below does not claim an implemented merge.
 
-Recommend Symphony as the single writable authority, preserving board grants, independent
+Symphony's Rust backend is the selected writable authority, preserving board grants, independent
 review and commit-bound landing. Adapt selected T3 React components/views to an owned task/thread
 API with a turn/permission/resume worker adapter; this does not promise T3's full wire or select
 a client shell. Take durable agents/scoped memory from Orkas and governance/approvals/cost
-behaviors from Paperclip. T3 is the serious alternative if stock interactive/mobile fidelity and
-provider tracking are mandatory, or the narrow integration fails. At its target, T3 would call
-an authenticated Rust board helper with Symphony's HTTP service off. The first proposed test is
-one isolated Symphony slice, not four hosts; no host or trial is approved.
+behaviors from Paperclip. The T3 Node backend, full protocol parity, complete frontend shell and
+whole feature catalogue are outside the selected thread scope. The earlier T3-host alternative
+remains research history. Start with a task-linked Codex session, live messages, tool activity and
+human responses or approvals; `app/task-codex-thread` owns implementation. No merged slice is proved.
 [Backend decision](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+
+The selected storage answer is C: a standalone factory owns its tasks, agents, approvals and tool
+receipts in SQLite; a shared factory owns its data in PostgreSQL. A phone can run its own factory
+offline or connect to a shared factory through its API. Today's board still uses PostgreSQL;
+the SQLite port, both engines' migrations and shared-factory API remain implementation work.
+[Store decision](../../operations/analysis/merge-store.md#merge-store)
 
 For the client, recommend Symphony as the first-release shell: factory task/root thread and
 revision-bound review, with an on-demand adapted T3 turn/diff/permission child and return to the
@@ -300,7 +313,10 @@ In the complement trial an addressed board message missed the agent after idle r
 reload by source reading. These findings set migration requirements for A.
 [Agent sessions and harnesses](merge-agent-sessions.md#merge-agent-hosting)
 
-## What could change the recommendation
+## Validation and retained alternatives
+
+The original authority proposal retained the following comparator; it is not the selected
+implementation path or authorization to replace Rust authority.
 
 Trigger a T3 comparator if the pinned UI adaptation needs T3's application runtime or fails the
 permission, independent-review or write/recovery checks, or stock upstream client fidelity is
@@ -341,8 +357,8 @@ and [the upstream procedure](../../engineering/analysis/merge-upstream-tracking.
 | How many settings are there, and where do they live? | T3 Code declares 315 settings and the Symphony inventory counts 209 entries. Eleven purposes, including default model and theme, appear in both. T3 Code emphasizes device or environment settings. The Symphony keeps most project policy in a committed file. | [Settings](merge-settings.md) |
 | Which parts of the board, ledger, document navigation and decision queue does T3 Code cover? | T3 Code displays tracker-owned issues, retains answers within a workflow run and browses Markdown files. With Workflows enabled, its Needs you queue showed two runs waiting for input in one trial. The Symphony owns project-board tasks, commits dated decision verdicts and presents documents and pending decisions to the owner. | [The feature map](merge-feature-map.md) |
 | What backend and database does each system use? | T3 Code’s TypeScript server runs on Node with state in SQLite. Some command-line operations also write the same file. Symphony’s Rust server and board commands open PostgreSQL independently. | [The two architectures](../../engineering/analysis/merge-architectures.md) |
-| Could the board switch to SQLite? | A trial rewrote 62 distinct statements for SQLite. Both engines returned the same answers on the tested workload. A board shared by machines would also need a networked owner for the file. | [The store](../../operations/analysis/merge-store.md) |
-| Which options end with one backend? | Recommend Symphony as sole application writer with selected T3 UI pieces and an owned task/thread API. Choose T3 instead for mandatory stock interactive/native fidelity or a failed narrow slice, retaining the Rust board through one authenticated helper. Orkas and Paperclip contribute behaviors; one shared address still leaves two writers. No host is approved. | [Host recommendation](../../engineering/analysis/merge-one-backend.md#merge-backend-authority) |
+| Could the board switch to SQLite? | C is selected: authoritative SQLite for a standalone factory and PostgreSQL for a shared factory, reached through its API. A trial rewrote 62 statements and matched answers on the tested workload; it did not implement the Rust board port or migrations. | [The store](../../operations/analysis/merge-store.md) |
+| Which options end with one backend? | Symphony's Rust backend is selected as the application authority, with selected T3 thread views and necessary interaction logic on an owned session API. The T3 Node backend and full protocol parity are outside this scope. Orkas and Paperclip contribute behaviors; the integration remains unimplemented. | [Authority decision](../../engineering/analysis/merge-one-backend.md#merge-backend-authority) |
 | Can the merged product reuse T3 Code’s client and components? | A trial compiled 46 T3 controls and seven helpers in Symphony. A separate trial carried a board slice in T3’s client through four weekly merges and met conflicts each week. Recommend Symphony root plus an on-demand adapted T3 coding child, direct personal chat and scoped company approvals; the complete T3 shell is conditional on priority, interaction and budget evidence. | [First client workflow](../../engineering/analysis/merge-client.md#merge-client-workspace) |
 | Can an agent take upstream updates and still override modules? | Under the scoped Symphony proposal, pin selected T3 files and have agents propose updates with behavior/data checks; automated compatibility is unproved. A T3 host instead merges vendor server/client changes and repairs its board integration. The retained one-page replay conflicted every week; no full integration maintenance cost was measured. | [Keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md) |
 | Which factory names and roles deserve consideration? | The naming card recommends a workshop or factory name, with Buildfloor first for a qualified trademark search. Choosing a naming direction and choosing the word for the orchestrator are separate decisions. | [The product's name](../../design/analysis/product-name.md) |
@@ -369,18 +385,21 @@ describes the board, while its hero is inherited and its separate board picture 
 
 Board-agent hosting is A: open the agent’s T3 Code thread from its task, watch tools, answer
 questions, approve actions and steer it. Terminals carry the initial stage. Recovery and
-permission behavior remain unproved migration requirements. Backend and client remain
-unresolved. The current host proposal recommends Symphony with
-selected T3 UI and a narrow owned API; T3 is conditional on stock-client fidelity or failed
-integration evidence. The proposed first slice is isolated and reversible. Both earlier rejected
-cards remain history. [Host proposal and history](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+permission behavior remain unproved migration requirements. Symphony's Rust backend is the
+selected authority. Storage is C: authoritative SQLite for standalone factories and PostgreSQL
+for shared factories; phones may connect through a shared factory's API. Selected T3 thread views
+and interaction logic do not select its Node backend, full wire, complete shell or all its features.
+The first task-linked Codex slice belongs to `app/task-codex-thread`; implementation is outstanding.
+The complete client shell remains open. Both earlier rejected backend cards remain history.
+[Authority decision and history](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+· [Storage decision](../../operations/analysis/merge-store.md#merge-store)
 · [Which app should supply the main interface?](../../engineering/analysis/merge-client.md#merge-client-workspace)
 
 The concept direction combines factories, task/root conversations and durable named agents.
 Its current question is [visiting-agent availability](projects-sessions-agents.md#factory-task-threads),
 independent of host or client. The old product-concept-model links and letters below are historical.
-The agent-hosting row also preserves the submitted B recommendation; the approved answer is A
-on its linked card.
+The backend, store and agent-hosting rows preserve the submitted recommendations; the current
+answers are Rust authority, C storage and A thread hosting on their linked cards.
 
 ### Original decision order, December 3, 2026
 

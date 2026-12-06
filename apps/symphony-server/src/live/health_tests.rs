@@ -1490,7 +1490,7 @@ fn a_held_clock_is_a_finite_number_of_seconds_and_nothing_else() {
 /// What the machine's records are read at: the moment `TASKS_NOW` holds, else the hub's own clock
 /// as it moves, for no value as for one that holds no moment. The env read itself is
 /// `recorded_now`'s one line and is not tested: setting the process's env would reach every test
-/// of this binary that reads records while it runs (`api::reports`, `api::runs`).
+/// of this binary that reads records while it runs (`api::reports`).
 #[test]
 fn records_are_read_at_the_held_moment_else_at_the_hubs_clock() {
     let tree = Tree::new();

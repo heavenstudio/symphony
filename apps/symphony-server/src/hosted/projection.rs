@@ -27,10 +27,7 @@ pub(crate) fn project_feed(json: &str) -> Option<String> {
     let mut event: serde_json::Value = serde_json::from_slice(json.as_bytes()).ok()?;
     let changes = event.get_mut("changes")?.as_array_mut()?;
     changes.retain(|change| {
-        !matches!(
-            change.get("region").and_then(serde_json::Value::as_str),
-            Some("machine-work" | "agent-probes")
-        )
+        change.get("region").and_then(serde_json::Value::as_str) != Some("machine-work")
     });
     for change in changes.iter_mut() {
         if change.get("region").and_then(serde_json::Value::as_str) == Some("counts")
@@ -53,8 +50,7 @@ mod tests {
             "data":{"title":"Ordinary Ω", "number":3.5, "nested":[null,true]}});
         let source = json!({"version":17,"changes":[
             {"region":"machine-work","data":crate::hosted::tests::diagnostic_work()},
-            ordinary,
-            {"region":"agent-probes","data":{"panes":"private-reader"}}
+            ordinary
         ]});
         let projected = project_feed(&source.to_string()).unwrap();
         let projected: serde_json::Value = serde_json::from_str(&projected).unwrap();
@@ -90,7 +86,6 @@ mod tests {
         for source in [
             json!({"version":1,"changes":[]}),
             json!({"version":2,"changes":[{"region":"machine-work","data":{"reason":"secret"}}]}),
-            json!({"version":3,"changes":[{"region":"agent-probes","data":"secret"}]}),
         ] {
             let projected = project_feed(&source.to_string()).unwrap();
             assert_eq!(

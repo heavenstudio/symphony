@@ -1,25 +1,19 @@
 # The store
 
-For the existing shared board, this page recommends A: keep the Symphony's record of tasks and
-their threads in PostgreSQL. The product's separate
-[local-factory requirement](../../engineering/analysis/local-and-remote-factories.md) recommends
-authoritative SQLite inside each personal factory on iOS, Android, macOS, Linux and Windows.
-That store owns local tasks, agents, approvals and tool receipts; it is not a remote read cache.
-An optional authenticated listener serves its factory to peers. A connected company factory can
-keep PostgreSQL and validate its own grants/revisions. Selecting factories requires no database
-replication or distributed sync. This proposed application/store adapter is new work, not a
-claim that today's board runs on SQLite or that an existing engine choice has been approved.
+The selected storage design is **C: authoritative SQLite for a standalone factory and
+authoritative PostgreSQL for a shared factory**. A phone can run its own factory offline or
+connect to a shared factory through its API. The local store owns tasks, agents, approvals and
+tool receipts; it is not a remote read cache. Selecting factories requires no database
+replication or distributed sync. [The storage decision](#merge-store) and the
+[local-factory requirement](../../engineering/analysis/local-and-remote-factories.md) define these
+two modes on iOS, Android, macOS, Linux and Windows.
 
-A SQLite file, the kind T3 Code keeps, serves the programs of one machine; a board shared by
-several machines would need a networked owner of the file, which nobody has built or sized. SQLite
-has no server, as the programs using a file open it directly, so that owner would be a process in
-front of the file, reached over the network. B puts SQLite in place of PostgreSQL, and C uses
-SQLite on one machine and PostgreSQL for a shared board; either is reached only by a rewrite of the
-board's store. Under the historical staged-port option retained in
-[one backend](../../engineering/analysis/merge-one-backend.md#the-choice), T3 Code's
-server takes over the Symphony's work one capability at a time, the board in a stage of its own.
-Until that stage A ports nothing of the store, and B and C are targets for that stage, not work to
-do sooner ([what each answer means at each stage](#what-each-answer-means-at-each-stage-of-a-port)).
+[Symphony's Rust backend](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+remains the application authority. Selected T3 thread views and interaction logic use its owned
+session contract; this choice does not require T3's Node server or its SQLite file. Today's board
+still uses PostgreSQL. The SQLite board port, both engines' migrations and the shared-factory API
+remain implementation work. The original A recommendation, option comparison and staged-port
+analysis below are historical evidence, not a requirement to run PostgreSQL on every device.
 
 A trial rewrote for SQLite the 62 distinct statements behind a mix of 12 board commands and the
 server's read of the board each second. None translated one to one, though their answers agreed on
@@ -36,9 +30,8 @@ and SQLite none ([the store trial](#the-store-trial)). Almost all were connectio
 The Symphony was read at commit `b28ecf796` and checked again at `b67d872b2`, and T3 Code at
 `ec128fa4f9`; code was read, not run, unless said. Both trials ran on a loaded machine and never ran
 the board's own program on SQLite ([how it was measured](#how-it-was-measured)).
-[The card](#merge-store) under [the choice](#the-choice), the decision this page puts to the owner,
-asks for A, B or C, after the card on
-[one backend](../../engineering/analysis/merge-one-backend.md#the-choice).
+[The card](#merge-store) under [the choice](#the-choice) retains the original options and the
+reply selecting C. The trials measure the stated workloads, not the selected Rust implementation.
 
 ## What each system keeps
 
@@ -420,6 +413,16 @@ cannot substitute for porting and exercising the board's own statements.
 
 ## The choice
 
+**C is selected:** a standalone factory owns its data in SQLite; a shared factory owns its data
+in PostgreSQL. A phone can use either mode through the appropriate local core or shared API.
+The [Rust authority](../../engineering/analysis/merge-one-backend.md#merge-backend-authority)
+owns application writes in both modes. The port and migration work remain unimplemented.
+
+**Original comparison and recommendation.**
+
+The table, recommendation and card text below preserve the original staged-port assumptions.
+The reply on the card records the current C direction.
+
 | | A: PostgreSQL, as today | B: SQLite in place of PostgreSQL | C: SQLite on one machine, PostgreSQL for a shared board |
 |---|---|---|---|
 | Engines in the product | PostgreSQL for the board, T3 Code's SQLite file, the asks file | SQLite only: the board's tables, T3 Code's file, the asks file | both, for the board alone, besides T3 Code's file |
@@ -475,6 +478,7 @@ stage and changes nothing before it, and no answer there settles the engine.
   [2026-12-05 10:20] agent — Yes. Each machine you want to run work on starts its own T3 server and, when you enable T3 Connect, opens an outbound tunnel. From your phone, pick your Linux machine and open its project. The agent, terminal and Git run on Linux. The files stay in its checkout and the thread is saved in its local SQLite database. Open that same environment from your laptop and you see the same thread. Web and desktop can also choose an eligible machine for a new thread automatically. The beta linked-environments feature also lets an agent on your Mac delegate a task to the Linux server over a link you authorize. [Remote access and delegation](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/docs/user/remote-access.md) · [How Connect routes traffic](https://github.com/pingdotgg/t3code/blob/ec128fa4f92a51b7485e94b8590a009c87b4b2f3/docs/internals/06_t3-connect.md). For Symphony, remote execution alone leaves SQLite viable. To share one board, one host could own the database and accept task claims, reviews and updates from every machine through its API. T3 provides the connection and delegation pieces. That shared board API still needs to be built and tested. I verified the T3 behavior in the evaluated source. The trial did not run two machines.
   [2026-12-06 06:52] agent — You chose C in chat: “agree with support for both sqlite and postgres then.” A standalone factory keeps its authoritative data in SQLite on the device. A shared factory keeps its authoritative data in PostgreSQL. A phone can use its own factory offline or connect to a shared factory through its API. This chooses the storage design; the SQLite board port and shared migrations still need implementation.
   [2026-12-06 06:56] owner · approved — C. Recorded from the owner in chat: “yeah, agree with support for both sqlite and postgres then.” SQLite for a standalone factory, PostgreSQL for a shared factory.
+  [2026-12-06 07:18] agent — Your C selection is recorded. The report update in docs/factory-store-thread-decisions uses SQLite for a standalone factory and PostgreSQL for a shared factory. A phone can reach the shared factory through its API.
 
 The client's missing retry at `max_connections = 64` is to be filed as a task whatever the answer.
 Which desktop app ships is [the desktop app](../../product/analysis/merge-desktop.md); moving the

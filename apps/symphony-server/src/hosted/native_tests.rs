@@ -56,7 +56,6 @@ async fn native_hosted_project_models_withhold_machine_inventory_and_keep_projec
 
     for path in [
         "/api/agents",
-        "/api/agent-page",
         "/api/task-board?activity=1",
         "/api/task-page?slug=tools/visible",
     ] {
@@ -78,14 +77,6 @@ async fn native_hosted_project_models_withhold_machine_inventory_and_keep_projec
                 assert_eq!(view.machine_work, symphony_api::MachineWork::default());
                 assert_eq!(view.probes.panes, "unavailable");
                 assert_eq!(view.probes.slots, "unavailable");
-            }
-            "/api/agent-page" => {
-                let page: symphony_api::AgentPage = serde_json::from_value(value).unwrap();
-                assert_eq!(page.view.agents[0].handle, "worker");
-                assert_eq!(page.tasks[0].slug, "tools/visible");
-                assert_eq!(page.view.machine_work, symphony_api::MachineWork::default());
-                assert_eq!(page.view.probes.panes, "unavailable");
-                assert_eq!(page.view.probes.slots, "unavailable");
             }
             "/api/task-board?activity=1" => {
                 let listing: symphony_api::TaskListing = serde_json::from_value(value).unwrap();
@@ -160,13 +151,21 @@ async fn native_hosted_project_models_withhold_machine_inventory_and_keep_projec
         );
         assert!(to_bytes(cached.into_body(), 0).await.unwrap().is_empty());
     }
-    assert_eq!(
-        hosted
-            .oneshot(request("/api/machine-work"))
-            .await
-            .unwrap()
-            .status(),
-        StatusCode::NOT_FOUND
-    );
+    for path in [
+        "/api/machine-work",
+        "/api/agent-page",
+        "/api/agent-page?health=lost",
+    ] {
+        assert_eq!(
+            hosted
+                .clone()
+                .oneshot(request(path))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND,
+            "{path}"
+        );
+    }
     shared.stop();
 }

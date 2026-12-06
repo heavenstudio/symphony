@@ -773,7 +773,7 @@ pub(super) fn served_with(
 }
 
 #[test]
-fn a_task_pages_reads_share_one_store_of_the_board_and_the_agents_pages_read_no_board() {
+fn a_task_pages_reads_share_one_store_and_the_agents_api_uses_its_last_observation() {
     let tree = Tree::new();
     let root = repository(&tree);
     let f = Fixture::new(
@@ -797,23 +797,14 @@ fn a_task_pages_reads_share_one_store_of_the_board_and_the_agents_pages_read_no_
     let (shared, ask) = served(&root, hub);
 
     let before = requests(&f.store);
-    let (status, page) = ask("/api/agent-page");
-    assert_eq!(status, StatusCode::OK, "{page}");
-    let page: symphony_api::AgentPage = serde_json::from_value(page).unwrap();
-    assert_eq!(
-        page.tasks
-            .iter()
-            .map(|task| task.slug.as_str())
-            .collect::<Vec<_>>(),
-        ["tools/open", "tools/done"],
-        "the agent's open and finished work, from the hub's board"
-    );
     let (status, agents) = ask("/api/agents");
     assert_eq!(status, StatusCode::OK, "{agents}");
+    let agents: symphony_api::Agents = serde_json::from_value(agents).unwrap();
+    assert_eq!(agents.agents[0].handle, "amber");
     assert_eq!(
         (requests(&f.store), connects.load(Ordering::SeqCst)),
         (before, 0),
-        "the agents pages read no board and open none"
+        "the agents API reads its last observation without opening a board"
     );
 
     for slug in ["tools/open", "tools/done"] {
@@ -846,10 +837,8 @@ fn a_task_pages_reads_share_one_store_of_the_board_and_the_agents_pages_read_no_
         .get()
         .unwrap()
         .board_error("the board went".into());
-    for route in ["/api/agents", "/api/agent-page"] {
-        let (status, body) = ask(route);
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{route}: {body}");
-    }
+    let (status, body) = ask("/api/agents");
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     shared.stop();
 }
 
@@ -946,105 +935,6 @@ fn a_task_board_search_reads_on_the_store_the_task_pages_share_and_drops_it_only
          not, and task page read shares it"
     );
     shared.stop();
-}
-
-#[test]
-fn agent_page_order_study_preserves_full_payload_filters_and_pagination() {
-    for count in [0, 1, 32, 512] {
-        let tree = Tree::new();
-        let root = repository(&tree);
-        let f = Fixture::new(Seed::default());
-        let mut hub = Hub::new(&root, &root.join("build/client"));
-        let board = f.other_database();
-        hub.connect_reader = Box::new(move |_| Ok(store_on(&board)));
-        hub.refresh_page("", &root).unwrap();
-        let mut rows: Vec<_> = (0..count)
-            .map(|i| {
-                let mut row = agent(&format!("agent-{i}"));
-                row.model = format!("model-{i}");
-                row.health = ["live", "lost", "left", "live", "stale"][i % 5].into();
-                row.worktree = format!("/private/fixture/{i}");
-                row.branch = format!("branch-{i}");
-                row.pane = Some(format!("pane-{i}"));
-                row.last_tool_call = Some(f64::from(u32::try_from(i).unwrap()));
-                row
-            })
-            .collect();
-        // The board supplies connected-time order rather than lexical handle order.
-        rows = (0..count).map(|i| rows[(i * 73) % count].clone()).collect();
-        let view = symphony_api::Agents {
-            machine_work: Default::default(),
-            generated: NOW,
-            probes: symphony_api::AgentProbes {
-                panes: "ok".into(),
-                slots: "ok".into(),
-            },
-            agents: rows,
-        };
-        hub.update_board(&f.store, f.store.board().unwrap(), view.clone())
-            .unwrap();
-        let (shared, ask) = served(&root, hub);
-        for (query, lost, after, offset) in [
-            ("", false, None, 0),
-            ("?offset=7", false, None, 7),
-            ("?cursor=agent-10", false, Some("agent-10"), 0),
-            ("?health=lost", true, None, 0),
-            (
-                "?health=lost&cursor=agent-10&offset=2",
-                true,
-                Some("agent-10"),
-                2,
-            ),
-        ] {
-            let mut expected = view.clone();
-            expected.agents.retain(|a| {
-                if lost {
-                    a.health == "lost"
-                } else {
-                    a.health != "lost" && a.health != "left"
-                }
-            });
-            let total = expected.agents.len();
-            let mut candidate = expected.agents.clone();
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the standard sort this test holds the shared sorter to"
-            )]
-            expected.agents.sort_by(|a, b| a.handle.cmp(&b.handle));
-            symphony_board::order::sort_by(
-                &mut candidate,
-                &|a: &symphony_api::Agent, b: &symphony_api::Agent| a.handle.cmp(&b.handle),
-            );
-            assert_eq!(
-                serde_json::to_value(&candidate).unwrap(),
-                serde_json::to_value(&expected.agents).unwrap()
-            );
-            if let Some(after) = after {
-                expected.agents.retain(|a| a.handle.as_str() > after);
-            }
-            expected.agents = expected.agents.into_iter().skip(offset).take(20).collect();
-            let next = expected
-                .agents
-                .last()
-                .filter(|_| expected.agents.len() == 20)
-                .map(|a| a.handle.clone());
-            let expected = symphony_api::AgentPage {
-                view: expected,
-                tasks: vec![],
-                total,
-                next,
-                local: true,
-            };
-            let (status, actual) = ask(&format!("/api/agent-page{query}"));
-            assert_eq!(status, StatusCode::OK, "{actual}");
-            assert_eq!(
-                actual,
-                serde_json::to_value(expected).unwrap(),
-                "count={count}, query={query}"
-            );
-        }
-        shared.stop();
-    }
 }
 
 #[test]

@@ -418,14 +418,14 @@ const ON_SCREEN: &str = "[...document.querySelectorAll('.page-notices:not([hidde
 
 // The pages that end in no composer keep their notices floating on a phone as wide, over the
 // window's foot wherever the page is scrolled: the board, read in its own scroller, home, the
-// queue, the agents page and a folder, whose end is its entries. In the page's flow there, the
+// queue and a folder, whose end is its entries. In the page's flow there, the
 // held-switch and the reconnecting notices would show only past the whole page, and they are its
 // one sign that it is out of date.
 #[test]
 fn on_a_phone_the_pages_without_a_composer_keep_their_notices_on_screen() {
     let floating = json!({"position": "fixed", "foot": 132, "left": 16, "toasts": true});
     let Some(mut chrome) = chrome() else { return };
-    for page in ["/tasks", "/", "/queue", "/agents", "/docs/"] {
+    for page in ["/tasks", "/", "/queue", "/docs/"] {
         let site = site();
         if page == "/docs/" {
             // The folder follows its intro's feed: an intro of its own, read as the server reads one.

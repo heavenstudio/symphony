@@ -34,7 +34,7 @@ moves between the pages with it and hears from the agents without leaving the pa
   machine's one Symphony, which serves each project under its id, however many it serves; a
   Symphony started for one checkout alone has none.
 - **The pages**, always in this order: **Home**, **Queue**, **Docs**, **Board**, **Reports**,
-  **Settings**, **Runs**, **Agents**, then any page the project adds of its own. The one shown is
+  **Settings**, then any page the project adds of its own. The one shown is
   lit. A task's page lights **Board**, and a document or a folder lights **Docs**.
 - **The crumbs** say what the lit page does not: a document's folders and its name, each folder a
   link, or a task's slug. They stay on one line: where the row is short the folders shorten to an
@@ -122,7 +122,7 @@ A notice floats over the foot of the window while something about the page is no
 | *Shown from this device, saved 14:32. Checking for changes…* | the page was drawn at once from what this device kept, and the server has not answered yet |
 | *Not reachable: shown from this device, saved 14:32* | the same, and the server does not answer |
 | *The task board is unwell: …* | the project's board cannot be relied on; the notice says why |
-| *The task board is unavailable. Reconnecting…*, or *The task board is slow to answer. Retrying…* | on the board, a task's page and the agents page: the board does not answer, or answers slowly |
+| *The task board is unavailable. Reconnecting…*, or *The task board is slow to answer. Retrying…* | on the board and on a task's page: the board does not answer, or answers slowly |
 | *The task board is at schema N, ahead of this Symphony's …* | the board is read and nothing is written to it from here; a verdict or a message saved now is kept, and reaches no agent until then |
 | *This project's settings do not load, so it is served with the defaults: …* | the project's settings file has an error, which the notice quotes |
 
@@ -149,8 +149,8 @@ no press and say *Checking…*; what is typed stays editable. The chat's **Send*
 ![The chat open on a phone](pictures/frame-sheet-phone.png)
 
 - The header is two rows: the name, **Projects**, **Appearance** and **Activity**, then the
-  pages across the width. The first seven show whole; **Agents** and a project's own beyond them
-  scroll sideways, and one that does not fit whole is drawn as an empty shape rather than cut.
+  pages across the width. The row scrolls sideways when the links exceed the available width. A link
+  that only partly fits is drawn as an empty shape.
 - There are no crumbs, and the header scrolls away with the page.
 - On the narrowest phones **Activity** is its bell alone.
 - The chat is a sheet over the lower part of the page, the bar and **+** under it, instead of a
@@ -169,8 +169,8 @@ panels over the page as a phone does, rather than pushing it aside.
 - A task whose save is not confirmed is asked about again, and never filed twice: **Check save**
   repeats the same request.
 - The chat's **Message** needs words, even with a file attached.
-- On a branch's copy of a document, the header's **Home**, **Queue**, **Board**, **Reports**,
-  **Settings**, **Runs** and **Agents** are still the project's own; **Docs** and the crumbs stay
+- On a branch's copy of a document, the header's **Home**, **Queue**, **Board**, **Reports**
+  and **Settings** are still the project's own; **Docs** and the crumbs stay
   on the branch.
 - **↑ top** and the steps stay clear of an open panel: the bar, the toasts and the notices move
   left with the page.
@@ -184,8 +184,7 @@ panels over the page as a phone does, rather than pushing it aside.
 
 - [Home](HOME.md): where **Home** leads.
 - [The review queue](QUEUE.md), [reading a document](DOCUMENT.md), [the task board](BOARD.md),
-  [Reports](REPORTS.md), [Settings](SETTINGS.md), [Runs](RUNS.md) and [the agents
-  page](AGENTS.md): the other pages of the header.
+  [Reports](REPORTS.md) and [Settings](SETTINGS.md): the other pages of the header.
 - [Themes and appearance](THEMES.md): a project's own name, mark and look, and what
   **Appearance** imports.
 - [Review](../workflow/REVIEW.md): the cards the bar steps through, and attaching files.

@@ -287,36 +287,18 @@ fn a_new_holder_is_sent_with_the_roles_it_joined_and_their_health() {
 }
 
 #[test]
-fn an_agents_tool_call_sends_nothing_and_a_change_it_shows_sends_its_record() {
+fn agent_state_tool_calls_and_probe_availability_are_kept_without_a_feed_event() {
     let tree = Tree::new();
     let f = board();
     let hub = observed(&f, &tree);
-    let published = Published::of(&hub, &f.store, both("working", 2.0));
-    eprintln!("{}", published.said("tool calls"));
-    assert_eq!(
-        published.changes,
-        Vec::<Value>::new(),
-        "{}",
-        published.said("tool calls")
-    );
-
-    let published = Published::of(
-        &hub,
-        &f.store,
-        vec![agent(QUIET, "idle", 3.0), agent(LIVE, "working", 3.0)],
-    );
-    eprintln!("{}", published.said("one state"));
-    assert_eq!(
-        published.regions(),
-        BTreeMap::from([("agent".to_string(), 1)])
-    );
-    let record = &published.changes[0]["data"];
-    assert_eq!(record["key"], QUIET);
-    assert_eq!(record["value"]["state"], "idle");
-    assert_eq!(
-        record["value"]["last_tool_call"], 3.0,
-        "the record sent is the agent's as it is now"
-    );
+    let before = hub.cursor("");
+    let mut observation = hub.agent_snapshot().unwrap();
+    observation.agents = vec![agent(QUIET, "idle", 3.0), agent(LIVE, "working", 3.0)];
+    observation.probes.slots = "unavailable".into();
+    hub.update_board(&f.store, f.store.board().unwrap(), observation.clone())
+        .unwrap();
+    assert_eq!(hub.cursor(""), before);
+    assert_eq!(hub.agent_snapshot().unwrap(), observation);
 }
 
 /// Two tasks are alike, as the feed compares them, when they differ in their holders' health
