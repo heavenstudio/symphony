@@ -25,6 +25,8 @@ run in a T3 Code thread; the complement trial worked a scratch board by hand fro
 [permission policy](permissions-and-pipelines.md) and
 [terminal retirement and provider choices](#what-a-later-card-decides) keep their own decisions.
 
+For external account access, see [what a task thread can do with a connected account](../../engineering/analysis/thread-connectors.md).
+
 ## What it rests on
 
 Commits read: the Symphony at `b28ecf796`, checked again at `b67d872b2`, T3 Code at `ec128fa4f9`
