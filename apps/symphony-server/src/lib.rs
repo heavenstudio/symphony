@@ -14,6 +14,7 @@ mod backstop;
 pub mod binary;
 pub mod cli;
 mod client;
+mod codex_thread;
 pub mod execution;
 mod file_body;
 pub mod front;

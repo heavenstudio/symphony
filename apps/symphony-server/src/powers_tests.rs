@@ -9,17 +9,21 @@ fn routes() -> Vec<&'static str> {
         symphony_api::ATTEMPT_CONTROL_ROUTE,
         symphony_api::ATTEMPT_VIEW_ROUTE,
         symphony_api::AGENT_FOCUS_PATH,
+        crate::codex_thread::ROUTE,
     ]);
     routes
 }
 
 #[test]
-fn every_write_route_is_placed_and_only_the_agent_focus_is_the_machines_alone() {
+fn every_write_route_is_placed_and_native_session_controls_are_the_machines_alone() {
     for route in routes() {
         let placed = needs(route);
         assert_eq!(
             placed == Needs::Machine,
-            route == symphony_api::AGENT_FOCUS_PATH,
+            matches!(
+                route,
+                symphony_api::AGENT_FOCUS_PATH | crate::codex_thread::ROUTE
+            ),
             "{route}: {placed:?}"
         );
         // Every route the server answers as a write is one this table names.

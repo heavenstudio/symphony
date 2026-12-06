@@ -133,6 +133,7 @@ pub(super) fn target(
             | "/api/machine-work"
             | "/api/agent-screen"
             | "/api/agent-focus"
+            | crate::codex_thread::ROUTE
             | "/api/task-offer"
             | "/api/task-gates"
             | "/api/health"
