@@ -1,0 +1,20 @@
+[package]
+name = "symphony-factory"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "An in-process personal task factory backed by authoritative SQLite."
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
