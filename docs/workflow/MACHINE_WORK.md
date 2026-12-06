@@ -312,7 +312,7 @@ its work in words none of these lines knows, then ended on a refused runner's bl
 refused: the one case the log cannot tell.
 
 The run's line in the day files keeps the `end` its exit says, `red`
-([RUNS](RUNS.md#a-line)): the Runs page and the roll-up count it as a red run.
+([RUNS](RUNS.md#a-line)): the roll-up counts it as a red run.
 
 **Nested runs.** COMMAND receives `TASKS_RUN_PARENT`, its operation's ID; a recorder
 it starts records that as its `parent_id`. A run's or a step's COMMAND also receives

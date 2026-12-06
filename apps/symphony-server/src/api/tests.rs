@@ -248,10 +248,8 @@ fn initial_preloads_choose_the_shells_kind_for_each_client_route() {
         ("/tasks/", "board"),
         ("/task/", "board"),
         ("/task/tools/x", "task"),
-        ("/agents", "agents"),
         ("/queue/", "queue"),
         ("/reports", "reports"),
-        ("/runs", "runs"),
         ("/settings", "settings"),
         ("/settings/", "settings"),
         ("/people", "people"),
@@ -269,7 +267,17 @@ fn initial_preloads_choose_the_shells_kind_for_each_client_route() {
     assert_eq!(client_kind(&root, "/"), Some("docs"));
     assert_eq!(client_kind(&root, "/tasks"), Some("board"));
     assert_eq!(client_kind(&root, "/page.md"), Some("docs"));
-    for path in ["/assets/file.js", "/api/board", "/unknown"] {
+    for path in ["/agents", "/runs"] {
+        assert_eq!(client_kind(&root, path), Some("docs"), "{path}");
+    }
+    for path in [
+        "/assets/file.js",
+        "/api/board",
+        "/unknown",
+        "/agents",
+        "/runs",
+        "/runs/one",
+    ] {
         assert_eq!(client_kind(&project, path), None, "{path}");
     }
 }

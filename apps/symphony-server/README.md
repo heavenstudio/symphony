@@ -96,9 +96,9 @@ cannot extend an existing request. The host subscribes policy loss and external 
 Server diagnostic notices and detailed native errors are withheld from hosted responses.
 The machine-work endpoint is excluded. Native agent/task responses keep the existing wire
 shape with empty, unknown machine-work evidence and unavailable probe values; task stages and
-counts use that empty projection. Machine-work and agent-probe feed payloads are omitted.
+counts use that empty projection. Machine-work feed payloads are omitted.
 Diagnostics-only events retain their version with an empty changes array, so document section
-reads can catch up to the feed cursor. Ordinary project tasks, agents and document deltas remain
+reads can catch up to the feed cursor. Ordinary project task, session and document deltas remain
 available.
 
 Hosted browser writes require exact Origin, same-origin fetch metadata when supplied,
@@ -300,13 +300,11 @@ cannot keep installing after `--stop` returns.
 | `/api/task-gates?slug=…` | The task's gates at its recorded branch's tip (`TaskGates`): the Symphony's review, check and owner gates and the project's plugins' own, each met, missing, waived, held or unknown, what the task waits on first; a plugin that errs or is slow is an unknown gate, a task not on the board 404 ([TASKS](../../docs/workflow/TASKS.md#gates)) |
 | `/api/task-offer?slug=…` | Resolved branch and the first offer of the project's board actions that has a payload, on work of any status (each action decides which it offers on); fetched near the controls |
 | `/api/task-history?slug=…&before=…` | Thirty structured messages with timestamps and typed blocks, and on the board's line for a message held for people and the line it became once passed on, that message (`HeldWords`, `symphony_board::held`); `after=…` catches up a loaded thread after a lost feed |
-| `/api/agent-page?cursor=…` | Twenty connected agents and their current work and five latest finished tasks; `health=lost` pages lost agents |
 | `/api/task-thread?slug=…` | Alias for the typed paged task history |
 | `/api/agents` | The board's agents view, including probe availability |
 | `/api/reports?grain=…&days=…&zone=…` | The Reports page's window (`ReportsPage`): its periods by the hour, day or week, its days and weeks cut in the reader's zone, the IANA name `zone` gives (`Asia/Kolkata`), or in UTC for none or a name the system's zoneinfo does not know, the answer naming the zone it cut by; each summed from the project's roll-up, agents and board-health day files, each UTC hour in the period that holds its middle, a period no file recorded none of; the commits in the window that changed the settings file, the rules or a skill, each with what it changed (`ReportMark`); what was not read. `/api/reports/landed` takes the same ask for the Landed tasks tab (`LandedPage`). It reads files only, never the board, and at most 64 MiB of them (`src/api/reports.rs`). The answer is kept between reads, a window by its grain, its days and its zone, eight windows at most, with what it was read from (the hour, each day file by its stat, the default branch's tip), so a read that finds none of it moved opens no file and starts no git (`src/api/reports/kept.rs`). Its window ends at the moment `TASKS_NOW` holds the board's clock at, when the server's environment sets it, else at the server's clock (`Hub::recorded_now`), so a server over records written at a held moment reads them, as the product specs' pictures do |
 | `/api/settings` | The Settings page's one read (`SettingsPage`): the files read, what does not load, and every entry in one shape with each setting's value in force, source, scopes and class (`crates/symphony/src/settings.rs`). It reads the project's files, the board's store of preferences, the project file's saves waiting for delivery, this machine's `PATH` and the committed `symphony-github.toml`, runs no program, and writes nothing; `/api/setting` is its write. A hosted visitor is refused it, as it says what this machine has |
 | `/api/people` | The People page's one read (`PeoplePage`): the board's people, groups and log, each person's powers held (their own and their groups'), display name and git handles from the machine's profiles, and the services each signs in by, never a subject, an email or a chat address; who reads it and whether they administer. A board or profiles that cannot be read are said in `problem` beside what was read, a cause only to the person at the machine and never a value of the profiles' file (`src/people.rs`). A hosted visitor is refused it, as the board's people are this machine's |
-| `/api/run-log?run=…&tail=…` | Part of a run's log (`RunLog`): its last 64 KiB by default, its last `tail` bytes, or `from=…&to=…` a range, at most 1 MiB; only a regular file in a day folder of the project's `logs/`, never the board (`src/api/run_log.rs`, [RUNS](../../docs/workflow/RUNS.md#logs)) |
 | `/api/activity` | Latest forty document and owner-addressed task entries |
 | `/api/pending` | Pending cards in document navigation order, then branch cards |
 | `/api/feed?since=…` | The feed after the snapshot's version: a WebSocket to a request that asks to upgrade, Server-Sent Events to any other (`src/api/feed_socket.rs`; both forms are `symphony_api`'s feed contract) |
@@ -343,8 +341,7 @@ feed's stream is never read whole.
 
 The read routes also work under `/@<branch with / replaced by ~>/`. Done and
 cancelled columns show work updated in the last day; `days=7` selects the last week,
-`older=1` and search reach older work. `parent=…`, `roots=1`, and
-`holder=…&role=…&open=1` page child tasks, hierarchy roots and followed work.
+`older=1` and search reach older work. `parent=…` pages child tasks and `roots=1` pages hierarchy roots.
 The task board opts into read-only Build/Test placement with `activity=1`; its
 status filter, counts and cursor use one filtered machine snapshot. The returned
 `lifecycle_counts` retain the underlying task totals. Without that opt-in,
@@ -352,7 +349,7 @@ queries keep lifecycle status and paging semantics.
 Search uses the board's full-text word index over titles, briefs, slugs and thread
 messages, ordered by BM25 relevance with an exact slug first. Matching remains
 in the database; a message-only match keeps its task in the returned results.
-Canonical `/tasks`, `/task/…`, `/reports`, `/settings` and `/agents` routes serve the client shell.
+Canonical `/tasks`, `/task/…`, `/reports` and `/settings` routes serve the client shell.
 The opaque `next` cursor follows a stable task key or agent handle, so live
 insertions and removals do not shift an integer offset past an unread record.
 
@@ -422,21 +419,20 @@ form says an event: `symphony_api`'s feed contract). The existing board regions 
 `card`, `queue` (only the five visible cards), `counts`, `progress` and `client`. Additional list
 regions use keyed upserts/removals (`ItemChange<T>`); their `-order` events
 move one key after another (`key` and `after`). They are `queue-item`,
-`spot-check`, `agent-queue`, `pending`, `activity`, `task`,
-`session` and `agent`. A `task` upsert is a new task; an existing task that
+`spot-check`, `agent-queue`, `pending`, `activity`, `task`
+and `session`. A `task` upsert is a new task; an existing task that
 changed is sent once, as `task-fields`, its changed mutable fields alone,
 never its unchanged brief or record again: a view that does not hold the task
-(a column page, a task page's subtasks, `/agents`) reads it again when the
-change brings it in, `/agents` merging that read into the agents it drew. A role's holder's health is no task's change: it is sent
+(a column page or a task page's subtasks) reads it again when the
+change brings it in. A role's holder's health is no task's change: it is sent
 once, as that holder's `session` change, and the client sets each role of that
 handle from it (`lost` when the session is gone, as the board reads a role of
-no session). A `session` or `agent` change is sent only when something a page
+no session). A `session` change is sent only when something a page
 shows changed, never for a heartbeat or a tool call alone (`last_seen`,
 `last_tool`, `last_tool_call`), and carries the record as it is now. `message`
 appends one structured thread message by id, with its typed `blocks` and display
 `stamp`; `task-counts` updates the column totals.
-`docs` replaces navigation order; `agent-probes` reports
-probe availability; `tasks-status` reports board availability, and of a board
+`docs` replaces navigation order. `tasks-status` reports board availability, and of a board
 that went whether it is `slow` (it took the read and answered late) or
 unreachable, again when it turns from one to the other. `asks` names each
 ask thread with a message the hub has not announced yet (`threads`, each `id` and
@@ -479,9 +475,7 @@ change times so atomic replacement and a restored mtime still invalidate them.
 Schema validators are reused by schema contents. Unchanged feed lists skip diff
 construction, and branch discovery reuses parsed immutable register contents.
 Task activity and sign-off reads follow their message/task/document
-inputs. The agents view indexes task roles once per snapshot instead of scanning
-all tasks for each historical session, and the live reader reuses its repository
-location. `SYMPHONY_PROFILE=1` logs wall time for each reader stage and maintenance
+inputs. The live reader reuses its repository location. `SYMPHONY_PROFILE=1` logs wall time for each reader stage and maintenance
 pass, along with process CPU time during that stage; ordinary serving leaves those
 diagnostics off. It reaches a foreground server only: the shared one keeps none of its
 starter's environment but `HOME`, `PATH`, `USER`, `LANG` and `SYMPHONY_TEST_PID`. The
@@ -489,10 +483,8 @@ server reads no process table for other copies of itself and reports none: a tes
 server or a task database ends it, and a scratch board's database ends with the process that
 started it (`symphony_board::server::scratch`). Its status still sends `orphans`, always 0,
 for starters built when it counted them. The callback clock's
-sequenced board snapshot also supplies the board and agents views. Unchanged raw records reuse their wire snapshot and version hash.
-That snapshot also names the tasks that link a document or a folder's introduction, and the
-work beside each agent on the agents page, so those reads read no board; while the board cannot be
-read, the agents views answer unavailable, as its tasks do. The task page's reads (`task-page`, `task-offer`,
+sequenced snapshot supplies the board view. Unchanged raw records reuse their wire snapshot and version hash.
+The snapshot also names the tasks that link a document or a folder's introduction. The task page's reads (`task-page`, `task-offer`,
 `task-history`, `task-brief`, `task-thread`) and the task board's search share one store of the
 board, opened by the first and kept until the board fails a read on it, so no read finds the
 board's server and asks `ps` and `lsof` about it again. A document renders without the lock the
@@ -620,7 +612,7 @@ the URL without opening a browser when `TASKS_SESSION`, `CODEX_THREAD_ID` or
 enforces the same boundary even when called directly.
 
 Old `/app/...` and `/doc/...` links redirect to root routes with their query
-and branch scope intact. `/docs/...`, `/tasks`, `/task/...`, `/reports`, `/settings`, `/agents`, a plugin's pages
+and branch scope intact. `/docs/...`, `/tasks`, `/task/...`, `/reports`, `/settings`, a plugin's pages
 and scoped `/@<tree>/...` pages use the same shell. `/queue` shows the complete
 typed queue: owner decisions, spot checks, agent work and pending branch cards;
 `#you`, `#spot` and `#agent` are section anchors. The feed refreshes

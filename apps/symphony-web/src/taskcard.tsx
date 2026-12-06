@@ -1,4 +1,4 @@
-// A task's card, as the board's columns and the agents page draw it: its slug and priority, its
+// A task's card, as the board's columns draw it: its slug and priority, its
 // status, its title (the card's one link to its task), its build and test phases, the task it is a
 // subtask of, the documents it links and who holds its roles. A status's words and the phases'
 // chips are work-phases.tsx's, which a task's page draws without the card, and are named here too.
@@ -9,7 +9,7 @@ import type { MachineWork, Role, Task } from "./wire";
 import { NO_WORK, samePhases, shownPhases } from "./work";
 import { statusWords, WorkPhases } from "./work-phases";
 
-export { PhaseChips, statusWords, WorkPhases } from "./work-phases";
+export { statusWords, WorkPhases } from "./work-phases";
 
 /** The last part of a link's path: what its chip says. */
 export function linkName(link: string): string {

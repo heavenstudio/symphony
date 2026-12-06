@@ -17,7 +17,7 @@
 
 import { type ReactNode, useState } from "react";
 import { appPath, taskSlug, webAddress } from "./links";
-import { href } from "./project";
+import { href, isDocumentRoute, navPage, project } from "./project";
 import { field } from "./shared";
 import type {
   WorkflowAttestee,
@@ -156,8 +156,6 @@ function named(path: string): string {
   if (slug !== null) return `task ${slug}`;
   const [file = "", anchor = ""] = path.split("#");
   if (/\/DECISIONS\.md$/.test(file) && anchor !== "") return `decision ${anchor}`;
-  const run = /[?&]run=([^&#]+)/.exec(path);
-  if (/\/runs(\?|$)/.test(file) && run) return `run ${run[1]}`;
   const leaf = file.split("?")[0]?.split("/").pop() ?? "";
   return leaf.endsWith(".md") ? `document ${leaf}` : path;
 }
@@ -182,6 +180,12 @@ export function referred(text: string): Part[] {
   const at = words.findIndex((word) => appPath(word) && word.length > 1);
   if (at < 0) return [text];
   const path = words[at] ?? "";
+  // Older guards refer to the built-in Runs page. Preserve the evidence as text
+  // unless this project now serves its own page at that address.
+  if (/^\/runs\/?\?/.test(path)) {
+    const view = project();
+    if (!navPage(view.nav, "runs") && !isDocumentRoute(view, "runs")) return [text];
+  }
   const [before, after] = [words.slice(0, at).join(" "), words.slice(at + 1).join(" ")];
   return [
     ...(before === "" ? [] : [`${before} `]),

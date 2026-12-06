@@ -1,10 +1,10 @@
 // What a task's head draws of its state wherever it is drawn: its status in words, and its builds'
 // and tests as the machines report them, a chip each. A task's page draws them in its head, and the
-// task's card (taskcard.tsx, the board's and the agents page's) on the card: apart from the card, so
+// task's card (taskcard.tsx) on the card: apart from the card, so
 // a task's page loads none of the card's code.
 
 import type { MachineWork } from "./wire";
-import { type Phase, phaseLabel, shownPhases } from "./work";
+import { phaseLabel, shownPhases } from "./work";
 
 /** A status as the board says it: `in_progress` reads "in progress". */
 export function statusWords(status: string): string {
@@ -24,11 +24,7 @@ export function WorkPhases({
   slug: string;
   connected: boolean;
 }) {
-  return <PhaseChips rows={shownPhases(work, slug, connected)} />;
-}
-
-/** Builds and tests as a card, an agent or a machine shows them: a chip each, or nothing. */
-export function PhaseChips({ rows }: { rows: Phase[] }) {
+  const rows = shownPhases(work, slug, connected);
   if (rows.length === 0) return null;
   return (
     // A group, so the label is read: a plain box's is not.

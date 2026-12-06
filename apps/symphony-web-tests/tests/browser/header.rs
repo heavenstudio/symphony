@@ -5,9 +5,8 @@
 use super::{READY, SHOWN, chrome, chrome::Chrome, look_parity, site, site::Site, texts};
 use serde_json::json;
 
-/// The Symphony's nine pages, then the stand-in project's own page under its plugin's label:
-/// ten, three more than a phone 390 wide holds in view.
-const PAGES: [&str; 10] = [
+/// The Symphony's pages, followed by the stand-in project's plugin page.
+const PAGES: [&str; 8] = [
     "Home",
     "Queue",
     "Docs",
@@ -15,8 +14,6 @@ const PAGES: [&str; 10] = [
     "Reports",
     "Settings",
     "People",
-    "Runs",
-    "Agents",
     "⬡ lamps",
 ];
 
@@ -64,8 +61,6 @@ fn every_page_lights_its_one_name_and_no_crumb_repeats_it() {
         ("/reports", "[data-ready=reports]", "Reports", &[]),
         ("/settings", "[data-ready=settings]", "Settings", &[]),
         ("/people", "[data-ready=people]", "People", &[]),
-        ("/runs", "[data-ready=runs]", "Runs", &[]),
-        ("/agents", ".agents", "Agents", &[]),
         (
             "/docs/look-parity.md",
             ".doc-card",
@@ -106,9 +101,8 @@ fn every_page_lights_its_one_name_and_no_crumb_repeats_it() {
 }
 
 /// On a phone 390 wide the header is two rows, the buttons and then the pages on one row. The
-/// first seven of the Symphony's nine pages show whole there, each shown with the row at its
-/// start; the eighth, the ninth and a project's own page beyond them are reached by scrolling the
-/// row across, shaded at the edge it continues past.
+/// seven Symphony pages show whole at the start; the project's plugin page is reached by
+/// scrolling the row, shaded at the edge it continues past.
 #[test]
 fn on_a_phone_the_header_is_two_rows_and_its_pages_row_scrolls_a_project_s_more_shaded() {
     let site = content_site();
@@ -488,9 +482,7 @@ pub(super) fn beside(
 /// aside at, and 1024, the header stays one row inside the width the panel leaves it, on a
 /// document five folders deep and on the board, read under a name as long as a name is shown:
 /// the crumbs drop out, the pages keep the shown page whole, and the reader's name shortens no
-/// further than its least. At 901 it is at its least and the project's name gives way; with no
-/// projects switch beside them that is room enough, and the bell keeps its name (projects.rs
-/// holds the row with the switch, where at 901 the bell is drawn alone).
+/// further than its least. The bell label fits at both widths.
 #[test]
 fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
     let site = site();
@@ -512,9 +504,10 @@ fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
                 ("/tasks", ".waiting-board:not(.waiting-ghost)", None),
             ] {
                 open(&mut page, &site, path, ready);
+                let tight = width == 901 && panel == "#activity-panel";
                 assert_eq!(
                     beside_panel(&mut page, panel),
-                    beside(crumbs, width == 901, width != 901, false),
+                    beside(crumbs, tight, !tight || crumbs.is_some(), false),
                     "{width} wide, {panel} open, {path}"
                 );
             }

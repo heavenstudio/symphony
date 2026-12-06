@@ -745,15 +745,13 @@ hold is the owner's to take when this host asks every one's authority, the take 
 word; otherwise it waits. The panel shows and links: it has no approval, grant, paste or upload, and the
 authority decides in the project's own ledger.
 
-**The timeline and the Agents page.** A task's timeline (`/api/task-timeline`) carries `places`,
+**The task timeline.** A task's timeline (`/api/task-timeline`) carries `places`,
 one for each transition recorded for it (`Store::workflow_transitions`, a read of its own events'
 keys alone), each named by the definition its move was made under, with the status it projects
 to, who moved it and by which edge; a task no workflow held carries none. The page draws a Phase
 lane and a State lane under the stages, a row for each place on a phone, and the time spent in
 each phase and in each state in the heading: the clock's time there, told apart from the
-machine's time on runs. The Agents page says a held task's place where it says another task's
-status, by the definition's names, which it reads through the board's workflow chunk only once a
-task it lists has a place.
+machine's time on runs.
 
 **Reports.** On a board that runs a custom workflow, the hourly roll-up's one read says so, and it
 then reads each task of its window's recorded transitions too (`Store::report_places`), each named

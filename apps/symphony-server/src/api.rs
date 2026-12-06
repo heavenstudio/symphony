@@ -18,9 +18,6 @@ use crate::live::Hub;
 mod failure;
 mod feed_socket;
 pub(crate) mod reports;
-pub(crate) mod run_log;
-pub(crate) mod runs;
-mod schema_updates;
 mod task_diff;
 mod validated;
 mod warm;
@@ -51,7 +48,6 @@ pub(crate) const READS: &[&str] = &[
     symphony_api::TASK_DIFF_PATH,
     symphony_api::TASK_DIFF_FILE_PATH,
     "/api/task-history",
-    "/api/agent-page",
     symphony_api::AGENT_SCREEN_PATH,
     "/api/task-thread",
     "/api/agents",
@@ -72,10 +68,6 @@ pub(crate) const READS: &[&str] = &[
     "/api/health",
     symphony_api::REPORTS_PATH,
     symphony_api::REPORTS_LANDED_PATH,
-    symphony_api::RUN_LOG_PATH,
-    symphony_api::RUNS_PATH,
-    symphony_api::RUN_PATH,
-    symphony_api::SCHEMA_UPDATES_PATH,
     symphony_api::SETTINGS_PATH,
     symphony_api::PEOPLE_PATH,
     symphony_api::CARD_OWNERS_PATH,
@@ -414,15 +406,6 @@ async fn off_board(
             let hub = shared.hub()?;
             no_store(Json(hub.health.report(hub.now())))
         }
-        // The machine's schema updates are its ledger alone, read on each ask, the board never
-        // read.
-        symphony_api::SCHEMA_UPDATES_PATH => {
-            let hub = shared.hub()?;
-            answered(
-                crate::spawn::blocking(move || Ok(Json(schema_updates::answer(&hub)))).await,
-                "the schema updates could not be read: ",
-            )
-        }
         // The reports are the project's day files and its git alone, the board never read: a
         // board slow or down leaves them as they are. The answer is the hub's kept one while
         // neither moved, sent with the tag kept beside it.
@@ -447,33 +430,6 @@ async fn off_board(
             let read =
                 crate::spawn::blocking(move || Ok(Json(reports::landed_answer(&hub, &window))));
             answered(read.await, "the landed tasks could not be read: ")
-        }
-        // A run's log is a file beside the project's day files: the board is never read.
-        symphony_api::RUN_LOG_PATH => {
-            let (run, asked) = run_log::asked(
-                query(request, "run").as_deref(),
-                query(request, "tail").as_deref(),
-                query(request, "from").as_deref(),
-                query(request, "to").as_deref(),
-            )
-            .map_err(bad)?;
-            let hub = shared.hub()?;
-            let read = crate::spawn::blocking(move || run_log::answer(&hub, &run, asked).map(Json));
-            answered(read.await, "the log could not be read: ")
-        }
-        // The runs are the project's day files alone, the board never read.
-        symphony_api::RUNS_PATH => {
-            let filters = runs::asked(
-                query(request, "pipeline").as_deref(),
-                query(request, "end").as_deref(),
-                query(request, "task").as_deref(),
-                query(request, "branch").as_deref(),
-                query(request, "before").as_deref(),
-            )
-            .map_err(bad)?;
-            let hub = shared.hub()?;
-            let read = crate::spawn::blocking(move || runs::answer(&hub, &filters).map(Json));
-            answered(read.await, "the runs could not be read: ")
         }
         // The settings are the project's files, its board's store of preferences, this machine's
         // programs, what the GitHub exchange's program says of itself and the project's plugins'
@@ -517,14 +473,6 @@ async fn off_board(
         // Who is on the board is its rows and the machine's profiles, read on the store the
         // pages share (`crate::people`).
         symphony_api::PEOPLE_PATH => crate::people::read(shared, request).await,
-        symphony_api::RUN_PATH => {
-            let run = query(request, "run")
-                .filter(|run| !run.is_empty())
-                .ok_or_else(|| refused(StatusCode::BAD_REQUEST, "run is required: a run's id"))?;
-            let hub = shared.hub()?;
-            let read = crate::spawn::blocking(move || runs::answer_run(&hub, &run).map(Json));
-            answered(read.await, "the run could not be read: ")
-        }
         _ => return Ok(None),
     }))
 }
@@ -633,7 +581,6 @@ async fn over_hub(shared: &Arc<Shared>, hub: Arc<Hub>, asked: Asked, request: Re
         // (`/api/task-board?work=0`): its recorders' heartbeats move it every sample.
         "/api/machine-work" => no_store(Json(hub.machine_snapshot())),
         "/api/agents"
-        | "/api/agent-page"
         | "/api/task-thread"
         | "/api/task-page"
         | "/api/task-brief"
@@ -808,16 +755,8 @@ async fn board_read(
     )
     .ok()
     .filter(|slugs| slugs.len() <= symphony_api::TASK_COSTS_MOST);
-    let page = AgentsAsked {
-        offset: query(request, "offset")
-            .and_then(|n| n.parse::<usize>().ok())
-            .unwrap_or(0),
-        lost: query(request, "health").as_deref() == Some("lost"),
-        after: query(request, "cursor"),
-    };
     // Whether a pane is focused or its screen shown depends on where the page was asked.
-    let local = matches!(path.as_str(), "/api/agent-page" | "/api/task-page")
-        && crate::session_go::local(shared, request).await;
+    let local = path == "/api/task-page" && crate::session_go::local(shared, request).await;
     // Whose a thing is is said to who asks, and whom they may hand it to; a hosted visitor, who
     // saves nothing here and has no actor, is told whose it is alone.
     let asker = (
@@ -831,9 +770,13 @@ async fn board_read(
     let (scope, rel) = (asked.scope.clone(), asked.rel.clone());
     let read = crate::spawn::blocking(move || {
         let path = path.as_str();
-        if matches!(path, "/api/agents" | "/api/agent-page") {
-            let page = (path == "/api/agent-page").then_some((page, local));
-            return agents(&hub, hosted, page);
+        if path == "/api/agents" {
+            hub.tasks_read().map_err(|e| unavailable(&e, ""))?;
+            let mut view = hub.agent_snapshot().map_err(|e| unavailable(&e, ""))?;
+            if hosted {
+                crate::hosted::project_agents(&mut view);
+            }
+            return Ok(no_store(Json(view)));
         }
         let store = hub.reader().map_err(|e| unavailable(&e, ""))?;
         let read = match path {
@@ -1010,61 +953,6 @@ fn owners_failure(why: &str) -> Failed {
     } else {
         unavailable(why, "")
     }
-}
-
-/// The page of agents `/api/agent-page` was asked for.
-struct AgentsAsked {
-    offset: usize,
-    /// The lost agents alone, in place of those at work.
-    lost: bool,
-    /// The handle the page before this one ended at.
-    after: Option<String>,
-}
-
-/// The agents and their work as the hub's board tick last read them: while the board cannot be
-/// read, neither can they, as with its tasks. All of them (`/api/agents`), or with `page` one
-/// page of twenty in handle order with the tasks they hold, and whether it was asked from this
-/// machine (`/api/agent-page`).
-fn agents(hub: &Hub, hosted: bool, page: Option<(AgentsAsked, bool)>) -> Result<Response, Failed> {
-    let board = hub.tasks_read().map_err(|e| unavailable(&e, ""))?;
-    let mut view = hub.agent_snapshot().map_err(|e| unavailable(&e, ""))?;
-    if hosted {
-        crate::hosted::project_agents(&mut view);
-    }
-    let Some((asked, local)) = page else {
-        return Ok(no_store(Json(view)));
-    };
-    view.agents.retain(|a| {
-        if asked.lost {
-            a.health == "lost"
-        } else {
-            a.health != "lost" && a.health != "left"
-        }
-    });
-    let total = view.agents.len();
-    symphony_board::order::sort_by(&mut view.agents, &|a, b| a.handle.cmp(&b.handle));
-    if let Some(after) = &asked.after {
-        view.agents.retain(|a| a.handle > *after);
-    }
-    view.agents = view
-        .agents
-        .into_iter()
-        .skip(asked.offset)
-        .take(20)
-        .collect();
-    let next = view
-        .agents
-        .last()
-        .filter(|_| view.agents.len() == 20)
-        .map(|a| a.handle.clone());
-    let tasks = agent_page::tasks(&board.tasks, view.agents.iter().map(|a| a.handle.as_str()));
-    Ok(no_store(Json(symphony_api::AgentPage {
-        view,
-        tasks,
-        total,
-        next,
-        local,
-    })))
 }
 
 /// A region the hub keeps of the page of the worktree `scope`, as its last read left it: what of
@@ -1941,10 +1829,8 @@ fn client_kind(project: &symphony_api::ProjectView, path: &str) -> Option<&'stat
         "" if project.is_document_route("") => Some("docs"),
         "" => Some("review"),
         "/tasks" | "/task" => Some("board"),
-        "/agents" => Some("agents"),
         "/queue" => Some("queue"),
         "/reports" => Some("reports"),
-        "/runs" => Some("runs"),
         "/settings" => Some("settings"),
         "/people" => Some("people"),
         _ if path.starts_with("/task/") => Some("task"),
@@ -1990,8 +1876,6 @@ pub(crate) fn encode_location(path: &str) -> String {
         })
         .collect()
 }
-
-mod agent_page;
 
 #[cfg(test)]
 mod route_groups_tests;

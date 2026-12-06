@@ -147,8 +147,6 @@ export function ownPages(view: ProjectView): [string, string][] {
     ["/reports", PAGE_NAMES.REPORTS],
     ["/settings", PAGE_NAMES.SETTINGS],
     ["/people", PAGE_NAMES.PEOPLE],
-    ["/runs", PAGE_NAMES.RUNS],
-    ["/agents", PAGE_NAMES.AGENTS],
   ];
 }
 
@@ -185,8 +183,6 @@ export function headerLinks(view: ProjectView, path: string, document: boolean):
     path === "reports",
     path === "settings",
     path === "people",
-    path === "runs",
-    path === "agents",
   ];
   return [
     ...ownPages(view).map(([href, label], at) => ({ href, label, active: active[at] === true })),

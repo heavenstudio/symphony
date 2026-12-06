@@ -336,7 +336,7 @@ export interface PageNoticesProps {
  * its reserve's room under that composer, as a band fixed over a phone's page covers whatever
  * scrolls through it. The cost: a phone reader mid-page there sees no notice before the page's
  * end, and what says the page is stale where acting matters is STALE's "Checking…" on Send, Ask
- * and the page's actions. Every other page (the board, home, the queue, the agents, a folder,
+ * and the page's actions. Every other page (the board, home, the queue, a folder,
  * whose end is its entries) keeps it floating on a phone too: no composer is under it there, and
  * it is their one sign that the page is out of date.
  * The stack and its reserve share one block, so an in-flow stack's place is its reserve's in any

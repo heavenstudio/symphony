@@ -18,11 +18,10 @@ use std::process::{Command, Output, Stdio};
 /// The client's kinds, each with the styles it loads after the shared stylesheet, in order: the
 /// CSS of the chunks its entry imports (the media layer's, which brings the media sheet, for the
 /// kinds that show media), then its entry's own. The task board's own sheet is
-/// `src/styles/boardwait.css`; the agents page has none. Their common styles
+/// `src/styles/boardwait.css`. The common styles
 /// (`src/styles/board.css`) are in the shared file. The menus (`overlay`) and the chat (`panel`)
 /// are no page's but the shell's persistent kinds.
-const KINDS: [(&str, &[&str]); 12] = [
-    ("agents", &[]),
+const KINDS: [(&str, &[&str]); 10] = [
     ("board", &["board"]),
     ("docs", &["media-layer", "docs"]),
     ("overlay", &["overlay"]),
@@ -31,7 +30,6 @@ const KINDS: [(&str, &[&str]); 12] = [
     ("queue", &["queue"]),
     ("reports", &["reports"]),
     ("review", &["media-layer"]),
-    ("runs", &["runs"]),
     ("settings", &["settings"]),
     ("task", &["media-layer", "task"]),
 ];

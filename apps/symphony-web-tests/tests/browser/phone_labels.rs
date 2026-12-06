@@ -278,8 +278,8 @@ fn cued(row: &Value, sides: &str, what: &str) {
     );
 }
 
-/// The first six of the Symphony's nine pages show whole at 320 and the first seven at 390, the
-/// page shown lit among them; the rest and a project's own page beyond them make the row scroll,
+/// Six native pages show whole at 320 and all seven at 390. A project's own page after them
+/// makes the row scroll at both widths,
 /// faded at the edge it continues past and only there, and the last page, opened, is brought whole
 /// into view. The first, a middle and the last page take the keyboard's focus with their outline
 /// uncut.
@@ -294,8 +294,7 @@ fn a_phones_pages_show_whole_and_the_row_fades_only_where_it_continues() {
         page.eval(MEASURES);
         let row = rests(&mut page, ".app-pages", &what);
         assert_eq!(row["oneRow"], json!(true), "{what}: {row}");
-        // Six whole at 320 and seven at 390, the rest of the Symphony's and the project's own
-        // beyond the edge.
+        // The project's own page is beyond the edge at both widths.
         let whole = [
             "Home", "Queue", "Docs", "Board", "Reports", "Settings", "People",
         ];
@@ -308,7 +307,7 @@ fn a_phones_pages_show_whole_and_the_row_fades_only_where_it_continues() {
         for (at, name, sides) in [
             (0, "Home", "end"),
             (3, "Board", "end"),
-            (9, "⬡ lamps", "start"),
+            (whole.len(), "⬡ lamps", "start"),
         ] {
             page.eval(&format!(
                 "document.querySelectorAll('.app-pages a')[{at}].focus()"
@@ -333,16 +332,12 @@ fn a_phones_pages_show_whole_and_the_row_fades_only_where_it_continues() {
         );
         chosen(&row, "⬡ lamps", &what);
         cued(&row, "start", &format!("{what}, the last page shown"));
-        // With the Symphony's pages alone the row still scrolls past its seventh, back at its start.
+        // With the native pages alone, all seven fit on the wider phone.
         page.eval("document.querySelector('.app-pages a:last-child').style.display = 'none'; document.querySelector('.app-pages').scrollLeft = 0; document.querySelector('.app-pages').dispatchEvent(new Event('scroll'))");
-        let row = rests(&mut page, ".app-pages", &format!("{what}, nine pages"));
-        assert_eq!(row["scrolls"], json!(true), "{what}: {row}");
-        assert_eq!(
-            row["whole"].as_array().unwrap().len(),
-            shown,
-            "{what}: {row}"
-        );
-        cued(&row, "end", &format!("{what}, nine pages"));
+        let row = rests(&mut page, ".app-pages", &format!("{what}, native pages"));
+        assert_eq!(row["scrolls"], json!(width == 320), "{what}: {row}");
+        assert_eq!(row["whole"], json!(whole[..shown]), "{what}: {row}");
+        cued(&row, if width == 320 { "end" } else { "none" }, &what);
         assert_eq!(
             page.eval("document.documentElement.scrollWidth <= innerWidth && document.querySelector('.app-header').getBoundingClientRect().height < 100"),
             json!(true),

@@ -725,24 +725,10 @@ fn a_store_the_board_failed_the_settings_read_on_is_dropped_and_the_next_read_op
 }
 
 #[test]
-fn the_pages_say_whether_they_were_asked_here_and_where_each_role_holder_goes() {
+fn a_task_page_says_whether_it_was_asked_here_and_where_its_role_holder_goes() {
     let kept = Kept::default();
     let s = Served::new("hc", &kept);
     for (peer, local) in [(HERE, true), (OWN_TAILNET, true), (PHONE, false)] {
-        let (status, page) = s.ask(peer, "GET", "/api/agent-page", None);
-        assert_eq!(status, StatusCode::OK, "{page}");
-        let page: symphony_api::AgentPage = serde_json::from_value(page).unwrap();
-        assert_eq!(page.local, local, "{peer}");
-        let go = |handle: &str| {
-            page.view
-                .agents
-                .iter()
-                .find(|a| a.handle == handle)
-                .and_then(|a| a.go.clone())
-        };
-        assert_eq!(go("amber").and_then(|g| g.pane), Some("t7".into()));
-        assert_eq!(go("sub").map(|g| g.handle), Some("orch".into()));
-        assert_eq!(go("bare"), None);
         let (status, task) = s.ask(peer, "GET", "/api/task-page?slug=tools/open", None);
         assert_eq!(status, StatusCode::OK, "{task}");
         let task: symphony_api::TaskPage = serde_json::from_value(task).unwrap();
@@ -848,7 +834,13 @@ fn a_phone_cannot_pass_for_this_machine_by_a_forwarding_header() {
         let (status, _, body) = focus_with(&s, PHONE, headers);
         assert_eq!(status, StatusCode::FORBIDDEN, "{headers:?}: {body}");
         assert_eq!(body["error"], crate::session_go::NOT_HERE, "{headers:?}");
-        let (status, _, page) = s.send(PHONE, "GET", "/api/agent-page", headers, None);
+        let (status, _, page) = s.send(
+            PHONE,
+            "GET",
+            "/api/task-page?slug=tools/open",
+            headers,
+            None,
+        );
         assert_eq!(status, StatusCode::OK, "{page}");
         assert_eq!(page["local"], false, "{headers:?}");
         // From an address the gate does not admit, they open nothing either.
@@ -1094,24 +1086,13 @@ fn ticked_ways_in() {
         let s = Served::ticked(panes, Some(&kept));
         let addressed = panes == "hc";
         for (peer, local) in [(HERE, true), (PHONE, false)] {
-            let (status, page) = s.ask(peer, "GET", "/api/agent-page", None);
+            let (status, page) = s.ask(peer, "GET", "/api/task-page?slug=tools/open", None);
             assert_eq!(status, StatusCode::OK, "{page}");
-            let page: symphony_api::AgentPage = serde_json::from_value(page).unwrap();
+            let page: symphony_api::TaskPage = serde_json::from_value(page).unwrap();
             assert_eq!(page.local, local, "{panes} {peer}");
-            let agent = |handle: &str| {
-                page.view
-                    .agents
-                    .iter()
-                    .find(|a| a.handle == handle)
-                    .unwrap_or_else(|| panic!("{handle} is not listed"))
-                    .clone()
-            };
-            // The view finds amber's pane whatever the setting: only the way in depends on it.
-            assert_eq!(agent("amber").pane.as_deref(), Some("t7"), "{panes}");
-            let amber = agent("amber").go;
-            let webby = agent("webby").go;
-            let control = |go: &Option<symphony_api::SessionGo>| {
-                go.as_ref()
+            let control = |handle: &str| {
+                page.sessions
+                    .get(handle)
                     .and_then(|go| go.control(page.local))
                     .map(|c| format!("{c:?}"))
             };
@@ -1120,20 +1101,11 @@ fn ticked_ways_in() {
                 (true, false) => Some("Screen(\"t7\")".to_string()),
                 (false, _) => None,
             };
-            assert_eq!(control(&amber), expected, "{panes} {peer}");
+            assert_eq!(control("amber"), expected, "{panes} {peer}");
             assert_eq!(
-                control(&webby),
+                control("webby"),
                 Some(format!("Link({WEB:?})")),
                 "{panes} {peer}"
-            );
-            let (status, task) = s.ask(peer, "GET", "/api/task-page?slug=tools/open", None);
-            assert_eq!(status, StatusCode::OK, "{task}");
-            let task: symphony_api::TaskPage = serde_json::from_value(task).unwrap();
-            assert_eq!(task.sessions.get("amber"), amber.as_ref(), "{panes}");
-            assert_eq!(
-                task.sessions.get("webby").and_then(|go| go.url.as_deref()),
-                Some(WEB),
-                "{panes}"
             );
         }
         assert!(kept.calls().is_empty(), "reading a page asks hc nothing");

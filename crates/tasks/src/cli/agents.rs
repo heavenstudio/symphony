@@ -150,8 +150,7 @@ pub struct Agent {
     pub task: Option<String>,
     pub role: Option<String>,
     pub tasks: Vec<Held>,
-    /// How many open tasks it orchestrates (neither done nor cancelled), which `tasks` leaves out:
-    /// what the agents page's Following list counts.
+    /// How many open tasks it orchestrates (neither done nor cancelled), which `tasks` leaves out.
     pub following: usize,
     pub worktree: String,
     pub branch: String,

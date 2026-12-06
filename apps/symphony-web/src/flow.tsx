@@ -306,20 +306,3 @@ export async function readFlow(
   name(definition, names);
   return flowOf(definition, own);
 }
-
-/**
- * The names the IDs of the active definition of the board under `scope` read as (as [`name`] gives
- * them), for a page that names a task's place and draws none of the board's: none when no
- * definition a board draws is active.
- */
-export async function readNames(
-  scope: string,
-  signal: AbortSignal,
-  wait?: Wait,
-): Promise<Map<string, string> | null> {
-  const definition = await activeDefinition(scope, signal, wait);
-  if (definition === null) return null;
-  const names = new Map<string, string>();
-  name(definition, names);
-  return names;
-}

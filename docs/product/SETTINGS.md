@@ -186,5 +186,4 @@ beside them. The tags' meanings and the files' paths wrap to the width, a path w
 - [Plugin protocol](../engineering/PLUGIN_PROTOCOL.md#settings-describers): what a plugin's entry
   holds.
 - [Themes and appearance](THEMES.md#appearance): what this device's appearance changes.
-- [What every page shares](FRAME.md): the header, where **Settings** sits between **Reports** and
-  **Runs**.
+- [What every page shares](FRAME.md): the header, where **Settings** follows **Reports**.

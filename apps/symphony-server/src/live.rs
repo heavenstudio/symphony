@@ -245,8 +245,6 @@ pub(crate) struct Hub {
     /// The Reports page's answers kept between reads, each with what it was read from
     /// ([`crate::api::reports::Kept`]).
     pub(crate) reports_kept: crate::api::reports::Kept,
-    /// What the Runs page's reads keep of its day files between them ([`crate::api::runs::Index`]).
-    pub(crate) runs_index: crate::api::runs::Index,
     /// When they are recorded: its server generation's gate ([`symphony_board::recording`]), the
     /// one `health` and the roll-up's writes of the day files ([`reports`]) keep to as well, given
     /// as the hub starts ([`Hub::gate_recorders`]); none records nothing.
@@ -463,7 +461,6 @@ impl Hub {
             agent_activity: Mutex::new(None),
             report_folders: OnceLock::new(),
             reports_kept: crate::api::reports::Kept::default(),
-            runs_index: crate::api::runs::Index::default(),
             recording_gate: OnceLock::new(),
             notices: Mutex::new(health::Notices::of(root)),
             base: OnceLock::new(),
@@ -1811,22 +1808,10 @@ impl Hub {
         self.publish_listing(Ok(Arc::clone(&next)));
         drop(held);
         let mut old_agents = self.agents.lock().recover();
-        if let Some(old) = &*old_agents {
-            // No page shows when an agent last called a tool: a tool call alone sends nothing.
-            diff_shown(
-                &mut changed,
-                "agent",
-                &old.agents,
-                &agents.agents,
-                |a| a.handle.clone(),
-                |a| a.last_tool_call = None,
-            );
-            if old.probes != agents.probes {
-                changed.push(region_event("agent-probes", json!(agents.probes)));
-            }
-            if old.machine_work != agents.machine_work {
-                changed.push(region_event("machine-work", json!(agents.machine_work)));
-            }
+        if let Some(old) = &*old_agents
+            && old.machine_work != agents.machine_work
+        {
+            changed.push(region_event("machine-work", json!(agents.machine_work)));
         }
         *old_agents = Some(agents);
         drop(old_agents);

@@ -1630,9 +1630,7 @@ updates up to it (`updates.json` in the machine folder,
 Nothing here moves a board, points `current` or touches a server or a database: it reads, and
 writes the ledger and the tasks. `--status` says the open updates, each with its failures and
 task, and the newest served, each with its total, the part after a release serving it, and where
-each time comes from ([status](#status)). The owner reads the same in the Runs page's Schema
-updates section, which every server draws from the ledger ([RUNS](RUNS.md#the-runs-page)), and
-while a board is a schema ahead of the server, the read-only notice on every page names its open
+each time comes from ([status](#status)). While a board is a schema ahead of the server, the read-only notice on every page names its open
 update's task, which the page links.
 
 ### A held update tried again
@@ -2021,7 +2019,7 @@ since, and what is left of the old is this (`crates/symphony-build/src/release.r
   `on_land` names only the linked `symphony-build`, which `just release` keeps current.
 - **Records of an older build.** One of version 1 reads as this build's (version 2): its kind
   `nightly` as `release`, its `release` (an out-of-cycle release) as `out-of-cycle`, and each log
-  under the old folder where the move put it. The Runs page's day files keep the label `nightly
+  under the old folder where the move put it. The recorder's day files keep the label `nightly
   NAME` a check of an older build is recorded under, a label nothing reads more of. No schedule is
   installed, so none moves.
 - **Open reds.** The board's red series keeps `tests/nightly-red-` beside `tests/release-red-`
