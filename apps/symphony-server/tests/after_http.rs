@@ -685,7 +685,6 @@ fn contracts(f: &Fixture) {
     for route in [
         "/tasks",
         "/task",
-        "/agents",
         "/queue",
         "/shelf/",
         "/task/fixture/one",
@@ -694,6 +693,22 @@ fn contracts(f: &Fixture) {
         "/@work~http/docs/TOPIC.md",
     ] {
         assert_eq!(f.get(route).status(200).body, shell.body, "{route}");
+    }
+    for path in [
+        "/agents",
+        "/agents/",
+        "/runs",
+        "/runs?run=0123",
+        "/runs/0123",
+        "/api/agent-page",
+        "/api/runs",
+        "/api/run?run=0123",
+        "/api/run-log?run=0123",
+        "/api/schema-updates",
+    ] {
+        for scope in ["", "/@work~http"] {
+            f.get(&format!("{scope}{path}")).status(404);
+        }
     }
     for (route, target) in [
         ("/app", "/"),

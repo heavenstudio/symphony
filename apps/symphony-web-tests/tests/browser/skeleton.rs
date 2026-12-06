@@ -8,7 +8,6 @@
 //! many frames the row takes to draw and however late the page's tasks run, shows at
 //! the top what lands there while they have not, and never scrolls against the owner's own
 //! scroll; the chat's form stays at the foot of its sheet.
-use super::feed_deltas::{agent, agent_page};
 use super::{
     LATE_TASKS, LATE_TASKS_TAKEN, NO_STORE, SHOWN, chrome, chrome::Chrome, layout_shift,
     site::Site, wait_for_feed,
@@ -433,24 +432,6 @@ fn a_board_at_rest_animates_none_of_the_rows_out_of_reach_of_the_screen() {
         return;
     };
     comes_to_rest(&mut browser, "the board");
-}
-
-#[test]
-fn the_agents_page_at_rest_animates_none_of_the_agents_out_of_reach_of_the_screen() {
-    let site = site();
-    let agents: Vec<Value> = (1..=40)
-        .map(|n| agent(&format!("agent-{n:02}"), "live"))
-        .collect();
-    site.set_json("/api/agent-page", &agent_page(&agents, &[]));
-    let Some(mut browser) = open(&site, "/agents", 1280, 900) else {
-        return;
-    };
-    assert!(
-        browser.wait_for("document.querySelector('.agent') !== null", SHOWN),
-        "the agents were never drawn: {}",
-        browser.eval(PAGE)
-    );
-    comes_to_rest(&mut browser, "the agents page");
 }
 
 /// A ready task's card and one under review, as the board draws them, each the typical card it

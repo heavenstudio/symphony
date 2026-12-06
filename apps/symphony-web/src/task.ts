@@ -1,4 +1,4 @@
-// A task as the board, the agents page and a task's page read it: the guards of the reads that
+// A task as the board and a task's page read it: the guards of the reads that
 // bring tasks (a listing, a task the feed adds or changes), the order the board lists them in, and
 // how a change the feed sends lands in a task already drawn.
 //
@@ -182,11 +182,6 @@ function bytes(a: Uint8Array, b: Uint8Array): number {
   return Math.sign(a.length - b.length);
 }
 
-/** `a` against `b` as Rust orders two strings, by their UTF-8 bytes: -1, 0 or 1. */
-export function textOrder(a: string, b: string): number {
-  return bytes(utf8.encode(a), utf8.encode(b));
-}
-
 const isDigit = (byte: number | undefined) => byte !== undefined && byte >= 0x30 && byte <= 0x39;
 
 /** Where the run of digits starting at `at` in `text` ends. */
@@ -237,12 +232,7 @@ export function slugOrder(a: string, b: string): number {
   }
 }
 
-/** Open work: the most urgent first, then by slug, as the server pages a column. */
-export function byPriority(a: Task, b: Task): number {
-  return Math.sign(a.priority - b.priority) || slugOrder(a.slug, b.slug);
-}
-
-/** Finished work: the most recently updated first, then by slug as open work is. */
+/** Finished work: the most recently updated first, then by slug. */
 export function byRecent(a: Task, b: Task): number {
   return Math.sign(b.updated - a.updated) || slugOrder(a.slug, b.slug);
 }

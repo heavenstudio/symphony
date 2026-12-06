@@ -144,11 +144,11 @@ fn the_chat_opened_on_one_page_and_then_on_another_fetches_its_files_once() {
         once,
         "the chat on a task's page: nothing fetched again"
     );
-    // Away to pages of other modules (Reports and the agents page) and back, the chat open.
+    // Away to pages of other modules (Reports and Settings) and back, the chat open.
     follow(&mut chrome, "/reports");
     shows(&mut chrome, "[data-ready=reports]");
-    follow(&mut chrome, "/agents");
-    shows(&mut chrome, ".agents");
+    follow(&mut chrome, "/settings");
+    shows(&mut chrome, "[data-ready=settings]");
     follow(&mut chrome, "/task/visual/in-progress");
     shows(&mut chrome, "article.task");
     assert!(
@@ -238,14 +238,13 @@ fn a_chat_picture_opens_in_the_viewer_on_every_page() {
     chrome.open(&site.url("/"));
     super::wait_for_board(&mut chrome);
     open_chat(&mut chrome);
-    // Pages with a media layer of their own (home, a task's page) and without one (the board, the
-    // agents page, Reports, the queue), the chat open over each.
+    // Pages with a media layer of their own (home, a task's page) and without one (the board,
+    // Reports, the queue), the chat open over each.
     for (path, ready) in [
         ("/", ".hero-title"),
         ("/tasks", BOARD),
         ("/reports", "[data-ready=reports]"),
         ("/task/visual/in-progress", "article.task"),
-        ("/agents", ".agents"),
         ("/queue", "[data-ready=queue]"),
     ] {
         if path != "/" {

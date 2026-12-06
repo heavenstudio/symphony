@@ -1,7 +1,6 @@
 // What a press of an agent's Go to session control does (session.tsx), a chunk of its own: imported
 // once a control is first pressed, so a page whose owner presses none carries none of it. On the
-// server's machine it has the Herdr app show the pane; anywhere else it reads the pane's screen. It
-// imports nothing of a kind's own: session.tsx is the agents page's and a task's.
+// server's machine it has the Herdr app show the pane; anywhere else it reads the pane's screen.
 
 import { scoped } from "./project";
 import { getJson, post, said } from "./request";

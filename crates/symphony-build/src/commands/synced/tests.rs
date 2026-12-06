@@ -277,7 +277,7 @@ fn a_read_of_the_pages_own_fails_on_any_status_but_2xx_or_304_or_on_no_answer() 
         1,
         json!({"fetches": [
             {"url": "http://h/p/api/board", "status": 200, "own": true},
-            {"url": "http://h/p/api/runs", "status": 204, "own": true},
+            {"url": "http://h/p/api/tasks", "status": 204, "own": true},
             {"url": "http://h/p/api/docs", "status": 304, "own": true},
             {"url": "http://h/p/api/out", "status": null, "own": true},
             {"url": "http://h/p/api/ahead", "status": 404, "own": false},

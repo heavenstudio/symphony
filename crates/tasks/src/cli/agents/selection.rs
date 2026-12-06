@@ -40,8 +40,7 @@ pub(super) fn tasks_by_handle(tasks: &[Task]) -> HashMap<&str, Vec<(&Task, &str)
     held
 }
 
-/// How many open tasks each handle orchestrates, which [`tasks_by_handle`] leaves out: the tasks
-/// the agents page's Following list pages (`holder=HANDLE&role=orchestrator&open=1`). A handle
+/// How many open tasks each handle orchestrates, which [`tasks_by_handle`] leaves out. A handle
 /// holds a task's orchestrator role once at most ([`crate::Store::take_role`]).
 pub(super) fn following_by_handle(tasks: &[Task]) -> HashMap<&str, usize> {
     let mut following = HashMap::<&str, usize>::new();

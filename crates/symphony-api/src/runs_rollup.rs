@@ -2,8 +2,7 @@
 //! ([`crate::RunLine`], docs/workflow/RUNS.md). The machine's one server writes them once an hour, and once
 //! after midnight for the day that ended, as it writes the board's ([`crate::reports`]). They go in
 //! [`RUNS_ROLLUP`] beside the run lines, `symphony/runs/rollup/YYYY-MM-DD.json` in the git common
-//! dir ([`crate::report_file`] names each), and are kept for good. The Runs page reads them for its
-//! trends.
+//! dir ([`crate::report_file`] names each), and are kept for good.
 //!
 //! A day's figures are taken from the runs that ended in it, each run once ([`crate::fold`]): its
 //! pipelines and its cost from the runs, never their steps, as a run's CPU already holds its

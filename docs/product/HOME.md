@@ -62,7 +62,7 @@ has none, its title, its document and why, and its task where it has one. Each o
 | **auto-approved to spot-check** | the cards approved on the owner's earlier words | the queue, at its spot-check group |
 | **answered by agents today** | the cards an agent replied on today | **Recent activity**, in the frame ([what every page shares](FRAME.md#activity)) |
 | **tasks in progress · in review** | the open tasks at work and the open tasks in review | [the board](BOARD.md) |
-| **agents live** | the agents working now | [the agents page](AGENTS.md) |
+| **agents live** | the agents working now | — |
 
 Only **waiting on you** says a line under its count; the others are their number and label.
 

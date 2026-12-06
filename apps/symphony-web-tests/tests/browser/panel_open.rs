@@ -4,7 +4,7 @@
 //! cache, outside the first visit's transfer, each once and none the page has; an open chat reads
 //! its thread when the page's feed says it moved, never on a timer. On the board, whose page has
 //! no media layer, the chat's own takes its thread's media up, from the files the chat came with,
-//! and on the queue, Reports and Runs, which have none either, it scales the chat's mockup. One
+//! and on the queue and Reports, which have none either, it scales the chat's mockup. One
 //! side panel is open at a time, however it opens: the keyboard, or a draft kept open.
 
 use super::{
@@ -1088,7 +1088,7 @@ fn the_chat_s_mockup_is_scaled_on_the_pages_with_no_media_layer_of_their_own() {
         json!({"source": "localStorage.setItem('review-quick-draft', JSON.stringify({open: false, task: false, ask: 7}));"}),
     );
     // No kind of these pages mounts a media layer: the chat's panel runs their views.
-    for route in ["/queue", "/reports", "/runs"] {
+    for route in ["/queue", "/reports"] {
         browser.open(&site.url(route));
         assert!(
             browser.wait_for(

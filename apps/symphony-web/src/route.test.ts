@@ -29,8 +29,6 @@ describe("a route", () => {
     ["/reports", "reports", ""],
     ["/settings", "settings", ""],
     ["/people", "people", ""],
-    ["/runs", "runs", ""],
-    ["/agents", "agents", ""],
     ["/@proposal~x/queue", "queue", "proposal~x"],
     ["/@proposal~x/app/queue", "queue", "proposal~x"],
     ["/@proposal~x/", "", "proposal~x"],
@@ -63,16 +61,43 @@ describe("a route", () => {
     });
   });
 
+  it.each(["agents", "runs"])("resolves a configured plugin at /%s", (name) => {
+    const page = { label: name, title: name, href: `/${name}`, document: "docs/SHELF.md" };
+    expect(parseRoute({ ...PLAIN, nav: [page] }, `/@branch/${name}`)).toEqual({
+      path: page.document,
+      scope: "branch",
+      document: true,
+      folder: false,
+    });
+  });
+
+  it.each(["agents", "runs"])("resolves a configured entrypoint at /%s", (name) => {
+    const view = { ...PLAIN, base: "/alpha", entrypoints: [name] };
+    expect(parseRoute(view, `/alpha/@branch/${name}/`)).toEqual({
+      path: name,
+      scope: "branch",
+      document: true,
+      folder: true,
+    });
+  });
+
   it("is under the project's base", () => {
     expect(parseRoute({ ...PLAIN, base: "/alpha" }, "/alpha/queue")?.path).toBe("queue");
   });
 
-  it.each([["/x.png"], ["/notes"], ["/@scope"], ["/%E0%A4%A"], ["/api/queue"]])(
-    "is none that a page answers for %j",
-    (pathname) => {
-      expect(parseRoute(PLAIN, pathname)).toBeNull();
-    },
-  );
+  it.each([
+    ["/agents"],
+    ["/runs"],
+    ["/@branch/agents"],
+    ["/runs/"],
+    ["/x.png"],
+    ["/notes"],
+    ["/@scope"],
+    ["/%E0%A4%A"],
+    ["/api/queue"],
+  ])("is none that a page answers for %j", (pathname) => {
+    expect(parseRoute(PLAIN, pathname)).toBeNull();
+  });
 });
 
 describe("the page's route and its address", () => {

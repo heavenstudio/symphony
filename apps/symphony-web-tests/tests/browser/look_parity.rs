@@ -71,7 +71,6 @@ pub(super) fn responses() -> BTreeMap<String, Value> {
         "links":[],"depends":[],"roles":[{"handle":"example","role":"executor","since":1.0,"expires":null,"health":"live"}],"instruction":false
     })).collect();
     let board: Value = serde_json::from_str(&common::fixture("board.json")).unwrap();
-    let agent = json!({"handle":"example","kind":"worker","model":"fixture","parent":null,"task":null,"role":null,"tasks":[],"worktree":"/fixture","branch":"visual/example","agent":null,"session_id":null,"pane":null,"callback":"codex:example","chat":false,"state":"working","state_detail":null,"health":"live","last_tool_call":null,"last_message":null});
     let mut detail = tasks[4].clone();
     detail["depends"] = json!(["visual/ready"]);
     BTreeMap::from([
@@ -98,10 +97,6 @@ pub(super) fn responses() -> BTreeMap<String, Value> {
         (
             "/api/queue".into(),
             json!({"waiting":[board["next"][0]],"spot_check":[],"agent":[],"branches":[]}),
-        ),
-        (
-            "/api/agent-page".into(),
-            json!({"view":{"generated":1.0,"probes":{"panes":"unavailable","slots":"ok"},"agents":[agent]},"tasks":[tasks[4]],"total":1,"next":null}),
         ),
         (
             "/api/task-page".into(),
@@ -1053,7 +1048,7 @@ fn task_priority_and_recipient_labels_stay_inline_with_their_controls() {
 }
 
 #[test]
-fn queue_agent_task_and_chat_surfaces_keep_their_compact_review_treatment() {
+fn queue_task_and_chat_surfaces_keep_their_compact_review_treatment() {
     let site = ParitySite::start();
     let Some(mut browser) = chrome() else { return };
     track_styles(&mut browser);
@@ -1132,37 +1127,6 @@ fn queue_agent_task_and_chat_surfaces_keep_their_compact_review_treatment() {
         browser.eval("[getComputedStyle(document.querySelector('#you .queue-row a:not(.chip)')).color, getComputedStyle(document.querySelector('.page-head h1')).color]"),
         json!(["rgb(47, 93, 158)", "rgb(29, 28, 26)"])
     );
-    browser.open(&site.url("/agents"));
-    assert!(
-        browser.wait_for(
-            "document.querySelector('.agents-card .agent') !== null && document.querySelector('.page-head + .muted')?.textContent === 'Terminal panes: unavailable · Test slots: ok'",
-            SHOWN
-        ),
-        "agents: {}",
-        browser.eval("document.body.innerText")
-    );
-    painted_layout(&mut browser);
-    assert_eq!(
-        browser.eval("getComputedStyle(document.querySelector('.agent')).borderTopWidth"),
-        json!("0px")
-    );
-    assert_eq!(
-        browser.eval("document.querySelector('.agent-connection').open"),
-        json!(false)
-    );
-    assert!(
-        browser
-            .eval("document.querySelector('.agent-connection').textContent")
-            .as_str()
-            .unwrap()
-            .contains("codex:example")
-    );
-    assert_eq!(
-        browser.eval(
-            "getComputedStyle(document.querySelector('.agents-now .taskcard')).borderTopWidth"
-        ),
-        json!("3px")
-    );
     browser.open(&site.url("/task/visual/in-progress"));
     assert!(
         browser.wait_for("document.querySelector('.task-head') !== null", SHOWN),
@@ -1230,5 +1194,5 @@ fn queue_agent_task_and_chat_surfaces_keep_their_compact_review_treatment() {
         browser.eval("getComputedStyle(document.querySelector('.tree-icon')).backgroundColor"),
         json!("rgba(47, 93, 158, 0.07)")
     );
-    report_styles(&mut browser, "queue, agents, task, chat and folder");
+    report_styles(&mut browser, "queue, task, chat and folder");
 }

@@ -38,7 +38,6 @@ import {
 import { Button } from "./button";
 import { FirstSteps, noTasks } from "./first";
 import type { Flow } from "./flow";
-import { href } from "./project";
 import { said } from "./request";
 import { useAnchor } from "./route";
 import { useScrollRow } from "./scrollrow";
@@ -258,8 +257,7 @@ export function UnreadBoard({ why, retry }: { why: string; retry: () => void }) 
   );
 }
 
-/** What the Build column says of the machines: how sure their observation is, and where the
- * whole inventory is. */
+/** How current the Build column’s machine observations are. */
 export function BoardContext({ work, connected }: { work: MachineWork; connected: boolean }) {
   return (
     <details className="machine-work" aria-label="Machine observations">
@@ -271,7 +269,6 @@ export function BoardContext({ work, connected }: { work: MachineWork; connected
             ? "No identified machine observations · capacity unknown"
             : `Observation status · ${freshnessWord(work.freshness)}`}
       </p>
-      <a href={href("/agents#machine-context")}>Machine details and advisory targets</a>
     </details>
   );
 }

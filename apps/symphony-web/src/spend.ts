@@ -1,7 +1,7 @@
 // Tokens and their estimated cost, said as the board's terminal says them (`tasks show`,
 // crates/tasks/src/usage.rs): an amount in three figures at most, a dollar figure to the cent,
 // and with every figure that it is an estimate at API list prices, never money spent, as a
-// subscription is not billed by the token. The task page, the agents page and Reports share it.
+// subscription is not billed by the token. The task page and Reports share it.
 
 import { field } from "./shared";
 import type { AgentCost, AgentTokens } from "./wire";
@@ -52,14 +52,6 @@ export function dollars(amount: number): string {
 export function figure(amount: number, unpriced: boolean): string {
   if (unpriced && amount === 0) return "unpriced";
   return `${dollars(amount)}${unpriced ? "+" : ""}`;
-}
-
-/** The figure a line says: the dollars, `+ unpriced` after them where some tokens had no price,
- * `unpriced` alone where none had one (Rust's `Cost::said`). */
-export function costSaid(cost: AgentCost): string {
-  const unpriced = cost.unpriced.length > 0;
-  if (unpriced && cost.dollars === 0) return "unpriced";
-  return unpriced ? `${dollars(cost.dollars)} + unpriced` : dollars(cost.dollars);
 }
 
 /** The models no price was found for, each with its tokens: `gpt-x 1.2M tokens`, a speed other

@@ -232,17 +232,16 @@ describe("the counts", () => {
       ["/queue#you", "37", "waiting on you"],
       ["/queue#spot", "4", "auto-approved to spot-check"],
       ["/tasks", "12 · 5", "tasks in progress · in review"],
-      ["/agents", "14", "agents live"],
     ]) {
       expect(html).toContain(`href="${to}"><b>${value}</b><span>${label}</span>`);
     }
+    expect(html).toContain(
+      '<div class="tile card tone-agents"><b>14</b><span>agents live</span></div>',
+    );
+    expect(html).not.toContain('href="/agents"');
     // A hint is a value of its own, never what the tile counts said again.
     expect(html).toContain("<span>waiting on you</span><small>across 9 documents</small>");
-    for (const label of [
-      "auto-approved to spot-check",
-      "tasks in progress · in review",
-      "agents live",
-    ]) {
+    for (const label of ["auto-approved to spot-check", "tasks in progress · in review"]) {
       expect(html, label).toContain(`<span>${label}</span></a>`);
     }
     expect(html).toContain("<span>answered by agents today</span></button>");
@@ -258,7 +257,9 @@ describe("the counts", () => {
     shown.counts = { ...shown.counts, tasks: null, waiting: 0 };
     const html = render(shown);
     expect(html).toContain('href="/tasks"><b>–</b>');
-    expect(html).toContain('href="/agents"><b>–</b>');
+    expect(html).toContain(
+      '<div class="tile card tone-agents"><b>–</b><span>agents live</span></div>',
+    );
     expect(html).toContain("<small>all clear</small>");
   });
 });

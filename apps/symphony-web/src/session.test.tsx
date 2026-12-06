@@ -1,24 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Going, GoToSession, pressed, SessionView, UNPRESSED, whiteSpace } from "./session";
+import { type Going, GoToSession, pressed, SessionView, UNPRESSED } from "./session";
 import type { SessionControl } from "./session-control";
 import { focus, press, readScreen, screen } from "./session-press";
 import { asking, CASES, reply, server } from "./testing";
 import type { AgentScreen } from "./wire";
 
 const SCREEN: AgentScreen = { handle: "amber", pane: "w1:p2", text: "$ just test-rs", read_at: 4 };
-
-describe("a space as Rust trims one", () => {
-  it("is one `char::is_whitespace` names, and no other", () => {
-    const spaces = [0x09, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029];
-    for (const code of [...spaces, 0x202f, 0x205f, 0x3000]) {
-      expect([code, whiteSpace(code)]).toEqual([code, true]);
-    }
-    for (const code of [0x00, 0x08, 0x0e, 0x1c, 0x1f, 0x7f, 0x84, 0x9f, 0x180e, 0x200b, 0xfeff]) {
-      expect([code, whiteSpace(code)]).toEqual([code, false]);
-    }
-  });
-});
 
 describe("a screen read", () => {
   it("is read whole, or not at all", () => {

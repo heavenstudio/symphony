@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  byPriority,
   byRecent,
   holderHealth,
   isTask,
@@ -40,8 +39,7 @@ describe("tasks in a column", () => {
   const slugs = (order: (a: Task, b: Task) => number, of: Task[] = tasks) =>
     [...of].sort(order).map((task) => task.slug);
 
-  it("sort open work by priority then slug, finished work newest first then slug", () => {
-    expect(slugs(byPriority)).toEqual(["c", "d", "a", "b"]);
+  it("sort finished work newest first then by slug", () => {
     expect(slugs(byRecent)).toEqual(["a", "c", "b", "d"]);
   });
 
@@ -53,13 +51,6 @@ describe("tasks in a column", () => {
       aTask("ready-9", { priority: 3, updated: 10 }),
       aTask("urgent-40", { priority: 1, updated: 10 }),
     ];
-    expect(slugs(byPriority, numbered)).toEqual([
-      "urgent-40",
-      "ready-3",
-      "ready-9",
-      "ready-10",
-      "ready-30",
-    ]);
     expect(slugs(byRecent, numbered)).toEqual([
       "ready-3",
       "ready-9",

@@ -2,7 +2,7 @@
 # Retakes the product specs' pictures (docs/product/README.md, "Pictures"): every line of
 # docs/product/pictures.txt, at the widths it names, from a server of its own over a copy of the
 # fixture project (tools/product-pictures/fixture), with a machine folder of its own and a board
-# of its own, the copy's, which tools/product-pictures/board.sh fills, and the runs and the hours
+# of its own, the copy's, which tools/product-pictures/board.sh fills, and the hours
 # tools/product-pictures/records.sh says its machine recorded. From the list's `=machine` line on,
 # they are the machine's one server's instead, started then over that machine folder with the copy
 # and a second project with no board (tools/product-pictures/pantry) registered in it, so its root
@@ -279,13 +279,13 @@ waited name_sessions || {
     exit 1
 }
 
-# What the machine recorded of the project, for Reports and Runs: no page has asked for it yet.
+# What the machine recorded of the project, for Reports: no page has asked for it yet.
 record() {
     cd "$work/project" && NOW=$NOW bash "$root/tools/product-pictures/records.sh" >>"$work/board.log" 2>&1
 }
 if ! waited record; then
     cat "$work/board.log" >&2
-    echo "product-pictures: the fixture's runs and hours were not written" >&2
+    echo "product-pictures: the fixture's report hours were not written" >&2
     exit 1
 fi
 

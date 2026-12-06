@@ -224,5 +224,5 @@ only the newest three are listed, so the first chart stays on the first screen.
   record holds and how each figure is computed.
 - [Agent activity](../workflow/AGENT_ACTIVITY.md): what the agents' hours record.
 - [Task board](../workflow/TASKS.md#what-the-tokens-cost): how tokens are counted and priced.
-- [Runs](RUNS.md): the builds and tests behind the work, one by one.
+- [Recorded runs](../workflow/RUNS.md) explains the build and test evidence and how to read it for a task.
 - [Workflow](../workflow/WORKFLOW.md): a project's own phases and states.

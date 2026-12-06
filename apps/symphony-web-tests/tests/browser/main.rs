@@ -19,7 +19,6 @@
 //! Without Chrome on the machine the browser tests say so and pass: the one capability a test
 //! may lack. The build is made once per run of this binary, into `build/symphony-ui/` of the tree.
 
-mod agents;
 mod assets;
 mod binaries;
 mod board_held;
@@ -80,7 +79,6 @@ mod reports;
 mod reports_landed;
 mod restored;
 mod run_records;
-mod runs;
 mod server_notices;
 mod settings;
 mod settled_requests;
@@ -253,7 +251,7 @@ const READY: &str = "document.documentElement.dataset.navigation === 'ready'";
 /// frames after it comes, as a slow phone's or a loaded machine's renderer runs its frames before
 /// a task waiting for it. `window.__channels` counts the channels whose messages it takes, React's
 /// scheduler's the client's one. A page that draws a feed event within the event (`flushSync`, as
-/// the board, the agents page and a task's page do) starts the shell's hold of the reader's place
+/// the board and a task's page do) starts the shell's hold of the reader's place
 /// from the change in the page, however late these run.
 const LATE_TASKS: &str = r#"window.__lateTasks = 0;
 window.__channels = 0;
@@ -444,11 +442,9 @@ fn entry_pages_fit_the_first_visit_budget_and_deferred_kinds_are_reported() {
             "[data-slug='tools/example']",
             Some(TASKS_FIRST_VISIT_BYTES),
         ),
-        ("/agents", "agents", ".agents", None),
         ("/docs/", "docs", "[data-ready=folder]", None),
         ("/queue", "queue", "[data-ready=queue]", None),
         ("/reports", "reports", "[data-ready=reports]", None),
-        ("/runs", "runs", "[data-ready=runs]", None),
         ("/settings", "settings", "[data-ready=settings]", None),
         ("/people", "people", "[data-ready=people]", None),
         (
@@ -782,8 +778,7 @@ fn same_kind_navigation_resets_scroll_clamped_by_the_new_page() {
         "/api/task-history",
         &json!({"entries":[],"before":null,"after":null}),
     );
-    // A task page to another: `/agents` is a kind of its own (the web client's), whose move from a
-    // task page resets the scroll as every move between kinds does (above).
+    // Navigate between two task pages of the same kind.
     let destination = "/task/tools/second";
     let Some(mut chrome) = chrome() else { return };
     chrome.call("Profiler.enable", json!({}));

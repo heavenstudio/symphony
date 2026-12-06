@@ -246,9 +246,7 @@ async fn search_membership_activity_and_finished_window_precede_complete_counts(
 async fn waiting_projection_refuses_other_views_bad_kinds_and_other_cursors() {
     for query in [
         "parent=x",
-        "holder=x",
         "roots=1",
-        "role=executor",
         "status=signoff",
         "status=blocked",
         "wait=unknown",

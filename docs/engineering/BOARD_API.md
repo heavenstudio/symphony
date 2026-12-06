@@ -136,9 +136,7 @@ live terminals (`hc ls`) and the test-slot locks in the folder the project's `[b
 (none when unset) are probes that say what each agent is doing now, and `probes` names
 either as `unavailable` when it cannot be asked, the rest being built from the board alone. The hc probe keeps the
 key `herdr` and an agent's terminal the key `pane`: names the wire keeps. The Symphony's `/api/agents` also names
-that probe `panes`, with the same answer under both keys, and its client reads `panes`, else `herdr`
-(`crates/symphony-api/src/agent_probes.rs`), so a client and a server one build apart still agree; the
-rest of its document is the board's.
+that probe `panes`, with the same answer under both keys. The rest of its document is the board's.
 
 ```
 {"generated": 1790000000.0,
@@ -175,8 +173,7 @@ question), `idle`, or `gone` (no terminal and no sign of life). An agent running
 processes cannot be listed reads `health: unknown`. `last_tool_call` is the time of the last tool call of the agent
 (`null` before the first): the monitor's 20 s beat and board commands do not move it.
 `tasks` lists every task the agent holds a role on but those it orchestrates, and `following` counts
-the open ones it orchestrates (neither done nor cancelled), the count of its Following list on the
-agents page, which reads those tasks a page at a time.
+the open ones it orchestrates (neither done nor cancelled).
 `callback` is the native address (`uds:` or `codex:`), or `null` for an inbox-only
 session; `chat` says whether this session is the current chat recipient, including
 an orchestrator fallback. `slots` is, under a project cap ([Slots](../workflow/TASKS.md#slots)), the

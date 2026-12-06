@@ -248,7 +248,7 @@ fn a_page_counts_slices_errands_and_open_work_but_no_finished_instruction_to_sta
 #[test]
 fn a_reference_link_keeps_its_target_whichever_chunk_holds_its_definition() {
     let body = format!(
-        "Open [the board][board] first.\n\n[agents]: /agents\n\n{}Then see [the agents][agents].\n\n[board]: /tasks\n",
+        "Open [the board][board] first.\n\n[reports]: /reports\n\n{}Then see [the reports][reports].\n\n[board]: /tasks\n",
         "padding line\n\n".repeat(BRIEF_LIMIT / 4)
     );
     let f = Fixture::new(Seed::default().task_row(brief_row(1, "fixture/references", &body, None)));
@@ -271,7 +271,7 @@ fn a_reference_link_keeps_its_target_whichever_chunk_holds_its_definition() {
     }
     let rest = serde_json::to_string(&rest).unwrap();
     assert!(
-        rest.contains(r#""href":"/agents""#) && !rest.contains("[agents]"),
+        rest.contains(r#""href":"/reports""#) && !rest.contains("[reports]"),
         "a link after the cut lost the target defined before it"
     );
 }

@@ -12,14 +12,12 @@ use super::{READY, SHOWN, STALL, assets::module, chrome, common, dist, site};
 
 /// Each kind of the web client, the page that shows it and what the page draws once it is in (a
 /// task's page, the stand-in having no page of its task, says so once it has asked for it).
-const KINDS: [(&str, &str, &str); 10] = [
+const KINDS: [(&str, &str, &str); 8] = [
     ("review", "/", ".hero-title"),
     ("board", "/tasks", "[data-slug='tools/example']"),
-    ("agents", "/agents", "[data-ready=agents]"),
     ("docs", "/docs/", "[data-ready=folder]"),
     ("queue", "/queue", "[data-ready=queue]"),
     ("reports", "/reports", "[data-ready=reports]"),
-    ("runs", "/runs", "[data-ready=runs]"),
     ("settings", "/settings", "[data-ready=settings]"),
     ("people", "/people", "[data-ready=people]"),
     (
@@ -112,20 +110,19 @@ fn chunks_of(entry: &str) -> Vec<String> {
     common::imported(entry, &source)
 }
 
-/// The board and the agents page share chunks (React and the frame, the board's feed and keep, the
-/// task card): a move from one to the other preloads none of them again, so each is asked for once
+/// The board and the queue share chunks (React and the frame): a move from one to the other preloads none of them again, so each is asked for once
 /// and named by one link. A second link for a module Chrome already holds fetches nothing, so the
 /// links are counted as well as the requests.
 #[test]
 fn a_move_between_two_web_kinds_asks_for_each_chunk_once_and_preloads_it_by_one_link() {
-    let (board, agents) = (
+    let (board, queue) = (
         module(dist(), "board").script,
-        module(dist(), "agents").script,
+        module(dist(), "queue").script,
     );
-    let (left, entered) = (chunks_of(&board), chunks_of(&agents));
+    let (left, entered) = (chunks_of(&board), chunks_of(&queue));
     assert!(
         entered.iter().any(|chunk| left.contains(chunk)),
-        "the board's {left:#?} and the agents page's {entered:#?} share no chunk"
+        "the board's {left:#?} and the queue's {entered:#?} share no chunk"
     );
     let mut chunks = [left, entered].concat();
     chunks.sort();
@@ -136,11 +133,11 @@ fn a_move_between_two_web_kinds_asks_for_each_chunk_once_and_preloads_it_by_one_
     chrome.save_data();
     chrome.open(&site.url("/tasks"));
     shows(&mut chrome, "[data-slug='tools/example']");
-    follow(&mut chrome, "/agents");
-    shows(&mut chrome, "[data-ready=agents]");
+    follow(&mut chrome, "/queue");
+    shows(&mut chrome, "[data-ready=queue]");
     let requests = site.requests();
     let asked = |file: &String| requests.iter().filter(|path| *path == file).count();
-    for file in [&board, &agents].into_iter().chain(&chunks) {
+    for file in [&board, &queue].into_iter().chain(&chunks) {
         assert_eq!(asked(file), 1, "{file} of {requests:#?}");
     }
     let links: Vec<String> = serde_json::from_value(chrome.eval(

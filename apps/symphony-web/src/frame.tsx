@@ -337,7 +337,7 @@ export function fitHeader(row: Element): void {
 }
 
 /** The Symphony's own pages, which stay the global view's on a branch's document. */
-const GLOBAL = ["/", "/queue", "/tasks", "/reports", "/settings", "/people", "/runs", "/agents"];
+const GLOBAL = ["/", "/queue", "/tasks", "/reports", "/settings", "/people"];
 
 export interface FrameProps {
   route: Route;
