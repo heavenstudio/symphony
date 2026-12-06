@@ -1,7 +1,7 @@
 # One backend
 
-Recommend **Symphony as the single writable application authority**, reusing selected T3 Code
-React components/views through a narrow, owned task/thread API. Keep the working board,
+Recommend **Symphony as the single writable application authority per factory**, reusing selected
+T3 Code React components/views through a narrow, owned task/thread API. Keep the working board,
 independent review and landing gates; add a turn/permission/resume adapter to provider workers.
 Those workers may be separate processes, but hold no second authoritative product store. This
 scoped variant differs from historical B, which implements T3's full wire for unmodified clients.
@@ -35,6 +35,28 @@ machine, never a four-host comparison or a merged phone app. The
 [broad comparative pilot](#a-comparable-pilot-proposed) is an optional design retained from the
 rejected proposal, not the next step; no new product trial, build,
 install or release is part of this analysis.
+
+## Local and peer-hosted factories
+
+The product must run a factory and client on iOS, Android, macOS, Linux and Windows, as well as
+connect to factories elsewhere. Recommend extracting a shared in-process Rust application
+library with authoritative local SQLite and bundled/native local tools. Keep the React web and
+reusable desktop workspace, evaluate Tauri 2 packaging, and compare its phone editor/thread with
+a native reference before choosing mobile UI. The shared core does not require one UI toolkit.
+An opt-in authenticated HTTP/event listener serves that same factory to peers; the app's own
+local adapter calls the core directly.
+The [shared architecture and acceptance flow](local-and-remote-factories.md) covers files,
+models, credentials and lifecycle. This is proposed extraction/adaptation, not embedding the
+existing server/CLI wholesale or a claim that its board already runs on mobile.
+
+One authority means one writer and authorization boundary **for each factory**, not one global
+server or a replica on every phone. A remote company factory can retain PostgreSQL and its own
+grants/revisions. A phone's local tasks, agents, approvals and tools must work without that host;
+the two modes need no distributed sync. Desktop services can run separately from the UI; iOS
+hosting is foreground and suspension-bound, and Android continuation needs an applicable
+foreground-service contract. No always-on mobile server is established. Existing backend
+options and trial evidence below retain their scope; the local engine and peer listener owe a
+bounded implementation slice on the actual target platforms.
 
 ## Four hosts on the same terms
 
@@ -91,16 +113,18 @@ Orkas or Paperclip. All four still owe the same integrated jobs and device reado
 
 ## Web and phone delivery
 
-Propose authenticated responsive web at one reachable HTTPS address for desktop and phone.
-This can be hosted remotely; repositories, agents and credentials stay on that host. It does not
-provide a PWA or a native binary. If stock upstream interactive/native fidelity is required,
-T3 Code has the stronger starting evidence: existing Expo clients and upstream store listings,
+For **remote control**, propose authenticated responsive web at one reachable HTTPS address for
+desktop and phone. This can be hosted remotely; repositories, agents and credentials stay on
+that host. It does not provide a PWA, a native binary or the required standalone local factory
+described above. If stock upstream interactive/native fidelity is required, T3 Code has the
+stronger starting evidence: existing Expo clients and upstream store listings,
 with new board screens and fork-owned releases still due. That is the serious conditional host
 alternative, not proof of a shippable merged app or an agreed launch priority.
 
-The **host** keeps agents, repositories/worktrees, durable state and provider credentials. A
-desktop/mobile browser or installed client displays that state and sends authenticated actions;
-installing it does not put the execution environment on the phone. A proposed deployment uses a
+In this remote mode, the **selected host** keeps agents, repositories/worktrees, durable state
+and provider credentials. A desktop/mobile browser or installed client displays that state and
+sends authenticated actions; installing it does not put the execution environment on the phone.
+A proposed deployment uses a
 reachable TLS address, validates the browser Origin/socket and the user's board powers, supports
 credential/device revocation, and isolates each task's checkout and untrusted preview from the
 control app. A phone's `localhost` names the phone. A tunnel or hosted worker can supply access,

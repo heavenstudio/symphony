@@ -6,6 +6,13 @@ chat and fresh personal chat directly reachable without a project. Put company a
 spend under the selected company. This retains the working web/phone delivery path while adding
 the missing coding interaction on demand. The [pending choice](#merge-client-workspace) selects
 this direction; the [host decision](merge-one-backend.md#merge-backend-authority) stays independent.
+The product also requires a standalone local factory and remote factory access on iOS, Android,
+macOS, Linux and Windows. Recommend a shared Rust local engine, authoritative local SQLite and
+opt-in peer hosting, as [local and connected factories](local-and-remote-factories.md) specifies.
+Keep the React web/desktop workspace; Tauri 2 is a packaging candidate. Compare existing T3
+mobile/RN as the first implementation baseline and packaged WebView UI over the same Rust engine
+with SwiftUI on iPhone and Kotlin/Compose on Android before choosing the phone toolkit. Sharing
+the engine requires no single UI toolkit. Browser delivery alone does not meet the requirement.
 
 **T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
 runtime/stock-client continuity become the primary release objective, and the actual combined
@@ -943,6 +950,10 @@ the detail of one address is [remote access](../../product/analysis/merge-access
 
 ## The desktop app and phones
 
+The table inventories the studied products, not the complete target. The
+[recommended local/remote design](local-and-remote-factories.md) lets each of the five platforms
+run its own factory and select a paired one; mobile hosting has platform lifetime limits.
+
 | Base | Desktop and browser | Phone web / installed PWA | Actual native iOS/Android distribution |
 |---|---|---|---|
 | **Symphony** | Responsive React web and a Mac shell showing the server's own pages; the shell follows servers and pending counts | Existing phone web layouts. A deliberate PWA needs manifest/icons, installation/update and offline policy; an added home-screen shortcut does not establish these | No native phone control project or store artifact is evidenced here. A wrapper or new native UI still needs authenticated remote APIs, safe sessions, links and platform permissions |
@@ -961,6 +972,11 @@ Its native navigation, touch controls, permissions and board/card/deep-link rout
 implementation and device tests. Background push uses T3 Connect; a direct connection does not
 supply that relay ([phone delivery](merge-one-backend.md#web-and-phone-delivery)).
 
+The [mobile reuse comparison](local-and-remote-factories.md#t3-mobile-reuse) distinguishes T3's
+existing native diff/composer pieces from React Native screens that need new SwiftUI views.
+It keeps the later Nitro/Hermes host trial separate from both the evaluated mobile pin and the
+isolated native reuse tests; none is a completed local-factory mobile migration.
+
 Orkas's pinned
 [`README.en.md`](https://github.com/Orkas-AI/Orkas/blob/ac61f618013532fd265f91a105448effa702a269/README.en.md#L85-L125)
 separates local app creation from paid packaged-app publishing and cloud/shared projects.
@@ -971,10 +987,13 @@ and mobile navigation are source evidence, not a physical-phone install or store
 [Desktop tradeoffs](../../product/analysis/merge-desktop.md) and
 [remote access](../../product/analysis/merge-access-and-identity.md) cover the retained probes.
 
-For every base the repository, agents, credentials and board remain on an awake, reachable host.
-A phone needs admitted HTTPS access, authenticated subscriptions, reconnect/revocation and safe
-link handling. Desktop file bytes do not predict mobile transfer, CPU or touch usability. Signing,
-store accounts/submission, fork branding, push services and update channels are later work and
+For the remote mode described by these source inventories, the repository, agents, credentials
+and board remain on the selected execution host. Remote phone access needs admitted HTTPS,
+authenticated subscriptions, reconnect/revocation and safe link handling. The proposed local
+mode owns its own tasks/tools/SQLite on the phone and needs no external server; the opt-in peer
+listener serves that local factory to others. Desktop file bytes do not predict mobile transfer,
+CPU or touch usability. Signing, store accounts/submission, fork branding, push services and
+update channels are later work and
 are neither performed nor approved by this interface choice.
 
 ## The choice
