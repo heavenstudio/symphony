@@ -633,7 +633,7 @@ impl Landing<'_> {
             return done;
         }
         let task = self.store.get(slug)?;
-        let (journal, published_visit) = Journal::read_with_visit(&self.folder, slug)
+        let (journal, publication) = Journal::read_with_publication(&self.folder, slug)
             .map_or((None, None), |(journal, visit)| (Some(journal), visit));
         if task.status == "cancelled" {
             return self.cancelled(journal);
@@ -702,7 +702,10 @@ impl Landing<'_> {
                 && journal.stage == Stage::Armed
                 && journal.head == tip
                 && journal.revision == snapshot.revision
-                && published_visit == current_visit
+                && publication
+                    .as_ref()
+                    .map(|published| (published.visit, published.head.as_str()))
+                    == current_visit.map(|visit| (visit, tip.as_str()))
         }) {
             if let Some(said) = watch_start(self.env, &self.main) {
                 self.say(&format!("land {slug}: {said}"));

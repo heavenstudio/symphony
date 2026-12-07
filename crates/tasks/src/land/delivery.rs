@@ -262,49 +262,58 @@ pub struct Import {
     pub after: String,
 }
 
+/// The last host-acknowledged head for a review visit. The journal's ordinary head and stage
+/// may already describe a replacement the host has not acknowledged.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct ReviewPublication {
+    pub(crate) visit: i64,
+    pub(crate) head: String,
+}
+
 impl Journal {
     pub fn path(folder: &Path, slug: &str) -> PathBuf {
         folder.join(format!("{}.delivery", file_stem(slug)))
     }
 
     pub fn read(folder: &Path, slug: &str) -> Option<Journal> {
-        Self::read_with_visit(folder, slug).map(|(journal, _)| journal)
+        Self::read_with_publication(folder, slug).map(|(journal, _)| journal)
     }
 
-    /// The visit is publication metadata in the same atomic record, not part of the public
-    /// Journal constructor. Older records have no authority to pin a review visit.
-    pub(crate) fn read_with_visit(folder: &Path, slug: &str) -> Option<(Journal, Option<i64>)> {
+    /// Acknowledgement is private metadata in the same atomic record, independent of its
+    /// in-flight head. An older record without this metadata pins no review.
+    pub(crate) fn read_with_publication(
+        folder: &Path,
+        slug: &str,
+    ) -> Option<(Journal, Option<ReviewPublication>)> {
         let text = fs::read_to_string(Journal::path(folder, slug)).ok()?;
         let mut value: Value = serde_json::from_str(&text).ok()?;
-        let visit = value
+        let publication = value
             .as_object_mut()?
-            .remove("review_visit")
-            .and_then(|v| v.as_i64());
+            .remove("review_publication")
+            .and_then(|value| crate::objects::read(&value).ok());
         let journal = crate::objects::read::<Journal>(&value).ok()?;
-        (journal.slug == slug).then_some((journal, visit))
+        (journal.slug == slug).then_some((journal, publication))
     }
 
-    /// Kept in `folder`, whole or not at all, and on the disk before this returns. Stage-only
-    /// updates retain the acknowledged visit. Preparing another publication clears it.
+    /// Kept in `folder`, whole or not at all, and on the disk before this returns. While bound
+    /// to the same pull request, preparation, failure and stage changes retain its last
+    /// acknowledgement. Only the host's acceptance can acknowledge a replacement.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
-        let visit = if self.stage == Stage::Prepared {
-            None
-        } else {
-            Self::read_with_visit(folder, &self.slug)
-                .filter(|(old, _)| {
-                    old.head == self.head
-                        && old.revision == self.revision
-                        && old.binding == self.binding
-                })
-                .and_then(|(_, visit)| visit)
-        };
-        self.write_with_visit(folder, visit)
+        let publication = Self::read_with_publication(folder, &self.slug)
+            .filter(|(old, _)| old.binding.is_some() && old.binding == self.binding)
+            .and_then(|(_, publication)| publication);
+        self.write_with_publication(folder, publication.as_ref())
     }
 
-    fn write_with_visit(&self, folder: &Path, visit: Option<i64>) -> Result<(), String> {
+    fn write_with_publication(
+        &self,
+        folder: &Path,
+        publication: Option<&ReviewPublication>,
+    ) -> Result<(), String> {
         let mut value = serde_json::to_value(self).map_err(|e| e.to_string())?;
-        if let Some(visit) = visit {
-            value["review_visit"] = visit.into();
+        if let Some(publication) = publication {
+            value["review_publication"] =
+                serde_json::to_value(publication).map_err(|e| e.to_string())?;
         }
         kept(&Journal::path(folder, &self.slug), &value)
     }
@@ -903,6 +912,10 @@ impl Landing<'_> {
         } else {
             None
         };
+        let publication = visit.map(|visit| ReviewPublication {
+            visit,
+            head: tip.into(),
+        });
         let default = self.settings.default_branch.clone();
         let base = (self.fetched()).map_err(|line| self.refuse(Refusal::here(line)))?;
         // The settings a head is judged by are the remote default branch's, whatever is delivered.
@@ -1015,7 +1028,7 @@ impl Landing<'_> {
             journal.revision = snapshot.revision.clone();
             journal.stage = Stage::Eligible;
             journal
-                .write_with_visit(&self.folder, visit)
+                .write_with_publication(&self.folder, publication.as_ref())
                 .map_err(here)?;
             // Bound: a later write dispatches it by its binding, no longer by its mark.
             super::dispatch::unmark(&self.folder, slug);

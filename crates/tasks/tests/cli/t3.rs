@@ -406,7 +406,7 @@ fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
             .unwrap()
             .id;
         let mut value = serde_json::to_value(journal).unwrap();
-        value["review_visit"] = visit.into();
+        value["review_publication"] = serde_json::json!({"visit": visit, "head": journal.head});
         std::fs::write(
             Journal::path(&folder, slug),
             serde_json::to_vec(&value).unwrap(),
@@ -438,16 +438,31 @@ fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
     let first_visit = ack(&journal);
     sees(&published);
 
+    // The next publication is prepared and the host drops its answer. Neither the new
+    // candidate in the journal nor a retry may become the acknowledged head until acceptance.
+    let mut pending = journal.clone();
+    pending.head.clone_from(&ahead);
+    pending.stage = Stage::Prepared;
+    pending.revision = "replacement".into();
+    pending.write(&folder).unwrap();
+    sees(&published);
+    pending.write(&folder).unwrap();
+    sees(&published);
+    pending.stage = Stage::Eligible;
+    assert_eq!(ack(&pending), first_visit);
+    sees(&ahead);
+
     let reviewer = c.register("reviewer");
     c.ok(&reviewer, &["role", slug, "reviewer"]);
     c.ok(&reviewer, &["verdict", slug, "changes", "try again"]);
     // Keep the first visit's disarmed journal, as left_review does.
-    journal.write(&folder).unwrap();
-    c.ok(&worker, &["move", slug, "review"]);
-    sees(&ahead);
-
-    journal.head.clone_from(&ahead);
-    assert_ne!(ack(&journal), first_visit);
+    pending.write(&folder).unwrap();
     git(&root, &["branch", "-f", slug, &published]);
-    sees(&ahead);
+    c.ok(&worker, &["move", slug, "review"]);
+    sees(&published);
+
+    journal.stage = Stage::Eligible;
+    assert_ne!(ack(&journal), first_visit);
+    git(&root, &["branch", "-f", slug, &ahead]);
+    sees(&published);
 }

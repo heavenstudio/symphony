@@ -156,7 +156,10 @@ fn a_move_to_review_publishes_its_checks_pending_and_arms_the_hosts_own_merge() 
         .unwrap();
     let raw: Value =
         serde_json::from_slice(&std::fs::read(Journal::path(&lands(&r), SLUG)).unwrap()).unwrap();
-    assert_eq!(raw["review_visit"], entered.id);
+    assert_eq!(
+        raw["review_publication"],
+        json!({"head": tip, "visit": entered.id})
+    );
 
     assert_eq!((kept.stage, kept.green), (Stage::Armed, None));
     assert_eq!(kept.closes, CLOSES.map(str::to_string));
@@ -377,6 +380,49 @@ fn a_changes_verdict_turns_the_merge_off_and_a_new_head_is_pushed_pending_at_it(
     );
     assert!(host.is_armed());
     assert_eq!(journal(&r, SLUG).head, new);
+}
+
+#[test]
+fn a_lost_replacement_acknowledgement_keeps_all_review_readers_on_the_previous_publication() {
+    let (r, bare) = delivering();
+    let (people, wt, first) = pending(&r, SLUG, "sim/jump.gd");
+    let host = Host::new(&r, &bare);
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    let store = &r.board.store;
+    let env = r.env(&r.root);
+    let sees = |expected: &str| {
+        let task = store.get(SLUG).unwrap();
+        let tips = symphony_board::cli::probes::tips_on(Some(&r.root), store);
+        assert_eq!(tips(&task, None).unwrap().commit, expected);
+        for command in ["stamps", "runs"] {
+            let args = [command.into(), SLUG.into()];
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let code = symphony_board::cli::main(&args, &env, &mut &b""[..], &mut out, &mut err);
+            assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+            let out = String::from_utf8(out).unwrap();
+            assert!(out.contains(&format!("TIP {SLUG} {expected}")), "{out}");
+        }
+    };
+    sees(&first);
+    write(&wt, "sim/jump.gd", "extends Node # replacement\n");
+    git(&wt, &["commit", "-qam", "the replacement"]);
+    let replacement = head(&wt, "HEAD");
+    assert_ne!(replacement, first);
+
+    host.lost.borrow_mut().push("publish");
+    let (_, failed) = dispatched(&r, SLUG, &people.exe, &host);
+    assert!(failed.is_err(), "{failed:?}");
+    let pending = journal(&r, SLUG);
+    assert_eq!(
+        (pending.stage, pending.head),
+        (Stage::Prepared, replacement.clone())
+    );
+    // The host pushed it but did not acknowledge the operation to Symphony.
+    assert_eq!(head(&bare, &format!("refs/heads/{SLUG}")), replacement);
+    sees(&first);
+
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    sees(&replacement);
 }
 
 #[test]

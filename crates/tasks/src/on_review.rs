@@ -56,8 +56,8 @@ pub fn branch_of(slug: &str) -> &str {
 }
 
 /// Work reads its recorded branch. Review reads the canonical delivery branch, pinned where a
-/// host has acknowledged publication for the current visit. A prepared journal has not
-/// published its head yet.
+/// host has acknowledged publication for the current visit. A pending replacement does not
+/// change that acknowledgement.
 pub(crate) fn evidence_branch(task: &crate::Task) -> &str {
     if reviewing_delivery(task) {
         branch_of(&task.slug)
@@ -78,23 +78,24 @@ pub(crate) fn published_tip(
     store: &crate::Store,
     task: &crate::Task,
 ) -> Option<String> {
-    use crate::land::delivery::{Journal, Stage};
+    use crate::land::delivery::Journal;
     if !reviewing_delivery(task) {
         return None;
     }
     let common = crate::git::common_dir(main).ok()?;
     let folder = crate::sweep::trigger::folder(&common).join(crate::land::FOLDER);
-    let (journal, visit) = Journal::read_with_visit(&folder, &task.slug)?;
-    let visit = visit?;
-    if store.review_visit(&task.slug).ok().flatten() != Some(visit) {
+    let (journal, publication) = Journal::read_with_publication(&folder, &task.slug)?;
+    journal.binding?;
+    let publication = publication?;
+    if store.review_visit(&task.slug).ok().flatten() != Some(publication.visit) {
         return None;
     }
-    if journal.binding.is_none() || journal.stage == Stage::Prepared {
-        return None;
-    }
-    (matches!(journal.head.len(), 40 | 64)
-        && journal.head.bytes().all(|byte| byte.is_ascii_hexdigit()))
-    .then_some(journal.head)
+    (matches!(publication.head.len(), 40 | 64)
+        && publication
+            .head
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit()))
+    .then_some(publication.head)
 }
 
 #[derive(Default, Deserialize)]

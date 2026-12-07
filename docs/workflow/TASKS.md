@@ -3436,7 +3436,9 @@ original role at that checkout and branch. During execution, task-named `stamps`
 read the recorded executor branch. Before moving to review, keep the canonical delivery branch
 at the intended review tip if T3 named its branch differently. In review, the evidence commands
 read the canonical branch until the host acknowledges publication for that review visit, then
-the published commit. A retained journal from an earlier visit cannot pin a new review.
+the published commit. Preparing or failing a replacement publication leaves that commit pinned
+until the host acknowledges the replacement. A retained journal from an earlier visit cannot
+pin a new review.
 
 Report T3 observations as `running`, `waiting`, `completed`, `failed`, `cancelled` or
 `interrupted`. Record a terminal event only when the native delegate has ended, not when one
