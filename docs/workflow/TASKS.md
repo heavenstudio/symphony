@@ -3416,6 +3416,8 @@ checkout, branch and model by that key after restart. It must distinguish a reje
 from an unknown outcome so a retry never starts a second delegate. It must carry observations
 through terminal completion and confirm cancellation by task ID. The board does not infer
 either outcome from a missing heartbeat or a completed thread turn.
+The [host transport analysis](analysis/t3-delegate-host-transport.md) records the supported
+surfaces and what T3 needs to provide before a board recipe can launch delegates.
 
 After assigning the ordinary board role and obtaining the delegate's IDs and actual checkout
 from T3, the task's orchestrator records and observes it:
