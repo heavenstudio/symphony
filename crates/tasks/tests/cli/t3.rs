@@ -371,7 +371,7 @@ fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
     let folder = symphony_board::sweep::trigger::folder(&root.join(".git"))
         .join(symphony_board::land::FOLDER);
     std::fs::create_dir_all(&folder).unwrap();
-    let journal = Journal {
+    let mut journal = Journal {
         slug: slug.into(),
         operation: "test".into(),
         stage: Stage::Eligible,
@@ -395,19 +395,59 @@ fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
         green: None,
         armed: false,
     };
+    let store = c.store();
+    let ack = |journal: &Journal| {
+        let visit = store
+            .thread(slug)
+            .unwrap()
+            .into_iter()
+            .rev()
+            .find(|m| m.kind == "system" && m.text.ends_with(" → review"))
+            .unwrap()
+            .id;
+        let mut value = serde_json::to_value(journal).unwrap();
+        value["review_visit"] = visit.into();
+        std::fs::write(
+            Journal::path(&folder, slug),
+            serde_json::to_vec(&value).unwrap(),
+        )
+        .unwrap();
+        visit
+    };
+    let sees = |expected: &str| {
+        for command in ["stamps", "runs"] {
+            assert!(
+                c.ok("", &[command, slug])
+                    .contains(&format!("TIP {slug} {expected}"))
+            );
+        }
+        let task = store.get(slug).unwrap();
+        assert_eq!(
+            symphony_board::cli::probes::tips_on(Some(&root), &store)(&task, None)
+                .unwrap()
+                .commit,
+            expected
+        );
+    };
+
+    // A legacy journal with no visit cannot claim it. Publication then pins this visit even
+    // after both local refs move.
     journal.write(&folder).unwrap();
     git(&root, &["branch", "-f", slug, &ahead]);
-    for command in ["stamps", "runs"] {
-        assert!(
-            c.ok("", &[command, slug])
-                .contains(&format!("TIP {slug} {published}"))
-        );
-    }
-    let task = c.store().get(slug).unwrap();
-    assert_eq!(
-        symphony_board::cli::probes::tips(Some(&root))(&task, None)
-            .unwrap()
-            .commit,
-        published
-    );
+    sees(&ahead);
+    let first_visit = ack(&journal);
+    sees(&published);
+
+    let reviewer = c.register("reviewer");
+    c.ok(&reviewer, &["role", slug, "reviewer"]);
+    c.ok(&reviewer, &["verdict", slug, "changes", "try again"]);
+    // Keep the first visit's disarmed journal, as left_review does.
+    journal.write(&folder).unwrap();
+    c.ok(&worker, &["move", slug, "review"]);
+    sees(&ahead);
+
+    journal.head.clone_from(&ahead);
+    assert_ne!(ack(&journal), first_visit);
+    git(&root, &["branch", "-f", slug, &published]);
+    sees(&ahead);
 }

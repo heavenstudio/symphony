@@ -54,7 +54,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
             (tip, Tip::Named)
         }
         None => {
-            let tip = published_tip(&main, &task)
+            let tip = published_tip(&main, store, &task)
                 .or_else(|| rev(&main, &format!("refs/heads/{branch}")))
                 .ok_or_else(|| {
                     Stop::Refused(format!(

@@ -150,7 +150,7 @@ fn attach(store: &Store, c: &mut Context) -> Result<(), Stop> {
         root.as_ref()
             .is_some_and(|root| probes::landed(root, &t.slug))
     };
-    let tips = probes::tips(root.as_deref());
+    let tips = probes::tips_on(root.as_deref(), store);
     let settings = Watch {
         interval: p.float("interval", 3.0),
         beat: p.float("beat", 20.0),

@@ -715,7 +715,7 @@ pub fn heard_now(store: &Store, env: &crate::cli::Env, handle: &str) -> Result<D
         Some(&view),
         &told,
         Some(&landed),
-        Some(&crate::cli::probes::tips(root.as_deref())),
+        Some(&crate::cli::probes::tips_on(root.as_deref(), store)),
         now,
     )?;
     Ok(digest.only_for(&board, handle))

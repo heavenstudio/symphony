@@ -1631,7 +1631,7 @@ impl Store {
         let root = probes::repo_root(&env.cwd);
         let root = root.as_deref();
         let landed = |task: &crate::Task| root.is_some_and(|r| probes::landed(r, &task.slug));
-        let tips = probes::tips(root);
+        let tips = probes::tips_on(root, self);
         let observed = pull::Observation {
             board,
             holdings: holdings(visit)?,

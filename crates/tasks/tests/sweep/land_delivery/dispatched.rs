@@ -145,6 +145,19 @@ fn a_move_to_review_publishes_its_checks_pending_and_arms_the_hosts_own_merge() 
     );
     assert!(host.is_armed());
     let kept = journal(&r, SLUG);
+    let entered = r
+        .board
+        .store
+        .thread(SLUG)
+        .unwrap()
+        .into_iter()
+        .rev()
+        .find(|line| line.kind == "system" && line.text.ends_with(" → review"))
+        .unwrap();
+    let raw: Value =
+        serde_json::from_slice(&std::fs::read(Journal::path(&lands(&r), SLUG)).unwrap()).unwrap();
+    assert_eq!(raw["review_visit"], entered.id);
+
     assert_eq!((kept.stage, kept.green), (Stage::Armed, None));
     assert_eq!(kept.closes, CLOSES.map(str::to_string));
     assert_eq!(status(&r, SLUG), "review", "a dispatch moves nothing");
@@ -340,6 +353,9 @@ fn a_changes_verdict_turns_the_merge_off_and_a_new_head_is_pushed_pending_at_it(
     git(&wt, &["commit", "-qam", "a higher jump"]);
     let new = head(&wt, "HEAD");
     store.move_to(SLUG, "review", &people.exe).unwrap();
+    let read = symphony_board::cli::probes::tips_on(Some(&r.root), store);
+    let task = store.get(SLUG).unwrap();
+    assert_eq!(read(&task, None).unwrap().commit, new);
     let (_, result) = dispatched(&r, SLUG, &people.exe, &host);
     assert!(
         result

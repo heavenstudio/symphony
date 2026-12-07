@@ -633,7 +633,8 @@ impl Landing<'_> {
             return done;
         }
         let task = self.store.get(slug)?;
-        let journal = Journal::read(&self.folder, slug);
+        let (journal, published_visit) = Journal::read_with_visit(&self.folder, slug)
+            .map_or((None, None), |(journal, visit)| (Some(journal), visit));
         if task.status == "cancelled" {
             return self.cancelled(journal);
         }
@@ -691,11 +692,17 @@ impl Landing<'_> {
             return Ok(line);
         }
         let snapshot = self.read_evidence(&task, &tip, false)?;
+        let current_visit = if closes {
+            self.store.review_visit(slug)?
+        } else {
+            None
+        };
         if let Some(journal) = journal.filter(|journal| {
             closes
                 && journal.stage == Stage::Armed
                 && journal.head == tip
                 && journal.revision == snapshot.revision
+                && published_visit == current_visit
         }) {
             if let Some(said) = watch_start(self.env, &self.main) {
                 self.say(&format!("land {slug}: {said}"));

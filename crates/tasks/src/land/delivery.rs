@@ -268,13 +268,45 @@ impl Journal {
     }
 
     pub fn read(folder: &Path, slug: &str) -> Option<Journal> {
-        let text = fs::read_to_string(Journal::path(folder, slug)).ok()?;
-        crate::objects::parse::<Journal>(&text).filter(|journal| journal.slug == slug)
+        Self::read_with_visit(folder, slug).map(|(journal, _)| journal)
     }
 
-    /// Kept in `folder`, whole or not at all, and on the disk before this returns.
+    /// The visit is publication metadata in the same atomic record, not part of the public
+    /// Journal constructor. Older records have no authority to pin a review visit.
+    pub(crate) fn read_with_visit(folder: &Path, slug: &str) -> Option<(Journal, Option<i64>)> {
+        let text = fs::read_to_string(Journal::path(folder, slug)).ok()?;
+        let mut value: Value = serde_json::from_str(&text).ok()?;
+        let visit = value
+            .as_object_mut()?
+            .remove("review_visit")
+            .and_then(|v| v.as_i64());
+        let journal = crate::objects::read::<Journal>(&value).ok()?;
+        (journal.slug == slug).then_some((journal, visit))
+    }
+
+    /// Kept in `folder`, whole or not at all, and on the disk before this returns. Stage-only
+    /// updates retain the acknowledged visit. Preparing another publication clears it.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
-        kept(&Journal::path(folder, &self.slug), self)
+        let visit = if self.stage == Stage::Prepared {
+            None
+        } else {
+            Self::read_with_visit(folder, &self.slug)
+                .filter(|(old, _)| {
+                    old.head == self.head
+                        && old.revision == self.revision
+                        && old.binding == self.binding
+                })
+                .and_then(|(_, visit)| visit)
+        };
+        self.write_with_visit(folder, visit)
+    }
+
+    fn write_with_visit(&self, folder: &Path, visit: Option<i64>) -> Result<(), String> {
+        let mut value = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        if let Some(visit) = visit {
+            value["review_visit"] = visit.into();
+        }
+        kept(&Journal::path(folder, &self.slug), &value)
     }
 
     pub fn drop_in(folder: &Path, slug: &str) {
@@ -862,6 +894,15 @@ impl Landing<'_> {
         eligible_only: bool,
     ) -> Result<(Journal, bool), Stop> {
         let slug = self.slug;
+        // Sample the visit before checking the ref. A newer visit cannot inherit this receipt,
+        // and a dispatch carrying a head no longer on the canonical ref cannot pin that visit.
+        let visit = if matches!(task.status.as_str(), "review" | "done") {
+            self.store
+                .review_visit(slug)?
+                .filter(|_| rev(&self.main, &format!("refs/heads/{slug}")).as_deref() == Some(tip))
+        } else {
+            None
+        };
         let default = self.settings.default_branch.clone();
         let base = (self.fetched()).map_err(|line| self.refuse(Refusal::here(line)))?;
         // The settings a head is judged by are the remote default branch's, whatever is delivered.
@@ -973,7 +1014,9 @@ impl Landing<'_> {
             journal.binding = Some(binding);
             journal.revision = snapshot.revision.clone();
             journal.stage = Stage::Eligible;
-            journal.write(&self.folder).map_err(here)?;
+            journal
+                .write_with_visit(&self.folder, visit)
+                .map_err(here)?;
             // Bound: a later write dispatches it by its binding, no longer by its mark.
             super::dispatch::unmark(&self.folder, slug);
             let again = self.read_evidence(task, tip, eligible_only)?;
