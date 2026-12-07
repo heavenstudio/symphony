@@ -1,11 +1,10 @@
 # The desktop app
 
 The product requires both a local factory and remote factory access on iOS, Android, macOS,
-Linux and Windows. Recommend the shared Rust engine and existing React web/desktop workspace,
-with Tauri 2 as the first desktop packaging candidate. Compare existing T3 mobile/RN and target
-WebView UI over the same Rust core with SwiftUI on iPhone and Kotlin/Compose on Android before
-choosing mobile UI, as described in
-[local and connected factories](../../engineering/analysis/local-and-remote-factories.md).
+Linux and Windows. A shared Rust engine can serve different clients. The
+[native workspace design](../../engineering/analysis/local-and-remote-factories.md#native-workspace-and-remote-execution)
+covers Electron desktop, iPhone and iPad. The packaging comparison below does not replace that
+design or approve production native UI.
 Desktop service lifetime, mobile foreground hosting and remote control are separate contracts;
 neither a phone wrapper nor the current Mac shell supplies them all. This proposal preserves
 task/thread/review behavior and native integrations without copying a whole desktop runtime.

@@ -4,7 +4,7 @@ The product must run both a factory and its client on **iOS, Android, macOS, Lin
 A phone must do simple work on its own files and also control a factory on another device.
 A remote-only client or a SQLite read cache does not meet that requirement.
 
-**Recommended implementation, not a delivered app:** share an in-process Rust application
+**Architecture recommendation, not a native UI baseline:** share an in-process Rust application
 library, an authoritative local SQLite store and bundled/native tools across all five OSes.
 Keep the React/TypeScript web UI and reusable desktop workspace; evaluate **Tauri 2** first for
 desktop packaging. Use the existing T3 Expo/React Native mobile UI as the first implementation
@@ -16,6 +16,31 @@ still host and connect to factories independently. This preserves behavior throu
 it does not embed the whole Symphony server, board CLI, PostgreSQL installation or desktop agent
 runtime in a phone. [Tauri's platform/bridge documentation](https://v2.tauri.app/start/) establishes
 a construction route, not five-OS UI suitability or readiness for this product.
+
+## Native workspace and remote execution
+
+The [native workspace design task](/task/design/native-workspace-ux) covers all Symphony
+features plus T3 Code threads across Electron desktop, iPhone and iPad. It starts from a
+fresh visual concept and progresses to polished static views at those three sizes, with
+independent visual critique against the supplied T3 Code and FreeHand references. It has no
+implementation prerequisite. The rejected workspace, studio, Session Desk and Work Journal
+studies are [historical evidence only](/task/design/native-workspace-ux#message-32167).
+
+Production native UI waits for owner approval of the exact workspace design and its evidence.
+The Electron and iPhone prototypes establish technical feasibility, not a product UI baseline.
+The iPad implementation also needs the landed iPhone app it extends. The shared workspace
+and thread-parity implementation tasks supply contracts for the platform clients. The separate
+[browser task conversation landing](../../product/analysis/merge-agent-sessions.md#task-codex-thread-landing)
+needs a revised UI. Its landing verdict does not decide the native design.
+
+The [remote execution design task](/task/app/remote-factory-execution) can progress independently.
+Both private HTTPS and managed outbound access use the same host authority. The host contract
+must land before native remote integration, which also needs approved native UX. The
+[managed service ownership decision](/@t3~remote-factory-execution/docs/engineering/analysis/remote-factory-execution.md#remote-factory-managed-operator)
+is pending at the design tip `3bbe6da020f2cd276e08765eb522d3b6cddc33cf`. It gates managed
+production provisioning only, not private backend work or the design of either route. Existing
+[native sign-in](../../operations/NATIVE_SIGN_IN.md) does not establish device approval,
+revocation or the durable host job protocol.
 
 ## One factory authority, two client adapters
 
@@ -75,9 +100,9 @@ is proposed, not a new owner card or an assertion that any integrated UI has pas
 
 ### T3 mobile reuse
 
-**Next implementation baseline:** connect one existing T3 mobile/RN thread to the local Rust
-factory and run it beside the native reference with the same data and commands. This is not a
-mobile rewrite. A SwiftUI application can carry its interactions and some native implementation,
+**Reuse experiment, not an app implementation baseline:** connect one existing T3 mobile/RN
+thread to the local Rust factory and run it beside the native reference with the same data and
+commands. A SwiftUI application can carry its interactions and some native implementation,
 but cannot import its React Native screens as SwiftUI views. Keep the desktop React choice
 separate. In either phone UI, the local adapter and remote connection select the same factory
 actions and enforce the authority boundaries above.
