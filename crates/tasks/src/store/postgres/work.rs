@@ -296,7 +296,10 @@ pub(in crate::store) fn run_for_read() -> Pg<'static> {
     Pg::read(format!(
         "(WITH here AS ({SEEN_AS} JOIN {BINDING} \
         WHERE v ? 'checkout' AND s.left_at IS NULL \
-            AND c.doc -> 'in_process' = 'true' AND c.doc ->> 'worktree' = v ->> 'checkout'), \
+            AND c.doc -> 'in_process' = 'true' AND c.doc ->> 'worktree' = v ->> 'checkout'
+        UNION {SEEN_AS} JOIN task_session d ON d.handle = s.handle \
+        WHERE d.branch = v ->> 'branch' AND d.worktree = v ->> 'checkout' \
+            AND starts_with(d.restore, 't3:') AND d.pane = '' AND d.claude_session = '' AND s.left_at IS NULL), \
     called AS ({SEEN_AS} LEFT JOIN {BINDING} \
         WHERE v ? 'claude' AND s.left_at IS NULL AND s.agent = v ->> 'claude' \
             AND coalesce(c.doc -> 'in_process', 'false') = 'false'), \

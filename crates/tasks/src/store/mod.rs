@@ -65,6 +65,7 @@ mod stage_lines;
 mod stamp;
 mod statement;
 pub(crate) mod stored_settings;
+pub(crate) mod t3;
 mod thread_window;
 mod transaction;
 pub(crate) mod unanswered;

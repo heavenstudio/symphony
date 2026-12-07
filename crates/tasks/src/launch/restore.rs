@@ -34,7 +34,20 @@ pub fn restore(
     handle: Option<&str>,
     tab: Option<&str>,
 ) -> Result<Vec<Started>, Error> {
-    let recorded = store.task_sessions(slug)?;
+    let mut recorded = store.task_sessions(slug)?;
+    let external = crate::store::t3::external;
+    if recorded
+        .iter()
+        .any(|r| external(r) && handle.is_none_or(|h| h == r.handle))
+        && !recorded
+            .iter()
+            .any(|r| !external(r) && handle.is_none_or(|h| h == r.handle))
+    {
+        return Err(Error::Refused(
+            "T3 owns this delegate; restore it in T3, not in a terminal".into(),
+        ));
+    }
+    recorded.retain(|r| !external(r));
     if let Some(handle) = handle
         && !recorded.iter().any(|s| s.handle == handle)
     {
@@ -108,7 +121,7 @@ fn closed(task: &Task) -> Option<&str> {
 pub(super) fn recorded_reviewers(store: &Store, slug: &str) -> Result<Vec<TaskSessionRow>, Error> {
     let mut stayed = Vec::new();
     for record in store.task_sessions(slug)?.into_iter().rev() {
-        if record.role != "reviewer" {
+        if record.role != "reviewer" || crate::store::t3::external(&record) {
             continue;
         }
         let left = match store.session(&record.handle) {

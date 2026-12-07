@@ -105,7 +105,10 @@ fn task_lines(task: &Task, catalogue: &Catalogue, main: Option<&Path>) -> Vec<St
         lines.push("TIP none: no repository here".into());
         return lines;
     };
-    let branch = branch_of(&task.slug);
+    let branch = task
+        .branch
+        .as_deref()
+        .unwrap_or_else(|| branch_of(&task.slug));
     let Some(tip) = rev(main, &format!("refs/heads/{branch}")) else {
         lines.push(format!(
             "TIP none: no branch {branch}, so an assessment reads the brief alone (no --tip)"

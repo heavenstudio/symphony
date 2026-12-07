@@ -33,7 +33,7 @@ use symphony_api::FailedTest;
 /// `--tip`, or a `--tip` naming no commit.
 pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let slug = c.arg("slug");
-    store.get(&slug)?;
+    let task = store.get(&slug)?;
     let main = main_of(c).ok_or_else(|| {
         Stop::Refused(
             "tasks runs runs in a checkout of the task's repository: the tip it reads runs at is \
@@ -41,7 +41,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
                 .into(),
         )
     })?;
-    let branch = branch_of(&slug).to_string();
+    let branch = task.branch.unwrap_or_else(|| branch_of(&slug).into());
     let named = c.parsed.get("tip").map(str::trim).filter(|t| !t.is_empty());
     let (tip, from) = match named {
         Some(named) => {

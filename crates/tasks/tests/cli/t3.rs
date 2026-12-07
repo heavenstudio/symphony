@@ -1,0 +1,247 @@
+//! A fake foreign delegate reported through the same commands a T3 orchestrator uses.
+
+use crate::git;
+use crate::recorder::git_says;
+use crate::slots::in_project;
+use symphony_board::cli::machine_work::recorded::{self, FOLDER_VAR};
+
+#[test]
+fn t3_delegate_registration_observation_and_attribution_survive_new_invocations() {
+    let (c, root) = in_project("t3-delegate", "[project]\nname = \"p\"\n");
+    let slug = "tools/delegate";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    let stranger = c.register("worker");
+    c.ok(&orch, &["create", slug, "delegated"]);
+    c.ok(&worker, &["claim", slug]);
+    let checkout = root.join("delegate-wt");
+    let dir = checkout.to_str().unwrap();
+    let branch = "t3/different-name";
+    git(&root, &["worktree", "add", "-q", "-b", branch, dir]);
+    let base = git_says(&checkout, &["rev-parse", "HEAD"]);
+    let args = [
+        "t3-register",
+        slug,
+        &worker,
+        "executor",
+        "delegate-1",
+        "thread-1",
+        dir,
+        "gpt-6.2-sol",
+    ];
+    assert_eq!(c.run_as(&stranger, &args, "").code, 1);
+    assert!(c.store().task_sessions(slug).unwrap().is_empty());
+    assert_eq!(
+        c.run_as(
+            &orch,
+            &[
+                "t3-register",
+                slug,
+                &stranger,
+                "executor",
+                "delegate-2",
+                "thread-2",
+                dir,
+                "gpt-6.2-sol"
+            ],
+            ""
+        )
+        .code,
+        1
+    );
+    assert!(c.ok(&orch, &args).starts_with("registered"));
+    git(&checkout, &["commit", "-q", "--allow-empty", "-m", "work"]);
+    let tip = git_says(&checkout, &["rev-parse", "HEAD"]);
+    assert_ne!(tip, base);
+    assert!(c.ok(&orch, &args).starts_with("already registered"));
+    assert!(
+        c.ok("", &["t3-status", slug])
+            .contains(&format!("delegate-1|thread-1|{base}"))
+    );
+    assert!(
+        c.ok("", &["stamps", slug])
+            .contains(&format!("TIP {branch} {tip}"))
+    );
+    assert!(
+        c.ok("", &["runs", slug])
+            .contains(&format!("TIP {branch} {tip}"))
+    );
+
+    let task = c.store().get(slug).unwrap();
+    let board_tip = symphony_board::cli::probes::tips(Some(&root))(&task, None).unwrap();
+    assert_eq!(board_tip.commit, tip);
+
+    let mut env = c.env.clone();
+    env.cwd.clone_from(&checkout);
+    let work = crate::scratch("t3-delegate-runs");
+    env.vars
+        .insert(FOLDER_VAR.into(), work.to_str().unwrap().into());
+    env.vars.insert(
+        crate::recorder::SCALE_VAR.into(),
+        crate::recorder::SCALE.into(),
+    );
+    let run = crate::run(
+        &env,
+        &[
+            "run",
+            "--phase",
+            "test",
+            "--label",
+            "foreign-check",
+            "--",
+            "true",
+        ],
+        "",
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    let records = recorded::runs(&work);
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!(records[0].handle.as_deref(), Some(worker.as_str()));
+    assert_eq!(records[0].task.as_deref(), Some(slug));
+    assert_eq!(records[0].commit.as_deref(), Some(tip.as_str()));
+    assert!(c.store().open_task_sessions().unwrap().is_empty());
+    for command in ["close", "restore"] {
+        let refusal = c.run_as(&orch, &[command, slug, &worker], "");
+        assert_eq!(refusal.code, 1, "{}", refusal.err);
+        assert!(
+            refusal.err.contains("T3 owns this delegate"),
+            "{}",
+            refusal.err
+        );
+    }
+
+    let different = [
+        "t3-register",
+        slug,
+        &worker,
+        "executor",
+        "delegate-2",
+        "thread-2",
+        dir,
+        "gpt-6.2-sol",
+    ];
+    assert_eq!(c.run_as(&orch, &different, "").code, 1);
+    let observe = |thread, state| ["t3-observe", slug, worker.as_str(), thread, state];
+    assert_eq!(
+        c.run_as(&orch, &observe("old-thread", "completed"), "")
+            .code,
+        1
+    );
+    assert_eq!(
+        c.run_as(&stranger, &observe("thread-1", "completed"), "")
+            .code,
+        1
+    );
+    c.ok(&orch, &observe("thread-1", "running"));
+    assert!(
+        c.ok("", &["t3-status", slug])
+            .contains("T3 observation running")
+    );
+    let mut late = c.env.clone();
+    let seen = c.store().session(&worker).unwrap().row.last_seen;
+    late.vars.insert(
+        "TASKS_NOW".into(),
+        (seen + symphony_board::health::LIVE_SECONDS + 1.0).to_string(),
+    );
+    let status = crate::run(&late, &["t3-status", slug, &worker], "");
+    assert_eq!(status.code, 0, "{}", status.err);
+    assert!(
+        status
+            .out
+            .contains("T3 observation running; board heartbeat Stale"),
+        "{}",
+        status.out
+    );
+    c.ok(&orch, &observe("thread-1", "completed"));
+    assert_eq!(
+        c.ok(&orch, &observe("thread-1", "completed")).trim(),
+        "already recorded"
+    );
+    assert_eq!(c.run_as(&orch, &observe("thread-1", "running"), "").code, 1);
+    assert!(
+        c.ok("", &["t3-status", slug])
+            .contains("T3 observation completed")
+    );
+    let task = c.store().get(slug).unwrap();
+    assert_eq!(task.status, "in_progress");
+    assert_eq!(task.holders("executor"), [worker.as_str()]);
+    assert!(task.needs().is_none());
+    let self_assessment = c.run_as(
+        &worker,
+        &[
+            "needs",
+            slug,
+            "none",
+            "--tip",
+            &tip,
+            "--why",
+            "cannot assess own work",
+        ],
+        "",
+    );
+    assert_eq!(self_assessment.code, 1);
+    assert!(
+        self_assessment.err.contains("executed"),
+        "{}",
+        self_assessment.err
+    );
+    c.ok(
+        &orch,
+        &["say", slug, "Follow-up stays on the board", "--to", &worker],
+    );
+    assert!(
+        c.ok(&worker, &["inbox"])
+            .contains("Follow-up stays on the board")
+    );
+}
+
+#[test]
+fn t3_cancelled_delegate_does_not_cancel_the_board_task_or_accept_another_end() {
+    let (c, root) = in_project("t3-cancel", "[project]\nname = \"p\"\n");
+    let slug = "tools/cancelled";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    let reviewer = c.register("reviewer");
+    c.ok(&orch, &["create", slug, "delegated"]);
+    c.ok(&worker, &["claim", slug]);
+    c.ok(&worker, &["move", slug, "review"]);
+    c.ok(&reviewer, &["role", slug, "reviewer"]);
+    let checkout = root.join("cancel-wt");
+    let dir = checkout.to_str().unwrap();
+    let register = |dir| {
+        [
+            "t3-register",
+            slug,
+            reviewer.as_str(),
+            "reviewer",
+            "delegate-2",
+            "thread-2",
+            dir,
+            "gpt-6.2-sol",
+        ]
+    };
+    assert_eq!(
+        c.run_as(&orch, &register(root.to_str().unwrap()), "").code,
+        1
+    );
+    git(&root, &["worktree", "add", "-q", "-b", "t3/cancel", dir]);
+    c.ok(&orch, &register(dir));
+    c.ok(
+        &orch,
+        &["t3-observe", slug, &reviewer, "thread-2", "cancelled"],
+    );
+    let refused = c.run_as(
+        &orch,
+        &["t3-observe", slug, &reviewer, "thread-2", "completed"],
+        "",
+    );
+    assert_eq!(refused.code, 1, "{}", refused.err);
+    assert!(
+        c.ok("", &["t3-status", slug])
+            .contains("T3 observation cancelled")
+    );
+    let task = c.store().get(slug).unwrap();
+    assert_eq!(task.status, "review");
+    assert!(task.branch.is_none());
+    assert_eq!(task.holders("reviewer"), [reviewer.as_str()]);
+}

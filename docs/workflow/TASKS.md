@@ -3402,6 +3402,51 @@ one side makes that the other must act on becomes a short board task for that si
 and a side that approves documents commits them regularly, because worktree agents
 see only what is committed.
 
+### Delegates owned by T3 Code
+
+Use the native T3 `delegate_task` tool with a separate worktree and the role's skill-only prompt
+(for example, `$work SLUG HANDLE`). Use Codex, normally `gpt-6.2-sol`. The board does not launch a
+T3 delegate or take its place with an independent thread. T3 v0.1.13 documents `t3 thread start`
+for top-level threads and `t3 thread show` / `t3 thread send` for threads. It does not expose
+parent-owned delegate launch, its completion events, or delegate cancellation as CLI operations.
+The native T3 orchestrator remains responsible for those operations. A board launch adapter needs
+a supported host transport for them. The transport must accept a durable launch request key,
+bind a child to the requesting parent, and return or recover the same task ID, thread ID,
+checkout, branch and model by that key after restart. It must distinguish a rejected request
+from an unknown outcome so a retry never starts a second delegate. It must carry observations
+through terminal completion and confirm cancellation by task ID. The board does not infer
+either outcome from a missing heartbeat or a completed thread turn.
+
+After assigning the ordinary board role and obtaining the delegate's IDs and actual checkout
+from T3, the task's orchestrator records and observes it:
+
+```sh
+just tasks t3-register SLUG HANDLE executor T3_TASK_ID T3_THREAD_ID WORKTREE gpt-6.2-sol --as ORCHESTRATOR
+just tasks t3-status SLUG HANDLE --as ORCHESTRATOR
+just tasks t3-observe SLUG HANDLE T3_THREAD_ID completed --as ORCHESTRATOR
+```
+
+`t3-register` accepts an executor (including a reserved executor) or reviewer. It checks that
+the supplied checkout is a linked worktree of this repository and records its branch and exact
+initial HEAD. Registration does not claim the task, grant stamps or register a native callback.
+Retrying the same registration keeps its initial tip even after the branch advances. The test
+recorder can attribute a run to a unique live session at that checkout and branch. Task-named
+`stamps` and `runs` read the recorded executor branch. PR delivery still takes the
+task-named Git branch. Keep that ref at the intended review tip before moving the task to review
+if T3 named the worktree's branch differently.
+
+Report T3 observations as `running`, `waiting`, `completed`, `failed`, `cancelled` or
+`interrupted`. Record a terminal event only when the native delegate has ended, not when one
+turn is done and child work remains. A terminal observation is immutable. A retry of the
+delegate itself needs a new handle. The board heartbeat may be stale while T3 is running, and a
+terminal T3 observation proves no board verdict or completion. A terminal cleanup, close or
+restore does not manage a T3 thread. Use the native T3 cancellation tool when needed.
+
+Send task messages with `just tasks say SLUG TEXT --to HANDLE --as ORCHESTRATOR`; the delegate
+reads them with `just tasks inbox --as HANDLE`. The board does not push T3 callbacks or treat a T3
+thread ID as a Codex callback address. Use native T3 event delivery and the task thread together,
+and record an assessor's decision through the normal independent assessment command.
+
 ### Going to a session
 
 Each role chip on a task's page offers a **Go to session**

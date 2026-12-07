@@ -68,6 +68,7 @@ mod slots;
 mod stamps;
 mod stats;
 mod sweep;
+mod t3;
 mod test_lanes;
 mod workflow;
 mod write_load;

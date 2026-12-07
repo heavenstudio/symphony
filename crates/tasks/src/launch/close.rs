@@ -82,6 +82,15 @@ pub fn close(
         )));
     }
     let task = store.get(slug)?;
+    if store
+        .task_sessions(slug)?
+        .iter()
+        .any(|s| s.handle == handle && crate::store::t3::external(s))
+    {
+        return Err(refused(
+            "T3 owns this delegate; cancel it through T3, not in a terminal".into(),
+        ));
+    }
     let board = store.session(handle)?.row;
     let hold = store.take_session(handle, &format!("a close by {actor}"))?;
     let ask = Ask {

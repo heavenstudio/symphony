@@ -1,0 +1,62 @@
+//! Registration and observations for T3-owned delegates. A task session records the checkout,
+//! but never owns a terminal. The opaque T3 recovery reference is in `restore`, leaving the
+//! native conversation and pane empty for older terminal readers. `closed` says there is no open
+//! pane, not that T3 finished. `closed_why` keeps the last observation. No observation changes
+//! a task's roles, status or stamps.
+
+use super::postgres::t3 as pg;
+use super::statement::Statement;
+use super::{Error, REFUSED, Store};
+use serde_json::json;
+
+pub(crate) const PREFIX: &str = "t3:";
+
+pub(crate) fn external(row: &crate::rows::TaskSessionRow) -> bool {
+    row.pane.is_empty() && row.claude_session.is_empty() && row.restore.starts_with(PREFIX)
+}
+
+pub(crate) struct Delegate<'a> {
+    pub slug: &'a str,
+    pub handle: &'a str,
+    pub role: &'a str,
+    pub task_id: &'a str,
+    pub thread_id: &'a str,
+    pub worktree: &'a str,
+    pub branch: &'a str,
+    pub model: &'a str,
+    pub tip: &'a str,
+}
+
+impl Store {
+    pub(crate) fn register_t3(&self, actor: &str, d: &Delegate<'_>) -> Result<bool, Error> {
+        let vars = self.acting(actor, self.now(), json!({
+            "actor": actor, "task_id": d.task_id, "thread_id": d.thread_id, "slug": d.slug, "handle": d.handle, "role": d.role,
+            "branch": d.branch,
+            "worktree": d.worktree, "model": d.model,
+            "binding": format!("{PREFIX}{}|{}|{}", d.task_id, d.thread_id, d.tip),
+            "denied": format!("{REFUSED}only the task's orchestrator may register a delegate holding its assigned role"),
+            "conflict": format!("{REFUSED}this handle or T3 delegate already has a different binding on the task"),
+            "said": format!("registered T3 delegate {} as {} (task {}, thread {}, branch {}, initial tip {})",
+                d.handle, d.role, d.task_id, d.thread_id, d.branch, d.tip),
+        }));
+        self.retrying(|| self.transact(Statement::from(pg::register()).posting(), vars.clone()))
+    }
+
+    pub(crate) fn observe_t3(
+        &self,
+        actor: &str,
+        slug: &str,
+        handle: &str,
+        thread: &str,
+        state: &str,
+    ) -> Result<bool, Error> {
+        let vars = self.acting(actor, self.now(), json!({
+            "slug": slug, "handle": handle, "thread": thread, "state": state,
+            "denied": format!("{REFUSED}only the task's orchestrator may report a T3 observation"),
+            "missing": format!("{REFUSED}no matching T3 delegate for this handle and thread"),
+            "ended": format!("{REFUSED}this T3 delegate already has a terminal observation"),
+            "said": format!("T3 delegate {handle} ({thread}) observed {state}"),
+        }));
+        self.retrying(|| self.transact(Statement::from(pg::observe()).posting(), vars.clone()))
+    }
+}

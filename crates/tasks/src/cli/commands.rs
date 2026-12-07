@@ -35,6 +35,7 @@ mod runs;
 mod settings;
 mod stamps;
 mod stats;
+mod t3;
 mod wait;
 mod workflow;
 
@@ -352,6 +353,9 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
             c.say(&format!("passed on #{id} on {slug} as #{line}"));
         }
         "launch" => panes::launch(store, c)?,
+        "t3-register" => t3::register(store, c)?,
+        "t3-observe" => t3::observe(store, c)?,
+        "t3-status" => t3::status(store, c)?,
         "staff" => panes::staff(store, c)?,
         "restore" => panes::restore(store, c)?,
         "cleanup" => panes::cleanup(store, c)?,
