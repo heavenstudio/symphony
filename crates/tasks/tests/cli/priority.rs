@@ -140,10 +140,15 @@ fn explicit_actor_works_on_either_side_and_help_lists_the_command() {
     let history = c.store().thread("sim/jump").unwrap();
     assert_eq!(history.last().unwrap().sender, actor);
     let before = c.store().dump().unwrap();
-    assert!(
-        c.ok("", &["--help"])
-            .contains("\n  priority    set a task's priority, 0 (most urgent) to 4\n")
+    let help = c.ok("", &["--help"]);
+    let mut priority = help
+        .lines()
+        .filter_map(|line| line.strip_prefix("  priority "));
+    assert_eq!(
+        priority.next().map(str::trim_start),
+        Some("set a task's priority, 0 (most urgent) to 4")
     );
+    assert_eq!(priority.next(), None);
     assert!(
         c.ok("", &["priority", "--help"])
             .starts_with("usage: just tasks priority [-h] [--as ACTOR] slug {0,1,2,3,4}\n")

@@ -222,10 +222,13 @@ fn artifacts_are_laid_out_as_a_run_here_lists_its_steps_and_nothing_leaves_the_f
     // What an earlier check left in the steps' folder is no part of this run's.
     fs::create_dir_all(&steps).unwrap();
     fs::write(steps.join("stale.log"), "old").unwrap();
-    fs::write(tree.root.join("secret"), "this machine's").unwrap();
+    fs::write(tree.root.join("secret"), "outside the archive").unwrap();
+    fs::write(made.join("secret"), "not a log").unwrap();
     fs::write(made.join("lint.log"), "lint green\n").unwrap();
     fs::write(made.join("tests-lanes/browser.log"), "browser\n").unwrap();
-    std::os::unix::fs::symlink(tree.root.join("secret"), made.join("linked.log")).unwrap();
+    // Unzip can refuse an escaping symlink before the log importer sees it. Use an
+    // in-archive target so this exercises the importer's own refusal to follow a link.
+    std::os::unix::fs::symlink("secret", made.join("linked.log")).unwrap();
     let runner = "/Users/runner/work/n/n/build/verify";
     fs::write(
         made.join("steps.tsv"),
@@ -276,7 +279,8 @@ fn artifacts_are_laid_out_as_a_run_here_lists_its_steps_and_nothing_leaves_the_f
     );
     for file in fs::read_dir(&steps).unwrap() {
         let text = fs::read_to_string(file.unwrap().path()).unwrap_or_default();
-        assert!(!text.contains("this machine's"), "{text}");
+        assert!(!text.contains("not a log"), "{text}");
+        assert!(!text.contains("outside the archive"), "{text}");
     }
     // The list reads as a run's own, the lane a part of its step.
     let read = steps::read(&steps, "verify").unwrap();

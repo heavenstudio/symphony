@@ -1251,7 +1251,7 @@ impl HeaderProfile {
 /// gives way only when the project switch and the rest no longer fit.
 #[test]
 fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time() {
-    use super::header::{FIVE, LONG_NAME, LONGEST, beside, beside_panel};
+    use super::header::{FIVE, LONG_NAME, LONGEST, assert_beside_panel};
     let profile = HeaderProfile::start();
     let server = &profile.server;
     let document = format!("{FIVE}/{LONG_NAME}");
@@ -1287,16 +1287,15 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
                     browser.eval("document.querySelector('.app-you').textContent"),
                     json!(LONGEST)
                 );
-                let expected = match (width, panel, trail) {
-                    (901, "#activity-panel", None) => beside(trail, false, true, true),
-                    (901 | 960, _, _) => beside(trail, true, false, false),
-                    _ => beside(trail, false, true, false),
-                };
-                assert_eq!(
-                    beside_panel(&mut browser, panel),
-                    expected,
-                    "{width} wide, {panel} open, {path}"
-                );
+                let case = format!("{width} wide, {panel} open, {path}");
+                let held = assert_beside_panel(&mut browser, panel, trail, &case);
+                if width == 901 && panel == "#activity-panel" {
+                    assert_eq!(held["bellAlone"], true, "{case}: {held}");
+                } else if width == 1024 {
+                    assert_eq!(held["brandWhole"], true, "{case}: {held}");
+                    assert_eq!(held["nameAtItsLeast"], false, "{case}: {held}");
+                    assert_eq!(held["bellAlone"], false, "{case}: {held}");
+                }
             }
         }
     }

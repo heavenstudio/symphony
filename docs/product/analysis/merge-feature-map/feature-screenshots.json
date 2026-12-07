@@ -1043,38 +1043,6 @@
     {
       "system": "sym",
       "features": [
-        "sym:board-agents.agents-page"
-      ],
-      "image": "../../pictures/agents-wide.png",
-      "title": "Locate work across connected agents",
-      "alt": "Happening now shows tasks with their role holders. Connected agents start below the cards.",
-      "source": "../../AGENTS.md#the-agents-page"
-    },
-    {
-      "system": "sym",
-      "features": [
-        "sym:board-agents.agents-page",
-        "sym:board-core.session-channels"
-      ],
-      "image": "../../pictures/agents-connection-wide.png",
-      "title": "Find an agent’s connection details",
-      "alt": "An open connection row shows how to send to the agent, read its inbox and register a callback.",
-      "source": "../../AGENTS.md#an-agents-row"
-    },
-    {
-      "system": "sym",
-      "features": [
-        "sym:board-agents.agents-page",
-        "sym:board-agents.health-states"
-      ],
-      "image": "../../pictures/agents-lost-wide.png",
-      "title": "Identify a lost agent",
-      "alt": "A connected agent is marked stale and the expanded Lost agents group shows a separate agent marked lost.",
-      "source": "../../AGENTS.md#lost-agents"
-    },
-    {
-      "system": "sym",
-      "features": [
         "sym:board-core.board-page",
         "sym:board-core.waits-on-line",
         "sym:board-core.named-blocks"
@@ -1191,27 +1159,6 @@
       "title": "Inspect the cost of landed tasks",
       "alt": "Landed tasks reports the median cost, cost per 100 lines, most expensive tasks and costs by kind.",
       "source": "../../REPORTS.md#landed-tasks"
-    },
-    {
-      "system": "sym",
-      "features": [
-        "sym:sym-landing-gates.runs-page"
-      ],
-      "image": "../../pictures/runs-wide.png",
-      "title": "Find past runs",
-      "alt": "Every run lists pipeline names, branches, outcomes and durations beneath its filters.",
-      "source": "../../RUNS.md#runs"
-    },
-    {
-      "system": "sym",
-      "features": [
-        "sym:sym-landing-gates.runs-page",
-        "sym:sym-server.reports-runs"
-      ],
-      "image": "../../pictures/run-wide.png",
-      "title": "Inspect a failed check",
-      "alt": "The failed check lists step durations, displays the failed assertion and links it to the test binary.",
-      "source": "../../RUNS.md#a-run"
     },
     {
       "system": "sym",
