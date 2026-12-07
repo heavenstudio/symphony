@@ -6,6 +6,12 @@ document says the subject of, and links each document that holds cards. The queu
 that waits, and `just symphony-status --json` names every card with its file and line. How cards,
 verdicts and their dated history work is in [REVIEW](workflow/REVIEW.md).
 
+For the native workspace, see the
+[design and implementation boundaries](engineering/analysis/local-and-remote-factories.md#native-workspace-and-remote-execution),
+the [managed service ownership card](/@t3~remote-factory-execution/docs/engineering/analysis/remote-factory-execution.md#remote-factory-managed-operator)
+on its design branch, and the separate
+[rejected task-linked Codex thread result](product/analysis/merge-agent-sessions.md#task-codex-thread-landing).
+
 ## Documents that hold cards
 
 A document's first card adds its line here.
@@ -43,10 +49,7 @@ A document's first card adds its line here.
 - [Hosted ingress and board readiness](operations/analysis/hosted-ingress.md)
 - [Managed PostgreSQL for a hosted board](operations/analysis/hosted-postgresql.md)
 - [The decision and memory layer](workflow/analysis/memory-layer.md)
-- [Agent sessions and harnesses](product/analysis/merge-agent-sessions.md), including the
-  [rejected task-linked Codex thread result](product/analysis/merge-agent-sessions.md#task-codex-thread-landing)
-- [Native workspace and remote execution](engineering/analysis/local-and-remote-factories.md#native-workspace-and-remote-execution)
-  and the [managed service ownership card](/@t3~remote-factory-execution/docs/engineering/analysis/remote-factory-execution.md#remote-factory-managed-operator)
+- [Agent sessions and harnesses](product/analysis/merge-agent-sessions.md)
 - [The client](engineering/analysis/merge-client.md)
 - [The desktop app](product/analysis/merge-desktop.md)
 - [One backend](engineering/analysis/merge-one-backend.md)
