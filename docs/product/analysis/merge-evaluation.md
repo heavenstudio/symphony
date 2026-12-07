@@ -8,6 +8,9 @@ and what makes the result ready to ship? The four apps give different answers.
 **[Browse feature recommendations](merge-feature-map/feature-map.html?raw#v=recommendations)** ·
 **[Open the complete offline HTML](merge-evaluation/merge-evaluation.html?raw)**
 
+The presentation and offline edition retain the original naming options. The
+[current naming shortlist](../../design/analysis/product-name.md) reflects the owner’s follow-up.
+
 | App | How you give it the work | How you follow up |
 | --- | --- | --- |
 | **T3 Code** | Start a conversation in a repository thread. You can queue a follow-up or steer an active turn. | Inspect the diff and send the agent a comment attached to a particular line. [Chat and change review](merge-code-changes.md#commenting-on-a-change) |
@@ -361,7 +364,7 @@ and [the upstream procedure](../../engineering/analysis/merge-upstream-tracking.
 | Which options end with one backend? | Symphony's Rust backend is selected as the application authority, with selected T3 thread views and necessary interaction logic on an owned session API. The T3 Node backend and full protocol parity are outside this scope. Orkas and Paperclip contribute behaviors; the integration remains unimplemented. | [Authority decision](../../engineering/analysis/merge-one-backend.md#merge-backend-authority) |
 | Can the merged product reuse T3 Code’s client and components? | A trial compiled 46 T3 controls and seven helpers in Symphony. A separate trial carried a board slice in T3’s client through four weekly merges and met conflicts each week. Recommend Symphony root plus an on-demand adapted T3 coding child, direct personal chat and scoped company approvals; the complete T3 shell is conditional on priority, interaction and budget evidence. | [First client workflow](../../engineering/analysis/merge-client.md#merge-client-workspace) |
 | Can an agent take upstream updates and still override modules? | Under the scoped Symphony proposal, pin selected T3 files and have agents propose updates with behavior/data checks; automated compatibility is unproved. A T3 host instead merges vendor server/client changes and repairs its board integration. The retained one-page replay conflicted every week; no full integration maintenance cost was measured. | [Keeping up with upstream](../../engineering/analysis/merge-upstream-tracking.md) |
-| Which factory names and roles deserve consideration? | The naming card recommends a workshop or factory name, with Buildfloor first for a qualified trademark search. Choosing a naming direction and choosing the word for the orchestrator are separate decisions. | [The product's name](../../design/analysis/product-name.md) |
+| Which factory names and roles deserve consideration? | The current proposal is to compare Clattermill with Humming Factory, keeping Symphony as the working name. No name is chosen or cleared. Choosing a naming direction and choosing the word for the orchestrator are separate decisions. | [The product's name](../../design/analysis/product-name.md) |
 | What would lessons, episodes and dreams change? | A dream is a board-scheduled task that reviews past work directly from board records. A lesson can become a reviewed change to the file it concerns. Two trials derived the same episodes from 86 closed tasks. Their effect on a later dream remains unmeasured. | [The decision and memory layer](../../workflow/analysis/memory-layer.md) |
 | How do factories, task conversations and named agents fit? | The current direction makes a board task and its root thread one work object, with personal or company-managed agents assigned across factories. Named-agent and fresh baseline chat need no project or task. Visiting-agent availability is still a choice. | [Factories, task roots and agents](projects-sessions-agents.md#factory-task-threads) |
 | Which permissions and work stages should be shared? | The model separates what someone may do in a project from the stages a piece of work follows. The Symphony has project powers and delivery gates. Orkas has persistent agent instructions. T3 Code has session permission modes. | [Permissions and pipelines](permissions-and-pipelines.md) |
@@ -414,7 +417,8 @@ look.
 ![Decision order for 16 cards. A filled dot marks a direct prerequisite. Six cards can be answered independently.](merge-evaluation/card-order.svg)
 
 [Open the decision diagram at full size](merge-evaluation/card-order.svg). The table gives each
-direct prerequisite and the answers that would remove a subsequent choice.
+direct prerequisite and the answers that would remove a subsequent choice. The diagram retains
+the original product-name recommendation. The table reflects its rejection and follow-up.
 
 | Card | Question | Recommended answer | After | Other answers that remove this choice |
 |---|---|---|---|---|
@@ -422,7 +426,7 @@ direct prerequisite and the answers that would remove a subsequent choice.
 | [product-concept-model](projects-sessions-agents.md#product-concept-model) | How do projects, one-off sessions and named agents relate? | B · Projects and named agents | Independent | — |
 | [memory-lesson-home](../../workflow/analysis/memory-layer.md#memory-lesson-home) | Where should a lesson live? | A · A reviewed change to the file it concerns, as today | Independent | — |
 | [memory-episode-written](../../workflow/analysis/memory-layer.md#memory-episode-written) | Should closing a task create an episode? | A · No episode stored, as now | Independent | — |
-| [product-name](../../design/analysis/product-name.md#product-name) | Which direction should the name take? | B · A factory or workshop name | Independent | — |
+| [product-name](../../design/analysis/product-name.md#product-name) | Which direction should the name take? | Rejected · Compare Clattermill and Humming Factory | Independent | — |
 | [merge-client-base](../../engineering/analysis/merge-client.md#merge-client-base) | Which client should draw the pages? | A · T3 Code's client, page by page | merge-backend | merge-backend is D |
 | [merge-store](../../operations/analysis/merge-store.md#merge-store) | Which database engine should hold the board? | A · PostgreSQL, as today | merge-backend | — |
 | [merge-agent-hosting](merge-agent-sessions.md#merge-agent-hosting) | Where should agents staffed by the board run? | B · Board agents in terminals | merge-backend | merge-backend is D |
@@ -489,7 +493,7 @@ and follow each relation to the feature at the other end.
 ### Design
 
 - [A redesign in T3 Code's language](../../design/analysis/merge-redesign.md). Each surface of the Symphony beside T3 Code's nearest surface, and what a redesign would change.
-- [The product's name](../../design/analysis/product-name.md). Where the present name lives, what a rename costs, and the search results for suggested names from the factory floor and other trades.
+- [The product's name](../../design/analysis/product-name.md). The current shortlist, the separate role-word choice, and the earlier naming evidence.
 
 ### Workflow
 
