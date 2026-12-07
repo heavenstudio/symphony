@@ -55,6 +55,49 @@ pub fn branch_of(slug: &str) -> &str {
     }
 }
 
+/// Work reads its recorded branch. Review reads the canonical delivery branch, pinned where a
+/// host has acknowledged publication for the current visit. A pending replacement does not
+/// change that acknowledgement.
+pub(crate) fn evidence_branch(task: &crate::Task) -> &str {
+    if reviewing_delivery(task) {
+        branch_of(&task.slug)
+    } else {
+        task.branch
+            .as_deref()
+            .unwrap_or_else(|| branch_of(&task.slug))
+    }
+}
+
+fn reviewing_delivery(task: &crate::Task) -> bool {
+    matches!(task.status.as_str(), "review" | "done")
+        && delivery_task(task.parent.as_deref(), task.instruction)
+}
+
+pub(crate) fn published_tip(
+    main: &Path,
+    store: &crate::Store,
+    task: &crate::Task,
+) -> Option<String> {
+    use crate::land::delivery::Journal;
+    if !reviewing_delivery(task) {
+        return None;
+    }
+    let common = crate::git::common_dir(main).ok()?;
+    let folder = crate::sweep::trigger::folder(&common).join(crate::land::FOLDER);
+    let (journal, publication) = Journal::read_with_publication(&folder, &task.slug)?;
+    journal.binding?;
+    let publication = publication?;
+    if store.review_visit(&task.slug).ok().flatten() != Some(publication.visit) {
+        return None;
+    }
+    (matches!(publication.head.len(), 40 | 64)
+        && publication
+            .head
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit()))
+    .then_some(publication.head)
+}
+
 #[derive(Default, Deserialize)]
 struct Manifest {
     #[serde(default)]

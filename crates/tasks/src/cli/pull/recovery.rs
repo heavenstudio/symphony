@@ -39,6 +39,10 @@ impl Advice {
                     "just tasks say {} 'Reconcile unanswered post #{} addressed to {}' --to {}",
                     pending.slug, pending.post.id, pending.handle, current
                 )
+            } else if let Some(row) = &executor.t3 {
+                crate::store::t3::inbox_recovery(row, executor.health)
+            } else if let Some(advice) = pending.t3_recovery() {
+                advice
             } else {
                 // The predecessor's restorable conversation is not today's executor. Recover
                 // the task's vacant role rather than suggesting that old conversation again.

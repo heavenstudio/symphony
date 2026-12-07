@@ -2214,10 +2214,11 @@ impl Landing<'_> {
                 short(commit)
             ));
         }
-        let branch_tip = rev(&self.main, &format!("refs/heads/{slug}"));
+        let selection = self.select_head(&task)?;
+        let branch_tip = selection.as_ref().map(|head| head.tip.as_str());
         // Which stamps: the assessment's on the tip it read, else beside the catalogue's defaults;
         // with no assessment, the defaults, which are `review` alone in the Symphony's catalogue.
-        let mut needed = Needed::of(&task, &self.main, branch_tip.as_deref())
+        let mut needed = Needed::of(&task, &self.main, branch_tip)
             .map_err(|line| self.refuse(Refusal::here(line)))?;
         let staff = |line: String| {
             Refusal::reopening(
@@ -2230,7 +2231,7 @@ impl Landing<'_> {
         // as before stamps; where it is not, in review or blocked, or done by an approve.
         let approved = if needed.review() {
             let approval = approval(&task, &thread).map_err(|line| {
-                let stale = (branch_tip.as_deref()).and_then(|tip| needed.stale(tip));
+                let stale = branch_tip.and_then(|tip| needed.stale(tip));
                 self.refuse(match (&needed.needs, stale) {
                     (None, _) => Refusal::thread(line),
                     (Some(_), None) => Refusal::to(
@@ -2266,11 +2267,12 @@ impl Landing<'_> {
             }
             None
         };
-        let tip = branch_tip.clone().ok_or_else(|| {
+        let selected = selection.ok_or_else(|| {
             let named = approved.as_ref().map_or("", |approval| &approval.text);
             let line = no_branch(&self.main, slug, &self.settings.default_branch, named);
             self.refuse(Refusal::thread(line))
         })?;
+        let tip = selected.tip.clone();
         self.clean().map_err(|line| self.refuse(line.into()))?;
         let mut base = self.base().map_err(|line| self.refuse(line.into()))?;
         let default = self.settings.default_branch.clone();
@@ -2328,7 +2330,7 @@ impl Landing<'_> {
         }
         self.say_raised(&raised);
         if self.delivers() {
-            return self.deliver(&task, &tip, &judged);
+            return self.deliver(&task, &selected, &judged);
         }
         let (merge, top, taken) = self.merge_until_moved(&mut base, &tip)?;
         self.owner_lines_after(&base, &tip);

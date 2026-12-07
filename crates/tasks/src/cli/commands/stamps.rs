@@ -7,7 +7,7 @@
 
 use super::{Context, Stop};
 use crate::land::{Settings, check_paths};
-use crate::on_review::branch_of;
+use crate::on_review::{evidence_branch, published_tip};
 use crate::stamps::{Catalogue, Needs, said, short};
 use crate::sweep::git::rev;
 use crate::sweep::trigger::main_checkout;
@@ -31,7 +31,7 @@ pub(super) fn stamps(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let mut lines = catalogue_lines(&catalogue, main.as_deref());
     if let Some(slug) = c.parsed.get("slug") {
         let task = store.get(slug)?;
-        lines.extend(task_lines(&task, &catalogue, main.as_deref()));
+        lines.extend(task_lines(store, &task, &catalogue, main.as_deref()));
     }
     for line in lines {
         c.say(&line);
@@ -76,7 +76,12 @@ fn catalogue_lines(catalogue: &Catalogue, main: Option<&Path>) -> Vec<String> {
 /// catalogue's defaults), its gate decisions that stand ([`crate::gates`]), its branch's tip in
 /// the main checkout `main`, and what of `[land] check_paths` the branch changes from where it left
 /// the default branch.
-fn task_lines(task: &Task, catalogue: &Catalogue, main: Option<&Path>) -> Vec<String> {
+fn task_lines(
+    store: &Store,
+    task: &Task,
+    catalogue: &Catalogue,
+    main: Option<&Path>,
+) -> Vec<String> {
     let mut lines = vec![match task.needs() {
         Some(needs) => format!(
             "NEEDS {} {} by {}: {}",
@@ -105,8 +110,10 @@ fn task_lines(task: &Task, catalogue: &Catalogue, main: Option<&Path>) -> Vec<St
         lines.push("TIP none: no repository here".into());
         return lines;
     };
-    let branch = branch_of(&task.slug);
-    let Some(tip) = rev(main, &format!("refs/heads/{branch}")) else {
+    let branch = evidence_branch(task);
+    let Some(tip) =
+        published_tip(main, store, task).or_else(|| rev(main, &format!("refs/heads/{branch}")))
+    else {
         lines.push(format!(
             "TIP none: no branch {branch}, so an assessment reads the brief alone (no --tip)"
         ));

@@ -296,7 +296,17 @@ pub(in crate::store) fn run_for_read() -> Pg<'static> {
     Pg::read(format!(
         "(WITH here AS ({SEEN_AS} JOIN {BINDING} \
         WHERE v ? 'checkout' AND s.left_at IS NULL \
-            AND c.doc -> 'in_process' = 'true' AND c.doc ->> 'worktree' = v ->> 'checkout'), \
+            AND c.doc -> 'in_process' = 'true' AND c.doc ->> 'worktree' = v ->> 'checkout'
+    ), \
+    delegates AS (SELECT d.slug, s.handle, s.last_seen, s.busy_until, s.pid, s.host, \
+        (s.left_at IS NULL AND d.closed_why IN ('unobserved', 'running', 'waiting') \
+         AND EXISTS (SELECT 1 FROM role r JOIN task t ON t.slug = r.slug \
+             WHERE r.id = jsonb_build_array(to_jsonb(d.slug), to_jsonb(d.handle), to_jsonb(d.role)) \
+             AND ((r.role = 'executor' AND t.status IN (SELECT jsonb_array_elements_text(v -> 'executing'))) \
+                 OR (r.role = 'reviewer' AND t.status = 'review')))) AS active \
+         FROM task_session d JOIN session s ON s.handle = d.handle \
+         WHERE d.branch = v ->> 'branch' AND d.worktree = v ->> 'checkout' \
+             AND starts_with(d.restore, 't3:') AND d.pane = '' AND d.claude_session = ''), \
     called AS ({SEEN_AS} LEFT JOIN {BINDING} \
         WHERE v ? 'claude' AND s.left_at IS NULL AND s.agent = v ->> 'claude' \
             AND coalesce(c.doc -> 'in_process', 'false') = 'false'), \
@@ -304,6 +314,7 @@ pub(in crate::store) fn run_for_read() -> Pg<'static> {
         UNION SELECT handle FROM called) \
 SELECT jsonb_build_object( \
     'here', {}, \
+    'delegates', {}, \
     'called', {}, \
     'held', coalesce((SELECT jsonb_agg(jsonb_build_object('handle', r.handle, 'slug', r.slug)) \
         FROM role r JOIN task t ON t.slug = r.slug \
@@ -313,6 +324,7 @@ SELECT jsonb_build_object( \
     'tree', {TREE}, \
     'branch', (SELECT to_jsonb(status) FROM task WHERE slug = v ->> 'branch')))",
         rows("h", "here h", "h.handle"),
+        rows("d", "delegates d", "d.handle, d.slug"),
         rows("h", "called h", "h.handle"),
     ))
 }

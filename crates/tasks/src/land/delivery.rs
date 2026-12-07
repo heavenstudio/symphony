@@ -262,19 +262,83 @@ pub struct Import {
     pub after: String,
 }
 
+/// A canonical head and the review visit in which it was selected. Later ref movement
+/// cannot alter the head sent to the host or the visit its answer belongs to.
+pub(super) struct SelectedHead {
+    pub(super) tip: String,
+    pub(super) visit: Option<i64>,
+}
+
+impl SelectedHead {
+    fn publication(&self) -> Option<ReviewPublication> {
+        self.visit.map(|visit| ReviewPublication {
+            visit,
+            head: self.tip.clone(),
+        })
+    }
+
+    pub(super) fn acknowledged_by(&self, publication: Option<&ReviewPublication>) -> bool {
+        self.visit.is_none_or(|visit| {
+            publication
+                .is_some_and(|published| published.visit == visit && published.head == self.tip)
+        })
+    }
+}
+
+/// The last host-acknowledged head for a review visit. The journal's ordinary head and stage
+/// may already describe a replacement the host has not acknowledged.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct ReviewPublication {
+    pub(crate) visit: i64,
+    pub(crate) head: String,
+}
+
 impl Journal {
     pub fn path(folder: &Path, slug: &str) -> PathBuf {
         folder.join(format!("{}.delivery", file_stem(slug)))
     }
 
     pub fn read(folder: &Path, slug: &str) -> Option<Journal> {
-        let text = fs::read_to_string(Journal::path(folder, slug)).ok()?;
-        crate::objects::parse::<Journal>(&text).filter(|journal| journal.slug == slug)
+        Self::read_with_publication(folder, slug).map(|(journal, _)| journal)
     }
 
-    /// Kept in `folder`, whole or not at all, and on the disk before this returns.
+    /// Acknowledgement is private metadata in the same atomic record, independent of its
+    /// in-flight head. An older record without this metadata pins no review.
+    pub(crate) fn read_with_publication(
+        folder: &Path,
+        slug: &str,
+    ) -> Option<(Journal, Option<ReviewPublication>)> {
+        let text = fs::read_to_string(Journal::path(folder, slug)).ok()?;
+        let mut value: Value = serde_json::from_str(&text).ok()?;
+        let publication = value
+            .as_object_mut()?
+            .remove("review_publication")
+            .and_then(|value| crate::objects::read(&value).ok());
+        let journal = crate::objects::read::<Journal>(&value).ok()?;
+        (journal.slug == slug).then_some((journal, publication))
+    }
+
+    /// Kept in `folder`, whole or not at all, and on the disk before this returns. While bound
+    /// to the same pull request, preparation, failure and stage changes retain its last
+    /// acknowledgement. Only the host's acceptance can acknowledge a replacement.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
-        kept(&Journal::path(folder, &self.slug), self)
+        let publication = Self::read_with_publication(folder, &self.slug)
+            .filter(|(old, _)| old.binding.is_some() && old.binding == self.binding)
+            .and_then(|(_, publication)| publication);
+        self.write_with_publication(folder, publication.as_ref())
+    }
+
+    fn write_with_publication(
+        &self,
+        folder: &Path,
+        publication: Option<&ReviewPublication>,
+    ) -> Result<(), String> {
+        let mut value = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        if let Some(publication) = publication {
+            value["review_publication"] =
+                serde_json::to_value(publication).map_err(|e| e.to_string())?;
+        }
+        kept(&Journal::path(folder, &self.slug), &value)
     }
 
     pub fn drop_in(folder: &Path, slug: &str) {
@@ -692,7 +756,12 @@ impl Landing<'_> {
         let slug = self.slug;
         let journal = Journal::read(&self.folder, slug)?;
         let binding = journal.binding.clone()?;
-        let tip = rev(&self.main, &format!("refs/heads/{slug}"))?;
+        let task = self.store.get(slug).ok()?;
+        let selected = match self.select_head(&task) {
+            Ok(selected) => selected?,
+            Err(stop) => return Some(Err(stop)),
+        };
+        let tip = selected.tip.as_str();
         let request = json!({
             "verb": "result", "slug": slug,
             "repository": binding.repository, "pull": binding.pull,
@@ -710,7 +779,7 @@ impl Landing<'_> {
         let (said, _) = state(&result);
         let snapshot = match (self.store.get(slug), self.store.thread(slug)) {
             (Ok(task), Ok(thread)) => {
-                evidence::snapshot(self.store, self.env, &self.main, &task, &thread, &tip).ok()
+                evidence::snapshot(self.store, self.env, &self.main, &task, &thread, tip).ok()
             }
             _ => None,
         };
@@ -718,7 +787,7 @@ impl Landing<'_> {
         match said {
             "open" => {
                 if let Some(snapshot) = snapshot.filter(|snapshot| !snapshot.eligible) {
-                    let _ = self.withdraw(slug, &journal, &binding, &tip, &snapshot);
+                    let _ = self.withdraw(slug, &journal, &binding, &selected, &snapshot);
                 }
                 None
             }
@@ -738,14 +807,14 @@ impl Landing<'_> {
                         "pull request #{} was merged at {} and {slug}'s branch is at {}",
                         binding.pull,
                         short(result["head"].as_str().unwrap_or(&journal.head)),
-                        short(&tip)
+                        short(tip)
                     )
                 } else {
                     format!(
                         "pull request #{} was merged at {} and the evidence of {slug} does not \
                          stand there",
                         binding.pull,
-                        short(&tip)
+                        short(tip)
                     )
                 };
                 Some(Err(self.hold(journal, what)))
@@ -763,16 +832,25 @@ impl Landing<'_> {
         slug: &str,
         journal: &Journal,
         binding: &Binding,
-        tip: &str,
+        selected: &SelectedHead,
         snapshot: &Snapshot,
     ) -> Result<(), String> {
+        let tip = selected.tip.as_str();
         let request = json!({
             "verb": "publish", "slug": slug, "by": self.actor, "head": tip,
             "branch": self.settings.default_branch, "title": journal.title,
             "body": journal.body, "snapshot": snapshot, "pull": binding.pull,
         });
         let told = match self.ask("publish", &delivering(request, journal)) {
-            Ok(answer) if state(&answer).0 == "published" => Ok(()),
+            Ok(answer) if state(&answer).0 == "published" => {
+                if let Some(publication) = selected.publication() {
+                    self.bound(&answer, journal, tip).and_then(|_| {
+                        journal.write_with_publication(&self.folder, Some(&publication))
+                    })
+                } else {
+                    Ok(())
+                }
+            }
             Ok(answer) => Err(state(&answer).1.to_string()),
             Err(why) => Err(why),
         };
@@ -828,7 +906,23 @@ impl Landing<'_> {
                 short(tip)
             ));
         }
-        self.withdraw(slug, &journal, &binding, tip, &snapshot)
+        let selected = SelectedHead {
+            tip: tip.clone(),
+            visit: None,
+        };
+        self.withdraw(slug, &journal, &binding, &selected, &snapshot)
+    }
+
+    /// Sample the visit before the ref, so a concurrent reentry cannot give an older
+    /// selection the new visit's authority.
+    pub(super) fn select_head(&self, task: &Task) -> Result<Option<SelectedHead>, Stop> {
+        let visit = if self.delivers() && matches!(task.status.as_str(), "review" | "done") {
+            self.store.review_visit(self.slug)?
+        } else {
+            None
+        };
+        Ok(rev(&self.main, &format!("refs/heads/{}", self.slug))
+            .map(|tip| SelectedHead { tip, visit }))
     }
 
     /// Deliver the task's `tip`, found ready as `judged`, by its pull request: published, then the
@@ -836,14 +930,14 @@ impl Landing<'_> {
     pub(super) fn deliver(
         &mut self,
         task: &Task,
-        tip: &str,
+        selected: &SelectedHead,
         judged: &Judged,
     ) -> Result<String, Stop> {
         let (closes, stood): (&[&str], String) = match judged {
             Judged::Approved(_) => (&["done"], String::new()),
             Judged::Stamped(stood) => (&["review", "blocked", "done"], stood.clone()),
         };
-        let (journal, eligible) = self.publish_head(task, tip, closes, stood, true)?;
+        let (journal, eligible) = self.publish_head(task, selected, closes, stood, true)?;
         self.arm(journal, eligible)
     }
 
@@ -856,12 +950,14 @@ impl Landing<'_> {
     pub(super) fn publish_head(
         &mut self,
         task: &Task,
-        tip: &str,
+        selected: &SelectedHead,
         closes: &[&str],
         stood: String,
         eligible_only: bool,
     ) -> Result<(Journal, bool), Stop> {
         let slug = self.slug;
+        let tip = selected.tip.as_str();
+        let publication = selected.publication();
         let default = self.settings.default_branch.clone();
         let base = (self.fetched()).map_err(|line| self.refuse(Refusal::here(line)))?;
         // The settings a head is judged by are the remote default branch's, whatever is delivered.
@@ -973,7 +1069,15 @@ impl Landing<'_> {
             journal.binding = Some(binding);
             journal.revision = snapshot.revision.clone();
             journal.stage = Stage::Eligible;
-            journal.write(&self.folder).map_err(here)?;
+            match &publication {
+                Some(publication) => {
+                    journal.write_with_publication(&self.folder, Some(publication))
+                }
+                // A publication with no review visit carries no authority to replace the last
+                // review acknowledgement. A later visit already ignores the old visit's pin.
+                None => journal.write(&self.folder),
+            }
+            .map_err(here)?;
             // Bound: a later write dispatches it by its binding, no longer by its mark.
             super::dispatch::unmark(&self.folder, slug);
             let again = self.read_evidence(task, tip, eligible_only)?;

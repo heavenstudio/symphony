@@ -134,7 +134,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ),
             (
                 "settings",
-                "the preferences the board keeps: list, set KEY VALUE, remove KEY",
+                "board preferences: list, set KEY VALUE, remove KEY",
             ),
             (
                 "experiment",
@@ -244,6 +244,12 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "restore",
                 "bring a closed agent's conversation back in a terminal",
             ),
+            ("t3-register", "record a T3-owned delegate and its worktree"),
+            ("t3-observe", "record a T3 delegate observation"),
+            (
+                "t3-status",
+                "show recorded T3 delegates and board heartbeat",
+            ),
             ("close", "close one agent's terminal, whatever it holds"),
             ("cleanup", "close the terminals nobody needs any more"),
             ("clean", "cleanup, then one idle sweep, at once"),
@@ -274,7 +280,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ),
             (
                 "database",
-                "hold the board's database stopped for maintenance, or release it",
+                "hold or release the board database for maintenance",
             ),
             (
                 "recovery",
@@ -1345,6 +1351,21 @@ options:
 "#,
     ),
     ("launch", launch::USAGE, launch::HELP),
+    (
+        "t3-register",
+        "usage: just tasks t3-register SLUG HANDLE ROLE TASK_ID THREAD_ID WORKTREE MODEL --as ORCHESTRATOR\n",
+        "usage: just tasks t3-register SLUG HANDLE ROLE TASK_ID THREAD_ID WORKTREE MODEL --as ORCHESTRATOR\n\nRecord an existing T3 delegate without starting it or granting a role.\n",
+    ),
+    (
+        "t3-observe",
+        "usage: just tasks t3-observe SLUG HANDLE THREAD_ID STATE --as ORCHESTRATOR\n",
+        "usage: just tasks t3-observe SLUG HANDLE THREAD_ID STATE --as ORCHESTRATOR\n\nRecord a native observation without changing the task or issuing a stamp.\n",
+    ),
+    (
+        "t3-status",
+        "usage: just tasks t3-status SLUG [HANDLE]\n",
+        "usage: just tasks t3-status SLUG [HANDLE]\n\nRead the last reported runtime state separately from the board heartbeat.\n",
+    ),
     ("restore", panes::RESTORE.0, panes::RESTORE.1),
     ("cleanup", panes::CLEANUP.0, panes::CLEANUP.1),
     ("clean", panes::CLEAN.0, panes::CLEAN.1),

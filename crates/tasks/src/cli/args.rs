@@ -512,6 +512,23 @@ const COMMANDS: &[Command] = &[
             opt("--beside", "beside", STR),
         ],
     },
+    plain(
+        "t3-register",
+        &[
+            pos("slug"),
+            pos("handle"),
+            pos("role"),
+            pos("task_id"),
+            pos("thread_id"),
+            pos("worktree"),
+            pos("model"),
+        ],
+    ),
+    plain(
+        "t3-observe",
+        &[pos("slug"), pos("handle"), pos("thread_id"), pos("state")],
+    ),
+    plain("t3-status", &[pos("slug"), maybe("handle")]),
     plain("restore", &[pos("slug"), maybe("handle")]),
     Command {
         name: "cleanup",
@@ -1367,7 +1384,7 @@ mod tests {
             for (at, _) in text.match_indices("just tasks ") {
                 let word: String = text[at + "just tasks ".len()..]
                     .chars()
-                    .take_while(|c| c.is_ascii_lowercase() || *c == '-')
+                    .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
                     .collect();
                 let word = word.trim_end_matches('-');
                 // An option before the command (`just tasks --database NAME`) names none.

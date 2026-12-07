@@ -119,16 +119,27 @@ impl Store {
     /// When each of `slugs` last went into review, by its thread; one whose thread never says is
     /// left out.
     pub fn entered_review(&self, slugs: &[&str]) -> Result<HashMap<String, f64>, Error> {
+        Ok(self
+            .review_entries(slugs)?
+            .into_iter()
+            .map(|(slug, line)| (slug, line.ts))
+            .collect())
+    }
+
+    /// The durable message sequence of each latest move into review. Unlike its date, the
+    /// sequence distinguishes moves made at the same clock reading.
+    pub(crate) fn review_visit(&self, slug: &str) -> Result<Option<i64>, Error> {
+        Ok(self.review_entries(&[slug])?.get(slug).map(|line| line.sid))
+    }
+
+    fn review_entries(&self, slugs: &[&str]) -> Result<HashMap<String, Line>, Error> {
         let vars = json!({
             "moved_in": crate::stages::into_review(),
             "unblock": UNBLOCKED,
             "back_in": format!("{BACK_TO}review"),
         });
         let into = |line: &Line| matches!(alarm::step(line), Step::Between(_, "review"));
-        let found = self.newest(slugs, &pg::into_review(), &vars, into)?;
-        Ok((found.into_iter())
-            .map(|(slug, line)| (slug, line.ts))
-            .collect())
+        self.newest(slugs, &pg::into_review(), &vars, into)
     }
 
     /// Of each of `slugs`' threads, its newest line `query`'s filter matches (with `vars`) that

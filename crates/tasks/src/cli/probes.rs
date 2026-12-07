@@ -420,7 +420,15 @@ pub fn tip(
     slug: &str,
     after: Option<crate::alarm::Written<'_>>,
 ) -> Option<crate::alarm::Tip> {
-    let reference = format!("refs/heads/{}", crate::on_review::branch_of(slug));
+    branch_tip(root, crate::on_review::branch_of(slug), after)
+}
+
+fn branch_tip(
+    root: &Path,
+    branch: &str,
+    after: Option<crate::alarm::Written<'_>>,
+) -> Option<crate::alarm::Tip> {
+    let reference = format!("refs/heads/{branch}");
     let now = commit(
         root,
         &["log", "-1", "--format=%H %ct", &reference, "--"],
@@ -500,7 +508,24 @@ fn moved_from(
 pub fn tips(
     root: Option<&Path>,
 ) -> impl Fn(&crate::Task, Option<crate::alarm::Written<'_>>) -> Option<crate::alarm::Tip> {
-    move |task, after| tip(root?, &task.slug, after)
+    move |task, after| branch_tip(root?, crate::on_review::evidence_branch(task), after)
+}
+
+/// Board-backed tip reader. A published head pins the current review visit, not a visit the
+/// board has since left. Historical movement still follows the branch's reflog.
+pub fn tips_on<'a>(
+    root: Option<&'a Path>,
+    store: &'a crate::Store,
+) -> impl Fn(&crate::Task, Option<crate::alarm::Written<'_>>) -> Option<crate::alarm::Tip> + 'a {
+    move |task, after| {
+        let root = root?;
+        if after.is_none()
+            && let Some(tip) = crate::on_review::published_tip(root, store, task)
+        {
+            return commit(root, &["log", "-1", "--format=%H %ct", &tip, "--"], None);
+        }
+        branch_tip(root, crate::on_review::evidence_branch(task), after)
+    }
 }
 
 /// The first commit git's `args` list, as `%H %ct`; with `parent`, as `%H %ct %P`, and none unless

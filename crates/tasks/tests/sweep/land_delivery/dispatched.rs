@@ -145,6 +145,22 @@ fn a_move_to_review_publishes_its_checks_pending_and_arms_the_hosts_own_merge() 
     );
     assert!(host.is_armed());
     let kept = journal(&r, SLUG);
+    let entered = r
+        .board
+        .store
+        .thread(SLUG)
+        .unwrap()
+        .into_iter()
+        .rev()
+        .find(|line| line.kind == "system" && line.text.ends_with(" → review"))
+        .unwrap();
+    let raw: Value =
+        serde_json::from_slice(&std::fs::read(Journal::path(&lands(&r), SLUG)).unwrap()).unwrap();
+    assert_eq!(
+        raw["review_publication"],
+        json!({"head": tip, "visit": entered.id})
+    );
+
     assert_eq!((kept.stage, kept.green), (Stage::Armed, None));
     assert_eq!(kept.closes, CLOSES.map(str::to_string));
     assert_eq!(status(&r, SLUG), "review", "a dispatch moves nothing");
@@ -340,6 +356,9 @@ fn a_changes_verdict_turns_the_merge_off_and_a_new_head_is_pushed_pending_at_it(
     git(&wt, &["commit", "-qam", "a higher jump"]);
     let new = head(&wt, "HEAD");
     store.move_to(SLUG, "review", &people.exe).unwrap();
+    let read = symphony_board::cli::probes::tips_on(Some(&r.root), store);
+    let task = store.get(SLUG).unwrap();
+    assert_eq!(read(&task, None).unwrap().commit, new);
     let (_, result) = dispatched(&r, SLUG, &people.exe, &host);
     assert!(
         result
@@ -361,6 +380,79 @@ fn a_changes_verdict_turns_the_merge_off_and_a_new_head_is_pushed_pending_at_it(
     );
     assert!(host.is_armed());
     assert_eq!(journal(&r, SLUG).head, new);
+}
+
+fn assert_review_tip(r: &Repo, expected: &str) {
+    let store = &r.board.store;
+    let env = r.env(&r.root);
+    let task = store.get(SLUG).unwrap();
+    let tips = symphony_board::cli::probes::tips_on(Some(&r.root), store);
+    assert_eq!(tips(&task, None).unwrap().commit, expected);
+    for command in ["stamps", "runs"] {
+        let args = [command.into(), SLUG.into()];
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = symphony_board::cli::main(&args, &env, &mut &b""[..], &mut out, &mut err);
+        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.contains(&format!("TIP {SLUG} {expected}")), "{out}");
+    }
+}
+
+#[test]
+fn a_lost_replacement_acknowledgement_keeps_all_review_readers_on_the_previous_publication() {
+    let (r, bare) = delivering();
+    let (people, wt, first) = pending(&r, SLUG, "sim/jump.gd");
+    let host = Host::new(&r, &bare);
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    assert_review_tip(&r, &first);
+    write(&wt, "sim/jump.gd", "extends Node # replacement\n");
+    git(&wt, &["commit", "-qam", "the replacement"]);
+    let replacement = head(&wt, "HEAD");
+    assert_ne!(replacement, first);
+
+    host.lost.borrow_mut().push("publish");
+    let (_, failed) = dispatched(&r, SLUG, &people.exe, &host);
+    assert!(failed.is_err(), "{failed:?}");
+    let pending = journal(&r, SLUG);
+    assert_eq!(
+        (pending.stage, pending.head),
+        (Stage::Prepared, replacement.clone())
+    );
+    // The host pushed it but did not acknowledge the operation to Symphony.
+    assert_eq!(head(&bare, &format!("refs/heads/{SLUG}")), replacement);
+    assert_review_tip(&r, &first);
+
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    assert_review_tip(&r, &replacement);
+}
+
+#[test]
+fn acknowledgement_pins_the_selected_head_when_the_ref_moves_before_publication() {
+    let (r, bare) = delivering();
+    let (people, wt, first) = pending(&r, SLUG, "sim/jump.gd");
+    let host = Host::new(&r, &bare).before("result", || {
+        // A bound dispatch reads the host after selecting its candidate, before publication.
+        write(&wt, "sim/jump.gd", "extends Node # unselected\n");
+        git(&wt, &["commit", "-qam", "after selection"]);
+    });
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    assert_review_tip(&r, &first);
+    write(&wt, "sim/jump.gd", "extends Node # selected\n");
+    git(&wt, &["commit", "-qam", "select me"]);
+    let selected = head(&wt, "HEAD");
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    let unselected = head(&wt, "HEAD");
+    assert_ne!(selected, unselected);
+    assert_eq!(host.request("publish")["head"], selected.as_str());
+    assert_eq!(head(&bare, &format!("refs/heads/{SLUG}")), selected);
+    assert_review_tip(&r, &selected);
+
+    // A direct land can acknowledge the newer head with blocking evidence before refusing
+    // to land it. That publication changes the review tip too, despite the land's refusal.
+    let (_, refused) = landed(&r, SLUG, &people.orch, &host);
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(host.request("publish")["head"], unselected.as_str());
+    assert_review_tip(&r, &unselected);
 }
 
 #[test]

@@ -715,7 +715,7 @@ pub fn heard_now(store: &Store, env: &crate::cli::Env, handle: &str) -> Result<D
         Some(&view),
         &told,
         Some(&landed),
-        Some(&crate::cli::probes::tips(root.as_deref())),
+        Some(&crate::cli::probes::tips_on(root.as_deref(), store)),
         now,
     )?;
     Ok(digest.only_for(&board, handle))
@@ -798,7 +798,7 @@ pub(crate) fn digest_on(
     };
     let unanswered: Vec<_> = pending
         .into_iter()
-        .filter(|p| !busy.contains(p.handle.as_str()))
+        .filter(|p| p.terminal_t3() || !busy.contains(p.handle.as_str()))
         .map(|p| Advice::of(p, &verifying))
         .collect();
     for t in tasks {

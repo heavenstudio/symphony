@@ -3402,6 +3402,64 @@ one side makes that the other must act on becomes a short board task for that si
 and a side that approves documents commits them regularly, because worktree agents
 see only what is committed.
 
+### Delegates owned by T3 Code
+
+Use the native T3 `delegate_task` tool with a separate worktree and the role's skill-only prompt
+(for example, `$work SLUG HANDLE`). Use Codex, normally `gpt-6.2-sol`. The board does not launch a
+T3 delegate or take its place with an independent thread. T3 v0.1.13 documents `t3 thread start`
+for top-level threads and `t3 thread show` / `t3 thread send` for threads. It does not expose
+parent-owned delegate launch, its completion events, or delegate cancellation as CLI operations.
+The native T3 orchestrator remains responsible for those operations. A board launch adapter needs
+a supported host transport for them. The transport must accept a durable launch request key,
+bind a child to the requesting parent, and return or recover the same task ID, thread ID,
+checkout, branch and model by that key after restart. It must distinguish a rejected request
+from an unknown outcome so a retry never starts a second delegate. It must carry observations
+through terminal completion and confirm cancellation by task ID. The board does not infer
+either outcome from a missing heartbeat or a completed thread turn.
+
+After assigning the ordinary board role and obtaining the delegate's IDs and actual checkout
+from T3, the task's orchestrator records and observes it:
+
+```sh
+just tasks t3-register SLUG HANDLE executor T3_TASK_ID T3_THREAD_ID WORKTREE gpt-6.2-sol --as ORCHESTRATOR
+just tasks t3-status SLUG HANDLE --as ORCHESTRATOR
+just tasks t3-observe SLUG HANDLE T3_THREAD_ID completed --as ORCHESTRATOR
+```
+
+`t3-register` accepts an executor (including a reserved executor) or reviewer. It checks that
+the supplied checkout is a linked worktree of this repository and records its branch and exact
+initial HEAD. Registration does not claim the task, grant stamps or register a native callback.
+Each T3 task ID and thread ID has one binding per board, even after the delegate ends.
+Only one nonterminal T3 delegate can own a checkout on the board, even if the checkout changes
+branch or the delegate loses its heartbeat or role. A terminal observation releases the checkout
+for a new binding with fresh T3 IDs and a new board handle. Old bindings remain in history.
+Retrying the same registration keeps its initial tip even after the branch advances. The test
+recorder attributes an implicit run only to a unique live, nonterminal delegate holding its
+original role at that checkout and branch. During execution, task-named `stamps` and `runs`
+read the recorded executor branch. Before moving to review, keep the canonical delivery branch
+at the intended review tip if T3 named its branch differently. In review, the evidence commands
+read the canonical branch until the host acknowledges publication for that review visit, then
+the published commit. Preparing or failing a replacement publication leaves that commit pinned
+until the host acknowledges the replacement. An acknowledgement pins the commit selected for
+publication, even if the canonical branch moved before the host answered. A retained journal
+from an earlier visit cannot pin a new review.
+
+Report T3 observations as `running`, `waiting`, `completed`, `failed`, `cancelled` or
+`interrupted`. Record a terminal event only when the native delegate has ended, not when one
+turn is done and child work remains. A terminal observation is immutable. A retry of the
+delegate itself needs a new handle. The board heartbeat may be stale while T3 is running, and a
+terminal T3 observation proves no board verdict or completion. A terminal cleanup, close or
+restore does not manage a T3 thread. Use the native T3 cancellation tool when needed.
+
+Send task messages with `just tasks say SLUG TEXT --to HANDLE --as ORCHESTRATOR`; the delegate
+reads them with `just tasks inbox --as HANDLE`. The board does not push T3 callbacks or treat a T3
+thread ID as a Codex callback address. Use native T3 event delivery and the task thread together,
+and record an assessor's decision through the normal independent assessment command.
+An absent terminal pane does not make a T3 inbox post unreadable or overdue. Immediate escalation
+names the last T3 observation and board heartbeat separately if the heartbeat is not live or T3
+reported an end. PULL flags an old unanswered post when the heartbeat is lost or the delegate
+has ended, and points to board inbox and T3 status rather than terminal restore or launch.
+
 ### Going to a session
 
 Each role chip on a task's page offers a **Go to session**
