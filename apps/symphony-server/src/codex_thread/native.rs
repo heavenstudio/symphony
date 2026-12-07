@@ -265,7 +265,7 @@ async fn replay(session: &Session, thread: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn approvable(params: &Value) -> Option<(&str, &str)> {
+fn approvable(params: &Value) -> Option<(&str, String)> {
     if !matches!(params["kind"].as_str(), None | Some("command"))
         || !params["networkApprovalContext"].is_null()
         || !params["environmentId"].is_null()
@@ -282,7 +282,14 @@ fn approvable(params: &Value) -> Option<(&str, &str)> {
     } else {
         &params["approvalId"]
     };
-    Some((identifier(key).ok()?, command))
+    let cwd = params["cwd"]
+        .as_str()
+        .filter(|cwd| Path::new(cwd).is_absolute() && !cwd.chars().any(char::is_control))?;
+    // The first line cannot contain a line break, so the display also binds both fields.
+    Some((
+        identifier(key).ok()?,
+        format!("Working directory: {cwd}\n{command}"),
+    ))
 }
 
 // Keep one partial assistant message in memory and publish the first delta immediately.
@@ -365,7 +372,7 @@ async fn observe(
                     .is_none_or(|(rpc_id, _, _)| rpc_id == &frame["id"])
                 && params["turnId"] == turn
                 && method == "item/commandExecution/requestApproval"
-                && let Some((id, command)) = approvable(params)
+                && let Some((id, description)) = approvable(params)
             {
                 let rpc_id = &frame["id"];
                 if !(rpc_id.is_i64() || identifier(rpc_id).is_ok()) {
@@ -375,9 +382,17 @@ async fn observe(
                 if pending.as_ref().is_some_and(|(_, old, _)| old != &key) {
                     return Err(INVALID.into());
                 }
-                let receipt = session.request_approval(&key, command).await?;
-                pending = Some((frame["id"].clone(), key, receipt));
+                if let Some(receipt) = session.request_approval(&key, &description).await? {
+                    pending = Some((rpc_id.clone(), key, receipt));
+                }
             } else {
+                // An invalid replacement must not get a decline and then an accept on the same ID.
+                if let Some((rpc_id, key, _)) = &pending
+                    && rpc_id == &frame["id"]
+                {
+                    session.expire_approval(key).await?;
+                    return Err(INVALID.into());
+                }
                 wire.reject(&frame).await?;
             }
             continue;

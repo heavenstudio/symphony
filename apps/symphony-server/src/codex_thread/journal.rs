@@ -341,11 +341,12 @@ impl Session {
         format!("{scope}:{key}")
     }
 
+    /// A decided request is not a new delivery. Only the existing waiter may send its answer.
     pub(super) async fn request_approval(
         &self,
         key: &str,
         description: &str,
-    ) -> Result<String, String> {
+    ) -> Result<Option<String>, String> {
         let (key, text) = (self.scoped_request(key), description.to_owned());
         self.change(move |record| {
             let id = record.request_id(&key)?;
@@ -361,7 +362,8 @@ impl Session {
                 {
                     return Err("This approval has expired.".into());
                 }
-                return Ok((id, false));
+                let still_pending = record.pending.as_ref().is_some_and(|p| p.id == id);
+                return Ok((still_pending.then_some(id), false));
             }
             if record.pending.is_some() {
                 return Err("Another approval is pending.".into());
@@ -371,14 +373,17 @@ impl Session {
                 id: id.clone(),
                 text,
             });
-            Ok((id, true))
+            Ok((Some(id), true))
         })
         .await
     }
 
     #[cfg(test)]
     pub(super) async fn approval(&self, key: &str, description: &str) -> Result<bool, String> {
-        let id = self.request_approval(key, description).await?;
+        let id = self
+            .request_approval(key, description)
+            .await?
+            .ok_or("This approval is no longer pending.")?;
         self.wait_approval(&id).await
     }
 
@@ -446,6 +451,7 @@ mod tests {
         let id = session
             .request_approval("native", "Read fixture")
             .await
+            .unwrap()
             .unwrap();
         let revision = session.snapshot()["revision"].as_u64().unwrap();
         let staging = session.0.files.folder.join("writing");

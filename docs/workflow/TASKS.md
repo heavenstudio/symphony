@@ -3414,8 +3414,8 @@ The Rust server uses the local `codex app-server` program over private standard 
 The first turn creates a thread and later turns resume the recorded native identifier. The server
 sets a read-only sandbox. Codex uses its host profile for model sign-in and native tools.
 Symphony passes profile locations and platform settings to the process. It supplies no Symphony
-connector, broker grant or environment token. A supported approval applies once to the displayed
-request. Access is limited to the person at the host machine on the project's unscoped task page.
+connector, broker grant or environment token. A supported approval shows the command and its absolute working directory. It applies once to
+that exact request. Access is limited to the person at the host machine on the project's unscoped task page.
 The browser sends a task slug, message receipt or pending approval identifier through
 `POST /api/task-codex-thread`. The server selects the checkout, checks that the task exists and
 verifies its normal Host, Origin, identity and local-machine rules on every request.

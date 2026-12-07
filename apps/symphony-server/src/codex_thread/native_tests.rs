@@ -131,10 +131,10 @@ async fn approval_applies_to_one_bound_command_and_unknown_requests_fail_closed(
     let root = Tree::new();
     let session = Session::open(&root.root, &root.root, "fixture").unwrap();
     session.start("r1", "answer").await.unwrap();
-    let mut params =
-        json!({"threadId":"t","turnId":"n","itemId":"shell","approvalId":"once","command":"pwd"});
+    let mut params = json!({"threadId":"t","turnId":"n","itemId":"shell","approvalId":"once","command":"pwd","cwd":"/fixture/one"});
     let mut frames =
         vec![json!({"method":"item/commandExecution/requestApproval","id":"ours","params":params})];
+    let duplicate = frames[0].clone();
     params["threadId"] = json!("other");
     frames.push(
         json!({"method":"item/commandExecution/requestApproval","id":"foreign","params":params}),
@@ -161,10 +161,20 @@ async fn approval_applies_to_one_bound_command_and_unknown_requests_fail_closed(
         for (index, frame) in frames.iter().enumerate() {
             let line = format!("{frame}\n");
             writer.write_all(line.as_bytes()).await.unwrap();
+            if index == 0 {
+                // Both a queued duplicate and a duplicate after the accept are silent.
+                writer.write_all(line.as_bytes()).await.unwrap();
+            }
             if index < frames.len() - 1 {
                 let mut reply = String::new();
                 reader.read_line(&mut reply).await.unwrap();
                 replies.push(serde_json::from_str::<Value>(&reply).unwrap());
+                if index == 0 {
+                    writer
+                        .write_all(format!("{duplicate}\n").as_bytes())
+                        .await
+                        .unwrap();
+                }
             }
         }
         replies
@@ -173,18 +183,26 @@ async fn approval_applies_to_one_bound_command_and_unknown_requests_fail_closed(
         loop {
             let state = session.snapshot();
             if let Some(id) = state["pending"]["id"].as_str() {
-                assert_eq!(state["pending"]["text"], "pwd");
+                assert_eq!(
+                    state["pending"]["text"],
+                    "Working directory: /fixture/one\npwd"
+                );
                 session.decide(id, true).await.unwrap();
                 break;
             }
             session.watch(state["revision"].as_u64().unwrap()).await;
         }
     };
-    let (result, replies, ()) = tokio::join!(
-        observe(&mut wire, &session, "t", "n", vec![]),
-        native,
-        decide
-    );
+    let (result, replies, ()) =
+        tokio::time::timeout(test_time::backstop(Duration::from_secs(30)), async {
+            tokio::join!(
+                observe(&mut wire, &session, "t", "n", vec![]),
+                native,
+                decide
+            )
+        })
+        .await
+        .unwrap();
     assert!(result.unwrap_err().contains("interrupted"));
     assert_eq!(
         replies[0],
@@ -199,6 +217,26 @@ async fn approval_applies_to_one_bound_command_and_unknown_requests_fail_closed(
         json!({"id":"network","result":{"decision":"decline"}})
     );
     assert_eq!(replies[3]["error"]["code"], -32601);
+}
+
+#[tokio::test]
+async fn an_approval_cannot_change_working_directory() {
+    let root = Tree::new();
+    let session = Session::open(&root.root, &root.root, "fixture").unwrap();
+    session.start("r1", "answer").await.unwrap();
+    let original = json!({"method":"item/commandExecution/requestApproval","id":3,
+        "params":{"threadId":"t","turnId":"n","itemId":"shell","command":"cat note","cwd":"/fixture/one"}});
+    let mut changed = original.clone();
+    changed["params"]["cwd"] = json!("/fixture/two");
+    let mut wire = from_frames(&[]);
+    let error = observe(&mut wire, &session, "t", "n", vec![original, changed])
+        .await
+        .unwrap_err();
+    assert!(error.contains("changed the action"));
+    assert_eq!(
+        session.snapshot()["pending"]["text"],
+        "Working directory: /fixture/one\ncat note"
+    );
 }
 
 #[tokio::test]
@@ -225,12 +263,18 @@ async fn bad_wire_and_provider_errors_stay_local() {
         INVALID
     );
     for field in ["additionalPermissions", "sandboxPermissions"] {
-        let mut permission = json!({"command":"pwd","itemId":"i"});
+        let mut permission = json!({"command":"pwd","itemId":"i","cwd":"/fixture"});
         permission[field] = json!({"network":true});
         assert!(approvable(&permission).is_none());
     }
+    for cwd in [Value::Null, json!("relative"), json!("/fixture\nother")] {
+        assert!(approvable(&json!({"command":"pwd","itemId":"i","cwd":cwd})).is_none());
+    }
     assert!(identifier(&json!("../other")).is_err());
-    assert!(approvable(&json!({"kind":"writeStdin","command":"x","itemId":"s"})).is_none());
+    assert!(
+        approvable(&json!({"kind":"writeStdin","command":"x","itemId":"s","cwd":"/fixture"}))
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -241,7 +285,7 @@ async fn a_withdrawn_request_or_disconnected_child_releases_its_approval() {
     for withdraw in [false, true] {
         let mut frames = vec![
             json!({"method":"item/commandExecution/requestApproval","id":3,
-            "params":{"threadId":"t","turnId":"turn","itemId":if withdraw {"second"} else {"first"},"command":"pwd"}}),
+            "params":{"threadId":"t","turnId":"turn","itemId":if withdraw {"second"} else {"first"},"command":"pwd","cwd":"/fixture"}}),
         ];
         if withdraw {
             frames.push(

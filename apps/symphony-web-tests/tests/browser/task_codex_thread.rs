@@ -39,7 +39,7 @@ const PROVIDER: &str = r#"(() => {
     });
     if (b.action === 'send') {
       if (state.failSend) {state.failSend = false; return Promise.reject(new Error('Fixture network failure'));}
-      snapshot = {revision: 2, busy: true, events:[e('user',b.text),e('assistant','Checking the fixture.'),e('tool','Read sample.txt')],pending:{id:'opaque-7',text:'Read the sample fixture?'}};
+      snapshot = {revision: 2, busy: true, events:[e('user',b.text),e('assistant','Checking the fixture.'),e('tool','Read sample.txt')],pending:{id:'opaque-7',text:'Working directory: /checkout/sample\ncat sample.txt'}};
       return Promise.resolve(response(snapshot));
     }
     if (b.action === 'approve' && b.request === 'opaque-7') {
@@ -64,10 +64,18 @@ fn shot(page: &mut Chrome, name: &str, selector: &str) {
     std::fs::write(dir.join(format!("{name}.png")), page.screenshot()).unwrap();
 }
 
+fn open_task(page: &mut Chrome, site: &Site, width: u32) {
+    if let Ok(scheme) = std::env::var("SYMPHONY_CODEX_THREAD_SCHEME") {
+        assert!(matches!(scheme.as_str(), "light" | "dark"));
+        page.scheme(&scheme);
+    }
+    open(page, site, "/task/w/a", width);
+}
+
 fn exercise(width: u32, allow: bool) {
     let site = fixture();
     let mut page = super::chrome().expect("Chrome is required for the task Codex thread");
-    open(&mut page, &site, "/task/w/a", width);
+    open_task(&mut page, &site, width);
     assert!(page.wait_for(
         &format!("Boolean({BUTTON}) && !!document.querySelector('[data-go=focus]')"),
         SHOWN
@@ -120,7 +128,7 @@ fn exercise(width: u32, allow: bool) {
     );
     assert_eq!(
         page.eval("document.querySelector('.codex-approval p').textContent"),
-        json!("Read the sample fixture?")
+        json!("Working directory: /checkout/sample\ncat sample.txt")
     );
     assert_eq!(
         page.eval("document.documentElement.scrollWidth <= innerWidth"),
@@ -197,7 +205,7 @@ fn pictures_of_the_task_role_row_when_a_folder_is_named() {
     let site = fixture();
     for (width, name) in [(1440, "roles-desktop"), (390, "roles-phone")] {
         let mut page = super::chrome().expect("Chrome for the requested task pictures");
-        open(&mut page, &site, "/task/w/a", width);
+        open_task(&mut page, &site, width);
         assert!(page.wait_for("!!document.querySelector('[data-go=focus]')", SHOWN));
         shot(&mut page, name, ".task-head");
     }

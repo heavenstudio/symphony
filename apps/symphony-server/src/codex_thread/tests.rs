@@ -90,10 +90,10 @@ async fn approve_or_deny_only_the_current_request_and_expire_it_on_restart() {
         assert_eq!(result.unwrap(), allow);
         assert_eq!(
             thread
-                .approval("native-request", "Read example")
+                .request_approval("native-request", "Read example")
                 .await
                 .unwrap(),
-            allow
+            None
         );
         last = id;
         thread.end("Turn complete", false).await.unwrap();
@@ -127,8 +127,12 @@ async fn identical_provider_ids_on_two_tasks_cannot_cross_approve() {
     for thread in [&left, &right] {
         thread.start("nonce", "Review").await.unwrap();
     }
-    let first = left.request_approval("r", "Review").await.unwrap();
-    let second = right.request_approval("r", "Review").await.unwrap();
+    let first = left.request_approval("r", "Review").await.unwrap().unwrap();
+    let second = right
+        .request_approval("r", "Review")
+        .await
+        .unwrap()
+        .unwrap();
     assert_ne!(first, second);
     assert!(left.decide(&second, true).await.is_err());
     assert!(right.decide(&first, true).await.is_err());
@@ -261,7 +265,7 @@ if printf '%s\n' "$start" | jq -e '.method == "thread/read"' >/dev/null; then
 fi
 printf '%s\n' "$start" | jq -c '{id:2,result:{thread:{id:"fixture",turns:[]},approvalPolicy:.params.approvalPolicy,approvalsReviewer:"user",sandbox:{type:"readOnly",networkAccess:false}}}'
 read -r turn
-printf '%s\n' '{"id":17,"method":"item/commandExecution/requestApproval","params":{"threadId":"fixture","turnId":"turn","itemId":"tool","command":"pwd"}}'
+printf '%s\n' '{"id":17,"method":"item/commandExecution/requestApproval","params":{"threadId":"fixture","turnId":"turn","itemId":"tool","command":"pwd","cwd":"/fixture"}}'
 printf '%s\n' '{"id":3,"result":{"turn":{"id":"turn"}}}'
 read -r decision
 printf '%s\n' "$decision" | jq -ce 'select(.id == 17 and .result.decision == "accept")' >/dev/null
@@ -329,6 +333,7 @@ printf '%s\n' "flushed" > fixture-flushed
             assert_eq!(status, StatusCode::OK, "{next}");
             view = next;
         }
+        assert_eq!(view["pending"]["text"], "Working directory: /fixture\npwd");
         let decision = json!({"action":"approve","request":view["pending"]["id"],"allow":true});
         assert_eq!(
             ask("demo/other", decision.clone()).await.0,
@@ -374,7 +379,11 @@ printf '%s\n' "flushed" > fixture-flushed
         .unwrap();
     interrupted.start("old", "Review prior work").await.unwrap();
     interrupted.bind("fixture").await.unwrap();
-    let stale_request = interrupted.request_approval("stale", "Read").await.unwrap();
+    let stale_request = interrupted
+        .request_approval("stale", "Read")
+        .await
+        .unwrap()
+        .unwrap();
     drop(interrupted);
     let (status, recovered) = ask(other, json!({"action":"open"})).await;
     assert_eq!(status, StatusCode::OK, "{recovered}");
