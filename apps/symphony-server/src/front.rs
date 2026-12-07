@@ -94,6 +94,7 @@ pub struct Shared {
     /// its hand-off commits, the generation it replaces closes just before it commits
     /// ([`symphony_board::recording`]).
     pub(crate) recording: Arc<symphony_board::recording::Gate>,
+    pub(crate) codex: crate::codex_thread::Threads,
     pub(crate) saves: std::sync::OnceLock<symphony::save::Saves>,
     /// The workers that maintain this project's board, its idle sweep,
     /// when the one server serves it beside its starter's ([`crate::projects`]): joined as it stops,
@@ -208,6 +209,7 @@ impl Shared {
             board_wakers: Arc::default(),
             api: tokio::sync::OnceCell::new(),
             document_graph: symphony::docview::graph::Cache::default(),
+            codex: crate::codex_thread::Threads::default(),
             saves: std::sync::OnceLock::new(),
             recording,
             maintenance: Mutex::new(Vec::new()),
@@ -334,7 +336,7 @@ impl Shared {
     }
 
     /// Until the server stops.
-    async fn until_stopped(&self) {
+    pub(crate) async fn until_stopped(&self) {
         let mut stopped = self.stopped.subscribe();
         let _ = stopped.wait_for(|stopped| *stopped).await;
     }

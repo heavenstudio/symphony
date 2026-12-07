@@ -140,7 +140,13 @@ client = 2_910_000
 # review is required. SurrealDB's code out of the board and the server
 # (tools/surrealdb-code-removed) took back more. Measured 18,036,512 at 0665b8e52; the line is that
 # plus 4 %, rounded down to 10,000.
-symphony-server = 18_750_000
+# Task-linked Codex conversations add the private journal, native protocol and local authority.
+# From 18,624,899 before the feature, the first implementation reached 18,840,083. Shared journal
+# writes and simpler request decoding saved 33,120 bytes; the existing child-process waiter saved
+# another 16,560. The regular release measures 18,790,403. Package-only size optimization with the
+# same symbol stripping measured 18,946,131. The line is the regular size plus 4 %, rounded down,
+# by the orchestrator's gate decision on app/task-codex-thread.
+symphony-server = 19_540_000
 # Scratch PostgreSQL startup (+33,104 bytes) and main's release-notes/retired-key paths
 # (+33,056) each fit the former symphony line alone; together they weigh 11,914,192.
 # The combined line is that size plus 4%, rounded down to 10,000; independent review is required.

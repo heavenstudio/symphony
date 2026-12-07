@@ -569,6 +569,7 @@ async fn route_query_and_body_aliases_cannot_choose_another_scope() {
         "/api/settings",
         "/api/setting",
         "/api/agent-focus",
+        crate::codex_thread::ROUTE,
         "/api/agent-screen",
         "/api/task-offer",
     ] {

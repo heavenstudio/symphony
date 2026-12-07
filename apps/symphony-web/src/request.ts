@@ -103,7 +103,7 @@ async function exchange(
   etag?: string,
   signal?: AbortSignal,
 ): Promise<[Answer, Headers]> {
-  const reading = payload === undefined;
+  const reading = payload === undefined || signal !== undefined;
   const mark = marker(!reading, url);
   const init: RequestInit = {};
   if (etag !== undefined) {
@@ -111,9 +111,9 @@ async function exchange(
     init.cache = "no-store";
     if (etag !== "") init.headers = { "If-None-Match": etag };
   }
-  if (!reading) {
+  if (payload !== undefined) {
     init.method = "POST";
-    init.keepalive = true;
+    init.keepalive = !reading;
     init.body = JSON.stringify(payload);
     init.headers = { "Content-Type": "application/json" };
   }
@@ -271,9 +271,13 @@ export async function getDocument(
   }
 }
 
-/** A post of `fields` as JSON: the reply's body. */
-export async function post(url: string, fields: Record<string, unknown>): Promise<unknown> {
-  const [answered] = await exchange(url, fields);
+/** A JSON post's reply. A read issued by POST may be aborted by its caller; mutations finish. */
+export async function post(
+  url: string,
+  fields: Record<string, unknown>,
+  readSignal?: AbortSignal,
+): Promise<unknown> {
+  const [answered] = await exchange(url, fields, undefined, readSignal);
   if (answered.same) throw new Failure("uncertain", "The server answered 304 to a plain read");
   return answered.value;
 }

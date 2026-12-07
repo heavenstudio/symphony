@@ -16,7 +16,6 @@ import {
   memo,
   type ReactNode,
   useEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
@@ -38,30 +37,21 @@ import type { OwnerLineProps } from "./owner";
 import { decides } from "./owner-read";
 import { PartsContext, type Shown, usePart } from "./parts";
 import { writer as drawnWriter, href, scoped } from "./project";
-import { getJson, post, said } from "./request";
+import { post, said } from "./request";
 import { currentRoute } from "./route";
 import { SelectField } from "./select";
 import type { GoToSessionProps } from "./session";
 import { sessionControl, viaParent } from "./session-control";
 import { STALE, useStore } from "./shared";
 import { load, save } from "./storage";
+import type { BriefProps } from "./task-brief-more";
 import { TaskDiffPanel } from "./task-diff";
 import { LiveTask, offerPart, type Thread, takeOffer } from "./task-live";
-import { readBrief } from "./task-read";
 import { Textarea } from "./textarea";
 import { TimelineSlot } from "./timeline-slot";
 import { failed as failedRead, ready, Trouble } from "./trouble";
 import { drawnHeight, drawnStyle, NearViewport, rememberDrawn, Settle, Skeleton } from "./viewport";
-import type {
-  Block,
-  HeldWords,
-  TaskPage as Page,
-  Role,
-  SessionGo,
-  TaskBrief,
-  TaskEntry,
-  TaskOffer,
-} from "./wire";
+import type { HeldWords, TaskPage as Page, Role, SessionGo, TaskEntry, TaskOffer } from "./wire";
 import { TASK_HAND_ROUTE, TASK_PASS_ROUTE } from "./wire";
 import { CHECKING } from "./words";
 import { statusWords, WorkPhases } from "./work-phases";
@@ -630,110 +620,35 @@ export function Composer({ slug, roles, approval }: ComposerProps) {
   );
 }
 
-/** What the owner has read of a long brief past the part its page sent, for one revision of the
- * brief: the chunks, the byte to read from next, the bytes still left and the last failure. */
-export interface BriefRead {
-  revision: string;
-  blocks: Block[];
-  next: number;
-  omitted: number;
-  failed: string;
-}
+const loadLongBrief = () => import("./task-brief-more").then((part) => part.LongBrief);
 
-export const NOTHING_READ: BriefRead = {
-  revision: "",
-  blocks: [],
-  next: 0,
-  omitted: 0,
-  failed: "",
-};
-
-/** What was read of the brief at `revision`; none when what is held was read of another revision,
- * which the brief's page no longer shows. */
-export function briefOf(read: BriefRead, revision: string): BriefRead | null {
-  return read.revision === revision ? read : null;
-}
-
-/**
- * `answer` (a chunk, or why it failed), asked of the brief at `revision` (whose page stopped at
- * `next` with `omitted` left), added after what was read of it. A chunk cut from another revision is
- * not added: the brief changed after its page was sent, and the page reloads with the new one.
- */
-export function briefAdd(
-  read: BriefRead,
-  revision: string,
-  next: number,
-  omitted: number,
-  answer: TaskBrief | string,
-): BriefRead {
-  const held = briefOf(read, revision) ?? { ...NOTHING_READ, revision, next, omitted };
-  if (typeof answer === "string") return { ...held, failed: answer };
-  if (answer.revision !== revision) {
-    return {
-      ...held,
-      failed: "The brief changed since this page was sent: reload to read the new one.",
-    };
-  }
-  return {
-    revision,
-    blocks: [...held.blocks, ...answer.blocks],
-    next: answer.next,
-    omitted: answer.omitted,
-    failed: "",
-  };
-}
-
-export interface BriefProps {
-  slug: string;
-  revision: string;
-  blocks: Block[];
-  omitted: number;
-  next: number;
-}
-
-/**
- * The brief, which the page sends cut when it is very long; a button reads the rest, a chunk at a
- * time, after the part already shown. What was read belongs to one revision of the brief: an edit
- * starts again from the part the new page sent.
- */
-export function Brief({ slug, revision, blocks, omitted, next }: BriefProps) {
-  const mount = useMount();
-  const [read, setRead] = useState(NOTHING_READ);
-  const [busy, setBusy] = useState(false);
-  const held = briefOf(read, revision);
-  const more = held?.blocks ?? null;
-  const from = held?.next ?? next;
-  const remaining = held?.omitted ?? omitted;
-  const failedSaid = held?.failed ?? "";
-  const drawn = useMemo(() => (more === null ? blocks : [...blocks, ...more]), [blocks, more]);
-  const loadMore = async () => {
-    if (busy) return;
-    setBusy(true);
-    let answer: TaskBrief | string;
-    try {
-      const path = `/api/task-brief?slug=${encodeURIComponent(slug)}&from=${from}`;
-      answer = readBrief(await getJson(url(path), mount)) ?? "The brief's part is not readable";
-    } catch (error) {
-      answer = said(error);
-    }
-    if (mount.aborted) return;
-    setRead((before) => briefAdd(before, revision, next, omitted, answer));
-    setBusy(false);
-  };
+function TruncatedBrief(props: BriefProps) {
+  const [Part, failed, retry] = useChunk(loadLongBrief);
+  if (Part) return <Part {...props} />;
   return (
     <div className="task-body card">
-      <BlocksView blocks={drawn} />
-      {remaining > 0 && (
-        <>
-          <p className="brief-cut">
-            {`${remaining} bytes of the brief are not shown yet. `}
-            <Button id="brief-more" disabled={busy} onClick={() => void loadMore()}>
-              Show more of the brief
-            </Button>
-          </p>
-          {failedSaid !== "" && <p role="alert">{failedSaid}</p>}
-        </>
+      <BlocksView blocks={props.blocks} />
+      {failed ? (
+        chunkFailed("The rest of the brief", retry)
+      ) : (
+        <p className="brief-cut">
+          {`${props.omitted} bytes of the brief are not shown yet. `}
+          <Button id="brief-more" disabled>
+            Show more of the brief
+          </Button>
+        </p>
       )}
+    </div>
+  );
+}
+
+/** A complete brief needs only the blocks already delivered with its task page. */
+export function Brief(props: BriefProps) {
+  return props.omitted > 0 ? (
+    <TruncatedBrief {...props} />
+  ) : (
+    <div className="task-body card">
+      <BlocksView blocks={props.blocks} />
     </div>
   );
 }
@@ -862,6 +777,26 @@ export interface TaskHeadProps {
   connected: boolean;
 }
 
+const loadCodexThread = () => import("./task-codex-thread").then((chunk) => chunk.CodexThread);
+
+function OpenCodexThread({ slug }: { slug: string }) {
+  const [Thread, failed, retry] = useChunk(loadCodexThread);
+  if (failed) return chunkFailed("The Codex thread", retry);
+  return Thread ? <Thread slug={slug} /> : <p role="status">Loading thread…</p>;
+}
+
+function CodexThreadEntry({ slug }: { slug: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Close Codex thread" : "Open Codex thread"}
+      </Button>
+      {open && <OpenCodexThread slug={slug} />}
+    </>
+  );
+}
+
 /** A task's head card: its slug, title, state, who filed it, the owner's controls, its facts, its
  * roles and its builds and tests. */
 export function TaskHead({ page, scope, connected }: TaskHeadProps) {
@@ -923,6 +858,9 @@ export function TaskHead({ page, scope, connected }: TaskHeadProps) {
         ))}
       </ul>
       <RoleChips roles={task.roles} sessions={page.sessions} local={page.local} scope={scope} />
+      {scope === "" && page.local && decides(page.owner) && (
+        <CodexThreadEntry key={slug} slug={slug} />
+      )}
       <WorkPhases work={page.machine_work} slug={slug} connected={connected} />
     </div>
   );

@@ -1,0 +1,53 @@
+.codex-thread {
+  margin-block: 1rem;
+  border-block-start: 1px solid var(--border);
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+.codex-thread > h2 {
+  font-size: 1.15rem;
+  margin-block: 1rem 0.75rem;
+}
+.codex-thread ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.codex-thread li {
+  border-block-start: 1px solid var(--border);
+  padding-block: 0.65rem;
+}
+.codex-thread li strong {
+  font-size: var(--fs-sm);
+  color: var(--muted-foreground);
+}
+.codex-thread li div,
+.codex-approval p {
+  white-space: pre-wrap;
+}
+.codex-thread li[data-kind="tool"] div {
+  font-family: var(--font-mono, monospace);
+}
+.codex-thread label {
+  font-weight: 600;
+}
+.codex-thread textarea {
+  width: 100%;
+  margin-block: 0.35rem 0.5rem;
+}
+.codex-approval {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.85rem 0.85rem;
+}
+.codex-approval legend {
+  padding-inline: 0.35rem;
+  font-weight: 600;
+}
+.codex-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

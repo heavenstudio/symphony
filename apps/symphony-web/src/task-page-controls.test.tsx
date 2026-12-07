@@ -14,13 +14,12 @@ import { FRESH } from "./cache";
 import { GateAction } from "./gates";
 import { STALE } from "./shared";
 import { load, save } from "./storage";
+import { LongBrief as Brief, NOTHING_READ } from "./task-brief-more";
 import type { LiveTask } from "./task-live";
 import {
-  Brief,
   Composer,
   HeldMessage,
   LiveTaskPage,
-  NOTHING_READ,
   OwnerControls,
   TaskPage,
   TaskPageView,

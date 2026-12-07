@@ -4,13 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { drawn, FRESH } from "./cache";
 import { Parts, PartsContext, type Shown } from "./parts";
 import { STALE } from "./shared";
+import { type BriefRead, briefAdd, briefOf, NOTHING_READ } from "./task-brief-more";
 import { gatesPart, LiveTask, offerPart, type TaskEvent, type Thread } from "./task-live";
 import {
   Brief,
-  type BriefRead,
-  briefAdd,
   briefBars,
-  briefOf,
   Composer,
   GhostBrief,
   GhostComposer,
@@ -19,7 +17,6 @@ import {
   LiveTaskPage,
   loadGoToSession,
   loadOwnerLine,
-  NOTHING_READ,
   OwnerControls,
   RoleChips,
   recipients,
@@ -178,6 +175,25 @@ const STATUSES = [
 ];
 
 describe("the owner's controls", () => {
+  it("offers a separate Codex thread only on a local task for its decider in the main checkout", () => {
+    const local = aPage(undefined, { local: true });
+    const launch = "Open Codex thread";
+    expect(detail({ page: local })).toContain(launch);
+    expect(detail({ page: local })).not.toContain('id="codex-message"');
+    expect(detail({ page: aPage(undefined, { local: false }) })).not.toContain(launch);
+    expect(detail({ scope: "branch", page: local })).not.toContain(launch);
+    const reader = {
+      name: "Ada",
+      by: "board",
+      kind: "user",
+      said: "Ada owns this",
+      decides: false,
+      hand_to: [],
+    };
+    expect(detail({ page: { ...local, owner: reader } })).not.toContain(launch);
+    expect(detail({ page: { ...local, owner: { ...reader, decides: true } } })).toContain(launch);
+  });
+
   it("show the task's priority, and a cancel only while it is open", () => {
     for (const status of STATUSES) {
       for (const priority of [0, 1, 2, 3, 4]) {

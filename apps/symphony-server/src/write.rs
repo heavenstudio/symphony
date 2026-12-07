@@ -51,9 +51,10 @@ pub(crate) fn handles(request: &Request) -> bool {
 /// The save routes this server answers beside the app's own (`symphony::save::ROUTES`): with
 /// those, every route [`answer`] takes, so a route added here is refused to a hosted visitor and
 /// to a request no gate marked as every other is.
-pub(crate) const ROUTES: [&str; 6] = [
+pub(crate) const ROUTES: [&str; 7] = [
     symphony_api::UPLOAD_PATH,
     symphony_api::AGENT_FOCUS_PATH,
+    crate::codex_thread::ROUTE,
     symphony_api::ATTEMPT_CONTROL_ROUTE,
     symphony_api::ATTEMPT_VIEW_ROUTE,
     symphony_api::PEOPLE_CHANGE_PATH,
@@ -98,6 +99,9 @@ pub(crate) async fn answer(shared: &Arc<Shared>, request: Request) -> Response {
     }
     if route == symphony_api::UPLOAD_PATH {
         return upload(shared, request).await;
+    }
+    if route == crate::codex_thread::ROUTE {
+        return crate::codex_thread::answer(shared, &scope, request).await;
     }
     if route == symphony_api::AGENT_FOCUS_PATH {
         return crate::session_go::answer_focus(shared, request).await;

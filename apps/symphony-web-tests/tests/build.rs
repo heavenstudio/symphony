@@ -393,6 +393,9 @@ fn bundled_notices(public: &Path, shell: &str) {
         );
     }
     assert!(notice.contains(&fs::read_to_string(web().join("copied-controls.txt")).unwrap()));
+    assert!(
+        notice.contains(&fs::read_to_string(web().join("t3-codex-thread-notice.txt")).unwrap())
+    );
     assert!(notice.ends_with(&format!(
         "{}\n",
         fs::read_to_string(web().join("src/styles/LICENSE-MIT")).unwrap()

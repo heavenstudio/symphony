@@ -1,5 +1,5 @@
 // What a task's page reads, as this client reads it: the page (`/api/task-page`), its thread's pages
-// (`/api/task-history`), a message the feed brings, the rest of a long brief (`/api/task-brief`),
+// (`/api/task-history`), a message the feed brings,
 // the landing it offers (`/api/task-offer`) and the ways into its holders' sessions (a session's
 // screen is read by session.tsx). Each guard takes what serde would take of the same JSON, and is
 // none for what it would refuse: a field it defaults when absent defaults here too.
@@ -14,7 +14,6 @@ import type {
   Message,
   SessionGo,
   Task,
-  TaskBrief,
   TaskEntry,
   TaskHistory,
   TaskOffer,
@@ -213,24 +212,6 @@ export function readTaskPage(value: unknown): TaskPage | null {
     ...(attempts > 0 && { attempts }),
     ...(owner !== null && { owner }),
   };
-}
-
-/** A chunk of a long brief, or none: its blocks, where the next starts, what is left and the
- * revision it was cut from (none sent is the empty one). */
-export function readBrief(value: unknown): TaskBrief | null {
-  const blocks = readBlocks(field(value, "blocks"));
-  const revision = field(value, "revision") ?? "";
-  return blocks !== null &&
-    isCount(field(value, "next")) &&
-    isCount(field(value, "omitted")) &&
-    isText(revision)
-    ? {
-        blocks,
-        next: field(value, "next") as number,
-        omitted: field(value, "omitted") as number,
-        revision,
-      }
-    : null;
 }
 
 /** The landing a task offers, or none: its action, label, branch and payload. */
