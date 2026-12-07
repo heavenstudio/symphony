@@ -3430,6 +3430,9 @@ just tasks t3-observe SLUG HANDLE T3_THREAD_ID completed --as ORCHESTRATOR
 the supplied checkout is a linked worktree of this repository and records its branch and exact
 initial HEAD. Registration does not claim the task, grant stamps or register a native callback.
 Each T3 task ID and thread ID has one binding per board, even after the delegate ends.
+Only one nonterminal T3 delegate can own a checkout on the board, even if the checkout changes
+branch or the delegate loses its heartbeat or role. A terminal observation releases the checkout
+for a new binding with fresh T3 IDs and a new board handle. Old bindings remain in history.
 Retrying the same registration keeps its initial tip even after the branch advances. The test
 recorder attributes an implicit run only to a unique live, nonterminal delegate holding its
 original role at that checkout and branch. During execution, task-named `stamps` and `runs`

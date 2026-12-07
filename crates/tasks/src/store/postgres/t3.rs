@@ -3,6 +3,8 @@
 use super::{Pg, act, logged};
 
 pub(in crate::store) fn register() -> Pg<'static> {
+    // The fenced registration checks the physical checkout independently of branch, role and
+    // heartbeat. A terminal observation releases the checkout but not either provider ID.
     Pg::script(format!(
         "<<register_>>
 DECLARE prior_ task_session;
@@ -36,6 +38,10 @@ IF EXISTS (SELECT 1 FROM task_session WHERE pane = '' AND claude_session = ''
         AND starts_with(restore, 't3:') AND (split_part(substr(restore, 4), '|', 1) = v ->> 'task_id'
             OR split_part(restore, '|', 2) = v ->> 'thread_id'))
 THEN RAISE EXCEPTION '%', v ->> 'conflict'; END IF;
+IF EXISTS (SELECT 1 FROM task_session WHERE worktree = v ->> 'worktree'
+        AND pane = '' AND claude_session = '' AND starts_with(restore, 't3:')
+        AND closed_why NOT IN ('completed', 'failed', 'cancelled', 'interrupted'))
+THEN RAISE EXCEPTION '%', v ->> 'checkout_conflict'; END IF;
 INSERT INTO task_session (id, slug, handle, role, claude_session, worktree, branch, pane, model, started, closed, closed_why, restore)
 VALUES (jsonb_build_array(v -> 'slug', v -> 'handle'), v ->> 'slug', v ->> 'handle',
     v ->> 'role', '', v ->> 'worktree', v ->> 'branch', '', v ->> 'model',

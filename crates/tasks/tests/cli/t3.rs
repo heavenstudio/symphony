@@ -259,7 +259,21 @@ fn t3_cancelled_delegate_does_not_cancel_the_board_task_or_accept_another_end() 
 
 #[test]
 fn a_native_t3_thread_and_task_id_each_have_one_binding_per_board() {
-    let (c, root) = in_project("t3-race", "[project]\nname = \"p\"\n");
+    registration_race(false);
+}
+
+#[test]
+fn only_one_nonterminal_t3_delegate_owns_a_checkout_and_receives_its_runs() {
+    registration_race(true);
+}
+
+fn registration_race(shared_checkout: bool) {
+    let fixture = if shared_checkout {
+        "t3-checkout-race"
+    } else {
+        "t3-identity-race"
+    };
+    let (c, root) = in_project(fixture, "[project]\nname = \"p\"\n");
     let ids = [
         ("tools/first", "task:first"),
         ("tools/second", "task:second"),
@@ -271,9 +285,39 @@ fn a_native_t3_thread_and_task_id_each_have_one_binding_per_board() {
         c.ok(&worker, &["claim", slug]);
         (orch, worker)
     });
-    let path = root.join("shared-wt");
-    let dir = path.to_str().unwrap();
-    git(&root, &["worktree", "add", "-q", "-b", "t3/shared", dir]);
+    let paths = [root.join("first-wt"), root.join("second-wt")];
+    git(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "t3/first",
+            paths[0].to_str().unwrap(),
+        ],
+    );
+    if !shared_checkout {
+        git(
+            &root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "t3/second",
+                paths[1].to_str().unwrap(),
+            ],
+        );
+    }
+    let checkout = |i: usize| &paths[if shared_checkout { 0 } else { i }];
+    let thread = |i: usize| {
+        if shared_checkout {
+            ["thread:first", "thread:second"][i]
+        } else {
+            "thread:shared"
+        }
+    };
     let gate = std::sync::Barrier::new(2);
     let attempt = |i: usize, task_id, thread_id| {
         let (orch, worker) = &actors[i];
@@ -286,19 +330,20 @@ fn a_native_t3_thread_and_task_id_each_have_one_binding_per_board() {
                 "executor",
                 task_id,
                 thread_id,
-                dir,
+                checkout(i).to_str().unwrap(),
                 "gpt-6.2-sol",
             ],
             "",
         )
     };
+    let thread = &thread;
     let answers = std::thread::scope(|scope| {
         let gate = &gate;
         let attempt = &attempt;
         let launch = |i: usize| {
             scope.spawn(move || {
                 gate.wait();
-                attempt(i, ids[i].1, "thread:shared")
+                attempt(i, ids[i].1, thread(i))
             })
         };
         let first = launch(0);
@@ -310,17 +355,96 @@ fn a_native_t3_thread_and_task_id_each_have_one_binding_per_board() {
     assert_eq!(answers[winner].code, 0, "{}", answers[winner].err);
     assert_eq!(answers[loser].code, 1, "{}", answers[loser].err);
     assert!(
-        answers[loser].err.contains("different binding"),
+        answers[loser].err.contains(if shared_checkout {
+            "checkout already has a nonterminal T3 delegate"
+        } else {
+            "different binding"
+        }),
         "{}",
         answers[loser].err
     );
     assert!(
-        attempt(winner, ids[winner].1, "thread:shared")
+        attempt(winner, ids[winner].1, thread(winner))
             .out
             .contains("already registered")
     );
     assert_eq!(attempt(loser, ids[winner].1, "thread:different").code, 1);
     assert!(c.store().task_sessions(ids[loser].0).unwrap().is_empty());
+    if !shared_checkout {
+        return;
+    }
+
+    let mut env = c.env.clone();
+    env.cwd.clone_from(checkout(winner));
+    let folder = crate::scratch("shared-t3-runs");
+    env.vars
+        .insert(FOLDER_VAR.into(), folder.to_str().unwrap().into());
+    env.vars.insert(
+        crate::recorder::SCALE_VAR.into(),
+        crate::recorder::SCALE.into(),
+    );
+    let record = |label| {
+        let run = crate::run(
+            &env,
+            &["run", "--phase", "test", "--label", label, "--", "true"],
+            "",
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    let (orch, worker) = &actors[winner];
+    c.ok(
+        orch,
+        &[
+            "t3-observe",
+            ids[winner].0,
+            worker,
+            thread(winner),
+            "running",
+        ],
+    );
+    record("first-owner");
+    // Neither losing the role nor switching branches releases the physical checkout.
+    c.ok(worker, &["release", ids[winner].0]);
+    git(checkout(winner), &["switch", "-q", "-c", "t3/renamed"]);
+    assert!(
+        attempt(loser, ids[loser].1, thread(loser))
+            .err
+            .contains("checkout already has a nonterminal T3 delegate")
+    );
+    git(checkout(winner), &["switch", "-q", "t3/first"]);
+    c.ok(
+        orch,
+        &[
+            "t3-observe",
+            ids[winner].0,
+            worker,
+            thread(winner),
+            "completed",
+        ],
+    );
+    record("unowned");
+    assert_eq!(attempt(loser, ids[winner].1, "thread:different").code, 1);
+    assert_eq!(attempt(loser, ids[loser].1, thread(loser)).code, 0);
+    assert!(
+        attempt(winner, ids[winner].1, thread(winner))
+            .out
+            .contains("already registered")
+    );
+    record("next-owner");
+    let runs = recorded::runs(&folder);
+    for (label, owner) in [
+        ("first-owner", Some(winner)),
+        ("unowned", None),
+        ("next-owner", Some(loser)),
+    ] {
+        let run = runs.iter().find(|run| run.label == label).unwrap();
+        assert_eq!(
+            run.handle.as_deref(),
+            owner.map(|i| actors[i].1.as_str()),
+            "{label}"
+        );
+        assert_eq!(run.task.as_deref(), owner.map(|i| ids[i].0), "{label}");
+    }
 }
 
 #[test]

@@ -56,6 +56,7 @@ impl Store {
             "binding": format!("{PREFIX}{}|{}|{}", d.task_id, d.thread_id, d.tip),
             "denied": format!("{REFUSED}only the task's orchestrator may register a delegate holding its assigned role"),
             "conflict": format!("{REFUSED}this handle or T3 delegate already has a different binding on this board"),
+            "checkout_conflict": format!("{REFUSED}this checkout already has a nonterminal T3 delegate on this board"),
             "said": format!("registered T3 delegate {} as {} (task {}, thread {}, branch {}, initial tip {})",
                 d.handle, d.role, d.task_id, d.thread_id, d.branch, d.tip),
         }));
