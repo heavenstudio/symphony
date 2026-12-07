@@ -32,6 +32,19 @@ fn query_of(url: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+fn assert_consent(bytes: &[u8], client: &str, origin: &str) {
+    let body = std::str::from_utf8(bytes).unwrap();
+    let app = if client == "symphony-ios" {
+        "Symphony for iOS"
+    } else {
+        "Symphony for macOS"
+    };
+    assert!(body.contains(&format!("<p>App: {app}</p>")));
+    assert!(body.contains(&format!("<p>Factory: {origin}</p>")));
+    assert!(body.contains("<button>Connect with your existing project access</button>"));
+    assert!(body.contains("access_denied"));
+}
+
 async fn connect(t: &Through, client: &str, redirect: &str, oidc: bool) -> (String, String) {
     let path = authorize(client, redirect);
     let begun = t.begin(&path).await;
@@ -65,8 +78,7 @@ async fn connect(t: &Through, client: &str, redirect: &str, oidc: bool) -> (Stri
     let consent = t.get(&path, &[("cookie", &cookie)]).await;
     assert_eq!(consent.status(), StatusCode::OK);
     assert!(!consent.headers().contains_key(header::LOCATION));
-    let body = String::from_utf8(consent.body().to_vec()).unwrap();
-    assert!(body.contains("Connect") && body.contains("access_denied"));
+    assert_consent(consent.body(), client, &t.origin);
     let csrf = t
         .ask(
             Method::POST,

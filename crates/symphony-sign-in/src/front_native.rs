@@ -140,13 +140,18 @@ impl Front {
             return self.unsigned(request);
         };
         if request.method() == Method::GET {
+            let app = match authorization.client.as_str() {
+                "symphony-ios" => "Symphony for iOS",
+                "symphony-macos" => "Symphony for macOS",
+                client => client,
+            };
             return html(
                 StatusCode::OK,
                 "Connect app",
                 &format!(
-                    "<p><code>{}</code></p><p><code>{}</code></p><form method=\"post\"><button>Connect</button></form><p><a href=\"{}\">Cancel</a></p>",
-                    escaped(&authorization.client),
-                    escaped(&who.signin()),
+                    "<p>App: {}</p><p>Factory: {}</p><form method=\"post\"><button>Connect with your existing project access</button></form><p><a href=\"{}\">Cancel</a></p>",
+                    escaped(app),
+                    escaped(&self.settings.origin),
                     escaped(&authorization.callback(
                         "error",
                         "access_denied",

@@ -53,8 +53,9 @@ receives connection state and API results, never a verifier, authorization code 
    | `code_challenge` | S256 challenge, 32 bytes encoded as base64url |
    | `code_challenge_method` | `S256` |
 
-   The browser signs in with a configured provider and confirms **Connect** for the displayed
-   app and sign-in. A cross-site POST cannot confirm it. **Cancel** returns `error=access_denied`.
+   The browser signs in with a configured provider and shows the app and factory origin.
+   **Connect with your existing project access** confirms the connection without granting new
+   access. A cross-site POST cannot confirm it. **Cancel** returns `error=access_denied`.
    Closing the browser or cancelling the platform session discards the host's pending attempt.
 3. Accept only the callback for the active attempt and the registered URI. Parse each parameter
    once, compare `state` with that attempt's value and `iss` with the selected factory origin,
