@@ -3429,11 +3429,13 @@ just tasks t3-observe SLUG HANDLE T3_THREAD_ID completed --as ORCHESTRATOR
 `t3-register` accepts an executor (including a reserved executor) or reviewer. It checks that
 the supplied checkout is a linked worktree of this repository and records its branch and exact
 initial HEAD. Registration does not claim the task, grant stamps or register a native callback.
+Each T3 task ID and thread ID has one binding per board, even after the delegate ends.
 Retrying the same registration keeps its initial tip even after the branch advances. The test
-recorder can attribute a run to a unique live session at that checkout and branch. Task-named
-`stamps` and `runs` read the recorded executor branch. PR delivery still takes the
-task-named Git branch. Keep that ref at the intended review tip before moving the task to review
-if T3 named the worktree's branch differently.
+recorder attributes an implicit run only to a unique live, nonterminal delegate holding its
+original role at that checkout and branch. During execution, task-named `stamps` and `runs`
+read the recorded executor branch. Before moving to review, keep the canonical delivery branch
+at the intended review tip if T3 named its branch differently. In review, the evidence commands
+read the canonical branch until the host acknowledges publication, then the published commit.
 
 Report T3 observations as `running`, `waiting`, `completed`, `failed`, `cancelled` or
 `interrupted`. Record a terminal event only when the native delegate has ended, not when one

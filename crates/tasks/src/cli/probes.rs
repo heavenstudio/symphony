@@ -509,13 +509,13 @@ pub fn tips(
     root: Option<&Path>,
 ) -> impl Fn(&crate::Task, Option<crate::alarm::Written<'_>>) -> Option<crate::alarm::Tip> {
     move |task, after| {
-        branch_tip(
-            root?,
-            task.branch
-                .as_deref()
-                .unwrap_or_else(|| crate::on_review::branch_of(&task.slug)),
-            after,
-        )
+        let root = root?;
+        if after.is_none()
+            && let Some(tip) = crate::on_review::published_tip(root, task)
+        {
+            return commit(root, &["log", "-1", "--format=%H %ct", &tip, "--"], None);
+        }
+        branch_tip(root, crate::on_review::evidence_branch(task), after)
     }
 }
 

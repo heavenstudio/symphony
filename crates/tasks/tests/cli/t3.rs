@@ -80,19 +80,14 @@ fn t3_delegate_registration_observation_and_attribution_survive_new_invocations(
         crate::recorder::SCALE_VAR.into(),
         crate::recorder::SCALE.into(),
     );
-    let run = crate::run(
-        &env,
-        &[
-            "run",
-            "--phase",
-            "test",
-            "--label",
-            "foreign-check",
-            "--",
-            "true",
-        ],
-        "",
-    );
+    let record = |label| {
+        crate::run(
+            &env,
+            &["run", "--phase", "test", "--label", label, "--", "true"],
+            "",
+        )
+    };
+    let run = record("foreign-check");
     assert_eq!(run.code, 0, "{}", run.err);
     let records = recorded::runs(&work);
     assert_eq!(records.len(), 1, "{records:?}");
@@ -193,6 +188,22 @@ fn t3_delegate_registration_observation_and_attribution_survive_new_invocations(
         c.ok(&worker, &["inbox"])
             .contains("Follow-up stays on the board")
     );
+
+    let no_binding = |label| {
+        let run = record(label);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let records = recorded::runs(&work);
+        let late_run = records.iter().find(|r| r.label == label).unwrap();
+        assert_eq!(
+            (late_run.handle.as_deref(), late_run.task.as_deref()),
+            (None, None)
+        );
+    };
+    no_binding("completed-but-still-holding-role");
+    c.ok(&worker, &["release", slug]);
+    c.ok(&orch, &["create", "tools/reassigned", "new task"]);
+    c.ok(&worker, &["claim", "tools/reassigned"]);
+    no_binding("old-checkout-after-reassignment");
 }
 
 #[test]
@@ -244,4 +255,159 @@ fn t3_cancelled_delegate_does_not_cancel_the_board_task_or_accept_another_end() 
     assert_eq!(task.status, "review");
     assert!(task.branch.is_none());
     assert_eq!(task.holders("reviewer"), [reviewer.as_str()]);
+}
+
+#[test]
+fn a_native_t3_thread_and_task_id_each_have_one_binding_per_board() {
+    let (c, root) = in_project("t3-race", "[project]\nname = \"p\"\n");
+    let ids = [
+        ("tools/first", "task:first"),
+        ("tools/second", "task:second"),
+    ];
+    let actors = ids.map(|(slug, _)| {
+        let orch = c.register("orchestrator");
+        let worker = c.register("worker");
+        c.ok(&orch, &["create", slug, slug]);
+        c.ok(&worker, &["claim", slug]);
+        (orch, worker)
+    });
+    let path = root.join("shared-wt");
+    let dir = path.to_str().unwrap();
+    git(&root, &["worktree", "add", "-q", "-b", "t3/shared", dir]);
+    let gate = std::sync::Barrier::new(2);
+    let attempt = |i: usize, task_id, thread_id| {
+        let (orch, worker) = &actors[i];
+        c.run_as(
+            orch,
+            &[
+                "t3-register",
+                ids[i].0,
+                worker,
+                "executor",
+                task_id,
+                thread_id,
+                dir,
+                "gpt-6.2-sol",
+            ],
+            "",
+        )
+    };
+    let answers = std::thread::scope(|scope| {
+        let gate = &gate;
+        let attempt = &attempt;
+        let launch = |i: usize| {
+            scope.spawn(move || {
+                gate.wait();
+                attempt(i, ids[i].1, "thread:shared")
+            })
+        };
+        let first = launch(0);
+        let second = launch(1);
+        [first.join().unwrap(), second.join().unwrap()]
+    });
+    let winner = usize::from(answers[0].code != 0);
+    let loser = 1 - winner;
+    assert_eq!(answers[winner].code, 0, "{}", answers[winner].err);
+    assert_eq!(answers[loser].code, 1, "{}", answers[loser].err);
+    assert!(
+        answers[loser].err.contains("different binding"),
+        "{}",
+        answers[loser].err
+    );
+    assert!(
+        attempt(winner, ids[winner].1, "thread:shared")
+            .out
+            .contains("already registered")
+    );
+    assert_eq!(attempt(loser, ids[winner].1, "thread:different").code, 1);
+    assert!(c.store().task_sessions(ids[loser].0).unwrap().is_empty());
+}
+
+#[test]
+fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
+    use symphony_board::land::delivery::{Binding, Journal, Stage};
+
+    let (c, root) = in_project("t3-review-tip", "[project]\nname = \"p\"\n");
+    let slug = "tools/review-tip";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    c.ok(&orch, &["create", slug, slug]);
+    c.ok(&worker, &["claim", slug]);
+    let path = root.join("review-wt");
+    let dir = path.to_str().unwrap();
+    git(
+        &root,
+        &["worktree", "add", "-q", "-b", "t3/review-tip", dir],
+    );
+    c.ok(
+        &orch,
+        &[
+            "t3-register",
+            slug,
+            &worker,
+            "executor",
+            "task:review",
+            "thread:review",
+            dir,
+            "gpt-6.2-sol",
+        ],
+    );
+    git(&path, &["commit", "-q", "--allow-empty", "-m", "published"]);
+    let published = git_says(&path, &["rev-parse", "HEAD"]);
+    git(&root, &["branch", slug, &published]);
+    c.ok(&worker, &["move", slug, "review"]);
+    git(
+        &path,
+        &["commit", "-q", "--allow-empty", "-m", "ahead of delivery"],
+    );
+    let ahead = git_says(&path, &["rev-parse", "HEAD"]);
+    for command in ["stamps", "runs"] {
+        assert!(
+            c.ok("", &[command, slug])
+                .contains(&format!("TIP {slug} {published}"))
+        );
+    }
+
+    let folder = symphony_board::sweep::trigger::folder(&root.join(".git"))
+        .join(symphony_board::land::FOLDER);
+    std::fs::create_dir_all(&folder).unwrap();
+    let journal = Journal {
+        slug: slug.into(),
+        operation: "test".into(),
+        stage: Stage::Eligible,
+        head: published.clone(),
+        base_observed: String::new(),
+        revision: String::new(),
+        title: String::new(),
+        body: String::new(),
+        by: orch,
+        closes: vec![],
+        stood: String::new(),
+        binding: Some(Binding {
+            repository: 1,
+            name: "test/project".into(),
+            pull: 1,
+            url: "https://example.test/pull/1".into(),
+        }),
+        squash: None,
+        held: None,
+        import: None,
+        green: None,
+        armed: false,
+    };
+    journal.write(&folder).unwrap();
+    git(&root, &["branch", "-f", slug, &ahead]);
+    for command in ["stamps", "runs"] {
+        assert!(
+            c.ok("", &[command, slug])
+                .contains(&format!("TIP {slug} {published}"))
+        );
+    }
+    let task = c.store().get(slug).unwrap();
+    assert_eq!(
+        symphony_board::cli::probes::tips(Some(&root))(&task, None)
+            .unwrap()
+            .commit,
+        published
+    );
 }

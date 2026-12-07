@@ -35,7 +35,7 @@ impl Store {
             "worktree": d.worktree, "model": d.model,
             "binding": format!("{PREFIX}{}|{}|{}", d.task_id, d.thread_id, d.tip),
             "denied": format!("{REFUSED}only the task's orchestrator may register a delegate holding its assigned role"),
-            "conflict": format!("{REFUSED}this handle or T3 delegate already has a different binding on the task"),
+            "conflict": format!("{REFUSED}this handle or T3 delegate already has a different binding on this board"),
             "said": format!("registered T3 delegate {} as {} (task {}, thread {}, branch {}, initial tip {})",
                 d.handle, d.role, d.task_id, d.thread_id, d.branch, d.tip),
         }));

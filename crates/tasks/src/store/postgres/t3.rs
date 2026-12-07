@@ -28,7 +28,11 @@ IF NOT EXISTS (SELECT 1 FROM role WHERE slug = v ->> 'slug'
         AND (expires IS NULL OR expires > (v ->> 'now')::double precision)
         AND (role = v ->> 'role' OR (role = 'reserved' AND v ->> 'role' = 'executor')))
 THEN RAISE EXCEPTION '%', v ->> 'denied'; END IF;
-IF EXISTS (SELECT 1 FROM task_session WHERE slug = v ->> 'slug' AND pane = '' AND claude_session = ''
+-- Fence board-wide native identity under REPEATABLE READ. The loser retries its snapshot
+-- before inspecting bindings, including ones written on a different task.
+INSERT INTO counter (id, last) VALUES (to_jsonb('t3-registration'::text), 1)
+    ON CONFLICT (id) DO UPDATE SET last = counter.last + 1;
+IF EXISTS (SELECT 1 FROM task_session WHERE pane = '' AND claude_session = ''
         AND starts_with(restore, 't3:') AND (split_part(substr(restore, 4), '|', 1) = v ->> 'task_id'
             OR split_part(restore, '|', 2) = v ->> 'thread_id'))
 THEN RAISE EXCEPTION '%', v ->> 'conflict'; END IF;

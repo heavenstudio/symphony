@@ -55,6 +55,39 @@ pub fn branch_of(slug: &str) -> &str {
     }
 }
 
+/// Work reads its recorded branch. Review reads the canonical delivery branch, pinned where a
+/// host has acknowledged the publication. A prepared journal has not published its head yet.
+pub(crate) fn evidence_branch(task: &crate::Task) -> &str {
+    if reviewing_delivery(task) {
+        branch_of(&task.slug)
+    } else {
+        task.branch
+            .as_deref()
+            .unwrap_or_else(|| branch_of(&task.slug))
+    }
+}
+
+fn reviewing_delivery(task: &crate::Task) -> bool {
+    matches!(task.status.as_str(), "review" | "done")
+        && delivery_task(task.parent.as_deref(), task.instruction)
+}
+
+pub(crate) fn published_tip(main: &Path, task: &crate::Task) -> Option<String> {
+    use crate::land::delivery::{Journal, Stage};
+    if !reviewing_delivery(task) {
+        return None;
+    }
+    let common = crate::git::common_dir(main).ok()?;
+    let folder = crate::sweep::trigger::folder(&common).join(crate::land::FOLDER);
+    let journal = Journal::read(&folder, &task.slug)?;
+    if journal.binding.is_none() || journal.stage == Stage::Prepared {
+        return None;
+    }
+    (matches!(journal.head.len(), 40 | 64)
+        && journal.head.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    .then_some(journal.head)
+}
+
 #[derive(Default, Deserialize)]
 struct Manifest {
     #[serde(default)]

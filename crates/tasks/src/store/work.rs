@@ -513,8 +513,16 @@ impl Store {
             slug: String,
         }
         #[derive(Deserialize)]
+        struct Delegate {
+            #[serde(flatten)]
+            session: Seen,
+            slug: String,
+            active: bool,
+        }
+        #[derive(Deserialize)]
         struct Found {
             here: Vec<Seen>,
+            delegates: Vec<Delegate>,
             called: Vec<Seen>,
             held: Vec<Holding>,
             tree: Vec<(String, Option<String>)>,
@@ -537,6 +545,19 @@ impl Store {
             };
             crate::health::health(&row, now, &self.host, &*self.pid_alive, false) == Health::Live
         };
+        if place.handle.is_none() && !found.delegates.is_empty() {
+            let mut active = found
+                .delegates
+                .iter()
+                .filter(|d| d.active && live(&&d.session));
+            return Ok(match (active.next(), active.next()) {
+                (Some(delegate), None) => (
+                    Some(delegate.session.handle.clone()),
+                    Some(delegate.slug.clone()),
+                ),
+                _ => (None, None),
+            });
+        }
         let tree: Tree = found.tree.into_iter().collect();
         let task_of = |handle: &str| {
             let mut slugs: Vec<String> = (found.held.iter())

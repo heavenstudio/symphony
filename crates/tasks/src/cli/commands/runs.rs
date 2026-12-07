@@ -22,7 +22,7 @@ use crate::Store;
 use crate::cli::machine_work::recorded::{self, Record, Step};
 use crate::cli::text::columns;
 use crate::land::Settings;
-use crate::on_review::branch_of;
+use crate::on_review::{evidence_branch, published_tip};
 use crate::stamps::{family, read, short};
 use crate::sweep::git::rev;
 use crate::sys::local_minute;
@@ -41,7 +41,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
                 .into(),
         )
     })?;
-    let branch = task.branch.unwrap_or_else(|| branch_of(&slug).into());
+    let branch = evidence_branch(&task);
     let named = c.parsed.get("tip").map(str::trim).filter(|t| !t.is_empty());
     let (tip, from) = match named {
         Some(named) => {
@@ -54,13 +54,15 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
             (tip, Tip::Named)
         }
         None => {
-            let tip = rev(&main, &format!("refs/heads/{branch}")).ok_or_else(|| {
-                Stop::Refused(format!(
-                    "no branch {branch} in {}: name the commit to read with --tip",
-                    main.display()
-                ))
-            })?;
-            (tip, Tip::Branch(branch))
+            let tip = published_tip(&main, &task)
+                .or_else(|| rev(&main, &format!("refs/heads/{branch}")))
+                .ok_or_else(|| {
+                    Stop::Refused(format!(
+                        "no branch {branch} in {}: name the commit to read with --tip",
+                        main.display()
+                    ))
+                })?;
+            (tip, Tip::Branch(branch.into()))
         }
     };
     let runs = recorded::folder(c.env)

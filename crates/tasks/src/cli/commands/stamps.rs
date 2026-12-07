@@ -7,7 +7,7 @@
 
 use super::{Context, Stop};
 use crate::land::{Settings, check_paths};
-use crate::on_review::branch_of;
+use crate::on_review::{evidence_branch, published_tip};
 use crate::stamps::{Catalogue, Needs, said, short};
 use crate::sweep::git::rev;
 use crate::sweep::trigger::main_checkout;
@@ -105,11 +105,10 @@ fn task_lines(task: &Task, catalogue: &Catalogue, main: Option<&Path>) -> Vec<St
         lines.push("TIP none: no repository here".into());
         return lines;
     };
-    let branch = task
-        .branch
-        .as_deref()
-        .unwrap_or_else(|| branch_of(&task.slug));
-    let Some(tip) = rev(main, &format!("refs/heads/{branch}")) else {
+    let branch = evidence_branch(task);
+    let Some(tip) =
+        published_tip(main, task).or_else(|| rev(main, &format!("refs/heads/{branch}")))
+    else {
         lines.push(format!(
             "TIP none: no branch {branch}, so an assessment reads the brief alone (no --tip)"
         ));
