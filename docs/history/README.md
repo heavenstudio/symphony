@@ -18,6 +18,8 @@ reads documents.
   what it found in them and what each finding was filed as.
 - [The dream of 2026-12-02](dreams/2026-12-02.md) — the second dream: the 60 counted tasks closed
   since the first, what the first dream's findings came to, and the three it found.
+- [The dream of 2026-12-07](dreams/2026-12-07.md) — the third dream: 50 counted closes,
+  the previous findings' results and the gap in Codex cost coverage.
 - [The refactor review of 2026-12-02](refactor-reviews/2026-12-02.md) — the first refactor review
   the loop asked for: the 218 Rust and TypeScript files 25 landings changed, read to `b3398be6d`,
   its 13 findings ranked, six carried out and seven filed.
