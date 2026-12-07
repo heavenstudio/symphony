@@ -8,6 +8,10 @@ conversation with one agent) through approvals, a project extension's guard and 
 graceful server restart and rewind, each run twice or more. A pi thread lacks the plan mode,
 file-read approval and native resume of T3 Code's Claude and Codex threads (read).
 
+The [FreeHand evaluation](freehand-evaluation.md#integration-choices) covers a separate ACP
+adapter whose shell does not request permission. Its protocol is an integration seam,
+not a substitute for the execution authority.
+
 Four of the seven shapes need the board to start threads through the endpoint where T3 Code offers
 its tools to agents. It refused a program outside T3 Code once with no token and once with a session
 token (401, run), and whether a working credential can be had is not known. Ten packages that put
