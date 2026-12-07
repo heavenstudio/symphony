@@ -732,3 +732,224 @@ fn t3_addressed_inbox_and_overdue_advice_follow_observation_and_heartbeat() {
         "{lines}"
     );
 }
+
+#[test]
+fn t3_codex_usage_books_only_new_complete_calls_to_each_bound_role_and_round() {
+    use serde_json::{Value, json};
+    use std::io::Write;
+
+    let (c, root) = in_project("t3-codex-usage", "[project]\nname = \"p\"\n");
+    let slug = "tools/codex-meter";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    let reviewer = c.register("reviewer");
+    c.ok(&orch, &["create", slug, "codex usage"]);
+    c.ok(&worker, &["claim", slug]);
+    let event = |total: u64| {
+        json!({"type":"event_msg","payload":{"type":"token_count","info":{
+            "total_token_usage":{"total_tokens":total},
+            "last_token_usage":{"input_tokens":10,"cached_input_tokens":7,
+                "output_tokens":2,"reasoning_output_tokens":1,"total_tokens":12}
+        }}})
+    };
+    let prepare = |actor: &str, role: &str, t3: &str, codex: &str| {
+        let checkout = root.join(t3);
+        let dir = checkout.to_str().unwrap();
+        git(&root, &["worktree", "add", "-q", "-b", t3, dir]);
+        c.ok(
+            &orch,
+            &["t3-register", slug, actor, role, t3, t3, dir, "gpt-6.2-sol"],
+        );
+        let home = checkout.join("codex-home");
+        let day = home.join("sessions/2026/12/07");
+        std::fs::create_dir_all(&day).unwrap();
+        let rollout = day.join(format!("rollout-fixture-{codex}.jsonl"));
+        let mut file = std::fs::File::create(&rollout).unwrap();
+        writeln!(
+            file,
+            "{}",
+            json!({"type":"session_meta","payload":{
+                "id":codex,"cwd":dir,"model_provider":"openai"
+            }})
+        )
+        .unwrap();
+        writeln!(
+            file,
+            "{}",
+            json!({"type":"turn_context","payload":{"model":"gpt-observed"}})
+        )
+        .unwrap();
+        let mut env = c.env.clone();
+        env.cwd = checkout;
+        env.vars
+            .insert("CODEX_HOME".into(), home.to_str().unwrap().into());
+        env.vars.insert("T3CODE_THREAD_ID".into(), t3.into());
+        env.vars.insert("CODEX_THREAD_ID".into(), codex.into());
+        (env, rollout, file)
+    };
+    let read = |env: &symphony_board::cli::Env, path: &std::path::Path, actor: &str| {
+        crate::run(
+            env,
+            &["t3-usage", slug, path.to_str().unwrap(), "--as", actor],
+            "",
+        )
+    };
+    let (env, path, mut file) = prepare(&worker, "executor", "t3-worker", "codex-worker");
+    assert!(read(&env, &path, &worker).out.contains("unavailable"));
+    assert!(c.store().spent_on(&[slug]).unwrap().is_empty());
+    assert!(c.store().unread_on(&[slug]).unwrap());
+
+    writeln!(file, "{}", event(12)).unwrap();
+    writeln!(file, "{}", event(12)).unwrap();
+    write!(file, "{}", event(24)).unwrap(); // no complete second call yet
+    let mut wrong = env.clone();
+    wrong
+        .vars
+        .insert("CODEX_THREAD_ID".into(), "other-codex".into());
+    assert!(read(&wrong, &path, &worker).out.contains("unavailable"));
+    wrong
+        .vars
+        .insert("CODEX_THREAD_ID".into(), "codex-worker".into());
+    wrong
+        .vars
+        .insert("T3CODE_THREAD_ID".into(), "other-t3".into());
+    assert_eq!(read(&wrong, &path, &worker).code, 1);
+    let first = read(&env, &path, &worker);
+    assert_eq!(first.code, 0, "{}", first.err);
+    assert!(first.out.contains("1 new"));
+    assert!(read(&env, &path, &worker).out.contains("0 new"));
+    writeln!(file).unwrap();
+    writeln!(file, "{}", event(48)).unwrap(); // a gap is not a call
+    writeln!(file, "{}", event(60)).unwrap();
+    assert!(read(&env, &path, &worker).out.contains("2 new"));
+
+    writeln!(file, "{}", event(72)).unwrap();
+    let moved = crate::run(&env, &["move", slug, "review", "--as", &worker], "");
+    assert_eq!(moved.code, 0, "{}", moved.err);
+    assert_eq!(read(&env, &path, &worker).code, 1);
+    c.ok(&reviewer, &["role", slug, "reviewer"]);
+    let (env, path, mut file) = prepare(&reviewer, "reviewer", "t3-reviewer", "codex-reviewer");
+    writeln!(file, "{}", event(12)).unwrap();
+    let review = read(&env, &path, &reviewer);
+    assert_eq!(review.code, 0, "{}", review.err);
+    assert!(review.out.contains("1 new"));
+    let rows = c.store().spent_on(&[slug]).unwrap();
+    assert_eq!(rows.len(), 2);
+    for (role, handle, round, calls) in [
+        ("executor", worker.as_str(), 1, 4),
+        ("reviewer", reviewer.as_str(), 2, 1),
+    ] {
+        let row = rows.iter().find(|r| r.role == role).unwrap();
+        assert_eq!(
+            (row.slug.as_str(), row.handle.as_str(), row.round),
+            (slug, handle, round)
+        );
+        assert_eq!(
+            (row.calls, row.input, row.cache_read, row.output),
+            (calls, 3 * calls, 7 * calls, 2 * calls)
+        );
+        assert_eq!(
+            (row.model.as_str(), row.speed.as_str()),
+            ("gpt-observed", "unknown")
+        );
+    }
+    let (rows, tally) = c
+        .store()
+        .tally_on(&[slug], symphony_board::usage::Prices::embedded())
+        .unwrap();
+    let report: Value = tally.json(&rows, symphony_board::usage::Prices::embedded());
+    assert_eq!(report["floor"], true);
+    assert_eq!(report["cost"]["unpriced"][0]["tokens"]["calls"], 5);
+    c.ok(
+        &orch,
+        &["t3-observe", slug, &reviewer, "t3-reviewer", "completed"],
+    );
+    writeln!(file, "{}", event(24)).unwrap();
+    assert_eq!(read(&env, &path, &reviewer).code, 1);
+    assert_eq!(
+        c.store()
+            .spent_on(&[slug])
+            .unwrap()
+            .iter()
+            .map(|r| r.calls)
+            .sum::<u64>(),
+        5
+    );
+}
+
+#[test]
+fn t3_codex_usage_waiting_on_a_terminal_observation_does_not_book_calls() {
+    use serde_json::json;
+
+    let (c, root) = in_project("t3-codex-usage-race", "[project]\nname = \"p\"\n");
+    let slug = "tools/codex-race";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    c.ok(&orch, &["create", slug, "codex usage race"]);
+    c.ok(&worker, &["claim", slug]);
+
+    let checkout = root.join("racing-delegate");
+    let dir = checkout.to_str().unwrap();
+    git(
+        &root,
+        &["worktree", "add", "-q", "-b", "racing-delegate", dir],
+    );
+    c.ok(
+        &orch,
+        &[
+            "t3-register",
+            slug,
+            &worker,
+            "executor",
+            "delegate-race",
+            "thread-race",
+            dir,
+            "gpt-6.2-sol",
+        ],
+    );
+    let rollout = checkout.join("rollout.jsonl");
+    crate::append(&rollout, &[
+        json!({"type":"session_meta","payload":{
+            "id":"codex-race","cwd":dir,"model_provider":"openai"
+        }}).to_string(),
+        json!({"type":"event_msg","payload":{"type":"token_count","info":{
+            "total_token_usage":{"total_tokens":12},
+            "last_token_usage":{"input_tokens":10,"cached_input_tokens":7,"output_tokens":2,"total_tokens":12}
+        }}}).to_string(),
+    ]);
+    let mut env = c.env.clone();
+    env.cwd = checkout;
+    env.vars
+        .insert("T3CODE_THREAD_ID".into(), "thread-race".into());
+    env.vars
+        .insert("CODEX_THREAD_ID".into(), "codex-race".into());
+
+    // Observation has the task lock but waits here on its binding. Usage takes its snapshot
+    // and queues on the unchanged task row before observation can update the binding.
+    let (observed, usage) = crate::pg_lifecycle::ordered_row_writes(
+        &env,
+        "SELECT id FROM task_session WHERE slug = 'tools/codex-race' FOR UPDATE",
+        || {
+            c.run_as(
+                &orch,
+                &["t3-observe", slug, &worker, "thread-race", "completed"],
+                "",
+            )
+        },
+        || {
+            crate::run(
+                &env,
+                &["t3-usage", slug, rollout.to_str().unwrap(), "--as", &worker],
+                "",
+            )
+        },
+    );
+    assert_eq!(observed.code, 0, "{}", observed.err);
+    assert_eq!(usage.code, 1, "{} {}", usage.out, usage.err);
+    assert!(
+        usage.err.contains("usage requires the live T3 delegate"),
+        "{}",
+        usage.err
+    );
+    assert!(c.store().spent_on(&[slug]).unwrap().is_empty());
+}

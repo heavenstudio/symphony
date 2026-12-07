@@ -3970,6 +3970,36 @@ hour-long part of its `cacheWrite`, priced from the board's own table, never Pi'
 session file's entries older than its header are its parent's, and passed over
 ([Pi](../operations/PI.md#its-tokens)).
 
+A [T3-bound Codex delegate](#delegates-owned-by-t3-code) can submit its own local Codex
+rollout from its registered checkout and branch while it holds its original role. Moving to
+review or recording a verdict through the board CLI tries a reading first. It looks for the
+exact provider thread ID in the dated sessions under `CODEX_HOME` (default `$HOME/.codex`).
+A reading is never required for a move or verdict. To read explicitly, including before
+renaming the registered branch or ending the delegate:
+
+```sh
+just tasks t3-usage SLUG [TRANSCRIPT] --as HANDLE
+```
+
+Use the current session's `transcript_path` from a Codex hook, or the local
+`rollout-…-CODEX_THREAD_ID.jsonl` for that exact provider thread under Codex's sessions
+directory. The board checks the rollout's session ID and checkout against the running
+delegate and checks the T3 thread ID against the registration. Each complete `token_count`
+whose cumulative increase matches its last call contributes one call, with cached input
+subtracted from uncached input and reasoning included in output. The board uses the rollout's
+turn model and reported tier, not the requested T3 model or a guessed price. A missing tier is
+unknown and gets no price. The board records new calls and their checkpoint together, so an
+unchanged or resumed rollout does not add those calls again. Usage is recorded on the
+delegate's task and role in the working round of its registration, not a later review visit.
+
+This is a local snapshot at the command, not a T3 API or final bill. Missing or
+unreadable rollouts, unsupported counters, gaps, and calls after the last reading can leave
+usage unknown. An incomplete trailing line waits for the next reading. A T3 binding still
+marks a task's totals as a floor, including when some calls were recorded. The absence of
+rows is not a zero, and a row with no exact price remains unpriced. For coverage, compare
+counted closes with no usage rows by provider where a binding or launch identifies it, and
+track priced observations separately.
+
 The board adds what a beat read in the beat's own one transaction to the row of the handle bound
 to the key, the task and role it works then, the model, the speed and the round. A subagent's key
 no session was ever bound to (a workflow's agent, a helper that runs no board command) beats for
@@ -4003,8 +4033,8 @@ transcript or ledger that cannot be read hands nothing, and the beat goes on.
 
 What is not recorded:
 
-- **Codex.** A Codex session runs no Claude hook, so it has no beat to record by: its tokens
-  wait for a beat of its own.
+- **Codex outside a T3 binding.** Neither native terminal Codex sessions nor T3 sessions
+  without a matching board binding supply task-attributed usage.
 - **A session with a monitor** (an orchestrator in a terminal the board launched) is never bound
   to its key, so its beats record nothing.
 - **The last answer.** The beat runs at a tool call, so the reply after a session's last tool
@@ -4035,8 +4065,7 @@ What is not recorded:
 
 each amount in three figures at most (`950`, `12.3k`, `7.8M`), rounded down, and their cost
 below them ([What the tokens cost](#what-the-tokens-cost)); a task with none prints no lines.
-Where some of its calls have no reader (a Codex session launched on it or a subtask, whose calls
-no beat reads), the tokens and the cost are a floor and say so: `Tokens: at least 71.6k …`,
+Where some of its calls may be missing (a Codex session launched on it or a subtask), the tokens and the cost are a floor and say so: `Tokens: at least 71.6k …`,
 `Cost: at least $0.08, …`, `--json`'s `tokens` carries `"floor": true`, and the task page's
 total reads `≥ $0.08`, its words `At least`.
 `--json` carries them as `tokens`: `total`, `by_role` (`[{"role", "tokens", "cost"}]`),

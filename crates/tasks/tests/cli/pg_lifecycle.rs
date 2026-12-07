@@ -317,3 +317,57 @@ fn steady_repository_schema_migrate_and_list_use_one_connection_each() {
         "three commands and the final observer each connect once: {output}"
     );
 }
+
+/// Start two live board commands in a known transaction order. The first must reach the held
+/// row after locking its own predecessor. The second must wait on that first transaction before
+/// the holder releases the row, so its snapshot precedes the first command's commit.
+pub(crate) fn ordered_row_writes<T: Send, U: Send>(
+    env: &Env,
+    lock_row: &str,
+    first: impl FnOnce() -> T + Send,
+    second: impl FnOnce() -> U + Send,
+) -> (T, U) {
+    use std::time::Duration;
+    use symphony_board::pg::Client;
+
+    std::thread::scope(|scope| {
+        let socket = env.vars["TASKS_SERVER"]
+            .strip_prefix("postgresql:")
+            .unwrap();
+        let holder = Client::new(Path::new(socket), &env.vars["TASKS_DATABASE"]);
+        let watcher = holder.another();
+        let pid = holder.simple("SELECT pg_backend_pid()").unwrap()[0]
+            .value()
+            .unwrap()
+            .parse::<u32>()
+            .unwrap();
+        holder.simple("BEGIN").unwrap();
+        holder.simple(lock_row).unwrap();
+        let blocked_by = |by| {
+            let sql = format!(
+                "SELECT pid FROM pg_stat_activity WHERE datname = current_database() \
+                 AND {by} = ANY(pg_blocking_pids(pid))"
+            );
+            let mut waiting = None;
+            test_time::until_true(
+                "the next board command waits on its predecessor",
+                test_time::backstop(Duration::from_secs(30)),
+                || {
+                    let rows = watcher.simple(&sql).unwrap();
+                    let pids = rows[0].column();
+                    assert!(pids.len() <= 1, "unexpected lock waiters: {pids:?}");
+                    waiting = pids.first().map(|p| p.parse::<u32>().unwrap());
+                    waiting.is_some()
+                },
+            )
+            .unwrap_or_else(|stall| panic!("{stall}"));
+            waiting.unwrap()
+        };
+        let first = scope.spawn(first);
+        let first_pid = blocked_by(pid);
+        let second = scope.spawn(second);
+        blocked_by(first_pid);
+        holder.simple("COMMIT").unwrap();
+        (first.join().unwrap(), second.join().unwrap())
+    })
+}

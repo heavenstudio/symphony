@@ -320,13 +320,19 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
             }
             let board = store.board_command();
             let on = blocking(&board, &slug, &status, p.get("on"), p.get("why"))?;
-            let t = store.move_on(&slug, &status, &c.actor()?, p.get("reason"), on)?;
+            let actor = c.actor()?;
+            if status == "review" {
+                t3::sample_usage(store, c, &actor, &slug);
+            }
+            let t = store.move_on(&slug, &status, &actor, p.get("reason"), on)?;
             c.say(&format!("{slug} is {}", t.status));
             finish::after_move(store, c, &t);
         }
         "verdict" => {
             let slug = c.arg("slug");
-            let t = store.verdict(&slug, &c.actor()?, &c.arg("verdict"), &c.arg("text"))?;
+            let actor = c.actor()?;
+            t3::sample_usage(store, c, &actor, &slug);
+            let t = store.verdict(&slug, &actor, &c.arg("verdict"), &c.arg("text"))?;
             // Done is not landed: an approve says what lands it, a subtask's the task it is under.
             c.say(&match (t.status.as_str(), t.parent.as_deref()) {
                 ("done", None) => crate::land::approved_task(c.env, &t),
@@ -356,6 +362,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         "t3-register" => t3::register(store, c)?,
         "t3-observe" => t3::observe(store, c)?,
         "t3-status" => t3::status(store, c)?,
+        "t3-usage" => t3::usage(store, c)?,
         "staff" => panes::staff(store, c)?,
         "restore" => panes::restore(store, c)?,
         "cleanup" => panes::cleanup(store, c)?,

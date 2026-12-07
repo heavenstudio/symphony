@@ -247,6 +247,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("t3-register", "record a T3-owned delegate and its worktree"),
             ("t3-observe", "record a T3 delegate observation"),
             (
+                "t3-usage",
+                "record usage from the bound Codex session rollout",
+            ),
+            (
                 "t3-status",
                 "show recorded T3 delegates and board heartbeat",
             ),
@@ -1360,6 +1364,11 @@ options:
         "t3-observe",
         "usage: just tasks t3-observe SLUG HANDLE THREAD_ID STATE --as ORCHESTRATOR\n",
         "usage: just tasks t3-observe SLUG HANDLE THREAD_ID STATE --as ORCHESTRATOR\n\nRecord a native observation without changing the task or issuing a stamp.\n",
+    ),
+    (
+        "t3-usage",
+        "usage: just tasks t3-usage SLUG [TRANSCRIPT] --as HANDLE\n",
+        "usage: just tasks t3-usage SLUG [TRANSCRIPT] --as HANDLE\n\nRecord new token calls from the owning Codex delegate before leaving its working role.\n",
     ),
     (
         "t3-status",

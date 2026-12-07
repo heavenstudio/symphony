@@ -81,3 +81,25 @@ impl Store {
         self.retrying(|| self.transact(Statement::from(pg::observe()).posting(), vars.clone()))
     }
 }
+
+pub(crate) struct Usage<'a> {
+    pub slug: &'a str,
+    pub thread: &'a str,
+    pub codex: &'a str,
+    pub checkout: &'a str,
+    pub branch: &'a str,
+    pub calls: &'a [crate::usage::codex::Call],
+}
+
+impl Store {
+    pub(crate) fn record_t3_usage(&self, actor: &str, u: Usage<'_>) -> Result<u64, Error> {
+        let vars = self.acting(actor, self.now(), json!({
+            "slug": u.slug, "thread": u.thread, "codex": u.codex,
+            "checkout": u.checkout, "branch": u.branch, "calls": u.calls,
+            "moved": crate::stages::MOVED, "into_review": crate::stages::into_review(),
+            "denied": format!("{REFUSED}usage requires the live T3 delegate holding its original working role at its registered checkout"),
+            "conflict": format!("{REFUSED}the Codex rollout or T3 delegate already has a different usage binding"),
+        }));
+        self.retrying(|| self.transact(Statement::from(pg::usage()), vars.clone()))
+    }
+}

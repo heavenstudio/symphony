@@ -127,6 +127,107 @@ pub(super) fn observe(store: &Store, c: &mut Context) -> Result<(), Stop> {
     Ok(())
 }
 
+// The provider owns the rollout location. Look only in its dated sessions tree for an
+// exact ID, and decline ambiguous paths instead of selecting by modification time.
+fn rollout(home: &std::path::Path, codex: &str) -> Option<std::path::PathBuf> {
+    fn directories(
+        path: &std::path::Path,
+        digits: usize,
+    ) -> impl Iterator<Item = std::path::PathBuf> + use<> {
+        std::fs::read_dir(path)
+            .into_iter()
+            .flatten()
+            .filter_map(move |entry| {
+                let entry = entry.ok()?;
+                let name = entry.file_name();
+                let name = name.to_str()?;
+                (name.len() == digits
+                    && name.bytes().all(|b| b.is_ascii_digit())
+                    && entry.file_type().ok()?.is_dir())
+                .then(|| entry.path())
+            })
+    }
+    let suffix = format!("-{codex}.jsonl");
+    let days = directories(&home.join("sessions"), 4)
+        .flat_map(|year| directories(&year, 2))
+        .flat_map(|month| directories(&month, 2));
+    let mut matches = days
+        .flat_map(|day| std::fs::read_dir(day).into_iter().flatten().flatten())
+        .filter(|entry| {
+            entry.file_type().is_ok_and(|kind| kind.is_file())
+                && entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.starts_with("rollout-") && name.ends_with(&suffix))
+        });
+    let found = matches.next()?.path();
+    matches.next().is_none().then_some(found)
+}
+
+fn record_usage(
+    store: &Store,
+    env: &super::Env,
+    actor: &str,
+    slug: &str,
+    explicit: Option<&str>,
+) -> Result<Option<u64>, Stop> {
+    let session = || -> Option<_> {
+        let thread = env.var("T3CODE_THREAD_ID").filter(|v| id(v))?;
+        let codex = env.var("CODEX_THREAD_ID").filter(|v| id(v))?;
+        let path = if let Some(explicit) = explicit {
+            env.cwd.join(explicit)
+        } else {
+            let home = env
+                .var("CODEX_HOME")
+                .map(std::path::PathBuf::from)
+                .or_else(|| {
+                    env.var("HOME")
+                        .map(|home| std::path::Path::new(home).join(".codex"))
+                })?;
+            rollout(&home, codex)?
+        };
+        let (top, branch) = git::checkout(&env.cwd)?;
+        let file = std::fs::File::open(path).ok()?;
+        let calls = crate::usage::codex::read(std::io::BufReader::new(file), codex, top.to_str()?)?;
+        (!calls.is_empty()).then_some((thread, codex, top, branch, calls))
+    };
+    let Some((thread, codex, top, branch, calls)) = session() else {
+        return Ok(None);
+    };
+    let added = store.record_t3_usage(
+        actor,
+        crate::store::t3::Usage {
+            slug,
+            thread,
+            codex,
+            checkout: top.to_str().unwrap_or_default(),
+            branch: &branch,
+            calls: &calls,
+        },
+    )?;
+    Ok(Some(added))
+}
+
+pub(super) fn usage(store: &Store, c: &mut Context) -> Result<(), Stop> {
+    let added = record_usage(
+        store,
+        c.env,
+        &c.actor()?,
+        &c.arg("slug"),
+        c.parsed.get("transcript"),
+    )?;
+    c.say(&added.map_or_else(
+        || "Codex usage unavailable; no calls recorded".into(),
+        |count| format!("recorded {count} new Codex usage calls"),
+    ));
+    Ok(())
+}
+
+/// Usage never gates a working transition. Only the explicit command reports refusals.
+pub(super) fn sample_usage(store: &Store, c: &Context, actor: &str, slug: &str) {
+    let _ = record_usage(store, c.env, actor, slug, None);
+}
+
 #[cfg(test)]
 mod tests {
     use super::id;
