@@ -127,19 +127,6 @@ pub(super) fn observe(store: &Store, c: &mut Context) -> Result<(), Stop> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::id;
-    #[test]
-    fn provider_words_cannot_break_the_binding_or_be_options() {
-        assert!(id("delegate-99_42"));
-        for word in ["", "two words", "a|b", "é", "abc/def", "abc\nxyz"] {
-            assert!(!id(word), "{word:?}");
-        }
-        assert!(!id(&"a".repeat(129)));
-    }
-}
-
 // The provider owns the rollout location. Look only in its dated sessions tree for an
 // exact ID, and decline ambiguous paths instead of selecting by modification time.
 fn rollout(home: &std::path::Path, codex: &str) -> Option<std::path::PathBuf> {
@@ -239,4 +226,17 @@ pub(super) fn usage(store: &Store, c: &mut Context) -> Result<(), Stop> {
 /// Usage never gates a working transition. Only the explicit command reports refusals.
 pub(super) fn sample_usage(store: &Store, c: &Context, actor: &str, slug: &str) {
     let _ = record_usage(store, c.env, actor, slug, None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::id;
+    #[test]
+    fn provider_words_cannot_break_the_binding_or_be_options() {
+        assert!(id("delegate-99_42"));
+        for word in ["", "two words", "a|b", "é", "abc/def", "abc\nxyz"] {
+            assert!(!id(word), "{word:?}");
+        }
+        assert!(!id(&"a".repeat(129)));
+    }
 }

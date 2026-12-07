@@ -132,6 +132,47 @@ mod tests {
     }
 
     #[test]
+    fn retained_calls_keep_their_turn_model_and_reported_tier_after_partial_usage() {
+        let header = json!({"type":"session_meta","payload":{
+            "id":"ours","cwd":"/checkout","model_provider":"openai"
+        }});
+        let turn = |model, service_tier| json!({"type":"turn_context","payload":{"model":model,"service_tier":service_tier}});
+        let count = |total| {
+            json!({"type":"event_msg","payload":{"type":"token_count","info":{
+                "total_token_usage":{"total_tokens":total},
+                "last_token_usage":{"input_tokens":3,"cached_input_tokens":1,
+                                    "output_tokens":2,"total_tokens":5}
+            }}})
+        };
+        let file = [
+            header,
+            turn("model-a", "default"),
+            count(5),
+            count(5),
+            count(1),
+            count(10),
+            turn("model-b", "priority"),
+            count(20),
+            count(25),
+        ]
+        .map(|event| event.to_string() + "\n")
+        .concat();
+        let calls = read(file.as_bytes(), "ours", "/checkout").unwrap();
+        let models: Vec<_> = calls
+            .iter()
+            .map(|call| (call.spent.model.as_str(), call.spent.speed.as_str()))
+            .collect();
+        assert_eq!(
+            models,
+            [
+                ("model-a", "standard"),
+                ("model-a", "standard"),
+                ("model-b", "fast")
+            ]
+        );
+    }
+
+    #[test]
     fn refuses_inconsistent_or_unsplittable_counts_and_does_not_add_reasoning_twice() {
         let last = json!({"input_tokens":10,"cached_input_tokens":3,"output_tokens":5,
                           "reasoning_output_tokens":2,"total_tokens":15});
