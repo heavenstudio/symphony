@@ -57,10 +57,10 @@ pub(in crate::store) fn handle_of_key() -> Pg<'static> {
 }
 
 /// Whether a session launched on any of `slugs` is one whose calls no beat reads: its agent
-/// conversation begins `v ->> 'unread'` (a Codex agent's, [`crate::usage::unread`]).
+/// conversation begins `v ->> 'unread'`, or its T3 rollout can only give a partial reading.
 pub(in crate::store) fn unread_on() -> Pg<'static> {
     Pg::read(
-        "to_jsonb(EXISTS (SELECT 1 FROM task_session l WHERE l.slug IN (SELECT jsonb_array_elements_text(v -> 'slugs')) AND starts_with(l.claude_session, v ->> 'unread')))",
+        "to_jsonb(EXISTS (SELECT 1 FROM task_session l WHERE l.slug IN (SELECT jsonb_array_elements_text(v -> 'slugs')) AND (starts_with(l.claude_session, v ->> 'unread') OR (l.claude_session = '' AND l.pane = '' AND starts_with(l.restore, 't3:')))))",
     )
 }
 

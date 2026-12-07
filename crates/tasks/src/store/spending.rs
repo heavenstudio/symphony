@@ -119,7 +119,7 @@ impl Store {
     }
 
     /// Whether some of the calls made on `slugs` have no reader: a session launched on one of them
-    /// is a Codex agent's, whose calls no beat reads ([`crate::usage::unread`]). One read however
+    /// is a Codex agent's, with no reader or only an on-demand T3 rollout reading. One read however
     /// many are asked.
     pub fn unread_on(&self, slugs: &[&str]) -> Result<bool, Error> {
         if slugs.is_empty() {

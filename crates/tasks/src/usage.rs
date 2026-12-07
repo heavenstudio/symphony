@@ -14,6 +14,7 @@
 //! floor where some of a task's calls have no reader ([`unread`]). What no beat read is counted
 //! once by hand ([`reread`]).
 
+pub(crate) mod codex;
 mod pi;
 pub mod price;
 pub mod reread;
