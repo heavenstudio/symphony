@@ -61,24 +61,45 @@ impl Through {
 
     /// For `origin`.
     async fn with(origin: &str) -> Through {
+        Self::native_with(origin, false, false).await
+    }
+
+    async fn native_with(origin: &str, native: bool, oidc: bool) -> Through {
         let machine = folder("front");
         server_names(&machine, origin);
         let google = Google::new().await;
         let server = Server::new(&machine).await;
         let log = Arc::new(Mutex::new(Vec::new()));
         let (ended, ends) = tokio::sync::watch::channel(false);
+        let mut settings = settings(server.address, origin);
+        if native {
+            settings.native = vec![
+                settings::NativeClient {
+                    client_id: "symphony-ios".into(),
+                    redirect_uris: vec!["com.example.symphony:/callback".into()],
+                },
+                settings::NativeClient {
+                    client_id: "symphony-macos".into(),
+                    redirect_uris: vec!["http://127.0.0.1:51921/callback".into()],
+                },
+            ];
+        }
+        if oidc {
+            settings.google = None;
+            settings.auth0 = Some(settings::Oidc {
+                issuer: "https://tenant.example.auth0.com/".into(),
+                client_id: CLIENT_ID.into(),
+                client_secret: CLIENT_SECRET.into(),
+            });
+        }
         let providers = Providers {
+            oidc: oidc.then(|| oidc::Provider::stand_in(&google.token)),
             google: google.provider(),
             ..Providers::real()
         };
-        let front = Front::new(
-            settings(server.address, origin),
-            key(),
-            providers,
-            log.clone(),
-        )
-        .unwrap()
-        .ends(ends);
+        let front = Front::new(settings, key(), providers, log.clone())
+            .unwrap()
+            .ends(ends);
         let (front, address) = listening(front).await;
         Through {
             _machine: machine,
@@ -1135,3 +1156,6 @@ async fn the_log_names_no_secret_code_token_cookie_or_word() {
         );
     }
 }
+
+#[path = "front_native_tests.rs"]
+mod native_tests;

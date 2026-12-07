@@ -39,7 +39,7 @@ Upstream is the T3 Code project itself.
 | Kinds of access | 17 grantable scopes (a scope is a named kind of access a session holds), each over the whole server, none per project (counted from code; one narrowed session run) | 5 powers per board, held by a person or through a group (read; read, speak, decide and direct agents run, administer seen only as a page's notice) |
 | Several people | None beside the one owner; a guest link, a Labs setting off by default, lets one browser under a name it gives watch one thread for 24 hours and propose messages the owner sends or dismisses, through T3 Connect (read) | People, groups, a queue each, held words (a message on a task, a comment or card message on a document, or a task filed from a page's `+`, from someone who may not direct agents, kept back until someone who may passes it on) (run for a message; comments and held tasks read) |
 | Agents as actors | A kind marked on each message (user, agent or system) in a thread, T3 Code's conversation with an agent; an outside agent signs in at one of five levels (Read only run, n=2; the rest read) | A session under a handle (a short name such as `amber-heron`) that it claims and never proves (refusals run; rules read) |
-| Reach from beyond the machine, and what is hosted | LAN or tailnet bind, Tailscale Serve, SSH remotes: nothing hosted; T3 Connect: upstream's relay, accounts and hosted app (read) | The tailnet, nothing hosted; or the sign-in service in front, with a Google or GitHub client and a TLS terminator (read) |
+| Reach from beyond the machine, and what is hosted | LAN or tailnet bind, Tailscale Serve, SSH remotes: nothing hosted; T3 Connect: upstream's relay, accounts and hosted app (read) | The tailnet, nothing hosted; or the sign-in service in front, with a Google, GitHub or configured OIDC client and a TLS terminator (read) |
 | What is recorded of who did what | Session rows naming the device (run); events and messages carry only a kind (user, agent or system) and a source (read) | Thread and card lines under a person's short name; the commit authored by the checkout's git identity (run, n=1) |
 
 Only the first row was run the same way on both sides; every other row sets a run against a read,
@@ -153,13 +153,15 @@ profile is put on a board with powers, of its own or through a group (run on a s
 copy made for the trial; [TASKS](../../workflow/TASKS.md#people)). The trial's people, mira and
 teo, and its group, berthing, are made-up fixtures.
 
-The sign-in service the Symphony ships, `crates/symphony-sign-in`, was read, not run. It signs a
-visitor in with Google or GitHub only (the two providers' addresses are compiled in,
-`crates/symphony-sign-in/src/google.rs:30-34`, `crates/symphony-sign-in/src/github.rs:28-32`),
+The sign-in service the Symphony ships, `crates/symphony-sign-in`, signs a visitor in with
+Google, GitHub or explicitly configured OIDC. The Google/GitHub addresses are compiled in;
+OIDC uses pinned issuer discovery. Native apps use its opt-in code and S256 exchange with
+factory-scoped credentials ([NATIVE_SIGN_IN](../../operations/NATIVE_SIGN_IN.md)). It
 keeps sessions in memory, gives a 12-hour cookie, signs a 5-minute header per request, signs
 everyone out when it restarts, and speaks plain HTTP, so an https address needs a TLS
 terminator, a program in front that handles the encryption
-([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)). Running it needed no outside account
+([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)). The comparison trial read the service
+and did not exercise live providers. Running it needed no outside account
 ([Not established](#not-established)); the merge decision does not turn on it, since the gate
 trusts the header, whose check was run.
 
@@ -291,7 +293,7 @@ Symphony.
 | T3 Code | The desktop app's remote servers over SSH (`t3code/docs/user/remote-access.md:43-49`) | Read | SSH access to the host, agent programs on its login path | Nothing |
 | T3 Code | The hosted web app `app.t3.codes` (`t3code/docs/user/remote-access.md:25`) | Read | An HTTPS route to the host (Connect or Tailscale HTTPS) | The hosted app's address: upstream's, or a fork's |
 | The Symphony | The tailnet (`apps/symphony-server/src/gate.rs:1-20`) | Read | Tailscale on each device | Nothing |
-| The Symphony | The sign-in service in front ([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)) | Read | A Google OAuth client or GitHub OAuth app, a TLS terminator for https, Rust and `curl` to build and run it; no installed release carries the service | The service and the terminator, by whoever runs the server |
+| The Symphony | The sign-in service in front ([SIGN_IN_SERVICE](../../operations/SIGN_IN_SERVICE.md)) | Read | A Google OAuth client, GitHub OAuth app or configured OIDC client, a TLS terminator for https, Rust and `curl` to build and run it; no installed release carries the service | The service and the terminator, by whoever runs the server |
 | The Symphony | A hosted board and hosted admission | Read | Nothing yet | Only a place in the server where hosted admission would plug in, tested against a fake host, with no real host ([the server guide](../../../apps/symphony-server/README.md#hosted-admission)); a build feature no release has, and no command reaches a hosted board ([POSTGRESQL](../../operations/POSTGRESQL.md#a-hosted-board)) |
 
 The relay keeps each linked machine's label, public key and addresses, and each phone's platform,

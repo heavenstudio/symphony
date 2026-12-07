@@ -1,6 +1,6 @@
 # `symphony-sign-in`: the Symphony's own sign-in service (docs/operations/SIGN_IN_SERVICE.md), a
 # program of its own that stands in front of the server, signs visitors in with Google by OpenID
-# Connect or with GitHub by OAuth 2, keeps the client secrets and the session, and passes each request
+# Connect, GitHub by OAuth 2 or configured OIDC, keeps the client secrets and the session, and passes each request
 # on signed with the header the server verifies (docs/operations/SIGNED_IN.md). Never published and
 # never shipped: nothing links it, the server knows it only by the public key `sign-in.toml` names,
 # and it reaches each provider through `curl`, so it adds no TLS crate.

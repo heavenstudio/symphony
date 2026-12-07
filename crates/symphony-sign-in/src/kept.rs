@@ -16,6 +16,7 @@ pub(crate) const SESSION_SECONDS: u64 = 12 * 60 * 60;
 struct Session {
     who: Who,
     until: u64,
+    ended: tokio::sync::watch::Sender<bool>,
 }
 
 /// The sessions.
@@ -33,6 +34,7 @@ impl Kept {
         self.sessions.insert(
             digest(&id),
             Session {
+                ended: tokio::sync::watch::channel(false).0,
                 who,
                 until: now.saturating_add(SESSION_SECONDS),
             },
@@ -45,6 +47,16 @@ impl Kept {
         (self.sessions.get(&digest(id)))
             .filter(|session| session.until > now)
             .map(|session| session.who.clone())
+    }
+
+    /// A native transport's revocation signal and absolute expiry. Dropping the sender ends feeds.
+    pub(crate) fn lease(
+        &self,
+        id: &str,
+        now: u64,
+    ) -> Option<(tokio::sync::watch::Receiver<bool>, u64)> {
+        let session = self.sessions.get(&digest(id)).filter(|s| s.until > now)?;
+        Some((session.ended.subscribe(), session.until))
     }
 
     /// Ends the session `id`: whether one was kept under it.

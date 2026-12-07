@@ -315,3 +315,35 @@ fn a_start_is_refused_where_the_servers_file_beside_it_names_another_key_or_orig
         "{folder}"
     );
 }
+
+#[test]
+fn oidc_auth0_and_native_clients_are_opt_in_validated_and_secrets_hidden() {
+    let (head, _) = GOOD.split_once("[google]").unwrap();
+    let oidc = "[auth0]\nissuer = \"https://tenant.example.auth0.com/\"\nclient-id = \"id\"\nclient-secret = \"disposable-secret\"\n";
+    let native = "[[native]]\nclient-id = \"symphony-ios\"\nredirect-uris = [\"com.example.symphony:/callback\"]\n";
+    let good = format!("{head}{oidc}{native}");
+    let settings = Settings::parse(&good).unwrap();
+    assert!(settings.google.is_none());
+    assert!(settings.github.is_none());
+    assert!(settings.auth0.is_some());
+    assert_eq!(settings.native.len(), 1);
+    assert!(!format!("{settings:?}").contains("disposable-secret"));
+    assert!(Settings::parse(&good.replace("[auth0]", "[oidc]")).is_ok());
+    for bad in [
+        good.replace("https://tenant", "http://tenant"),
+        good.replace("disposable-secret", ""),
+        good.replace("client-id = \"id\"", "client-id = \"\""),
+        format!("{good}{native}"),
+        format!("{good}{}", oidc.replace("[auth0]", "[oidc]")),
+        good.replace(
+            "com.example.symphony:/callback",
+            "https://evil.example/callback?wildcard=*",
+        ),
+        good.replace("symphony-ios", "invalid id"),
+        good.replace("https://board.example.com", "http://board.example.com"),
+        good.replace("[\"com.example.symphony:/callback\"]", "[]"),
+    ] {
+        let why = Settings::parse(&bad).unwrap_err();
+        assert!(!why.contains("disposable-secret"), "{why}");
+    }
+}

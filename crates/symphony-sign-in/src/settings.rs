@@ -41,6 +41,10 @@ const CLIENT_ID_BYTES: usize = 256;
 pub(crate) struct Secret(String);
 
 impl Secret {
+    pub(crate) fn new(text: String) -> Self {
+        Self(text)
+    }
+
     /// The secret itself, for the one request that sends it.
     pub(crate) fn expose(&self) -> &str {
         &self.0
@@ -79,11 +83,38 @@ pub(crate) struct Settings {
     pub(crate) google: Option<Client>,
     /// The GitHub OAuth app, where visitors sign in with GitHub.
     pub(crate) github: Option<Client>,
+    pub(crate) auth0: Option<Oidc>,
+    pub(crate) oidc: Option<Oidc>,
+    pub(crate) native: Vec<NativeClient>,
+}
+
+/// An explicitly configured confidential OIDC broker client. No provider is selected by default.
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub(crate) struct Oidc {
+    pub(crate) issuer: String,
+    pub(crate) client_id: String,
+    pub(crate) client_secret: String,
+}
+
+impl fmt::Debug for Oidc {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Oidc(hidden)")
+    }
+}
+
+/// Public native clients and their exact registered callbacks; never wildcard matched.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub(crate) struct NativeClient {
+    pub(crate) client_id: String,
+    pub(crate) redirect_uris: Vec<String>,
 }
 
 impl Settings {
     /// The settings `text` names: `listen`, `upstream`, `origin`, and a `[google]` table of
-    /// `client-id` and `client-secret`, a `[github]` table of the same, or both, and nothing else.
+    /// `client-id` and `client-secret`, `[github]`, optional `[auth0]` or `[oidc]`, and native
+    /// public-client registrations.
     ///
     /// # Errors
     ///
@@ -98,6 +129,10 @@ impl Settings {
             origin: String,
             google: Option<NamedClient>,
             github: Option<NamedClient>,
+            auth0: Option<Oidc>,
+            oidc: Option<Oidc>,
+            #[serde(default)]
+            native: Vec<NativeClient>,
         }
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields, rename_all = "kebab-case")]
@@ -120,12 +155,48 @@ impl Settings {
                     .into(),
             );
         }
-        if named.google.is_none() && named.github.is_none() {
+        if named.google.is_none()
+            && named.github.is_none()
+            && named.auth0.is_none()
+            && named.oidc.is_none()
+        {
             return Err(
-                "it names no client: name a [google] one, a [github] one, or both, each \
-                        with its client-id and client-secret"
+                "it names no client: name [google], [github], [auth0] or [oidc] with client-id and client-secret"
                     .into(),
             );
+        }
+        if named.auth0.is_some() && named.oidc.is_some() {
+            return Err("name either [auth0] or [oidc], not both".into());
+        }
+        for config in named.auth0.iter().chain(named.oidc.iter()) {
+            crate::oidc::issuer(&config.issuer)?;
+            checked_client(
+                "oidc",
+                config.client_id.clone(),
+                config.client_secret.clone(),
+            )?;
+        }
+        if !named.native.is_empty() && !named.origin.starts_with("https://") {
+            return Err("native clients require an HTTPS factory origin".into());
+        }
+        for (at, native) in named.native.iter().enumerate() {
+            if native.client_id.is_empty()
+                || native.client_id.len() > 256
+                || !native
+                    .client_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                || named.native[..at]
+                    .iter()
+                    .any(|other| other.client_id == native.client_id)
+                || native.redirect_uris.is_empty()
+                || !native
+                    .redirect_uris
+                    .iter()
+                    .all(|uri| crate::native::redirect(uri))
+            {
+                return Err("native needs a unique client-id and exact HTTPS, loopback or reverse-domain callback URIs".into());
+            }
         }
         let client = |name: &str, named: Option<NamedClient>| {
             named
@@ -138,6 +209,9 @@ impl Settings {
             origin: checked_origin(&named.origin)?,
             google: client("google", named.google)?,
             github: client("github", named.github)?,
+            auth0: named.auth0,
+            oidc: named.oidc,
+            native: named.native,
         })
     }
 

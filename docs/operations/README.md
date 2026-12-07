@@ -38,8 +38,9 @@ Setting the Symphony up and running it: a first project, the commands, the proje
   front of the server sends to say who a request is from: which services fit, the key and origin
   in the machine folder, the header's format and how to sign one, who it makes a request, and what
   is refused.
+- [Native remote factory sign-in](NATIVE_SIGN_IN.md) — public-client PKCE exchange, factory credentials and optional Auth0/OIDC.
 - [The Symphony's own sign-in service](SIGN_IN_SERVICE.md) — `symphony-sign-in`, a program apart
-  from the core that stands in front of the server, signs visitors in with Google or GitHub and
+  from the core that stands in front of the server, signs visitors in with Google, GitHub or configured OIDC and
   signs that header: setting it up from a Google client or a GitHub OAuth app to a signed-in
   visitor, what it does with a request, how a visitor signs in, its cookies and sign-out, and what
   is refused.

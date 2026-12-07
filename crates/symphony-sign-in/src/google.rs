@@ -57,6 +57,14 @@ pub(crate) struct Provider {
 }
 
 impl Provider {
+    pub(crate) fn endpoint(token: &str, curl: &str) -> Self {
+        Self {
+            authorize: AUTHORIZE.into(),
+            token: token.into(),
+            curl: curl.into(),
+        }
+    }
+
     /// Google.
     pub(crate) fn google() -> Provider {
         Provider {
@@ -148,6 +156,17 @@ pub(crate) fn subject(
     nonce: &str,
     now: u64,
 ) -> Result<String, &'static str> {
+    checked_subject(token, client_id, nonce, now, &ISSUERS)
+}
+
+/// Shared OIDC claims check; tokens must arrive directly from the configured TLS token endpoint.
+pub(crate) fn checked_subject(
+    token: &str,
+    client_id: &str,
+    nonce: &str,
+    now: u64,
+    issuers: &[&str],
+) -> Result<String, &'static str> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Audience {
@@ -180,7 +199,7 @@ pub(crate) fn subject(
         return Err(MALFORMED);
     }
     let claims: Claims = serde_json::from_slice(&bytes).ok().ok_or(MALFORMED)?;
-    if !ISSUERS.contains(&claims.iss.as_str()) {
+    if !issuers.contains(&claims.iss.as_str()) {
         return Err(ISSUER);
     }
     let audiences: Vec<&str> = match &claims.aud {

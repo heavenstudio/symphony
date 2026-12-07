@@ -1,6 +1,6 @@
 # The Symphony's own sign-in service
 
-`symphony-sign-in` stands in front of the server and signs each visitor in with Google or GitHub. It
+`symphony-sign-in` stands in front of the server and signs each visitor in with Google, GitHub or explicitly configured OIDC. It
 keeps what signing in needs, the client secrets and the session. It passes every request on to the
 server with the one signed header the server verifies ([SIGNED_IN](SIGNED_IN.md)), naming the
 person the provider signed in. It is a program of its own, apart from the core: nothing links it, and the server
@@ -10,14 +10,20 @@ knows it only by its public key. Any other service that signs the same header re
 Nothing in a project's `symphony.toml` sets it up: whoever runs the server does, once for the
 machine.
 
+Native apps use its opt-in public-client code and S256 exchange, through the system browser,
+with opaque factory-scoped sessions. Optional `[auth0]` and `[oidc]` configuration, client
+registrations, identity mapping and credential lifecycle are [NATIVE_SIGN_IN](NATIVE_SIGN_IN.md).
+
 ## What works today, and what waits
 
 - **Google**, by OpenID Connect. A visitor signs in with their Google account, and is the person
   whose profile holds their Google subject, `google:SUBJECT`.
 - **GitHub**, by OAuth 2, as an OAuth app. A visitor signs in with their GitHub account, and is
   the person whose profile holds its numeric id, `github:ID`.
-- **Either or both.** With one set, a visitor is sent straight to it. With both, a visitor is
-  offered the two, as two links.
+- **Optional OIDC**, including explicit Auth0 configuration, uses the broker and identity
+  mapping in [NATIVE_SIGN_IN](NATIVE_SIGN_IN.md#optional-auth0-or-self-hosted-oidc).
+- **One or several.** With one provider set, a visitor is sent straight to it. With several,
+  each is offered as a sign-in link.
 - **Sessions live in the service's memory.** A restart of the service signs every visitor out,
   and the next page they open sends them to sign in again, which the provider usually does
   straight away.
@@ -26,7 +32,7 @@ machine.
 
 ## What it needs
 
-- **A Google OAuth client** of the type Web application, **a GitHub OAuth app**, or both: each
+- **A Google OAuth client** of the type Web application, **a GitHub OAuth app**, or a configured **OIDC broker client**: each
   one's client id and secret.
 - **`curl` on `PATH`**, which it reaches each provider through. macOS has one; most
   Linux systems too.
@@ -107,7 +113,7 @@ The service keeps its two files there, beside the server's `sign-in.toml`. The e
    - **`upstream`** is the server behind it: an address and a port.
    - **`origin`** is `sign-in.toml`'s, by the same rule.
    - **`[google]`** and **`[github]`** are the providers visitors sign in with: either, or both.
-     Each holds its `client-id` and `client-secret`. A file that names neither is refused.
+     Each holds its `client-id` and `client-secret`. At least one provider is required; `[auth0]` or `[oidc]` can also stand alone.
 
    On macOS:
 
@@ -148,7 +154,8 @@ The service keeps its two files there, beside the server's `sign-in.toml`. The e
    just tasks-people add ana --display "Ana Lima" --signin google:110248495921238986420 --power speak --as HANDLE
    ```
 
-   A person who signs in with both is given both sign-ins.
+   An OIDC visitor reads their encoded `oidc:` sign-in there ([mapping](NATIVE_SIGN_IN.md#identity-and-authorization)).
+   A person who uses several providers is explicitly given each sign-in.
 
    Until then the server takes them as nobody's, and they see no board.
 
@@ -167,6 +174,8 @@ never sees them:
 | Path | What it is |
 | --- | --- |
 | `/.sign-in/callback` | Google's way back, the Google client's redirect URI |
+| `/.sign-in/oidc-callback` | The optional OIDC broker client's callback |
+| `/.sign-in/native/authorize`, `native/token`, `native/revoke` | Opt-in native app connection, exchange and sign-out ([contract](NATIVE_SIGN_IN.md)) |
 | `/.sign-in/github-callback` | GitHub's way back, the GitHub OAuth app's callback URL |
 | `/.sign-in/` | the visitor's own page: whom they are signed in as, and a button to sign out |
 | `/.sign-in/sign-out` | sign-out, a POST the page sends |
@@ -174,7 +183,7 @@ never sees them:
 Any other path under `/.sign-in/` is answered `404`, and so is the way back of a provider whose
 client is not set.
 
-**Every other request needs a session.**
+**Every other request needs a session.** Native requests use the separate bearer session and Origin described in [NATIVE_SIGN_IN](NATIVE_SIGN_IN.md).
 - **With one,** the service takes out every `Symphony-Signed-In` header the caller sent, every
   `Cookie` (the server reads none) and every header that is said of one connection alone. It sets
   `Host` to the origin's and adds a word it signs for that request alone. Then it passes the
@@ -186,8 +195,8 @@ client is not set.
   ends when the word it was opened with expires, five minutes later, and the client opens it again
   with a fresh word while the session holds. A session signed out keeps no feed.
 - **Without a session, nothing is passed on.** A browser's navigation to a page is sent to sign
-  in, and comes back to the path it asked for: straight to the one provider set, or, with both
-  set, to a page of two links, "Sign in with Google" and "Sign in with GitHub". Anything else is
+  in, and comes back to the path it asked for: straight to the one provider set, or, with several
+  set, to a page of provider links. Anything else is
   answered `401 Unauthorized: not signed in`, never sent to sign in: a fetch, a script, an image,
   a socket, a write.
 
@@ -196,8 +205,8 @@ service's private key:
 
 | Claim | What it holds |
 | --- | --- |
-| `iss` | `google` or `github` |
-| `sub` | Google's subject for the visitor, or their GitHub account's id |
+| `iss` | `google`, `github` or `oidc` |
+| `sub` | Google's subject, GitHub's id, or OIDC's issuer-bound encoded subject ([mapping](NATIVE_SIGN_IN.md#identity-and-authorization)) |
 | `aud` | the origin |
 | `iat` | the second the request was passed on |
 | `exp` | five minutes after it |
@@ -213,8 +222,8 @@ with GitHub, whose OAuth apps issue no id token.
 1. **To the provider.** A navigation with no session starts a sign-in: a fresh `state`, `nonce`
    and PKCE verifier, each 32 random bytes. The browser is sent to the provider with the `state`,
    the verifier's S256 challenge, the client id and the redirect URI; Google is also sent the
-   `nonce` and the scope `openid`, and GitHub no scope. With both set, the page of two links holds
-   one sign-in, and each link sends the browser to its provider for it.
+   `nonce` and the scope `openid`, as is configured OIDC, and GitHub no scope. With several
+   providers set, each link holds the same sign-in and sends the browser to its provider.
 2. **The flow cookie.** The browser is given a flow cookie that holds the sign-in under way: its
    `state`, `nonce`, verifier, the path to come back to and when it ends, ten minutes on. The
    service signs it (HMAC-SHA256) with a key it makes at each start and never writes, and keeps
@@ -276,7 +285,7 @@ The server also refuses a signed write or socket whose `Origin` is not the origi
 
 ## What is refused
 
-A way back from either provider is refused, with a page that offers to sign in again, and no
+A way back from any provider is refused, with a page that offers to sign in again, and no
 session is made, when:
 - its query names no `state`, no code, or a parameter twice;
 - the browser holds no flow cookie, or one the service did not sign: forged, altered, or signed
