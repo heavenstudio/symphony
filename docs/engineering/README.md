@@ -69,6 +69,8 @@ An analysis holds a proposal and its evidence: an approved design can still awai
 - [The client](analysis/merge-client.md) and
   [rules and budgets](analysis/merge-rules-and-budgets.md) cover the client base and the measured
   cost of opening its pages.
+- [FreeHand evaluation](analysis/freehand-evaluation.md) compares the coding workbench,
+  desktop costs and harness evidence against T3 Code and Symphony's required scope.
 - [Keeping up with upstream](analysis/merge-upstream-tracking.md) examines what happens to changes
   during later merges. [Harnesses as the seam](analysis/merge-harness-seam.md) compares direct
   adapters, extensions and the Agent Client Protocol. [Task thread connectors](analysis/thread-connectors.md)

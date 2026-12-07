@@ -24,6 +24,8 @@ workflow passes current byte, interaction and reconnect gates, or the owner expl
 the conflicting constraint. Today's shipped T3 browser measurements do not meet those caps.
 Orkas and Paperclip supply valuable agent/context and company-approval patterns; their complete
 shells leave more of the first delivery workflow to build.
+The [FreeHand evaluation](freehand-evaluation.md) separates its compact coding workbench from
+its agent harness and identifies interaction patterns that do not require adopting its backend.
 
 Compare the [authentic screens](#authentic-screens-by-job), inspect the
 [proposed wide and phone UI](#proposed-first-workflow), and read the
