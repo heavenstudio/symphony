@@ -13,10 +13,12 @@ macOS, Linux and Windows. The selected store design uses authoritative SQLite fo
 factory and PostgreSQL for a shared factory reached through its API. A shared Rust local engine
 and opt-in peer hosting remain proposed implementation, as
 [local and connected factories](local-and-remote-factories.md) specifies.
-Keep the React web/desktop workspace; Tauri 2 is a packaging candidate. Compare existing T3
-mobile/RN as the first implementation baseline and packaged WebView UI over the same Rust engine
-with SwiftUI on iPhone and Kotlin/Compose on Android before choosing the phone toolkit. Sharing
-the engine requires no single UI toolkit. Browser delivery alone does not meet the requirement.
+Keep the React web workspace. Cross-platform packaging and mobile rendering comparisons are
+technical studies, not the current native UI brief. The
+[native workspace design](local-and-remote-factories.md#native-workspace-and-remote-execution)
+covers Electron, iPhone and iPad and needs its own owner-reviewed result. The shell proposal in
+this document neither supplies that result nor blocks the design work. Sharing the engine
+requires no single UI toolkit. Browser delivery alone does not meet the requirement.
 
 **T3 Code as the complete shell is the strongest alternative** if continuous coding and upstream
 runtime/stock-client continuity become the primary release objective, and the actual combined

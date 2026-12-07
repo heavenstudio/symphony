@@ -439,6 +439,17 @@ owner's verdict and the reply.
   [2026-12-05 22:28] agent · resolved
   [2026-12-06 06:55] agent — You confirmed A: “start using t3code’s threads for our sessions (instead of only using herdr/terminal).” Reuse the selected thread UI and interaction logic with Symphony’s Rust backend. Start with a task-linked Codex session, live messages and tool activity, and human responses or approvals. Keep the terminal path during migration. This scope does not select the rest of the T3 feature catalogue.
 
+## Task-linked Codex thread landing
+
+The first task-linked Codex conversation is an opt-in browser feature for the person on the
+host machine. It opens alongside the task discussion and existing terminal session, not in
+their place. The thread shows tool activity and lets that person respond once to a supported
+approval showing the command and its absolute working directory. It does not migrate board
+agents to threads or establish native-app parity.
+
+- [ ] **task-codex-thread-landing** — On a task page, you can open a Codex conversation, follow its work and allow or deny a command after seeing where it runs. Keep the task discussion and terminal session alongside it. Is the implemented desktop and phone experience at [PR 482](https://github.com/heavenstudio/symphony/pull/482), head `ae4e507520845b123544b78dc4052ea66b562180`, ready to land? [[analysis/merge-agent-sessions#Task-linked Codex thread landing]]
+  [2026-12-07 18:00] agent — Pending for `app/task-codex-thread`. [Before views](/task/app/task-codex-thread#message-31854), [updated evidence and checks](/task/app/task-codex-thread#message-31919) and [independent review](/task/app/task-codex-thread#message-31936) are on the task. Updated views: [desktop light](/artifacts/uploads/da2773fdfc0529298c7845579256bbec4b387468b8c03987836da906e2e11234.png), [phone light](/artifacts/uploads/3688acca2a9dd207dfddf033f93cd29d086c36b98aaacbc8b04e9773cdfad4b4.png), [desktop dark](/artifacts/uploads/cd1e79f3e4b995421b988c6cd5bb35c4a602eb287e5d48dc94c1d9040642a66d.png) and [phone dark](/artifacts/uploads/a35a80160bc9f46f57211adf2ddb5a21f7082026be05adcb0529c84e2c096790.png). The resolved [hosting choice](#merge-agent-hosting) sets the direction, not this landing verdict. Neither the independent review nor the size-budget decision supplies that verdict. This card does not ask for native workspace approval or managed service ownership.
+
 ## What a later card decides
 
 These implementation decisions follow the approved A direction. They are named here and not posted; each row gives the
