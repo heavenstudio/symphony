@@ -1234,7 +1234,7 @@ fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() 
     let Some(mut chrome) = chrome() else { return };
     in_zone(&mut chrome, READER);
     chrome.viewport(1440, 900, false);
-    let drawn = "[data-ready=reports][aria-busy=false] .chart-plot";
+    let drawn = "[data-ready=reports][aria-busy=false] .chart .chart-when strong";
     open(&mut chrome, &site, drawn);
     assert_eq!(asked(&site), ["grain=hour&days=1&zone=America%2FSao_Paulo"]);
     let first_chart = "document.querySelector('.chart')";
@@ -1253,9 +1253,12 @@ fn a_reader_behind_utc_past_its_midnight_sees_the_evening_under_their_own_day() 
         "the reader's midnight is 1 Dec's, and no hour is 2 Dec's: {labels}"
     );
     choose(&mut chrome, "[data-grain=day]");
+    // The new report can finish its read before NearViewport mounts its first chart.
     assert!(
         chrome.wait_for(
-            "document.querySelector('.reports[aria-busy=false] [data-grain=day][aria-pressed=true]') !== null",
+            &format!(
+                "document.querySelector('.reports[data-ready=reports][aria-busy=false] [data-grain=day][aria-pressed=true]') !== null && {first_chart}?.querySelector('.chart-when strong') != null"
+            ),
             SHOWN
         ),
         "Days drew: {:?}",
