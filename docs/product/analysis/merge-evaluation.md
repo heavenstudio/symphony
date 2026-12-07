@@ -426,13 +426,13 @@ the original product-name recommendation. The table reflects its rejection and f
 | [product-concept-model](projects-sessions-agents.md#product-concept-model) | How do projects, one-off sessions and named agents relate? | B · Projects and named agents | Independent | — |
 | [memory-lesson-home](../../workflow/analysis/memory-layer.md#memory-lesson-home) | Where should a lesson live? | A · A reviewed change to the file it concerns, as today | Independent | — |
 | [memory-episode-written](../../workflow/analysis/memory-layer.md#memory-episode-written) | Should closing a task create an episode? | A · No episode stored, as now | Independent | — |
-| [product-name](../../design/analysis/product-name.md#product-name) | Which direction should the name take? | Rejected · Compare Clattermill and Humming Factory | Independent | — |
+| [product-name](../../design/analysis/product-name-decision-record.md#product-name) | Which direction should the name take? | Rejected · Compare Clattermill and Humming Factory | Independent | — |
 | [merge-client-base](../../engineering/analysis/merge-client.md#merge-client-base) | Which client should draw the pages? | A · T3 Code's client, page by page | merge-backend | merge-backend is D |
 | [merge-store](../../operations/analysis/merge-store.md#merge-store) | Which database engine should hold the board? | A · PostgreSQL, as today | merge-backend | — |
 | [merge-agent-hosting](merge-agent-sessions.md#merge-agent-hosting) | Where should agents staffed by the board run? | B · Board agents in terminals | merge-backend | merge-backend is D |
 | [paperclip-fusion](paperclip-evaluation.md#paperclip-fusion) | What should be taken from Paperclip? | B · Its ideas, built anew | merge-backend | — |
 | [orkas-fusion](orkas-evaluation.md#orkas-fusion) | What should be taken from Orkas? | C · Orkas as a reference only | product-concept-model, merge-backend, memory-lesson-home | merge-backend is B, C or D |
-| [role-names](../../design/analysis/product-name.md#role-names) | Which words should identify the roles? | B · A plain word for orchestrator | product-name | — |
+| [role-names](../../design/analysis/product-role-names.md#role-names) | Which words should identify the roles? | B · A plain word for orchestrator | product-name | — |
 | [merge-desktop-app](merge-desktop.md#merge-desktop-app) | Which desktop app should ship? | A · T3 Code's app, renamed | merge-client-base, merge-backend | merge-backend is B, C or D, or merge-client-base is B |
 | [merge-fork-holding](../../engineering/analysis/merge-upstream-tracking.md#merge-fork-holding) | Where should a fork keep product-specific code? | B · Own modules, thin hooks | merge-backend, merge-client-base | merge-backend is D, or if it is B or C and merge-client-base is B or C |
 | [merge-rules-kept](../../engineering/analysis/merge-rules-and-budgets.md#merge-rules-kept) | Which code should the Symphony’s rules govern? | B · The rules bind the product's own code | merge-backend, merge-client-base | merge-backend is D, or if it is B or C and merge-client-base is B or C |
@@ -493,7 +493,7 @@ and follow each relation to the feature at the other end.
 ### Design
 
 - [A redesign in T3 Code's language](../../design/analysis/merge-redesign.md). Each surface of the Symphony beside T3 Code's nearest surface, and what a redesign would change.
-- [The product's name](../../design/analysis/product-name.md). The current shortlist, the separate role-word choice, and the earlier naming evidence.
+- [The product's name](../../design/analysis/product-name.md). The current shortlist and links to the separate role wording decision and the naming evidence.
 
 ### Workflow
 
