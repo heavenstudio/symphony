@@ -1,8 +1,10 @@
 # FreeHand and T3 Code for Symphony
 
-**Keep Symphony's Rust authority and current client direction. Borrow FreeHand's transcript
-navigation, draft recovery and review-to-composer patterns, and use selected T3 Code interactions
-as the baseline for coding threads.** FreeHand is materially smaller in comparable source scopes
+**Preserve working Symphony surfaces and Rust contracts while testing frontend alternatives.**
+FreeHand's transcript navigation, draft recovery and review-to-composer patterns are candidates
+alongside selected T3 Code thread interactions. The rejected native UX remains on hold pending
+owner review of the replacement design. This report does not select a frontend. FreeHand has a
+materially smaller measured source footprint
 and its Apple Silicon preview installer is 36–38% smaller than the T3 Code releases sampled. This
 does not show that its desktop is faster under the same load or cheaper to integrate. FreeHand's
 desktop mainly hosts a browser renderer backed by its own Python authority. It does not implement
@@ -30,7 +32,7 @@ does not measure the T3 shell or T3's native App Server integration.
 | Claim | Evidence and limit |
 | --- | --- |
 | Higher scores and lower cost | Author-reported, 11 of 11 frontier settings vs each model's first-party CLI. +5.1 percentage points macro (95% CI +3.3 to +7.0) and 49.2% lower aggregate mean per-task cost (41.5–54.9%). Mean of per-setting cost reductions is 46.4%, a different estimator. Against the highest-scoring baseline in each setting, +2.7 pp (+0.9 to +4.5). Not every individual contrast is significant after multiplicity adjustment. |
-| Faster | Author-reported. Main table uses normalized net agent time: excludes recorded upstream 429/5xx backoff and adjusts for hardware, host concurrency and endpoint speed. Not a universal win: Astra TB-Science takes 58.9 vs Codex 35.3 minutes. Appendix H's separate matched rerun reports 1.17–1.62× mean relative time for alternatives across 10 cells. Raw macro minutes are 6.25 for FreeHand, 7.18 for first-party, 8.70 for OpenCode, with ratios averaged per cell, not divided from those means. |
+| Faster | Author-reported. Table 9's aggregate normalized time contrast versus first-party harnesses is −1.2 min (p = 0.380), which does not establish an overall speedup. Normalization excludes recorded upstream 429/5xx backoff and adjusts for hardware, host concurrency and endpoint speed. Astra TB-Science takes 58.9 vs Codex 35.3 minutes. Appendix H's separate rerun on the selected 44 common normal completions reports 1.17–1.62× mean relative time for alternatives across 10 cells. Raw macro minutes are 6.25 for FreeHand, 7.18 for first-party and 8.70 for OpenCode. Ratios are averaged per cell. |
 | Same-machine confirmation | Author-reported. 44 common completed tasks, 440 trials, 5 harnesses × 2 models per task. Counts by suite 20 AutomationBench, 9 ALE, 9 OSWorld, 4 TB4 and 2 TB-Science. Concurrent start, shared endpoints and time window, homogeneous hosts. Selected non-long-tail tasks and common completions exclude failures and long runs. Small strata do not establish p95, recovery time, or load on a real personal machine. |
 | Model-tier reversal | Author-reported, TB4, five rounds per configuration. GPT-6 Sol high gets 29.2 ± 5.2% (FreeHand) vs 34.9 ± 1.9% (Codex), at $0.97 vs $2.42 and 16.3 vs 19.3 normalized minutes. Sonnet 5.5 and DeepSeek V4.1 Flash reverse in the same direction on score. Round SD is not a CI. For Sol, the paired score difference is −5.7 pp, 95% CI −13.0 to +1.3 (Table 12), so that contrast is inconclusive at 95%. Sol is not evidence for or against our current `gpt-6.2-sol`. |
 | Cheaper or faster desktop | Not tested by the paper. OSWorld is about an agent operating apps in a guest VM, not FreeHand's Electron renderer. No model benchmark or model API request was made here. No independent reproduction of the paper turned up in the bounded literature/web search. Paper mirrors, summaries and the authors' dashboard are not replications. |
@@ -153,8 +155,8 @@ measurements](merge-client.md#decision-evidence) use a different T3 pin and work
 | Desktop, web and server combined production closure | Same 17 npm locations and 21 Python dependencies installed in the base environment | 999 external snapshots and 32 workspace packages |
 | Whole lock, including development/optional/platform variants | 281 npm locations and 46 non-project uv records | 2,584 pnpm package records |
 | Shipped browser JavaScript inventory | 707,491 bytes in 13 source JS files | 49,280,234 bytes in 1,000 built JS files |
-| Apple Silicon DMG, published bytes | [0.1.3 preview](https://github.com/microsoft/FreeHand/releases/tag/v0.1.3), 151,445,438 | [0.1.14 stable](https://github.com/pingdotgg/t3code/releases/tag/v0.1.14), 235,875,887, and [0.1.15 nightly](https://github.com/pingdotgg/t3code/releases/tag/v0.1.15-nightly.20261207.5851), 244,140,628 |
-| Apple Silicon app bundle, logical regular-file bytes | 331,542,801, FreeHand preview | 574,431,361, T3 stable |
+| Apple Silicon DMG, published bytes | [0.1.3 preview](https://github.com/microsoft/FreeHand/releases/tag/v0.1.3), 151,445,438 | [0.1.14 non-nightly Beta](https://github.com/pingdotgg/t3code/releases/tag/v0.1.14), 235,875,887, and [0.1.15 nightly](https://github.com/pingdotgg/t3code/releases/tag/v0.1.15-nightly.20261207.5851), 244,140,628 |
+| Apple Silicon app bundle, logical regular-file bytes | 331,542,801, FreeHand preview | 574,431,361, T3 Code (Beta) |
 
 Physical lines include comments and blanks. Classifications use the same suffixes and path
 rules with explicit generated exceptions. T3's checked-in reference trees under `.repos`
@@ -162,15 +164,19 @@ are vendor, not authored source. The shell scope excludes build scripts but incl
 glue. The whole-repo count includes marketing, scripts and tooling. Unmarked generated content
 may still be counted. Test file counts include non-code fixtures. npm install locations and
 pnpm snapshots both include transitive and optional dependencies but count peers and versions
-differently. Browser JS includes lazy chunks and is not bytes loaded on first visit. The release
+differently. Installed Python packages are a third unit. The shell bucket includes GNOME
+integration, and renderer and shared scopes include features outside the Mac path. The source
+inventory is not an import closure. The JS inventory juxtaposes source files and built chunks and
+is neither normalized shipped JS nor bytes loaded on first visit. None of these ratios estimates
+porting cost. The release
 sizes are GitHub asset metadata at distinct release pins. Bundle sizes are logical installed
 payload, measured without following links from SHA-256-verified read-only disk images.
 They exclude profile data and filesystem compression, so are not installed disk allocation.
 FreeHand's Frameworks directory is 264.3 MB and frozen CLI/Python resource folder is
 56.1 MB. T3's Frameworks directory is 251.0 MB and its application archive plus unpacked
 archive contents are 279.6 MB. These are directory totals, not exclusive attribution of every
-runtime component. Exact rules, commands and raw results are in the task's
-`artifacts/docs/freehand-evaluation` evidence.
+runtime component. See the [text digest](/artifacts/uploads/9129030a0825d28ba3bb69a5689c91ff710f75701f84306ab60ab9ed280da126.txt)
+and [reproduction archive with scripts and raw samples](/artifacts/docs/freehand-evaluation/freehand-evaluation-evidence.tar.gz).
 
 | Local observation | FreeHand | T3 Code |
 | --- | --- | --- |
@@ -241,7 +247,7 @@ TLS failure that was resolved by selecting Homebrew OpenSSL for fixture certific
 
 | Direction | Pieces affected |
 | --- | --- |
-| Keep Symphony base, port patterns | Add timeline navigation, draft acknowledgement, activity cues and review-comment drafts to web/Electron and Swift views. Adapt T3's environment, composer and approval interactions. No provider change. |
+| Preserve working surfaces, test pattern ports | Prototype timeline navigation, draft acknowledgement, activity cues and review-comment drafts alongside working Symphony surfaces and Rust contracts. No provider change or frontend selection. |
 | Copy isolated source | Consider the pure screen model in [terminal.js](https://github.com/microsoft/FreeHand/blob/608160a91accf4c7c445c4a6c0e793cf3388a59a/src/freehand/web/terminal.js) or extract geometry from [timeline.js](https://github.com/microsoft/FreeHand/blob/608160a91accf4c7c445c4a6c0e793cf3388a59a/src/freehand/web/timeline.js). The terminal has no graphics or mouse reporting. Timeline UI depends on DOM, view state and CSS. Prefer porting behavior unless copying demonstrably saves work after accessibility and maintenance. |
 | Rebase on FreeHand | Replace its HTTP/session authority inside [app.js](https://github.com/microsoft/FreeHand/blob/608160a91accf4c7c445c4a6c0e793cf3388a59a/src/freehand/web/app.js) and [workbench.js](https://github.com/microsoft/FreeHand/blob/608160a91accf4c7c445c4a6c0e793cf3388a59a/src/freehand/web/workbench.js). Rebuild board and review destinations, grants, approvals, recovery, provider integration, Swift surfaces and release plumbing. Reusing the stock shell without the Python backend does not buy those pieces. |
 | Optional harness adapter | ACP is a real seam, but FreeHand's ACP cannot request command approval and runs bash/MCP. A pass-through would bypass Rust grant enforcement. Explore only as a future externally provisioned or Rust-native adapter with a provable enforced execution boundary, not upstream Python bundled or invoked as Symphony tooling. |
@@ -280,11 +286,14 @@ and [notices](https://github.com/pingdotgg/t3code/tree/0919b795f51d24969c4605ae6
 
 ### What would change the recommendation
 
-1. **Interaction pilot, no runtime change.** In the pending workspace design use the same task,
-   checkout, permissions and transcript to try timeline, activity and draft patterns. Go only
-   if jumping to an older turn, returning to latest and retaining an annotated diff draft work
-   on desktop, iPhone and iPad with keyboard, touch, large text and split view. Keep existing
-   board/review links. Drop a treatment that interrupts reading during a stream.
+1. **Interaction pilot, no runtime change.** In the pending workspace design compare isolated
+   source reuse where practical with a pattern port over the same Rust contracts and fake
+   fixture. Exercise populated projects and non-project sessions, status, recents and pins,
+   task discussion versus coding, a document sidebar using the registered component with a
+   reliable return path, diff-to-draft recovery, and a bound approval and receipt. Compare
+   parity, added adapters and keyboard, touch, large text and split-view behavior across desktop,
+   iPhone and iPad. Preserve working board and review links. Drop treatments that interrupt
+   reading during streaming. Matched reuse versus port cost and desktop performance remain open.
 2. **Measure equivalent shells.** Compare the packaged fixture against the Symphony baseline,
    reporting first usable paint, bytes, attributed RSS, scroll frames, recovery and draft
    correctness. No-go if any current cap, approval binding or parity journey regresses.
