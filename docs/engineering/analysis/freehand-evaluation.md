@@ -35,7 +35,7 @@ does not measure the T3 shell or T3's native App Server integration.
 | Faster | Author-reported. Table 9's aggregate normalized time contrast versus first-party harnesses is −1.2 min (p = 0.380), which does not establish an overall speedup. Normalization excludes recorded upstream 429/5xx backoff and adjusts for hardware, host concurrency and endpoint speed. Astra TB-Science takes 58.9 vs Codex 35.3 minutes. Appendix H's separate rerun on the selected 44 common normal completions reports 1.17–1.62× mean relative time for alternatives across 10 cells. Raw macro minutes are 6.25 for FreeHand, 7.18 for first-party and 8.70 for OpenCode. Ratios are averaged per cell. |
 | Same-machine confirmation | Author-reported. 44 common completed tasks, 440 trials, 5 harnesses × 2 models per task. Counts by suite 20 AutomationBench, 9 ALE, 9 OSWorld, 4 TB4 and 2 TB-Science. Concurrent start, shared endpoints and time window, homogeneous hosts. Selected non-long-tail tasks and common completions exclude failures and long runs. Small strata do not establish p95, recovery time, or load on a real personal machine. |
 | Model-tier reversal | Author-reported, TB4, five rounds per configuration. GPT-6 Sol high gets 29.2 ± 5.2% (FreeHand) vs 34.9 ± 1.9% (Codex), at $0.97 vs $2.42 and 16.3 vs 19.3 normalized minutes. Sonnet 5.5 and DeepSeek V4.1 Flash reverse in the same direction on score. Round SD is not a CI. For Sol, the paired score difference is −5.7 pp, 95% CI −13.0 to +1.3 (Table 12), so that contrast is inconclusive at 95%. Sol is not evidence for or against our current `gpt-6.2-sol`. |
-| Cheaper or faster desktop | Not tested by the paper. OSWorld is about an agent operating apps in a guest VM, not FreeHand's Electron renderer. No model benchmark or model API request was made here. No independent reproduction of the paper turned up in the bounded literature/web search. Paper mirrors, summaries and the authors' dashboard are not replications. |
+| Cheaper or faster desktop | Not tested by the paper. OSWorld is about an agent operating apps in a guest VM, not FreeHand's Electron renderer. The original paper/desktop study made no model benchmark or model API request; the separate operational probes below did use model requests. No independent reproduction of the paper turned up in the bounded literature/web search. Paper mirrors, summaries and the authors' dashboard are not replications. |
 
 Five suites, shown as tasks × rounds per configured harness/model: TB4 63×5, TB-Science 70×3,
 ALE 105×3, OSWorld 108×3 and AutomationBench 600×2. Three high-effort frontier models were
@@ -100,7 +100,7 @@ file-private token, and neither mechanism substitutes for Symphony's authorizati
 | Authorization and execution | No command approval or model sandbox by default. Project trust gates instruction loading, not filesystem permission. Optional `pre_bash` hook can refuse. Shell and terminal use the host user's powers. | Per-thread, provider-dependent permission modes. Default Full access is not Symphony policy. A permission UI alone does not guarantee uniform provider enforcement. | Show command, absolute cwd, machine, request identity and consequence. Rust checks scope and expiry and consumes one approval once. No renderer-only decision, hook-as-sandbox or default privilege expansion. |
 | Recovery, persistence and context | Sessions/transcripts on disk, editable model-native context, drafts/preferences in SQLite, desktop draft backup. SSE resumes from a bounded 500-event buffer. UI can reload state. Terminal ends if daemon restarts. | Event projections and bounded replay, durable command intent and separate provider-session recovery. | Keep authoritative journal separate from mutable model context, with cursored resume or fresh snapshot and stale-action rejection. Borrow draft acknowledgement and activity cues, not FreeHand's journal semantics. |
 | Changes, undo, review and files | Turn/directory snapshots and overlap checks, selective revert preview, changes/files/Git panels, terminal, attachments, line comments held in draft. Undo excludes ignored and large files, outside paths and external side effects. | Worktrees, Git-backed checkpoints, provider-aware rollback, file/diff panes and line comments. | Borrow line-to-draft and clear conflict/overwrite states. Never map file undo to delivery rollback or re-run external effects. Keep revision-bound evidence and board review. |
-| Tools, peers and isolation | Bash, configured MCP and ACP session-scoped MCP. Local ACP v1 has init/new/load/prompt/cancel and streaming. No ACP permission requests, remote transport, session listing or fork. No T3-style durable delegated child workflow found. | Provider adapters including ACP and native Codex, tool surfaces and named subagent routing. Remote connections/pairing/SSH have their own transport and auth contracts. | Use Rust-owned native protocol first. An optional adapter needs proven stop/reap and enforced grants. A child agent's actions remain attributed to that child and machine. |
+| Tools, peers and isolation | Bash, configured MCP and ACP session-scoped MCP. Local ACP v1 has init/new/load/prompt/cancel and streaming. No ACP permission requests, remote transport, session listing or fork. Headless sessions can be launched and resumed by ID; no native Symphony callback or T3-style durable delegated child workflow found. | Provider adapters including ACP and native Codex, tool surfaces and named subagent routing. Remote connections/pairing/SSH have their own transport and auth contracts. | Use Rust-owned native protocol first. An optional adapter needs proven stop/reap and enforced grants. A child agent's actions remain attributed to that child and machine. |
 | Symphony work and delivery | No equivalent board, task role thread, review queue, design cards, document entrypoints, report/run evidence, catalogue or per-board administration found. | Issue, triage and workflow features are not Symphony's board, committed decisions or landing evidence. The [existing inventory](merge-client.md#a-t3-codes-client-page-by-page) makes the gap concrete. | Retain home, board/task actions, queue/review, docs/cards/comments, reports/runs, agents, people/settings and delivery/artifact links. A coding child links back to a task without becoming its record of authority. |
 | Accessibility and compact clients | Keyboard focus, shortcuts, reduced-motion handling and responsive browser panels have source tests. Minimum desktop window 420×480. iPhone/iPad native, VoiceOver, dynamic type and split view not verified. | Responsive browser, keyboard and mobile-specific layouts. Published upstream app is not proof of Swift or tablet parity. | Use native focus, reading order, touch targets, large text, iPad split view, and disconnected/read-only states. Do not ship browser resizing as native parity. |
 
@@ -115,6 +115,57 @@ sandbox. Public-link favicons may contact an external service. Symphony must kee
 not import that request behavior. T3 details come from [permissions](https://github.com/pingdotgg/t3code/blob/0919b795f51d24969c4605ae68eb41c4c956694e/docs/user/permission-modes.md),
 [provider capabilities](https://github.com/pingdotgg/t3code/blob/0919b795f51d24969c4605ae68eb41c4c956694e/docs/internals/03_providers.md),
 [subagents](https://github.com/pingdotgg/t3code/blob/0919b795f51d24969c4605ae68eb41c4c956694e/docs/user/subagents.md), [diffs](https://github.com/pingdotgg/t3code/blob/0919b795f51d24969c4605ae68eb41c4c956694e/docs/user/diffs.md) and [mobile layout](https://github.com/pingdotgg/t3code/blob/0919b795f51d24969c4605ae68eb41c4c956694e/docs/internals/11_mobile-layout.md).
+
+### Delegation and recurring board checks
+
+A separate functional follow-up inspected installed **FreeHand 0.1.3**, with the relevant CLI,
+controller and runtime files matching [source 1ac2ba4](https://github.com/microsoft/FreeHand/tree/1ac2ba45d915e765b5ad701dcc50dddd1ba31b7d).
+These observations do not replace the earlier source pins or measure quality, comparative
+speed, cost, sandboxing or production task delivery. The [retained operational evidence](../../history/freehand-session-orchestration.md)
+records commands, versions, results and the limits of each probe without local credentials.
+
+| Capability | Evidence and limit |
+| --- | --- |
+| Launch a helper and recover its result | **Observed:** `freehand -p TASK --json` created a distinct read-only helper on `gpt-6.1-sol` high and emitted session and result records. A successful result is evidence of that bounded assignment, not a board role, grant or general delivery guarantee. |
+| Resume the exact conversation | **Observed:** `--resume ID --model gpt-6.2-sol --effort high -p TASK --json` returned the same ID, `resumed: true`, and the requested marker with prior context. A separate 6.2 bootstrap also completed. This is functional model availability and continuity, not a paired model comparison. |
+| Address the desktop session | **Observed:** authenticated local API create, state read and title update worked; the empty desktop probe ran no model. No API message, queue, steer, cancellation or reconnect probe was completed. |
+| Follow up while busy | **Source-reviewed only:** `/api/sessions/ID/message` distinguishes `mode: "queue"` from `"steer"`. A session running in another process refuses submission rather than durably queueing it there. Headless resume is not a live-message channel; its per-session lock rejects concurrent execution. |
+| Observe completion and recover | **Source-reviewed only:** CLI JSONL includes a session ID and terminal result status; exit zero alone does not prove success. API SSE uses turn/idle events, with a 500-event in-memory replay buffer and state/history fallback, not durable event cursors. Stop/reap, interrupted delivery and cross-process recovery remain unproved by these probes. |
+
+**Keep FreeHand conversation identity separate from board identity.** The inspected desktop
+session inherited a `CODEX_THREAD_ID` belonging to the other orchestrator despite having its
+own `FREEHAND_SESSION`. Registering an autodetected Codex callback would therefore address the
+wrong conversation; it was deliberately not attempted. Symphony's examined launcher/callback
+code has no native FreeHand adapter. A FreeHand ID is not a board handle, and choosing an OpenAI
+model does not make the harness a Codex CLI session. Clear inherited native callback identities;
+formal delegates need their own authorized board handle and separate checkout. Do not inherit
+the parent's `TASKS_SESSION` or `TASKS_TASK` into an unassigned helper. An existing desktop daemon
+supplies its own environment, so cleaning the API caller's environment does not clean the child.
+
+Several additional limits come from source, not successful runtime probes. CLI `--resume`
+retains the saved provider; model/effort overrides apply to that invocation without changing
+future-session defaults. The API model/effort configuration endpoint also updates defaults,
+so it was not used in the trial. The examined headless path does not implement `--fork`, even
+though the interactive path does; a conversation copy is not worktree isolation. Trust controls
+instruction loading, not execution permissions, and a separately created worktree needs its
+trust checked. The local API bearer authorizes powerful host operations, not a narrowly scoped
+board notification. Do not publish it or substitute it for a project or device grant.
+
+**Recurring checks are a separate integration, not a stock FreeHand feature established here.**
+The examined CLI and documentation describe headless runs and the local daemon/API, but no
+built-in recurring scheduler or requirement/recommendation to grant Bash Full Disk Access was
+found. A custom 30-minute macOS `launchd` job registered but repeatedly failed with exit 126 and
+`Operation not permitted` before its script could access the checkout in Documents. The exact
+macOS privacy attribution was not established; there is no successful scheduled check, and the
+job is disabled. Broad Full Disk Access for `/bin/bash` would affect other Bash scripts too and
+is not a justified default for a reminder or a FreeHand adoption prerequisite.
+
+A narrower custom design to evaluate is an authenticated notification to an already-running
+FreeHand session, rather than a background shell reading the checkout. It is **not implemented
+or validated** here, still needs credential protection and queue/deduplication tests, and depends
+on daemon availability: the documented service can exit after ten idle minutes with no window
+open. Neither that proposal nor a timer is a native Symphony board callback. Integration should
+prove correct child attribution, bounded authority and recovery before relying on unattended work.
 
 ### What the screens support
 
