@@ -382,28 +382,29 @@ fn a_changes_verdict_turns_the_merge_off_and_a_new_head_is_pushed_pending_at_it(
     assert_eq!(journal(&r, SLUG).head, new);
 }
 
+fn assert_review_tip(r: &Repo, expected: &str) {
+    let store = &r.board.store;
+    let env = r.env(&r.root);
+    let task = store.get(SLUG).unwrap();
+    let tips = symphony_board::cli::probes::tips_on(Some(&r.root), store);
+    assert_eq!(tips(&task, None).unwrap().commit, expected);
+    for command in ["stamps", "runs"] {
+        let args = [command.into(), SLUG.into()];
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = symphony_board::cli::main(&args, &env, &mut &b""[..], &mut out, &mut err);
+        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.contains(&format!("TIP {SLUG} {expected}")), "{out}");
+    }
+}
+
 #[test]
 fn a_lost_replacement_acknowledgement_keeps_all_review_readers_on_the_previous_publication() {
     let (r, bare) = delivering();
     let (people, wt, first) = pending(&r, SLUG, "sim/jump.gd");
     let host = Host::new(&r, &bare);
     dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
-    let store = &r.board.store;
-    let env = r.env(&r.root);
-    let sees = |expected: &str| {
-        let task = store.get(SLUG).unwrap();
-        let tips = symphony_board::cli::probes::tips_on(Some(&r.root), store);
-        assert_eq!(tips(&task, None).unwrap().commit, expected);
-        for command in ["stamps", "runs"] {
-            let args = [command.into(), SLUG.into()];
-            let (mut out, mut err) = (Vec::new(), Vec::new());
-            let code = symphony_board::cli::main(&args, &env, &mut &b""[..], &mut out, &mut err);
-            assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
-            let out = String::from_utf8(out).unwrap();
-            assert!(out.contains(&format!("TIP {SLUG} {expected}")), "{out}");
-        }
-    };
-    sees(&first);
+    assert_review_tip(&r, &first);
     write(&wt, "sim/jump.gd", "extends Node # replacement\n");
     git(&wt, &["commit", "-qam", "the replacement"]);
     let replacement = head(&wt, "HEAD");
@@ -419,10 +420,39 @@ fn a_lost_replacement_acknowledgement_keeps_all_review_readers_on_the_previous_p
     );
     // The host pushed it but did not acknowledge the operation to Symphony.
     assert_eq!(head(&bare, &format!("refs/heads/{SLUG}")), replacement);
-    sees(&first);
+    assert_review_tip(&r, &first);
 
     dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
-    sees(&replacement);
+    assert_review_tip(&r, &replacement);
+}
+
+#[test]
+fn acknowledgement_pins_the_selected_head_when_the_ref_moves_before_publication() {
+    let (r, bare) = delivering();
+    let (people, wt, first) = pending(&r, SLUG, "sim/jump.gd");
+    let host = Host::new(&r, &bare).before("result", || {
+        // A bound dispatch reads the host after selecting its candidate, before publication.
+        write(&wt, "sim/jump.gd", "extends Node # unselected\n");
+        git(&wt, &["commit", "-qam", "after selection"]);
+    });
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    assert_review_tip(&r, &first);
+    write(&wt, "sim/jump.gd", "extends Node # selected\n");
+    git(&wt, &["commit", "-qam", "select me"]);
+    let selected = head(&wt, "HEAD");
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    let unselected = head(&wt, "HEAD");
+    assert_ne!(selected, unselected);
+    assert_eq!(host.request("publish")["head"], selected.as_str());
+    assert_eq!(head(&bare, &format!("refs/heads/{SLUG}")), selected);
+    assert_review_tip(&r, &selected);
+
+    // A direct land can acknowledge the newer head with blocking evidence before refusing
+    // to land it. That publication changes the review tip too, despite the land's refusal.
+    let (_, refused) = landed(&r, SLUG, &people.orch, &host);
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(host.request("publish")["head"], unselected.as_str());
+    assert_review_tip(&r, &unselected);
 }
 
 #[test]

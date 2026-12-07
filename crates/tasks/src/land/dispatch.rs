@@ -653,15 +653,16 @@ impl Landing<'_> {
         }
         self.repeated()?;
         self.unchecked().map_err(|refusal| self.refuse(refusal))?;
-        let tip = rev(&self.main, &format!("refs/heads/{slug}")).ok_or_else(|| {
+        let selected = self.select_head(&task)?.ok_or_else(|| {
             self.refuse(Refusal::thread(format!(
                 "{slug} has no branch in the main checkout to dispatch"
             )))
         })?;
+        let tip = &selected.tip;
         // Landed already at this head, by its own receipt ([`Landing::repeated`] refused any
         // other): a write's dispatch that ran once the land of its merge had closed the task and
         // dropped its journal. Nothing is published to a pull request merged, and nothing stopped.
-        if let Some(receipt) = Receipt::read(&self.folder, slug).filter(|kept| kept.head == tip) {
+        if let Some(receipt) = Receipt::read(&self.folder, slug).filter(|kept| kept.head == *tip) {
             unmark(&self.folder, slug);
             return Ok(format!(
                 "{slug} landed already as {} from {} by pull request #{} of {}: nothing is \
@@ -678,7 +679,8 @@ impl Landing<'_> {
         {
             return done;
         }
-        let task = self.reviewed_again(task, &tip)?;
+        let (task, selected) = self.reviewed_selection(task, selected)?;
+        let tip = &selected.tip;
         // Out of review with its merge armed: turned off before anything is published, as a
         // publication that keeps its evidence standing would leave the host seconds to merge a
         // task moved back to work.
@@ -686,26 +688,18 @@ impl Landing<'_> {
             if let Left::Ended(line) = self.left_review(earlier, &task.status)? {
                 return Ok(line);
             }
-            self.publish_head(&task, &tip, &CLOSES, String::new(), false)?;
-            let line = off(slug, &task.status, &tip);
+            self.publish_head(&task, &selected, &CLOSES, String::new(), false)?;
+            let line = off(slug, &task.status, tip);
             self.post(&line, None);
             return Ok(line);
         }
-        let snapshot = self.read_evidence(&task, &tip, false)?;
-        let current_visit = if closes {
-            self.store.review_visit(slug)?
-        } else {
-            None
-        };
+        let snapshot = self.read_evidence(&task, tip, false)?;
         if let Some(journal) = journal.filter(|journal| {
             closes
                 && journal.stage == Stage::Armed
-                && journal.head == tip
+                && journal.head == *tip
                 && journal.revision == snapshot.revision
-                && publication
-                    .as_ref()
-                    .map(|published| (published.visit, published.head.as_str()))
-                    == current_visit.map(|visit| (visit, tip.as_str()))
+                && selected.acknowledged_by(publication.as_ref())
         }) {
             if let Some(said) = watch_start(self.env, &self.main) {
                 self.say(&format!("land {slug}: {said}"));
@@ -716,7 +710,8 @@ impl Landing<'_> {
                 journal.binding.map_or(0, |binding| binding.pull)
             ));
         }
-        let (journal, eligible) = self.publish_head(&task, &tip, &CLOSES, String::new(), false)?;
+        let (journal, eligible) =
+            self.publish_head(&task, &selected, &CLOSES, String::new(), false)?;
         if closes {
             return self.arm(journal, eligible);
         }
@@ -725,8 +720,32 @@ impl Landing<'_> {
             "{slug} is {}: its checks say its evidence at {}, and it is armed once it moves to \
              review",
             task.status,
-            short(&tip)
+            short(tip)
         ))
+    }
+
+    /// A review visit created by this dispatch gets its own selection. If its ref no longer
+    /// names the head just judged, leave that new visit to a fresh dispatch instead.
+    fn reviewed_selection(
+        &mut self,
+        task: Task,
+        selected: delivery::SelectedHead,
+    ) -> Result<(Task, delivery::SelectedHead), Stop> {
+        let was_done = task.status == "done";
+        let task = self.reviewed_again(task, &selected.tip)?;
+        if was_done && task.status == "review" {
+            let replacement = self
+                .select_head(&task)?
+                .filter(|replacement| replacement.tip == selected.tip)
+                .ok_or_else(|| {
+                    self.refuse(Refusal::thread(format!(
+                        "{} changed head while it returned to review: dispatch its new head again",
+                        task.slug
+                    )))
+                })?;
+            return Ok((task, replacement));
+        }
+        Ok((task, selected))
     }
 
     /// `task` as a dispatch goes on with it at `tip`, its branch's head: back in review, by the
@@ -845,7 +864,9 @@ impl Landing<'_> {
     /// while `symphony/eligible` is pending.
     pub(super) fn watched(mut self, clock: i64) -> Result<String, Stop> {
         let slug = self.slug;
-        let Some(journal) = Journal::read(&self.folder, slug).filter(Journal::watched) else {
+        let Some((journal, publication)) = Journal::read_with_publication(&self.folder, slug)
+            .filter(|(journal, _)| journal.watched())
+        else {
             return Ok(format!("{slug} is not armed at the host"));
         };
         if journal.settling() {
@@ -858,7 +879,8 @@ impl Landing<'_> {
         let Some(binding) = journal.binding.clone() else {
             return Ok(format!("{slug} is armed and bound to no pull request"));
         };
-        let tip = rev(&self.main, &format!("refs/heads/{slug}"));
+        let selected = self.select_head(&task)?;
+        let tip = selected.as_ref().map(|head| head.tip.as_str());
         // A publication that stopped before the host answered its arming again: whatever its
         // checks said when it stopped, the host may merge it, so it is read every round.
         let unfinished = journal.stage != Stage::Armed;
@@ -879,7 +901,7 @@ impl Landing<'_> {
                 Err(why) => return Ok(unread(&why)),
             };
             match delivery::state(&read) {
-                ("merged", _) if tip.as_ref().is_none_or(|tip| *tip == journal.head) => {
+                ("merged", _) if tip.is_none_or(|tip| tip == journal.head) => {
                     return self.merged(journal, Some(&task.status));
                 }
                 ("merged", _) => {
@@ -887,7 +909,7 @@ impl Landing<'_> {
                         "pull request #{} was merged at {} and {slug}'s branch is at {}",
                         binding.pull,
                         short(&journal.head),
-                        short(tip.as_deref().unwrap_or_default())
+                        short(tip.unwrap_or_default())
                     );
                     return Err(self.hold(journal, what));
                 }
@@ -907,27 +929,31 @@ impl Landing<'_> {
                 }
             });
         }
-        let task = match &tip {
-            Some(tip) => self.reviewed_again(task, tip)?,
-            None => task,
-        };
         // A head or evidence that changed since it was published, or a publication that did not
         // end: dispatched again.
-        if let Some(tip) = tip {
-            let snapshot = self.read_evidence(&task, &tip, false)?;
-            if unfinished || tip != journal.head || snapshot.revision != journal.revision {
+        if let Some(selected) = selected {
+            let (task, selected) = self.reviewed_selection(task, selected)?;
+            let tip = selected.tip.as_str();
+            let snapshot = self.read_evidence(&task, tip, false)?;
+            if unfinished
+                || tip != journal.head
+                || snapshot.revision != journal.revision
+                || !selected.acknowledged_by(publication.as_ref())
+            {
                 self.say(&format!(
                     "land {slug}: {}: publishing it again",
                     if tip != journal.head {
                         "its head changed since it was published"
                     } else if unfinished {
                         "its publication did not end while its merge is armed"
-                    } else {
+                    } else if snapshot.revision != journal.revision {
                         "its evidence changed since it was published"
+                    } else {
+                        "its current review visit has no matching publication"
                     }
                 ));
                 let (journal, eligible) =
-                    self.publish_head(&task, &tip, &CLOSES, String::new(), false)?;
+                    self.publish_head(&task, &selected, &CLOSES, String::new(), false)?;
                 return self.arm(journal, eligible);
             }
         }
