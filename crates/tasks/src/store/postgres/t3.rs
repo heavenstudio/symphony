@@ -88,8 +88,9 @@ END observe_;",
 }
 
 /// Checkpoint the owning rollout and add its new calls in the same transaction. The task lock
-/// serializes this write with moves and registration. The source counter also fences concurrent
-/// attempts to use the same Codex thread from two different T3 bindings.
+/// serializes this write with moves and registration. Lock the binding next, as observations do.
+/// An observation can commit without changing the task row, so the binding lock is what forces
+/// a stale repeatable-read snapshot to retry. The source counter fences reuse across bindings.
 pub(in crate::store) fn usage() -> Pg<'static> {
     Pg::script(format!(
         "<<codex_usage_>>
@@ -98,7 +99,8 @@ DECLARE prior_ task_session; status_ text; round_ bigint; source_ jsonb; binding
 BEGIN
 {}
 SELECT status INTO status_ FROM task WHERE slug = v ->> 'slug' FOR UPDATE;
-SELECT * INTO prior_ FROM task_session WHERE id = jsonb_build_array(v -> 'slug', v -> 'actor');
+SELECT * INTO prior_ FROM task_session WHERE id = jsonb_build_array(v -> 'slug', v -> 'actor')
+    FOR UPDATE;
 IF NOT FOUND OR NOT starts_with(prior_.restore, 't3:') OR prior_.pane <> '' OR prior_.claude_session <> ''
     OR split_part(prior_.restore, '|', 2) <> v ->> 'thread'
     OR prior_.worktree <> v ->> 'checkout' OR prior_.branch <> v ->> 'branch'

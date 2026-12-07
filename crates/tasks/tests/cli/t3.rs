@@ -876,3 +876,80 @@ fn t3_codex_usage_books_only_new_complete_calls_to_each_bound_role_and_round() {
         5
     );
 }
+
+#[test]
+fn t3_codex_usage_waiting_on_a_terminal_observation_does_not_book_calls() {
+    use serde_json::json;
+
+    let (c, root) = in_project("t3-codex-usage-race", "[project]\nname = \"p\"\n");
+    let slug = "tools/codex-race";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    c.ok(&orch, &["create", slug, "codex usage race"]);
+    c.ok(&worker, &["claim", slug]);
+
+    let checkout = root.join("racing-delegate");
+    let dir = checkout.to_str().unwrap();
+    git(
+        &root,
+        &["worktree", "add", "-q", "-b", "racing-delegate", dir],
+    );
+    c.ok(
+        &orch,
+        &[
+            "t3-register",
+            slug,
+            &worker,
+            "executor",
+            "delegate-race",
+            "thread-race",
+            dir,
+            "gpt-6.2-sol",
+        ],
+    );
+    let rollout = checkout.join("rollout.jsonl");
+    crate::append(&rollout, &[
+        json!({"type":"session_meta","payload":{
+            "id":"codex-race","cwd":dir,"model_provider":"openai"
+        }}).to_string(),
+        json!({"type":"event_msg","payload":{"type":"token_count","info":{
+            "total_token_usage":{"total_tokens":12},
+            "last_token_usage":{"input_tokens":10,"cached_input_tokens":7,"output_tokens":2,"total_tokens":12}
+        }}}).to_string(),
+    ]);
+    let mut env = c.env.clone();
+    env.cwd = checkout;
+    env.vars
+        .insert("T3CODE_THREAD_ID".into(), "thread-race".into());
+    env.vars
+        .insert("CODEX_THREAD_ID".into(), "codex-race".into());
+
+    // Observation has the task lock but waits here on its binding. Usage takes its snapshot
+    // and queues on the unchanged task row before observation can update the binding.
+    let (observed, usage) = crate::pg_lifecycle::ordered_row_writes(
+        &env,
+        "SELECT id FROM task_session WHERE slug = 'tools/codex-race' FOR UPDATE",
+        || {
+            c.run_as(
+                &orch,
+                &["t3-observe", slug, &worker, "thread-race", "completed"],
+                "",
+            )
+        },
+        || {
+            crate::run(
+                &env,
+                &["t3-usage", slug, rollout.to_str().unwrap(), "--as", &worker],
+                "",
+            )
+        },
+    );
+    assert_eq!(observed.code, 0, "{}", observed.err);
+    assert_eq!(usage.code, 1, "{} {}", usage.out, usage.err);
+    assert!(
+        usage.err.contains("usage requires the live T3 delegate"),
+        "{}",
+        usage.err
+    );
+    assert!(c.store().spent_on(&[slug]).unwrap().is_empty());
+}
