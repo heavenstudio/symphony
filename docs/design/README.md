@@ -30,5 +30,4 @@ The pictures beside them that no analysis shows are the ones a card in the
 
 - [A redesign in T3 Code’s visual language](analysis/merge-redesign.md) maps the Symphony’s pages
   to the candidate components.
-- [The product’s name](analysis/product-name.md) compares naming directions for the product and its
-  roles.
+- [The product’s name](analysis/product-name.md) gives the current shortlist and links to the role wording decision.
