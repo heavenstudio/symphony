@@ -345,7 +345,7 @@ fn a_long_trail_gives_way_and_the_reader_s_name_stays_in_the_bar() {
 /// the reader's name is cut, no narrower than its least (3.5rem, with its padding and border) and
 /// at it; whether the project's name beside the mark is whole; and whether the bell is drawn
 /// alone, its name kept for a reader that is told it.
-pub(super) const BESIDE_PANEL: &str = r#"(() => {
+const BESIDE_PANEL: &str = r#"(() => {
     const q = s => document.querySelector(s);
     const box = e => e.getBoundingClientRect();
     const mid = e => (box(e).top + box(e).bottom) / 2;
@@ -389,12 +389,6 @@ pub(super) fn open_beside(page: &mut Chrome, panel: &str) {
         super::components::open_panel(page);
     }
     page.frames();
-}
-
-/// The header beside the side panel `panel` names, opened on the page shown (`open_beside`).
-pub(super) fn beside_panel(page: &mut Chrome, panel: &str) -> serde_json::Value {
-    open_beside(page, panel);
-    page.eval(BESIDE_PANEL)
 }
 
 /// What the header holds beside the open side panel: whether it ends where the panel starts, is
@@ -463,19 +457,38 @@ pub(super) fn sweep(
     (wrong, alone)
 }
 
-/// The header beside an open panel as it is held: pushed aside, one row, every part in its box,
-/// the shown page whole, the crumbs at `crumbs` wide (none: null), the reader's long name cut and
-/// at its least or more (`at_least`, at it), the project's name whole or not, the bell alone or
-/// not.
-pub(super) fn beside(
+/// Check what the header promises at this width. The exact width at which the brand clips or
+/// the bell loses its label depends on the room the tabs, lit page and system font actually take.
+pub(super) fn assert_beside_panel(
+    page: &mut Chrome,
+    panel: &str,
     crumbs: Option<u64>,
-    at_least: bool,
-    brand_whole: bool,
-    bell_alone: bool,
+    case: &str,
 ) -> serde_json::Value {
-    json!({"pushed":true,"oneRow":true,"inBar":true,"shownWhole":true,"crumbs":crumbs,
-        "nameCut":true,"nameAtLeast":true,"nameAtItsLeast":at_least,"brandWhole":brand_whole,
-        "bellAlone":bell_alone})
+    open_beside(page, panel);
+    let held = page.eval(BESIDE_PANEL);
+    for key in [
+        "pushed",
+        "oneRow",
+        "inBar",
+        "shownWhole",
+        "nameCut",
+        "nameAtLeast",
+    ] {
+        assert_eq!(held[key], true, "{case}: {held}");
+    }
+    assert_eq!(held["crumbs"], json!(crumbs), "{case}: {held}");
+    if held["brandWhole"] == false {
+        assert_eq!(held["nameAtItsLeast"], true, "{case}: {held}");
+    }
+    let room = page.eval(SWEPT);
+    assert_eq!(room["inside"], true, "{case}: {room}");
+    assert_eq!(
+        room["nameFits"],
+        json!(held["bellAlone"] == false),
+        "{case}: {room}"
+    );
+    held
 }
 
 /// Beside an open side panel on a narrow desk, 901 wide, the narrowest a panel pushes the header
@@ -504,12 +517,13 @@ fn beside_an_open_panel_the_header_keeps_one_row_the_name_and_the_shown_page() {
                 ("/tasks", ".waiting-board:not(.waiting-ghost)", None),
             ] {
                 open(&mut page, &site, path, ready);
-                let tight = width == 901 && panel == "#activity-panel";
-                assert_eq!(
-                    beside_panel(&mut page, panel),
-                    beside(crumbs, tight, !tight || crumbs.is_some(), false),
-                    "{width} wide, {panel} open, {path}"
-                );
+                let case = format!("{width} wide, {panel} open, {path}");
+                let held = assert_beside_panel(&mut page, panel, crumbs, &case);
+                assert_eq!(held["bellAlone"], false, "{case}: {held}");
+                if width == 1024 {
+                    assert_eq!(held["brandWhole"], true, "{case}: {held}");
+                    assert_eq!(held["nameAtItsLeast"], false, "{case}: {held}");
+                }
             }
         }
     }
