@@ -584,7 +584,7 @@ from the templates `symphony init` installs beside the orchestrator's skill, and
 [its page](../../../.agents/skills/task-orchestrator/dream-brief.md) keeps staffing them and the
 experiments.
 
-- [x] **dream-first-step** — What comes first. A: dreams alone, counted and filed by the orchestrator from its page with no code, each filing its findings as tasks from its first run. B: the same, but the first two only report: their findings come to you as one card each to read before anything is filed. C: everything at once: the count in the board, the refactor review beside the dream, and experiments. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#6. A smallest first step]]
+- [r] **dream-first-step** — What comes first. A: dreams alone, counted and filed by the orchestrator from its page with no code, each filing its findings as tasks from its first run. B: the same, but the first two only report: their findings come to you as one card each to read before anything is filed. C: everything at once: the count in the board, the refactor review beside the dream, and experiments. Recommended: A. Approve and say A, B or C in the note, or comment. [[analysis/dreaming#6. A smallest first step]]
   [2026-12-01 09:20] agent — Posted for the board task `docs/dreaming-and-refactor-cadence`.
 
     **What each costs.** A and B build nothing: one page's lines and a brief template, and each dream $10 to $20. C is several build tasks before the first dream runs: the count and its filing in the land, the settings, the refactor review's template, and the experiment's assignment, model per arm and cost by arm.
@@ -594,6 +594,7 @@ experiments.
     **Earlier verdicts checked.** No card decides a dream or its rollout.
   [2026-12-01 09:52] owner · approved — A
   [2026-12-06 07:19] agent — Your A was carried out. The first two dreams filed findings as tasks, and their results are in the Then judged section below. The separate memory cards ask where future lessons live and whether each closed task needs a stored account.
+  [2026-12-06 07:19] agent · resolved
 
 ### Then judged
 
