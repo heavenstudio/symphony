@@ -327,9 +327,9 @@ impl Store {
     }
 
     /// `what` (a post or a changes verdict to `slug`'s executor, or to `only` when that handle
-    /// executes it) has no executor to read it now: none has a native callback, and each has its
-    /// pane recorded closed or no live beat. The task's orchestrators hear it at once on the
-    /// thread, with the restore line of each executor whose pane was closed. A post to a handle
+    /// executes it) has no executor known to read it now. Native availability uses callback or
+    /// pane and heartbeat; T3 uses the last runtime observation and board heartbeat separately.
+    /// The task's orchestrators hear it at once on the thread with recovery advice. A post to a handle
     /// that does not execute `slug` is left alone. Under `key`, it is said once per key on the
     /// thread however often it is asked. Never fails the write it follows: what went wrong goes to
     /// stderr.
@@ -367,6 +367,16 @@ impl Store {
         for executor in executors {
             let handle = executor.handle.as_str();
             let mine: Vec<_> = launched.iter().filter(|s| s.handle == handle).collect();
+            if let Some(row) = mine.last().filter(|s| super::t3::external(s)) {
+                if executor.health == Health::Live && !super::t3::terminal(row) {
+                    return Ok(());
+                }
+                gone.push(format!(
+                    "{handle}: {}",
+                    super::t3::inbox_recovery(row, executor.health)
+                ));
+                continue;
+            }
             let closed = mine
                 .last()
                 .filter(|_| mine.iter().all(|s| s.closed.is_some()));

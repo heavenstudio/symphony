@@ -798,7 +798,7 @@ pub(crate) fn digest_on(
     };
     let unanswered: Vec<_> = pending
         .into_iter()
-        .filter(|p| !busy.contains(p.handle.as_str()))
+        .filter(|p| p.terminal_t3() || !busy.contains(p.handle.as_str()))
         .map(|p| Advice::of(p, &verifying))
         .collect();
     for t in tasks {

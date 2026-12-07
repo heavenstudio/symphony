@@ -55,6 +55,7 @@ pub(crate) struct Executor {
     pub health: Health,
     /// Current ownership of this task, independent of the session's global activity.
     pub held: bool,
+    pub t3: Option<TaskSessionRow>,
 }
 
 #[derive(Clone, Debug)]
@@ -78,6 +79,7 @@ impl Pending {
         self.executor
             .as_ref()
             .filter(|executor| executor.held)
+            .filter(|executor| !executor.t3.as_ref().is_some_and(super::t3::terminal))
             .is_some_and(|executor| {
                 successors::active(
                     &self.role,
@@ -91,11 +93,17 @@ impl Pending {
     pub fn overdue(&self, now: f64) -> bool {
         self.due(now)
             && (matches!(self.health, Health::Lost | Health::Left)
-                || self.launch.as_ref().is_some_and(|s| s.closed.is_some()))
+                || self.launch.as_ref().is_some_and(|s| {
+                    if super::t3::external(s) {
+                        super::t3::terminal(s)
+                    } else {
+                        s.closed.is_some()
+                    }
+                }))
     }
 
     /// Its role answers for its task in this status and its post is half an hour old: overdue
-    /// once its agent is gone or its launch closed as well.
+    /// once its agent is gone, its native pane is closed, or T3 reported the delegate ended.
     fn due(&self, now: f64) -> bool {
         let applicable = match self.role.as_str() {
             "executor" => OPEN.contains(&self.status.as_str()),
@@ -106,11 +114,26 @@ impl Pending {
     }
 
     pub fn command(&self) -> String {
-        if let Some(launch) = self.launch.as_ref().filter(|s| restorable(s)) {
+        if let Some(advice) = self.t3_recovery() {
+            advice
+        } else if let Some(launch) = self.launch.as_ref().filter(|s| restorable(s)) {
             format!("just tasks restore {} {}", launch.slug, self.handle)
         } else {
             format!("just tasks launch {} --role {}", self.slug, self.role)
         }
+    }
+
+    pub(crate) fn t3_recovery(&self) -> Option<String> {
+        self.launch
+            .as_ref()
+            .filter(|s| super::t3::external(s))
+            .map(|s| super::t3::inbox_recovery(s, self.health))
+    }
+
+    pub(crate) fn terminal_t3(&self) -> bool {
+        self.launch
+            .as_ref()
+            .is_some_and(|s| super::t3::external(s) && super::t3::terminal(s))
     }
 }
 
@@ -195,10 +218,17 @@ fn owed(
             .roles
             .iter()
             .any(|r| r.role == "executor" && r.handle == handle);
+        let t3 = launches
+            .iter()
+            .rev()
+            .find(|s| s.slug == task.slug && s.handle == handle && s.role == "executor")
+            .filter(|s| super::t3::external(s))
+            .cloned();
         Executor {
             handle,
             health,
             held,
+            t3,
         }
     });
     for post in &mut thread {

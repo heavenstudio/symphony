@@ -15,6 +15,26 @@ pub(crate) fn external(row: &crate::rows::TaskSessionRow) -> bool {
     row.pane.is_empty() && row.claude_session.is_empty() && row.restore.starts_with(PREFIX)
 }
 
+pub(crate) fn terminal(row: &crate::rows::TaskSessionRow) -> bool {
+    matches!(
+        row.closed_why.as_str(),
+        "completed" | "failed" | "cancelled" | "interrupted"
+    )
+}
+
+pub(crate) fn inbox_recovery(
+    row: &crate::rows::TaskSessionRow,
+    health: crate::health::Health,
+) -> String {
+    let slug = &row.slug;
+    let handle = &row.handle;
+    let state = &row.closed_why;
+    let health = health.as_str();
+    format!(
+        "T3 observation {state}, board heartbeat {health}; check just tasks t3-status {slug} {handle} and just tasks inbox --as {handle}; if the delegate is unavailable and work remains, arrange a new delegate in T3"
+    )
+}
+
 pub(crate) struct Delegate<'a> {
     pub slug: &'a str,
     pub handle: &'a str,

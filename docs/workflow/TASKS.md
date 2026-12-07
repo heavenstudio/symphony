@@ -3452,6 +3452,10 @@ Send task messages with `just tasks say SLUG TEXT --to HANDLE --as ORCHESTRATOR`
 reads them with `just tasks inbox --as HANDLE`. The board does not push T3 callbacks or treat a T3
 thread ID as a Codex callback address. Use native T3 event delivery and the task thread together,
 and record an assessor's decision through the normal independent assessment command.
+An absent terminal pane does not make a T3 inbox post unreadable or overdue. Immediate escalation
+names the last T3 observation and board heartbeat separately if the heartbeat is not live or T3
+reported an end. PULL flags an old unanswered post when the heartbeat is lost or the delegate
+has ended, and points to board inbox and T3 status rather than terminal restore or launch.
 
 ### Going to a session
 

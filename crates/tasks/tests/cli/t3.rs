@@ -466,3 +466,145 @@ fn review_pins_evidence_to_the_acknowledged_delivery_not_the_t3_ref() {
     git(&root, &["branch", "-f", slug, &ahead]);
     sees(&published);
 }
+
+#[test]
+fn t3_addressed_inbox_and_overdue_advice_follow_observation_and_heartbeat() {
+    use crate::Case;
+    use symphony_board::cli::pull::digest_with_tips;
+
+    let (c, root) = in_project("t3-inbox", "[project]\nname = \"p\"\n");
+    let slug = "tools/inbox";
+    let orch = c.register("orchestrator");
+    let worker = c.register("worker");
+    c.ok(&orch, &["create", slug, "addressed work"]);
+    c.ok(&worker, &["claim", slug]);
+    let checkout = root.join("inbox-wt");
+    let dir = checkout.to_str().unwrap();
+    git(&root, &["worktree", "add", "-q", "-b", "t3/inbox", dir]);
+    c.ok(
+        &orch,
+        &[
+            "t3-register",
+            slug,
+            &worker,
+            "executor",
+            "delegate",
+            "thread",
+            dir,
+            "gpt-6.2-sol",
+        ],
+    );
+    c.ok(&orch, &["t3-observe", slug, &worker, "thread", "running"]);
+
+    let clock = c.store().now();
+    let at = |offset: f64| {
+        let mut env = c.env.clone();
+        env.vars
+            .insert("TASKS_NOW".into(), (clock + offset).to_string());
+        Case { env }
+    };
+    let post = |c: &Case, body| c.ok(&orch, &["say", slug, body, "--to", &worker]);
+    let warnings = |c: &Case| {
+        c.store()
+            .thread(slug)
+            .unwrap()
+            .into_iter()
+            .filter(|msg| msg.text.contains("reaches no live executor"))
+            .map(|msg| msg.text)
+            .collect::<Vec<_>>()
+    };
+    let advice = |c: &Case| {
+        let store = c.store();
+        digest_with_tips(&store, &[], None, None, store.now(), &[])
+            .unwrap()
+            .lines()
+            .join("\n")
+    };
+    let check = |text: &str, state: &str, heartbeat: &str| {
+        assert!(
+            text.contains(&format!(
+                "T3 observation {state}, board heartbeat {heartbeat}"
+            )),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("just tasks t3-status {slug} {worker}")),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("just tasks inbox --as {worker}")),
+            "{text}"
+        );
+        assert!(text.contains("arrange a new delegate in T3"), "{text}");
+        assert!(
+            !text.contains("just tasks restore") && !text.contains("just tasks launch"),
+            "{text}"
+        );
+    };
+
+    post(&c, "first addressed post");
+    assert!(warnings(&c).is_empty());
+    assert!(c.ok(&worker, &["inbox"]).contains("first addressed post"));
+
+    let old = at(1801.0);
+    old.store().touch(&worker).unwrap();
+    assert!(!advice(&old).contains("  unanswered "));
+    let stale = at(1901.0);
+    post(&stale, "stale heartbeat post");
+    check(&warnings(&stale)[0], "running", "stale");
+    assert!(!advice(&stale).contains("  unanswered "));
+    let lost = at(2402.0);
+    let lines = advice(&lost);
+    assert!(lines.contains("  unanswered "), "{lines}");
+    check(&lines, "running", "lost");
+
+    lost.store().touch(&worker).unwrap();
+    lost.ok(&orch, &["t3-observe", slug, &worker, "thread", "completed"]);
+    post(&lost, "completed delegate post");
+    check(&warnings(&lost)[1], "completed", "live");
+    let lines = advice(&lost);
+    assert!(lines.contains("  unanswered "), "{lines}");
+    check(&lines, "completed", "live");
+
+    // Following a handoff must not revive a native launch suggestion, even if a terminal
+    // successor's board heartbeat has not expired yet.
+    lost.store().leave(&worker).unwrap();
+    let next = lost.register("worker");
+    lost.ok(&next, &["claim", slug]);
+    let next_dir = root.join("next-wt");
+    let next_dir = next_dir.to_str().unwrap();
+    git(&root, &["worktree", "add", "-q", "-b", "t3/next", next_dir]);
+    lost.ok(
+        &orch,
+        &[
+            "t3-register",
+            slug,
+            &next,
+            "executor",
+            "next-delegate",
+            "next-thread",
+            next_dir,
+            "gpt-6.2-sol",
+        ],
+    );
+    lost.ok(
+        &orch,
+        &["t3-observe", slug, &next, "next-thread", "waiting"],
+    );
+    let lines = advice(&lost);
+    assert!(lines.contains(&format!("--to {next}")), "{lines}");
+    lost.ok(&orch, &["t3-observe", slug, &next, "next-thread", "failed"]);
+    let lines = advice(&lost);
+    assert!(
+        lines.contains("T3 observation failed, board heartbeat live"),
+        "{lines}"
+    );
+    assert!(
+        lines.contains(&format!("just tasks t3-status {slug} {next}")),
+        "{lines}"
+    );
+    assert!(
+        !lines.contains("just tasks restore") && !lines.contains("just tasks launch"),
+        "{lines}"
+    );
+}
