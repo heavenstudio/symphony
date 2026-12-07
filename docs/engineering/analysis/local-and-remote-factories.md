@@ -29,9 +29,9 @@ studies are [historical evidence only](/task/design/native-workspace-ux#message-
 Production native UI waits for owner approval of the exact workspace design and its evidence.
 The Electron and iPhone prototypes establish technical feasibility, not a product UI baseline.
 The iPad implementation also needs the landed iPhone app it extends. The shared workspace
-and thread-parity implementation tasks supply contracts for the platform clients. Approval of
-the separate [browser task conversation](../../product/analysis/merge-agent-sessions.md#task-linked-codex-thread-landing)
-does not approve any native design.
+and thread-parity implementation tasks supply contracts for the platform clients. The separate
+[browser task conversation landing](../../product/analysis/merge-agent-sessions.md#task-codex-thread-landing)
+needs a revised UI. Its landing verdict does not decide the native design.
 
 The [remote execution design task](/task/app/remote-factory-execution) can progress independently.
 Both private HTTPS and managed outbound access use the same host authority. The host contract

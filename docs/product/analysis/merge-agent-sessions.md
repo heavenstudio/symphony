@@ -441,14 +441,16 @@ owner's verdict and the reply.
 
 ## Task-linked Codex thread landing
 
-The first task-linked Codex conversation is an opt-in browser feature for the person on the
-host machine. It opens alongside the task discussion and existing terminal session, not in
-their place. The thread shows tool activity and lets that person respond once to a supported
-approval showing the command and its absolute working directory. It does not migrate board
-agents to threads or establish native-app parity.
+The proposed task-linked Codex conversation is opt-in on the host machine and opens alongside
+the task discussion and terminal session. It does not migrate board agents or establish
+native-app parity. The current result is not ready to land. The UI needs revision in line with
+the [fresh workspace direction](../../engineering/analysis/local-and-remote-factories.md#native-workspace-and-remote-execution)
+and independent visual critique before a new owner request.
 
-- [ ] **task-codex-thread-landing** — On a task page, you can open a Codex conversation, follow its work and allow or deny a command after seeing where it runs. Keep the task discussion and terminal session alongside it. Is the implemented desktop and phone experience at [PR 482](https://github.com/heavenstudio/symphony/pull/482), head `ae4e507520845b123544b78dc4052ea66b562180`, ready to land? [[analysis/merge-agent-sessions#Task-linked Codex thread landing]]
+- [-] **task-codex-thread-landing** — On a task page, you can open a Codex conversation, follow its work and allow or deny a command after seeing where it runs. Keep the task discussion and terminal session alongside it. Is the implemented desktop and phone experience at [PR 482](https://github.com/heavenstudio/symphony/pull/482), head `ae4e507520845b123544b78dc4052ea66b562180`, ready to land? [[analysis/merge-agent-sessions#Task-linked Codex thread landing]]
   [2026-12-07 18:00] agent — Pending for `app/task-codex-thread`. [Before views](/task/app/task-codex-thread#message-31854), [updated evidence and checks](/task/app/task-codex-thread#message-31919) and [independent review](/task/app/task-codex-thread#message-31936) are on the task. Updated views: [desktop light](/artifacts/uploads/da2773fdfc0529298c7845579256bbec4b387468b8c03987836da906e2e11234.png), [phone light](/artifacts/uploads/3688acca2a9dd207dfddf033f93cd29d086c36b98aaacbc8b04e9773cdfad4b4.png), [desktop dark](/artifacts/uploads/cd1e79f3e4b995421b988c6cd5bb35c4a602eb287e5d48dc94c1d9040642a66d.png) and [phone dark](/artifacts/uploads/a35a80160bc9f46f57211adf2ddb5a21f7082026be05adcb0529c84e2c096790.png). The resolved [hosting choice](#merge-agent-hosting) sets the direction, not this landing verdict. Neither the independent review nor the size-budget decision supplies that verdict. This card does not ask for native workspace approval or managed service ownership.
+  [2026-12-07 18:02] owner · rejected — what do I need to approve there? the design sucks
+  [2026-12-07 18:02] agent — Recorded from [the task thread](/task/app/task-codex-thread#message-32373) for this exact head. Keep the technical evidence. This result is no longer awaiting approval, and no backend-only split or landing was authorized.
 
 ## What a later card decides
 

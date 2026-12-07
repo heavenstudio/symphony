@@ -44,7 +44,7 @@ A document's first card adds its line here.
 - [Managed PostgreSQL for a hosted board](operations/analysis/hosted-postgresql.md)
 - [The decision and memory layer](workflow/analysis/memory-layer.md)
 - [Agent sessions and harnesses](product/analysis/merge-agent-sessions.md), including the
-  [task-linked Codex thread landing](product/analysis/merge-agent-sessions.md#task-codex-thread-landing)
+  [rejected task-linked Codex thread result](product/analysis/merge-agent-sessions.md#task-codex-thread-landing)
 - [Native workspace and remote execution](engineering/analysis/local-and-remote-factories.md#native-workspace-and-remote-execution)
   and the [managed service ownership card](/@t3~remote-factory-execution/docs/engineering/analysis/remote-factory-execution.md#remote-factory-managed-operator)
 - [The client](engineering/analysis/merge-client.md)
