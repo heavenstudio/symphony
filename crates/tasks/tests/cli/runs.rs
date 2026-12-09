@@ -75,6 +75,7 @@ fn finished(n: u32, task: Option<&str>, label: &str, commit: &str, exit: i32) ->
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

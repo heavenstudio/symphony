@@ -218,7 +218,7 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
 
 /// The actual argument vector, without losing argument boundaries to a label's spaces.
 fn argv_line(run: &Record) -> Option<String> {
-    let argv = &run.run.as_ref()?.argv;
+    let argv = run.argv();
     (!argv.is_empty()).then(|| {
         format!(
             "  ARGV {}: {}",

@@ -837,6 +837,7 @@ mod tests {
                 selects_checks: false,
             }),
             reading: None,
+            invocation: None,
         }
     }
 

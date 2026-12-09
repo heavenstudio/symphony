@@ -95,6 +95,7 @@ fn run(id: u8, label: &str, phase: Phase, commit: &str) -> Record {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

@@ -111,6 +111,7 @@ fn kept(
             serde_json::from_value(said).unwrap()
         }),
         reading: None,
+        invocation: None,
     };
     recorded::keep(&work(r), &record).unwrap();
 }

@@ -983,8 +983,10 @@ filter goes after `--` (`just test-rs -p PACKAGE --test TARGET -- FILTER FILTER`
 [step 3](#picking-the-focused-set) writes it: typed without it, or naming a package or a test
 target that is not there, Cargo refuses the command line, and the run is recorded as refused, no
 red and no green at the tip, so the command typed right is still to run. A command that ran and
-cannot pass at the commit is a red no green run of another command answers: only a new commit
-clears it ([TASKS](TASKS.md#what-clears-a-red-run)).
+cannot pass at the commit stays red: another command's green does not clear it. An authorized
+run decision can set it aside at that tip, retaining its actor, reason and checked main claim;
+real focused green evidence is still required. A newer green run of that command or a new
+commit also clears its effect ([TASKS](TASKS.md#what-clears-a-red-run)).
 
 **The reviewer takes a green recorded run at the tip as run.** It reads the diff against the
 record (`just tasks runs SLUG`) and judges whether those runs cover the change. It builds or
@@ -997,7 +999,7 @@ runs only what the record does not cover and reading cannot settle:
   `changes` naming the command.
 
 A run the evidence claims and no record at the tip shows is asked for in a `changes`, as is a
-red one.
+red one with no valid recorded decision setting it aside.
 
 - [r] **reviewer-mutations** — Two of your rules disagree on whether a reviewer may break a task's code on purpose, on a scratch copy, to see that the task's new test then fails (a mutation). One reviewer did, and others have asked whether they may. A: no; a reviewer judges by reading whether a test can fail, and may still try a case it suspects the code gets wrong. B: yes, on a scratch copy that is never committed, its run not recorded against the task. Recommended: A. Approve and say A or B in the note, or comment. [[CHECKS#No second build in review]]
   [2026-11-24 18:05] agent — Posted for the board task `docs/standing-guidance-budget-and-scratch-checks`.
@@ -1018,7 +1020,9 @@ red one.
   [2026-11-27 07:42] agent · resolved
 
 **The `tests` stamp reads the same record.** It is met by the newest recorded run of each build
-and test command the task ran at the tip, every one green and one test run among them
+and test command the task ran at the tip: every qualifying command green or its red explicitly
+set aside by an authorized decision, with at least one real green test run. Refused commands
+and successful empty selections supply no evidence
 ([needed stamps](TASKS.md#needed-stamps)). So a reviewer's second run of a command proves
 nothing the stamp did not read, and where it is recorded for the task it becomes that command's
 newest run: red under load, it takes away a stamp that stood. The stamp says the runs are green,

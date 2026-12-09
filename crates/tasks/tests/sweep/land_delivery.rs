@@ -139,6 +139,7 @@ fn ran(r: &Repo, slug: &str, commit: &str, label: &str, exit: i32) {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     };
     recorded::keep(&work(r), &record).unwrap();
 }

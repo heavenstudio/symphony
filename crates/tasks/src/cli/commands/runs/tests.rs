@@ -44,6 +44,7 @@ fn run(id: u8, task: &str, label: &str, commit: &str, state: Step, exit: i32) ->
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

@@ -48,8 +48,10 @@
 //! comes once that is said.
 //!
 //! Nothing it records reaches the command's streams: a record it cannot write leaves the command
-//! running as it would unrecorded. A run's or a step's stdout and stderr, which its lines name a
-//! log of ([`crate::run_logs`]), are the one exception, by what its caller handed it ([`keeps`]).
+//! running as it would unrecorded. Capturing stdout and stderr ([`crate::run_logs`]) is the one
+//! exception, by what its caller handed it ([`keeps`]). Pipelines retain that log; an ordinary
+//! operation uses it to classify refusals and empty checks, then removes it. Both retain actual
+//! arguments and classification in `Record::invocation`, independent of a pipeline.
 //! Where either is a terminal, the command keeps the caller's streams and the run keeps no log.
 //! Where either is a regular file, the command keeps them as well, and what it added to the
 //! caller's files past where they ended as it started is copied, plain, into the log once it ended
@@ -517,7 +519,7 @@ enum Keeps {
     Files,
 }
 
-/// How the log of a command is written, by whether it is a run or a step (`run`) and what the
+/// How the log is written, by whether the command is recorded (`run`) and what the
 /// stdout and stderr its caller handed it are: none at a terminal, so a person sees the command
 /// exactly as it would run unrecorded; from a regular file, which nothing then stands between the
 /// command and, so its bytes are there before its status reaches anyone; else through pipes, whose
@@ -551,9 +553,9 @@ fn callers() -> [Caller; 2] {
     })
 }
 
-/// How `asked`'s log is written in `env`, as [`keeps`] decides for this process's own streams.
-fn kept(asked: &Asked, env: &Env) -> Keeps {
-    keeps(role(asked, env).is_some(), callers())
+/// How this recorded command captures its own streams, with or without a pipeline.
+fn kept() -> Keeps {
+    keeps(true, callers())
 }
 
 /// This process's stdout and stderr, each a descriptor of its own, close-on-exec: where the streams
@@ -580,7 +582,7 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
     let waits = Waits::of(env);
     // A run's log, kept as [`keeps`] says from this process's own streams, both of which it can
     // copy.
-    let keeps = kept(asked, env);
+    let keeps = kept();
     let originals = (keeps != Keeps::Nothing)
         .then(originals)
         .and_then(Result::ok);
@@ -1015,6 +1017,8 @@ struct Prepared {
     run: Option<(Role, Option<String>, Option<bool>)>,
     /// The day files' folder its lines go to, when it has one.
     runs: Option<PathBuf>,
+    /// The day-file folder for a pipeline, otherwise the operation folder for a transient log.
+    logs: PathBuf,
     /// A run's or a step's log, by its name in `runs`, and its file until its copy takes it
     /// ([`crate::run_logs`]).
     log: Option<(String, Option<fs::File>)>,
@@ -1060,10 +1064,15 @@ impl Prepared {
             (role, tree, dirty)
         });
         let runs = crate::runs::folder(env).map(|runs| env.cwd.join(runs));
-        let log = match (&run, &runs, queued_at) {
-            (Some(_), Some(runs), Some(at)) => {
+        let logs = if run.is_some() {
+            runs.clone().unwrap_or_else(|| folder.clone())
+        } else {
+            folder.clone()
+        };
+        let log = match queued_at {
+            Some(at) => {
                 let name = crate::run_logs::name(&id, at);
-                crate::run_logs::create(runs, &name)
+                crate::run_logs::create(&logs, &name)
                     .ok()
                     .map(|file| (name, Some(file)))
             }
@@ -1076,6 +1085,7 @@ impl Prepared {
             commit,
             run,
             runs,
+            logs,
             log,
             waits,
         })
@@ -1088,8 +1098,8 @@ impl Prepared {
 
     /// Its log no longer kept, its file removed: its command's streams are not copied after all.
     fn unlogged(&mut self) {
-        if let (Some((name, _)), Some(runs)) = (self.log.take(), &self.runs) {
-            let _ = fs::remove_file(runs.join(name));
+        if let Some((name, _)) = self.log.take() {
+            let _ = fs::remove_file(self.logs.join(name));
         }
     }
 }
@@ -1100,6 +1110,8 @@ struct Recording {
     folder: PathBuf,
     /// The day files of its project's runs, where its line goes when it is a run or a step.
     runs: Option<PathBuf>,
+    logs: PathBuf,
+    log: Option<String>,
     /// The longest an append of its lines waits for their folder's lock.
     wait: Duration,
     path: PathBuf,
@@ -1131,6 +1143,7 @@ impl Recording {
             commit,
             run,
             runs,
+            logs,
             log,
             waits,
         } = prepared;
@@ -1172,7 +1185,10 @@ impl Recording {
                     .and_then(|runs| runs.to_str())
                     .filter(|runs| runs.len() <= recorded::MAX_TEXT)
                     .map(str::to_owned),
-                log: log.map(|(name, _)| name),
+                log: log
+                    .as_ref()
+                    .filter(|_| runs.is_some())
+                    .map(|(name, _)| name.clone()),
                 log_bytes: None,
                 refused: None,
                 argv: asked
@@ -1217,6 +1233,15 @@ impl Recording {
             reason: String::new(),
             run,
             reading: None,
+            invocation: Some(recorded::Invocation {
+                argv: asked
+                    .command
+                    .iter()
+                    .map(|word| word.to_string_lossy().into_owned())
+                    .collect(),
+                selects_checks: asked.selects_checks,
+                ..recorded::Invocation::default()
+            }),
         };
         recorded::write(&path, &record)?;
         let session = (record.handle.clone())
@@ -1230,6 +1255,8 @@ impl Recording {
         let recording = Recording {
             folder,
             runs,
+            logs,
+            log: log.map(|(name, _)| name),
             wait: if apart {
                 waits.lock()
             } else {
@@ -1337,43 +1364,50 @@ impl Recording {
         reason.clone_into(&mut record.reason);
         let phase = record.phase;
         let report = crate::runs::empty::report(&self.folder, &record.operation_id);
+        let log = self.log.as_ref().map(|name| self.logs.join(name));
+        let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
+        let refused = log
+            .as_ref()
+            .filter(|_| red && signal.is_none())
+            .and_then(|path| crate::runs::refused::read(path));
+        let mut no_tests = log
+            .as_ref()
+            .filter(|_| phase == Phase::Test && exit_code == Some(0) && signal.is_none())
+            .and_then(|path| crate::runs::empty::read(path));
+        let selects_checks = record
+            .invocation
+            .as_ref()
+            .is_some_and(|invocation| invocation.selects_checks)
+            || record.run.as_ref().is_some_and(|run| run.selects_checks);
+        if selects_checks
+            && exit_code == Some(0)
+            && signal.is_none()
+            && !crate::runs::empty::completed(&report)
+        {
+            no_tests = Some("no selected check reported completion".into());
+        }
+        if let Some(invocation) = &mut record.invocation {
+            invocation.refused = refused.clone();
+            invocation.no_tests = no_tests.clone();
+        }
         if let Some(run) = &mut record.run {
             run.cpu_s = cpu.and_then(|cpu| cpu_seconds(cpu.seconds));
             run.cpu_partial = cpu
                 .and_then(|cpu| cpu.partial)
                 .filter(|_| run.cpu_s.is_some());
-            // A command that ended red may never have run: its log, whole by now
-            // ([`Recording::logged`]), says whether its runner refused its command line. One
-            // that timed out or was stopped ran.
-            let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
-            run.refused = match (&self.runs, &run.log) {
-                (Some(runs), Some(log)) if red && signal.is_none() => {
-                    crate::runs::refused::read(&runs.join(log))
-                }
-                _ => None,
-            };
-            run.no_tests = match (&self.runs, &run.log) {
-                (Some(runs), Some(log))
-                    if phase == Phase::Test && exit_code == Some(0) && signal.is_none() =>
-                {
-                    crate::runs::empty::read(&runs.join(log))
-                }
-                _ => None,
-            };
+            // Keep the earlier pipeline representation readable by an older recorder reader.
+            run.refused = refused;
+            run.no_tests = no_tests;
         }
-        if let Some(run) = &mut record.run {
-            if run.selects_checks
-                && exit_code == Some(0)
-                && signal.is_none()
-                && !crate::runs::empty::completed(&report)
-            {
-                run.no_tests = Some("no selected check reported completion".into());
-            }
-            let _ = fs::remove_file(report);
-        }
+        let _ = fs::remove_file(report);
         let _ = recorded::keep(&self.folder, &record);
         self.line(&record);
         let _ = recorded::write(&self.path, &record);
+        if (record.run.is_none() || self.runs.is_none())
+            && let Some(log) = log
+        {
+            let _ = fs::remove_file(log);
+        }
         drop(record);
         drop(self.lease);
         // Its session was there until now: it ages from the run's end.
@@ -1460,7 +1494,7 @@ mod supervised {
         argv.push(std::ptr::null());
         // A run's log, kept as [`super::keeps`] says from this process's own streams: through pipes
         // its recorder copies on, once it says it does, or from its caller's files.
-        let tee = Tee::new(kept(asked, env));
+        let tee = Tee::new(kept());
         if let Ok(id) = recorded::new_id()
             && let Some(teed) = watched(asked, env, (&id, queued_at), waits, tee.as_ref())
         {

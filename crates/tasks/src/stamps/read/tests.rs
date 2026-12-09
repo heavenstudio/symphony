@@ -132,6 +132,7 @@ fn run(
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

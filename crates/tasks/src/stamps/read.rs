@@ -135,10 +135,9 @@ pub fn refused(run: &Record) -> Option<&str> {
     if run.started_at.is_none() && run.reason.starts_with("its command did not start") {
         return Some(&run.reason);
     }
-    let kept = run.run.as_ref()?;
-    kept.refused.as_deref().or_else(|| {
+    run.refused().or_else(|| {
         (run.phase == Phase::Test && run.exit_code == Some(0) && run.signal.is_none())
-            .then_some(kept.no_tests.as_deref())
+            .then_some(run.no_tests())
             .flatten()
     })
 }
@@ -160,10 +159,7 @@ fn listed(labels: &[&str]) -> String {
 /// Records without argv retain the label contract their recorder used.
 pub fn same_command(a: &Record, b: &Record) -> bool {
     fn argv(run: &Record) -> Option<&[String]> {
-        run.run
-            .as_ref()
-            .map(|run| run.argv.as_slice())
-            .filter(|argv| !argv.is_empty())
+        (!run.argv().is_empty()).then(|| run.argv())
     }
     a.label == b.label
         && match (argv(a), argv(b)) {
