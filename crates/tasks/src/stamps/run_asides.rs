@@ -40,6 +40,22 @@ pub fn main_commit(repo: &std::path::Path, default: &str, named: &str) -> Result
 }
 
 impl Aside {
+    /// The explicit baseline, or a commit named by the canonical `main at COMMIT` reason.
+    /// A writer resolves this through `main_commit` before keeping the decision.
+    pub fn main_claim(&self) -> Option<&str> {
+        self.main.as_deref().or_else(|| self.reason_main())
+    }
+
+    fn reason_main(&self) -> Option<&str> {
+        let (_, after) = self.why.split_once("main at ")?;
+        let word = after
+            .split_whitespace()
+            .next()?
+            .trim_matches(['`', '\'', '"', ',', '.', ';', ':', '(', ')', '[', ']']);
+        (matches!(word.len(), 7..=64) && word.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .then_some(word)
+    }
+
     /// Check the binding and the newest recorded result of the same command at the claimed
     /// baseline, where present. A green, unfinished or unstarted baseline cannot prove a failure.
     /// This validates evidence alone, and grants nobody permission to write a decision.
@@ -82,7 +98,15 @@ impl Aside {
         {
             return Err("a newer run of this command stands at the tip".into());
         }
-        let baseline = match &self.main {
+        if let (Some(explicit), Some(mentioned)) = (self.main.as_deref(), self.reason_main()) {
+            if !explicit
+                .to_ascii_lowercase()
+                .starts_with(&mentioned.to_ascii_lowercase())
+            {
+                return Err("the reason and the main claim name different commits".into());
+            }
+        }
+        let baseline = match self.main_claim() {
             None => "no main claim".into(),
             Some(main) => {
                 if !sha(main) || main.eq_ignore_ascii_case(tip) {

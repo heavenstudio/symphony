@@ -1287,7 +1287,10 @@ fn a_run_decision_refuses_bad_bindings_and_only_reads_the_reserved_field() {
         )])
     };
     let data = serde_json::json!([aside]);
-    assert_eq!(of(&fields("_board", data.clone()), SLUG), [aside.clone()]);
+    assert_eq!(
+        of(&fields("_board", data.clone()), SLUG),
+        std::slice::from_ref(&aside)
+    );
     assert!(of(&fields("plugin", data.clone()), SLUG).is_empty());
     assert!(
         of(&fields("_board", serde_json::json!(data.to_string())), SLUG).is_empty(),
@@ -1348,6 +1351,7 @@ fn a_run_decision_refuses_bad_bindings_and_only_reads_the_reserved_field() {
     // No main claim is distinct from a claim that could not be corroborated.
     let unclaimed = super::super::run_asides::Aside {
         main: None,
+        why: "the invocation was mistaken".into(),
         ..aside.clone()
     };
     assert!(
@@ -1370,6 +1374,46 @@ fn a_run_decision_refuses_bad_bindings_and_only_reads_the_reserved_field() {
     assert!(reading.met);
     assert!(reading.detail.contains("a more precise reason"));
     assert!(!reading.detail.contains("fails on main at"));
+}
+
+#[test]
+fn a_reason_claiming_main_is_checked_even_without_a_separate_baseline_field() {
+    use super::super::run_asides::Aside;
+    let red = run(1, SLUG, "just check", Test, TIP, Finished, 1);
+    let mut baseline = run(2, "release/main", "just check", Test, LATER, Finished, 0);
+    let inferred = Aside {
+        main: None,
+        ..decision(&red)
+    };
+    assert_eq!(inferred.main_claim(), Some(LATER));
+    assert!(
+        inferred
+            .checked(&[red.clone(), baseline.clone()], TIP, &ours)
+            .unwrap_err()
+            .contains("not a finished red")
+    );
+    baseline.exit_code = Some(1);
+    let runs = [red.clone(), baseline];
+    assert!(inferred.checked(&runs, TIP, &ours).is_ok());
+    let shortened = Aside {
+        why: format!("fails on main at `{}`, without this branch", &LATER[..7]),
+        ..decision(&red)
+    };
+    assert!(shortened.checked(&runs, TIP, &ours).is_ok());
+    let unresolved = Aside {
+        main: None,
+        ..shortened
+    };
+    assert_eq!(unresolved.main_claim(), Some(&LATER[..7]));
+    assert!(unresolved.checked(&runs, TIP, &ours).is_err());
+    let contradicted = Aside {
+        main: Some(EARLIER.into()),
+        ..inferred
+    };
+    assert_eq!(
+        contradicted.checked(&runs, TIP, &ours).unwrap_err(),
+        "the reason and the main claim name different commits"
+    );
 }
 
 #[test]
