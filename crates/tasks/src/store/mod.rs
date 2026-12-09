@@ -772,12 +772,14 @@ impl Store {
     }
 
     /// [`Store::ruling`]'s write, placing a task it reopens where `place` says to.
+    /// Borrow the decision so its callers share one copy of the read, retry and write code.
+    #[inline(never)]
     fn ruling_placed(
         &self,
         slug: &str,
         actor: &str,
         starts: bool,
-        decide: &impl Fn(&View) -> Result<Change, Error>,
+        decide: &dyn Fn(&View) -> Result<Change, Error>,
         place: bool,
     ) -> Result<Task, Error> {
         let limits = self.limits();

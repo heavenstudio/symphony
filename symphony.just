@@ -1,4 +1,4 @@
-# symphony-stamp: b6cc844b4a24183b
+# symphony-stamp: 7e81c6c0a5a59bac
 # The Symphony's commands, which `symphony init` installs and keeps current: the task board
 # (`just tasks`, and `just tasks-people` for a change to its people), messages between agents
 # (`just agent-send`), the server (`just symphony`), the document CLI (`just symphony-cli`) and its
@@ -19,7 +19,9 @@ set allow-duplicate-recipes
 # checkout's (from a linked worktree), else the release the machine runs (`current/bin/NAME` in the
 # machine folder: SYMPHONY_MACHINE_DIR, else the platform's data folder for the Symphony), else NAME
 # on PATH. A project with no build of its own so runs the release.
-_symphony_run := 'symphony_run() { n=$1; shift; m=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); case $m in */.git) m=${m%/.git};; *) m=;; esac; for b in ".target/bin/$n" ${m:+"$m/.target/bin/$n"}; do if [ -x "$b" ]; then exec "$b" "$@"; fi; done; d=${SYMPHONY_MACHINE_DIR:-}; if [ -z "$d" ] && [ -n "${HOME:-}" ]; then case $(uname -s) in Darwin) d="$HOME/Library/Application Support/Symphony";; *) d="$HOME/.local/share/symphony"; case ${XDG_DATA_HOME:-} in /*) d="$XDG_DATA_HOME/symphony";; esac;; esac; fi; case $d in /*) b="$d/current/bin/$n"; if [ -x "$b" ]; then exec "$b" "$@"; fi;; esac; if b=$(command -v "$n"); then exec "$b" "$@"; fi; echo "no $n binary: link the project build of $n at .target/bin/$n, install a release on the machine, or put $n on PATH" >&2; exit 127; }; symphony_run'
+# init copies this function into its hooks too. It sets b, reads no event input and builds nothing.
+_symphony_find := 'symphony_find() { r=$1; n=$2; b="$r/.target/bin/$n"; if [ -f "$b" ] && [ -x "$b" ]; then return 0; fi; m=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null </dev/null); case $m in */.git) b="${m%/.git}/.target/bin/$n"; if [ -f "$b" ] && [ -x "$b" ]; then return 0; fi;; esac; d=${SYMPHONY_MACHINE_DIR:-}; if [ -z "$d" ] && [ -n "${HOME:-}" ]; then case $(uname -s) in Darwin) d="$HOME/Library/Application Support/Symphony";; *) d="$HOME/.local/share/symphony"; case ${XDG_DATA_HOME:-} in /*) d="$XDG_DATA_HOME/symphony";; esac;; esac; fi; case $d in /*) b="$d/current/bin/$n"; if [ -f "$b" ] && [ -x "$b" ]; then return 0; fi;; esac; if b=$(command -v "$n") && [ -f "$b" ] && [ -x "$b" ]; then return 0; fi; b=; return 1; }; '
+_symphony_run := _symphony_find + 'symphony_run() { n=$1; shift; if symphony_find . "$n"; then exec "$b" "$@"; fi; echo "no $n binary: link the project build of $n at .target/bin/$n, install a release on the machine, or put $n on PATH" >&2; exit 127; }; symphony_run'
 
 # Refuses the board's recorder (`tasks run`, its command first after any `--database NAME`, as
 # `tasks` reads it), which runs whatever command it is handed: the allow rules let an agent run

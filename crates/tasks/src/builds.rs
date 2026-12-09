@@ -102,6 +102,36 @@ pub fn of_main(main: &Path, name: &str, beyond: &Beyond) -> Option<PathBuf> {
     link(main, name).or_else(|| beyond.find(name))
 }
 
+/// A project's hooks need both the document CLI and the board binary. Diagnose the same lookup
+/// as the installed recipes: this checkout, its main checkout, the machine release, then PATH.
+/// Used by init and the board's health command so their setup warnings agree.
+pub fn hooks_warning(root: &Path, beyond: &Beyond) -> Option<String> {
+    let main = main_of(root);
+    let missing: Vec<_> = ["symphony", "tasks"]
+        .into_iter()
+        .filter(|name| {
+            link(root, name)
+                .or_else(|| of_main(&main, name, beyond))
+                .is_none()
+        })
+        .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let names = missing.join(" and ");
+    let have = if missing.len() == 1 { "has" } else { "have" };
+    let guard = if missing.contains(&"symphony") {
+        "; the memory guard blocks tool calls because it cannot run"
+    } else {
+        ""
+    };
+    Some(format!(
+        "warning: {names} {have} no build at {LINKS}/, in the installed Symphony release or on \
+         PATH: no tool call counts as a beat{guard}. Link the missing binaries, install a \
+         Symphony release or put them on PATH; then run symphony init"
+    ))
+}
+
 /// What a run that found no build of `name` for the main checkout `main` says: where to put one.
 pub fn missing(main: &Path, name: &str) -> String {
     format!(

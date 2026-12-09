@@ -10,16 +10,19 @@ use super::{Error, REFUSED, Store};
 use serde_json::json;
 
 pub(crate) const PREFIX: &str = "t3:";
+pub(crate) const TERMINAL_OBSERVATIONS: [&str; 4] =
+    ["completed", "failed", "cancelled", "interrupted"];
+
+pub(crate) fn is_terminal_observation(state: &str) -> bool {
+    TERMINAL_OBSERVATIONS.contains(&state)
+}
 
 pub(crate) fn external(row: &crate::rows::TaskSessionRow) -> bool {
     row.pane.is_empty() && row.claude_session.is_empty() && row.restore.starts_with(PREFIX)
 }
 
 pub(crate) fn terminal(row: &crate::rows::TaskSessionRow) -> bool {
-    matches!(
-        row.closed_why.as_str(),
-        "completed" | "failed" | "cancelled" | "interrupted"
-    )
+    is_terminal_observation(&row.closed_why)
 }
 
 pub(crate) fn inbox_recovery(
@@ -101,5 +104,27 @@ impl Store {
             "conflict": format!("{REFUSED}the Codex rollout or T3 delegate already has a different usage binding"),
         }));
         self.retrying(|| self.transact(Statement::from(pg::usage()), vars.clone()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_terminal_observation;
+
+    #[test]
+    fn terminal_observations_have_exact_spellings() {
+        for state in ["completed", "failed", "cancelled", "interrupted"] {
+            assert!(is_terminal_observation(state), "{state}");
+        }
+        for state in [
+            "running",
+            "waiting",
+            "unobserved",
+            "",
+            "canceled",
+            "Completed",
+        ] {
+            assert!(!is_terminal_observation(state), "{state}");
+        }
     }
 }

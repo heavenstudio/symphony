@@ -25,6 +25,8 @@ reads documents.
   its 13 findings ranked, six carried out and seven filed.
 - [The refactor review of 2026-12-05](refactor-reviews/2026-12-05.md) — 213 handwritten Rust and
   TypeScript files read to `fed8bfa4f`, four findings ranked, two carried out and two filed.
+- [The refactor review of 2026-12-09](refactor-reviews/2026-12-09.md) — the window read to
+  `06bfd9c2e`, with one graph refactor carried out and one T3 board refactor filed.
 
 - [FreeHand session orchestration](freehand-session-orchestration.md) — installed-source checks,
   observed launch and exact resume, local API observations, and the failed custom scheduler

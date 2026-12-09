@@ -328,9 +328,10 @@ fn a_fresh_project_runs_the_board_through_the_recipes_init_installed() {
     );
     assert_eq!(
         err,
-        "symphony init: warning: symphony and tasks have no build at .target/bin/ or on PATH: no \
-         tool call counts as a beat and the memory guard refuses nothing until they do (see \
-         Next)\n"
+        "symphony init: warning: symphony and tasks have no build at .target/bin/, in the \
+         installed Symphony release or on PATH: no tool call counts as a beat; the memory guard \
+         blocks tool calls because it cannot run. Link the missing binaries, install a Symphony \
+         release or put them on PATH; then run symphony init\n"
     );
     // A root that is not there is refused, and nothing is made.
     let gone = project.init(&["--root", "gone"]);

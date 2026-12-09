@@ -11,6 +11,16 @@ use std::path::{Path, PathBuf};
 
 pub use symphony_board::builds::{Beyond, CURRENT, LINKS, link, on_path, released, runnable};
 
+/// The recipes' shell resolver, copied verbatim into installed hooks. Its two arguments are the
+/// checkout and binary name; it sets `b` and returns whether it found an executable file. Keeping
+/// it in the shipped justfile lets the recipes and hooks use one machine-folder lookup.
+pub(crate) fn shell() -> &'static str {
+    include_str!("../shipped/symphony.just")
+        .lines()
+        .find_map(|line| line.strip_prefix("_symphony_find := '")?.strip_suffix('\''))
+        .expect("the shipped recipes define the shell resolver")
+}
+
 /// `root`'s link to its build of `name`, else, for a linked worktree, its main checkout's.
 pub fn linked(root: &Path, name: &str) -> Option<PathBuf> {
     link(root, name).or_else(|| link(&main_checkout(root)?, name))

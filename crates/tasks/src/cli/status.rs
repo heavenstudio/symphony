@@ -44,6 +44,21 @@ pub(super) fn run(parsed: &Parsed, env: &Env, out: &mut dyn Write, err: &mut dyn
             file.display()
         )],
     };
+    let root =
+        crate::project::locate_quick(&env.cwd).map_or_else(|| env.cwd.clone(), |place| place.root);
+    let managed_hooks =
+        std::fs::read_to_string(root.join(".claude/settings.json")).is_ok_and(|settings| {
+            settings.contains("symphony-stamp: heartbeat-")
+                || settings.contains("symphony-stamp: memory-guard-")
+        });
+    if managed_hooks
+        && let Some(warning) = crate::builds::hooks_warning(
+            &root,
+            &crate::builds::Beyond::of(|name| env.vars.get(name).map(std::ffi::OsString::from)),
+        )
+    {
+        warnings.push(warning);
+    }
     let free = disk::free(file.parent().unwrap_or(&file));
     if let Some((at, bytes)) = &free
         && let Some(low) = disk::Low::of(at, *bytes, threshold)
@@ -216,6 +231,56 @@ mod tests {
             (code, &said["report"], &said["warnings"]),
             (0, &serde_json::Value::Null, &serde_json::json!([missing]))
         );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn status_reports_missing_hook_binaries_and_recovers_when_the_release_is_installed() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("hooks");
+        fs::create_dir_all(dir.join(".claude")).unwrap();
+        fs::create_dir_all(dir.join(".git")).unwrap();
+        let nested = dir.join("docs");
+        fs::create_dir_all(&nested).unwrap();
+        let path = dir.join("health.json");
+        let machine = dir.join("machine");
+        let vars = [
+            (FILE_VAR, path.to_str().unwrap()),
+            ("TASKS_SERVER", GONE),
+            (disk::VAR, "0"),
+            ("SYMPHONY_MACHINE_DIR", machine.to_str().unwrap()),
+        ];
+        let missing = "warning: symphony and tasks have no build at .target/bin/, in the installed Symphony release or on PATH: no tool call counts as a beat; the memory guard blocks tool calls because it cannot run. Link the missing binaries, install a Symphony release or put them on PATH; then run symphony init";
+        for command in [
+            "old hook # symphony-stamp: heartbeat-v2",
+            "old hook # symphony-stamp: memory-guard-v2",
+        ] {
+            fs::write(dir.join(".claude/settings.json"), serde_json::json!({"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":command}]}]}}).to_string()).unwrap();
+            for args in [&["status"][..], &["status", "--json"]] {
+                let (code, out, err) = run(args, &vars, &nested);
+                assert_eq!((code, err.as_str()), (0, ""));
+                assert!(out.contains(missing), "{out}");
+            }
+        }
+        let bin = machine.join("current/bin");
+        fs::create_dir_all(&bin).unwrap();
+        for name in ["symphony", "tasks"] {
+            fs::write(bin.join(name), "#!/bin/sh\nexit 0\n").unwrap();
+            fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let (code, out, err) = run(&["status", "--json"], &vars, &dir);
+        assert_eq!((code, err.as_str()), (0, ""));
+        let said: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(said["warnings"].as_array().unwrap().len(), 1, "{out}");
+        assert!(!out.contains("no tool call counts as a beat"), "{out}");
+        fs::remove_file(bin.join("tasks")).unwrap();
+        let (_, out, _) = run(&["status"], &vars, &dir);
+        assert!(out.contains("tasks has no build"), "{out}");
+        assert!(!out.contains("memory guard blocks"), "{out}");
+        // A project's own settings carry no managed hook and need no resolver diagnosis.
+        fs::write(dir.join(".claude/settings.json"), "{}").unwrap();
+        let (_, out, _) = run(&["status"], &vars, &dir);
+        assert!(!out.contains("tasks has no build"), "{out}");
         fs::remove_dir_all(&dir).unwrap();
     }
 

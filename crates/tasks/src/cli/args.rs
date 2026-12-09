@@ -548,8 +548,8 @@ const COMMANDS: &[Command] = &[
         "t3-observe",
         &[pos("slug"), pos("handle"), pos("thread_id"), pos("state")],
     ),
-    plain("t3-status", &[pos("slug"), maybe("handle")]),
     plain("t3-usage", &[pos("slug"), maybe("transcript")]),
+    plain("t3-status", &[pos("slug"), maybe("handle")]),
     plain("restore", &[pos("slug"), maybe("handle")]),
     Command {
         name: "cleanup",

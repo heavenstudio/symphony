@@ -596,8 +596,8 @@ fn settings_keep_the_projects_rules_and_hooks_and_add_the_missing() {
     assert_eq!(allow.last(), Some(&"Bash(just land:*)"));
     let pre = after["hooks"]["PreToolUse"].as_array().unwrap();
     assert_eq!(pre[0]["hooks"][0]["command"], "guard");
-    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command]);
-    assert_eq!(beats(&after, "PostToolUse"), [HEARTBEAT.command]);
+    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command.as_str()]);
+    assert_eq!(beats(&after, "PostToolUse"), [HEARTBEAT.command.as_str()]);
 }
 
 #[test]
@@ -639,8 +639,8 @@ fn a_fresh_project_allows_just_land_and_is_asked_before_nothing_init_wrote() {
     let after = settings(&tree);
     assert_eq!(
         after["permissions"],
-        json!({"allow": ALLOW}),
-        "the allow rules alone, `just land` among them, and no ask list"
+        json!({"allow": ALLOW, "deny": ["Edit(~/.claude/projects/**/memory/**)"]}),
+        "the allow rules, `just land` among them, the memory deny rule, and no ask list"
     );
     assert!(ALLOW.contains(&"Bash(just land:*)"));
     // The server recipes stay asked first: no rule allows them.
@@ -653,6 +653,46 @@ fn a_fresh_project_allows_just_land_and_is_asked_before_nothing_init_wrote() {
             "{server}"
         );
     }
+}
+
+#[test]
+fn memory_deny_rules_preserve_project_entries_and_refresh_without_duplicates() {
+    let tree = Tree::new();
+    let own = ["Read(~/private/**)", "Edit(./local/**)"];
+    tree.write(SETTINGS, &json!({"permissions": {"deny": own}}).to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "updated"
+    );
+    let mut want = own.to_vec();
+    want.extend(DENY);
+    assert_eq!(settings(&tree)["permissions"]["deny"], json!(want));
+    let current = tree.read(SETTINGS);
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "current"
+    );
+    assert_eq!(tree.read(SETTINGS), current);
+
+    // Refresh a file otherwise current: the missing deny rule alone must cause a write.
+    let mut changed = settings(&tree);
+    changed["permissions"]["deny"] = json!(own);
+    tree.write(SETTINGS, &changed.to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "updated"
+    );
+    assert_eq!(tree.read(SETTINGS), current);
+
+    // A project may already have the rule between entries of its own. Keep its order.
+    let ordered = json!([own[0], DENY[0], own[1]]);
+    changed["permissions"]["deny"] = ordered.clone();
+    tree.write(SETTINGS, &changed.to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "current"
+    );
+    assert_eq!(settings(&tree)["permissions"]["deny"], ordered);
 }
 
 /// Whether Claude's allow rule `rule` passes `command`, as its permissions read a rule of the one
@@ -789,7 +829,10 @@ fn the_env_prefixed_board_rule_goes_and_the_projects_own_rules_stay_in_their_pla
     want.extend(ALLOW.iter().filter(|rule| **rule != "Bash(just land:*)"));
     want.extend(["Bash(just land:*)", "Bash(rm:*)"]);
     assert_eq!(after["permissions"]["allow"], json!(want));
-    assert_eq!(after["permissions"]["deny"], json!(["Edit(~/.secrets/**)"]));
+    assert_eq!(
+        after["permissions"]["deny"],
+        json!(["Edit(~/.secrets/**)", DENY[0]])
+    );
     let report = init(&tree.root, &kit(vec![])).unwrap();
     assert_eq!(outcome(&report, "claude settings"), "current");
     assert_eq!(settings(&tree), after);
@@ -853,7 +896,10 @@ fn an_ask_list_of_only_the_retired_rules_goes_with_them_and_the_rest_keep_their_
     let after = settings(&tree);
     let keys: Vec<&String> = after["permissions"].as_object().unwrap().keys().collect();
     assert_eq!(keys, ["allow", "deny"]);
-    assert_eq!(after["permissions"]["deny"], json!(["Edit(~/.secrets/**)"]));
+    assert_eq!(
+        after["permissions"]["deny"],
+        json!(["Edit(~/.secrets/**)", DENY[0]])
+    );
     assert_eq!(
         outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
         "current"
@@ -921,7 +967,11 @@ fn the_symphonys_hook_command_is_brought_current_not_duplicated() {
     assert_eq!(outcome(&report, "claude settings"), "updated");
     let after = settings(&tree);
     for (event, groups) in [("PreToolUse", 2), ("PostToolUse", 1)] {
-        assert_eq!(beats(&after, event), [HEARTBEAT.command], "{event}");
+        assert_eq!(
+            beats(&after, event),
+            [HEARTBEAT.command.as_str()],
+            "{event}"
+        );
         assert_eq!(after["hooks"][event][0]["hooks"][0]["timeout"], 10);
         // The heartbeat's one group, and the memory guard's before a tool call.
         assert_eq!(after["hooks"][event].as_array().unwrap().len(), groups);
@@ -937,7 +987,7 @@ fn the_memory_guard_runs_before_every_write_tool_and_shell_command() {
     assert_eq!(
         pre[1],
         json!({"matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash", "hooks": [
-            {"type": "command", "command": MEMORY_GUARD.command, "timeout": 10}
+            {"type": "command", "command": MEMORY_GUARD.command.as_str(), "timeout": 10}
         ]})
     );
     assert_eq!(guards(&after, "PostToolUse"), Vec::<String>::new());
@@ -958,7 +1008,10 @@ fn a_stamped_memory_guard_is_brought_current_beside_the_projects_own_guards() {
     let report = init(&tree.root, &kit(vec![])).unwrap();
     assert_eq!(outcome(&report, "claude settings"), "updated");
     let after = settings(&tree);
-    assert_eq!(guards(&after, "PreToolUse"), [MEMORY_GUARD.command]);
+    assert_eq!(
+        guards(&after, "PreToolUse"),
+        [MEMORY_GUARD.command.as_str()]
+    );
     assert_eq!(
         after["hooks"]["PreToolUse"][0],
         json!({"matcher": "Write|Edit", "hooks": [theirs]})
@@ -989,7 +1042,7 @@ fn a_memory_guard_the_project_wrote_is_the_one_used_and_a_stamped_one_beside_it_
     // The stamped guard's group goes whole and none is added: the project's own guards the calls.
     assert_eq!(guards(&after, "PreToolUse"), [own]);
     assert_eq!(after["hooks"]["PreToolUse"][0]["hooks"][0]["command"], own);
-    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command]);
+    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command.as_str()]);
     assert_eq!(
         outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
         "current"
@@ -1004,7 +1057,7 @@ fn a_heartbeat_hook_the_project_wrote_is_the_one_used() {
     init(&tree.root, &kit(vec![])).unwrap();
     let after = settings(&tree);
     assert_eq!(beats(&after, "PostToolUse"), ["project-hook tasks-beat"]);
-    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command]);
+    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command.as_str()]);
 }
 
 #[test]
@@ -1013,6 +1066,9 @@ fn settings_that_are_not_json_or_not_an_object_are_refused_and_left() {
         "{not json",
         "[]",
         r#"{"permissions": []}"#,
+        r#"{"permissions": {"deny": null}}"#,
+        r#"{"permissions": {"deny": "Edit(./private/**)"}}"#,
+        r#"{"permissions": {"deny": {}}}"#,
         r#"{"hooks": 3}"#,
     ] {
         let tree = Tree::new();
@@ -1421,7 +1477,7 @@ fn a_stale_managed_matcher_is_repaired_without_changing_its_adjacent_guard() {
         json!({"matcher":"Read", "hooks":[{"type":"command","command":"our-read-guard"}]})
     );
     assert_eq!(after["hooks"]["PreToolUse"][1]["matcher"], "Bash");
-    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command]);
+    assert_eq!(beats(&after, "PreToolUse"), [HEARTBEAT.command.as_str()]);
     assert_eq!(
         outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
         "current"
@@ -1751,7 +1807,7 @@ fn each_build_is_told_with_what_runs_it_and_every_one_the_recipes_run_is_there()
             "a recipe runs {build}"
         );
     }
-    for name in HEARTBEAT_BUILDS {
+    for name in ["symphony", "tasks"] {
         assert!(BUILDS.contains(&name), "{name}");
     }
 }
@@ -1920,8 +1976,9 @@ fn a_linked_worktree_finds_its_main_checkouts_builds_as_the_hooks_do() {
     std::fs::remove_file(tree.path("main/.target/bin/tasks")).unwrap();
     assert_eq!(
         heartbeat_warning(&tree.path("lamp"), &builds::Beyond::default()).unwrap(),
-        "warning: tasks has no build at .target/bin/ or on PATH: no tool call counts as a beat \
-         until it does (see Next)"
+        "warning: tasks has no build at .target/bin/, in the installed Symphony release or on \
+         PATH: no tool call counts as a beat. Link the missing binaries, install a Symphony \
+         release or put them on PATH; then run symphony init"
     );
 }
 
@@ -2288,21 +2345,26 @@ fn the_warning_names_the_missing_builds_and_what_goes_without_them() {
     let tree = Tree::new();
     assert_eq!(
         heartbeat_warning(&tree.root, &builds::Beyond::default()).unwrap(),
-        "warning: symphony and tasks have no build at .target/bin/ or on PATH: no tool call \
-         counts as a beat and the memory guard refuses nothing until they do (see Next)"
+        "warning: symphony and tasks have no build at .target/bin/, in the installed Symphony \
+         release or on PATH: no tool call counts as a beat; the memory guard blocks tool calls \
+         because it cannot run. Link the missing binaries, install a Symphony release or put \
+         them on PATH; then run symphony init"
     );
     program(&tree, ".target/bin/symphony");
     assert_eq!(
         heartbeat_warning(&tree.root, &builds::Beyond::default()).unwrap(),
-        "warning: tasks has no build at .target/bin/ or on PATH: no tool call counts as a beat \
-         until it does (see Next)"
+        "warning: tasks has no build at .target/bin/, in the installed Symphony release or on \
+         PATH: no tool call counts as a beat. Link the missing binaries, install a Symphony \
+         release or put them on PATH; then run symphony init"
     );
     std::fs::remove_file(tree.path(".target/bin/symphony")).unwrap();
     program(&tree, ".target/bin/tasks");
     assert_eq!(
         heartbeat_warning(&tree.root, &builds::Beyond::default()).unwrap(),
-        "warning: symphony has no build at .target/bin/ or on PATH: no tool call counts as a \
-         beat and the memory guard refuses nothing until it does (see Next)"
+        "warning: symphony has no build at .target/bin/, in the installed Symphony release or on \
+         PATH: no tool call counts as a beat; the memory guard blocks tool calls because it \
+         cannot run. Link the missing binaries, install a Symphony release or put them on PATH; \
+         then run symphony init"
     );
     // On the search path it counts, as the hooks find it there.
     program(&tree, "bin/symphony");
@@ -2314,9 +2376,8 @@ fn the_warning_names_the_missing_builds_and_what_goes_without_them() {
 }
 
 #[test]
-fn a_release_installed_on_the_machine_is_the_beats_tasks_and_never_the_hooks_symphony() {
-    // A project with no build of its own, and a release holding both binaries: its recipes run
-    // the release, but the hooks' shell finds `symphony` by the links and the search path alone.
+fn a_release_installed_on_the_machine_supplies_both_hook_binaries() {
+    // A project with no build of its own runs both hooks from the installed release.
     let tree = Tree::new();
     program(&tree, "machine/releases/release-1/bin/symphony");
     program(&tree, "machine/releases/release-1/bin/tasks");
@@ -2327,11 +2388,7 @@ fn a_release_installed_on_the_machine_is_the_beats_tasks_and_never_the_hooks_sym
         machine: Some(tree.path("machine")),
         path: path.map(std::ffi::OsStr::to_os_string),
     };
-    assert_eq!(
-        heartbeat_warning(&project, &released(None)).unwrap(),
-        "warning: symphony has no build at .target/bin/ or on PATH: no tool call counts as a \
-         beat and the memory guard refuses nothing until it does (see Next)"
-    );
+    assert_eq!(heartbeat_warning(&project, &released(None)), None);
     // The recipes do find it there: no step asks for a link.
     assert_eq!(
         unfound(&project, &["symphony", "tasks"], &released(None)),
@@ -2346,8 +2403,9 @@ fn a_release_installed_on_the_machine_is_the_beats_tasks_and_never_the_hooks_sym
     // Without the release, the same project lacks `tasks` as well.
     assert_eq!(
         heartbeat_warning(&project, &builds::Beyond::default()).unwrap(),
-        "warning: tasks has no build at .target/bin/ or on PATH: no tool call counts as a beat \
-         until it does (see Next)"
+        "warning: tasks has no build at .target/bin/, in the installed Symphony release or on \
+         PATH: no tool call counts as a beat. Link the missing binaries, install a Symphony \
+         release or put them on PATH; then run symphony init"
     );
 }
 
