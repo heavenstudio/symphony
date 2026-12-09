@@ -84,7 +84,12 @@ impl DefaultLand<'_> {
         let thread = self.store.thread(slug).map_err(|e| e.to_string())?;
         let needed = Needed::under(&task, self.main, policy, Some(head))?;
         let read = needs::Evidence::of(self.store, self.env, self.main, slug, &thread, &needed);
-        let (met, missing) = needs::standing(&needed, head, &read);
+        let (met, missing) = needs::standing_with_asides(
+            &needed,
+            head,
+            &read,
+            &crate::stamps::run_asides::of(&task.fields, slug),
+        );
         let reviewed = self.store.reviewed(slug).map_err(|e| e.to_string())?;
         Ok(evidence_revision(
             &needed,
@@ -282,7 +287,12 @@ impl Landing<'_> {
             .map_err(|refusal| self.refuse(refusal))?;
         let raised = self.raised(&base, &tip, &needed)?;
         let read = needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
-        let (met, missing) = needs::standing(&needed, &tip, &read);
+        let (met, missing) = needs::standing_with_asides(
+            &needed,
+            &tip,
+            &read,
+            &crate::stamps::run_asides::of(&task.fields, slug),
+        );
         if !missing.is_empty() {
             let (line, to) = needs::refusal(slug, &tip, &missing);
             let then = format!(

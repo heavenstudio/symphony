@@ -2307,7 +2307,12 @@ impl Landing<'_> {
         // Standing on the tip: each stamp but `review` by its reader.
         let evidence =
             needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
-        let (met, missing) = needs::standing(&needed, &tip, &evidence);
+        let (met, missing) = needs::standing_with_asides(
+            &needed,
+            &tip,
+            &evidence,
+            &crate::stamps::run_asides::of(&task.fields, slug),
+        );
         if !missing.is_empty() {
             return Err(self.lacks(&task, &tip, &missing));
         }

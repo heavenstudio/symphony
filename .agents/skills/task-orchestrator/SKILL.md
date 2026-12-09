@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: 62b71a571086b6bc files=SKILL.md,dream.md,refactor-review.md -->
+<!-- symphony-stamp: 28f2b076cdd57603 files=SKILL.md,dream.md,refactor-review.md -->
 
 # Orchestrate development from the board
 
@@ -64,13 +64,11 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
 7. A full-session worker registers its own callback; an in-process one never binds its
    parent's, and reads its inbox between steps. When a headless run ends, read its task's thread
    before resuming its recorded conversation.
-8. Executors post ready tips with their evidence before review; a brief asks for focused
-   checks, never the full suite. Check recorded arguments and outcomes: an empty selection or a
-   command that never ran is no green evidence. A reviewer is independent of author, requester and lander: the
-   board refuses the verdict of a session that executed the task or a slice of it, and the
-   reviewer's role to one that orchestrates, orchestrated or filed it, you included.
-   A red attributed to the default branch needs a recorded run decision with its exact tip,
-   actor, reason and baseline evidence, never a tip moved merely to hide the failed run.
+8. Executors post tips with focused evidence before review, never the full suite.
+   A reviewer is independent of author, requester and lander: the board refuses the verdict of a
+   session that executed the task or a slice of it, and the reviewer's role to one that
+   orchestrates, orchestrated or filed it, you included.
+   Empty runs give no evidence; decisions name run, tip, actor and reason.
    - Land with `just land SLUG --as HANDLE` once every stamp the task needs stands on its tip,
      in the background, never a merge by hand; a project's own `land` recipe replaces it. Where
      a move to review dispatches (`[land] delivery`), land only a merge that did not come. A

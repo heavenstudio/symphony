@@ -93,6 +93,7 @@ pub struct Evidence<'a> {
 /// Each stamp of `catalogue` as a gate of the task `record`, in the catalogue's order, from
 /// `evidence`; with no `owner` stamp in it, the cards the task posted hold it as before.
 pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> Vec<Gate> {
+    let asides = symphony_board::stamps::run_asides::of(&record.fields, &record.slug);
     let needs = record.needs();
     let needed = read::needed(catalogue, needs.as_ref(), evidence.tip);
     let decisions = record.gates();
@@ -143,7 +144,7 @@ pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> 
                         evidence.runs,
                         tip,
                         |task| evidence.ours.iter().any(|ours| ours == task),
-                        evidence.thread,
+                        &asides,
                     )
                 }),
                 _ => read_at(name, GateState::Missing, &|tip| {

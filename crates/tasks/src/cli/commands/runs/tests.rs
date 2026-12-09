@@ -81,7 +81,7 @@ fn printed_failing(
         ours: &ours,
         check,
         failed,
-        thread: &[],
+        asides: &[],
     })
 }
 
@@ -244,7 +244,7 @@ fn a_tip_named_with_tip_says_so() {
         ours: &[SLUG.to_string()],
         check: Ok(""),
         failed: &|_| None,
-        thread: &[],
+        asides: &[],
     });
     assert_eq!(shown[0], format!("TIP {TIP} (--tip)"));
 }
@@ -516,4 +516,36 @@ fn empty_selection_is_not_run_and_actual_arguments_are_visible() {
             .iter()
             .any(|line| line.ends_with(r#"["sh","check.sh","--only","hooks"]"#))
     );
+}
+
+#[test]
+fn a_run_decision_keeps_the_red_row_and_names_who_and_why_in_the_stamp() {
+    let red = red(1, "just check", TIP, 1);
+    let runs = [red.clone(), green(2, "cargo test focused", TIP)];
+    let asides = [crate::stamps::run_asides::Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: TIP.into(),
+        by: "fresh-reader".into(),
+        why: "unchanged failure on main".into(),
+        main: None,
+    }];
+    let shown = lines(&Shown {
+        slug: SLUG,
+        tip: TIP,
+        from: &Tip::Named,
+        runs: &runs,
+        ours: &[SLUG.into()],
+        check: Ok(""),
+        failed: &|_| None,
+        asides: &asides,
+    });
+    assert!(
+        shown
+            .iter()
+            .any(|line| line.trim_start().starts_with("red") && line.contains("just check"))
+    );
+    assert!(shown.iter().any(|line| line.starts_with("TESTS met:")
+        && line.contains("by fresh-reader: unchanged failure on main")));
+    assert_eq!(runs[0].exit_code, Some(1));
 }

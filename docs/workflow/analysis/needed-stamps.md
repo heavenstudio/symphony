@@ -47,7 +47,8 @@ assessed needs, is `review`, which is today's rule.
 
 - **Met:** the task's recorded runs at the tip, its own or work under it
   ([MACHINE_WORK](../MACHINE_WORK.md#recording-builds-and-tests)): the newest run there of each build
-  and test command it ran is green, and one test run at least is among them.
+  and test command is green or has a recorded decision naming the red operation, full tip, actor
+  and reason. At least one test must actually have run green; an empty selection supplies none.
 - **Applies:** any change to code, scripts, recipes, build settings, or a file a test reads (a
   fixture, a shipped skill whose install is tested). The tests closest to a change are what proves
   it works. A change of the values the project file gives its settings, which the settings check

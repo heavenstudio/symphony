@@ -167,9 +167,28 @@ pub fn same_command(a: &Record, b: &Record) -> bool {
     }
     a.label == b.label
         && match (argv(a), argv(b)) {
-            (Some(a), Some(b)) => a == b,
+            (Some(left), Some(right)) => {
+                left.len() == right.len()
+                    && left.iter().zip(right).all(|(left, right)| {
+                        argument(left, &a.checkout) == argument(right, &b.checkout)
+                    })
+            }
             _ => true,
         }
+}
+
+/// An absolute path inside a checkout names the same argument as its relative path there.
+/// Keep selectors intact while comparing runs made in different worktrees.
+fn argument<'a>(arg: &'a str, checkout: &str) -> &'a str {
+    if checkout.is_empty() {
+        return arg;
+    }
+    let checkout = checkout.trim_end_matches('/');
+    if arg == checkout {
+        return ".";
+    }
+    let prefix = format!("{checkout}/");
+    arg.strip_prefix(prefix.as_str()).unwrap_or(arg)
 }
 
 /// The task's runs among `runs` (those whose task `ours` names) that name a commit, oldest first,
@@ -265,7 +284,12 @@ pub fn newest_of<'a>(runs: &'a [Record], tip: &str, label: &str) -> Option<&'a R
 /// recorded, for checking a claim about a red run on main.
 pub fn newest_like<'a>(runs: &'a [Record], tip: &str, command: &Record) -> Option<&'a Record> {
     runs.iter()
-        .filter(|run| run.commit.as_deref() == Some(tip) && same_command(run, command))
+        .filter(|run| {
+            run.commit
+                .as_deref()
+                .is_some_and(|commit| commit.eq_ignore_ascii_case(tip))
+                && same_command(run, command)
+        })
         .filter(|run| refused(run).is_none())
         .max_by(|a, b| began(a).total_cmp(&began(b)))
 }
@@ -285,9 +309,9 @@ pub fn tests_with_asides(
     runs: &[Record],
     tip: &str,
     ours: impl Fn(&str) -> bool,
-    thread: &[Message],
+    decisions: &[super::run_asides::Aside],
 ) -> Reading {
-    let asides = super::run_asides::applied(thread, runs, tip, &ours);
+    let asides = super::run_asides::applied(decisions, runs, tip, &ours);
     let ids: Vec<String> = asides.iter().map(|aside| aside.run.clone()).collect();
     let mut reading = tests_ignoring(runs, tip, &ours, &ids);
     for detail in super::run_asides::details(&asides, runs, tip, &ours) {
@@ -301,9 +325,9 @@ pub fn reds_with_asides(
     runs: &[Record],
     tip: &str,
     ours: impl Fn(&str) -> bool,
-    thread: &[Message],
+    decisions: &[super::run_asides::Aside],
 ) -> Vec<(String, String)> {
-    let asides = super::run_asides::applied(thread, runs, tip, &ours);
+    let asides = super::run_asides::applied(decisions, runs, tip, &ours);
     let (_, newest) = newest_at(runs, tip, &ours);
     newest
         .into_iter()

@@ -280,10 +280,9 @@ fn a_stray_red_run_is_named_with_what_clears_it_and_a_green_rerun_of_it_does() {
         [Missing {
             name: "tests".into(),
             detail: "red at 4be91c2: `cargo test -p x --test typo` (exit 101), `cargo build -p x` \
-                     (exit 1); the newest run of each command at the tip is what counts, so \
-                     running that command again, green, at 4be91c2 clears it; one that cannot \
-                     pass (a command that names what is not there) is cleared only by a new \
-                     commit, where the stamps the task needs are given again; record the checks closest \
+                     (exit 1); the newest qualifying run of each command counts: run that command green \
+                     at 4be91c2, or record an authorized decision naming the red run, tip, actor \
+                     and reason; setting a red aside supplies no green test evidence; record the checks closest \
                      to the change, not the whole suite; already green at this tip: `cargo test -p x`"
                 .into(),
             reviewer: false

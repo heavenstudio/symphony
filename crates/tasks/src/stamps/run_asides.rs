@@ -1,17 +1,14 @@
 //! A recorded decision about one red operation at one task tip. Validation and readers are
 //! independent of who may give the decision; no command writes these until that authority is
 //! decided (docs/workflow/analysis/needed-stamps.md, `red-run-authority`). A decision supplies no
-//! green evidence. Its thread record, tests-stamp detail and landing line retain who and why.
+//! green evidence. Its reserved task field, audit line, tests detail and landing retain who and why.
 
 use super::{read, short};
-use crate::Message;
 use crate::cli::machine_work::recorded::{self, Record, Step};
 use serde::{Deserialize, Serialize};
 
-const PREFIX: &str = "run-aside: ";
-/// A dedicated board-written kind: ordinary messages and system lines may contain quoted data,
-/// and must never be interpreted as a decision.
-pub const KIND: &str = "run_aside";
+/// The board's reserved task field, beside its assessments and gate decisions.
+pub const FIELD: &str = "run_asides";
 
 /// One decision, bound to a task, an operation and a whole commit, never to a command label alone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,25 +85,28 @@ impl Aside {
         let baseline = match &self.main {
             None => "no main claim".into(),
             Some(main) => {
-                if !sha(main) || main == tip {
+                if !sha(main) || main.eq_ignore_ascii_case(tip) {
                     return Err("a main claim names another full commit".into());
                 }
-                match read::newest_like(runs, main, run) {
+                let main = main.to_ascii_lowercase();
+                match read::newest_like(runs, &main, run) {
                     None => format!(
                         "no recorded result of `{}` on main at {}",
                         run.label,
-                        short(main)
+                        short(&main)
                     ),
                     Some(baseline)
-                        if baseline.state == Step::Finished && read::red(baseline).is_some() =>
+                        if baseline.state == Step::Finished
+                            && read::red(baseline).is_some()
+                            && (baseline.exit_code.is_some() || baseline.signal.is_some()) =>
                     {
-                        format!("main {} red in run {}", short(main), baseline.operation_id)
+                        format!("main {} red in run {}", short(&main), baseline.operation_id)
                     }
                     Some(_) => {
                         return Err(format!(
                             "the newest recorded result of `{}` on main at {} is not a finished red",
                             run.label,
-                            short(main)
+                            short(&main)
                         ));
                     }
                 }
@@ -117,11 +117,7 @@ impl Aside {
 
     /// The auditable thread record a writer may post only after checking its caller's authority.
     pub fn line(&self, runs: &[Record], ours: &dyn Fn(&str) -> bool) -> Result<String, String> {
-        let detail = self.detail(runs, &self.tip, ours)?;
-        Ok(format!(
-            "{detail}\n{PREFIX}{}",
-            serde_json::to_string(self).expect("a decision is JSON")
-        ))
+        self.detail(runs, &self.tip, ours)
     }
 
     fn detail(
@@ -142,37 +138,42 @@ impl Aside {
     }
 }
 
-/// Valid decisions on the thread that still apply to the newest runs at `tip`. Plain chat
-/// cannot give a decision, and a record copied from another task or actor cannot apply.
+/// Decisions kept in the reserved board field, bound to the task that holds them. Ordinary
+/// messages, quoted JSON and a plugin's field never grant a decision.
+pub fn of(
+    fields: &std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, serde_json::Value>,
+    >,
+    slug: &str,
+) -> Vec<Aside> {
+    fields
+        .get(crate::red::FIELDS)
+        .and_then(|board| board.get(FIELD))
+        .and_then(|value| serde_json::from_value::<Vec<Aside>>(value.clone()).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|aside| aside.task == slug)
+        .collect()
+}
+
+/// Recorded decisions that still apply to the newest red runs at this tip. The newest
+/// decision about an operation is the one shown.
 pub fn applied(
-    thread: &[Message],
+    decisions: &[Aside],
     runs: &[Record],
     tip: &str,
     ours: &dyn Fn(&str) -> bool,
 ) -> Vec<Aside> {
     let mut applied: Vec<Aside> = Vec::new();
-    for post in thread.iter().filter(|post| post.kind == KIND) {
-        let Some(text) = post
-            .text
-            .lines()
-            .last()
-            .and_then(|line| line.strip_prefix(PREFIX))
-        else {
-            continue;
-        };
-        let Ok(aside) = serde_json::from_str::<Aside>(text) else {
-            continue;
-        };
-        if aside.by != post.sender
-            || aside.task != post.slug
-            || aside.checked(runs, tip, ours).is_err()
-        {
-            continue;
-        }
+    for aside in decisions
+        .iter()
+        .filter(|aside| aside.checked(runs, tip, ours).is_ok())
+    {
         if let Some(old) = applied.iter_mut().find(|old| old.run == aside.run) {
-            *old = aside;
+            *old = aside.clone();
         } else {
-            applied.push(aside);
+            applied.push(aside.clone());
         }
     }
     applied
@@ -193,8 +194,11 @@ pub fn details(
 
 /// The suffix kept in a completed landing's thread line, for local, hosted and workflow lands.
 pub fn landed(store: &crate::Store, env: &crate::cli::Env, slug: &str, tip: &str) -> String {
-    let thread = store.thread(slug).unwrap_or_default();
-    if !thread.iter().any(|post| post.kind == KIND) {
+    let decisions = store
+        .get(slug)
+        .map(|task| of(&task.fields, slug))
+        .unwrap_or_default();
+    if decisions.is_empty() {
         return String::new();
     }
     let runs = recorded::folder(env)
@@ -202,7 +206,7 @@ pub fn landed(store: &crate::Store, env: &crate::cli::Env, slug: &str, tip: &str
         .unwrap_or_default();
     let family = super::family(store, slug);
     let ours = |task: &str| family.iter().any(|slug| slug == task);
-    let asides = applied(&thread, &runs, tip, &ours);
+    let asides = applied(&decisions, &runs, tip, &ours);
     details(&asides, &runs, tip, &ours)
         .into_iter()
         .map(|detail| format!("; {detail}"))

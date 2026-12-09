@@ -1029,7 +1029,7 @@ a shortened wrapper label cannot make one selector's green clear another selecto
 | At the tip | What it is | What clears it |
 | --- | --- | --- |
 | a command's newest run red (a failing test, a compile error, a timeout, a kill) | a red: the stamp does not stand | the same command, typed the same, run again green at the tip |
-| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | a new commit only, where each stamp the task needs is given again |
+| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | repair it and record the checks, or give an authorized recorded decision about that operation and tip, with its reason |
 | a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold, a package or a target Cargo does not find) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
 | a command that could not start | not run, with its exit and reason kept | no red or green evidence |
 | a successful selecting run with no completed check, or Cargo suites with zero executed tests in all targets | no test evidence, even with exit 0 | run a focused check that actually exercises the change; an empty attempt clears no earlier red |
@@ -1052,8 +1052,8 @@ A recorded run decision sets aside one named red operation at one full tip, with
 reason. It leaves the run red and supplies no green evidence. A main claim names a commit on
 the default branch, checked against the same command's newest recorded result there when one
 exists: green or unfinished contradicts the claim; no recorded result is said explicitly. A
-new run or tip needs its own decision. The board-owned `run_aside` message kind keeps the record;
-ordinary messages and system lines containing quoted decision text grant nothing. Task and
+new run or tip needs its own decision. The reserved task field `fields._board.run_asides` keeps the record, with a readable audit line
+on the thread; quoted decision text in a message grants nothing. Task and
 landing readers retain the reason and actor. The writer's authority is the
 [open choice](analysis/needed-stamps.md#red-run-authority); no live command writes decisions
 until that choice is made.
@@ -1709,9 +1709,10 @@ why.
   says so, waived.
 - **tests**: the board's recorder's runs ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests))
   of the task and the work under it, at the tip: met when the newest run there of each
-  build and test command the task ran is green and one test run is among them; missing
-  while one is red, still going or queued, or when none ran at the tip, the last run
-  elsewhere named.
+  qualifying build and test command is green apart from recorded run decisions, which retain
+  the red, actor and reason. At least one test must have run green; an empty selection supplies
+  none. Missing while an unaccounted red, running or queued command stands, or no test ran at
+  the tip, the last run elsewhere named.
 - **pictures**: a post on the task's thread naming the tip and showing a picture (`png`,
   `jpg`, `jpeg`, `gif` or `webp`) under the task's artifacts folder (`artifacts/SLUG/` by
   default) or uploaded (`/artifacts/uploads/`, the owner's or an agent's `symphony attach`):

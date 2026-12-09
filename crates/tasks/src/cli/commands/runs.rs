@@ -68,7 +68,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let runs = recorded::folder(c.env)
         .map(|folder| recorded::runs(&folder))
         .unwrap_or_default();
-    let thread = store.thread(&slug)?;
+    let asides = crate::stamps::run_asides::of(&task.fields, &slug);
     let check = Settings::of(&main).map(|settings| {
         let check = if settings.check.is_empty() {
             settings.main_check
@@ -85,7 +85,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
         ours: &family(store, &slug),
         check: check.as_deref().map_err(String::as_str),
         failed: &crate::runs::failed,
-        thread: &thread,
+        asides: &asides,
     };
     for line in lines(&shown) {
         c.say(&line);
@@ -117,7 +117,7 @@ pub(super) struct Shown<'a> {
     pub check: Result<&'a str, &'a str>,
     /// The tests a finished run failed, as the recorder kept them ([`crate::runs::failed`]).
     pub failed: &'a dyn Fn(&Record) -> Option<Vec<FailedTest>>,
-    pub thread: &'a [crate::Message],
+    pub asides: &'a [crate::stamps::run_asides::Aside],
 }
 
 /// The lines `runs` prints: `TIP`, then `RUNS`, each command the task ran at the tip a row (its
@@ -176,7 +176,7 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
             lines.extend(argv_line(run));
         }
     }
-    let tests = read::tests_with_asides(shown.runs, tip, ours, shown.thread);
+    let tests = read::tests_with_asides(shown.runs, tip, ours, shown.asides);
     let met = if tests.met { "met" } else { "not met" };
     lines.push(format!("TESTS {met}: {}", tests.detail));
     match shown.check {

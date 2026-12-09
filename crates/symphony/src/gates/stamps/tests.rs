@@ -1223,3 +1223,44 @@ fn the_owner_is_not_waited_on_where_their_approve_carries_to_the_tip() {
     assert!(awaits_owner("review", &owner(&first), &tip, root, &[]));
     assert!(!awaits_owner("review", &owner(&tip), &tip, root, &[]));
 }
+
+#[test]
+fn a_recorded_run_decision_keeps_the_red_and_its_reason_on_the_task_page() {
+    use symphony_board::stamps::run_asides::{Aside, FIELD};
+    let mut record = task("review", Some(assessed(&["tests"], Some(TIP))));
+    let mut red = run(1, "just check", Phase::Test, TIP);
+    red.exit_code = Some(1);
+    let focus = run(2, "cargo test focused", Phase::Test, TIP);
+    let runs = [red.clone(), focus];
+    let before = read(&record, &[], &runs, Some(TIP));
+    assert_eq!(
+        before
+            .iter()
+            .find(|gate| gate.name == "tests")
+            .unwrap()
+            .state,
+        GateState::Missing
+    );
+    let aside = Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: TIP.into(),
+        by: "fresh-reader".into(),
+        why: "unchanged failure on main".into(),
+        main: None,
+    };
+    record
+        .fields
+        .entry("_board".into())
+        .or_default()
+        .insert(FIELD.into(), serde_json::json!([aside]));
+    let after = read(&record, &[], &runs, Some(TIP));
+    let tests = after.iter().find(|gate| gate.name == "tests").unwrap();
+    assert_eq!(tests.state, GateState::Met);
+    assert!(
+        tests
+            .detail
+            .contains("by fresh-reader: unchanged failure on main")
+    );
+    assert_eq!(runs[0].exit_code, Some(1));
+}

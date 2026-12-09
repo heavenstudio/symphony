@@ -343,18 +343,23 @@ pub struct Missing {
 /// What clears a red run of the `tests` stamp, after the red commands at `tip` are named.
 fn clears(tip: &str) -> String {
     format!(
-        "the newest run of each command at the tip is what counts, so running that command again, \
-         green, at {} clears it; one that cannot pass (a command that names what is not there) is \
-         cleared only by a new commit, where the stamps the task needs are given again",
+        "the newest qualifying run of each command counts: run that command green at {}, or \
+         record an authorized decision naming the red run, tip, actor and reason; setting a red \
+         aside supplies no green test evidence",
         short(tip)
     )
 }
 
 /// The `tests` stamp's detail where it does not stand at `tip`: each red command, with what
 /// clears it, else the reader's own words.
-fn tests_missing(evidence: &Evidence<'_>, tip: &str, detail: String) -> String {
+fn tests_missing(
+    evidence: &Evidence<'_>,
+    tip: &str,
+    detail: String,
+    asides: &[crate::stamps::run_asides::Aside],
+) -> String {
     let ours = |task: &str| evidence.ours.iter().any(|ours| ours == task);
-    let reds = read::reds_with_asides(&evidence.runs, tip, ours, evidence.thread);
+    let reds = read::reds_with_asides(&evidence.runs, tip, ours, asides);
     if reds.is_empty() {
         return detail;
     }
@@ -396,6 +401,17 @@ pub fn standing(
     tip: &str,
     evidence: &Evidence<'_>,
 ) -> (Vec<(String, String)>, Vec<Missing>) {
+    standing_with_asides(needed, tip, evidence, &[])
+}
+
+/// Task-aware standing, including decisions read from the reserved board field. The existing
+/// `Evidence` and `standing` interface remains available to callers with no decisions.
+pub fn standing_with_asides(
+    needed: &Needed,
+    tip: &str,
+    evidence: &Evidence<'_>,
+    asides: &[crate::stamps::run_asides::Aside],
+) -> (Vec<(String, String)>, Vec<Missing>) {
     let (mut met, mut missing) = (Vec::new(), Vec::new());
     for name in needed.stamps.iter().filter(|name| *name != REVIEW) {
         let reading = match name.as_str() {
@@ -403,7 +419,7 @@ pub fn standing(
                 &evidence.runs,
                 tip,
                 |task| evidence.ours.iter().any(|ours| ours == task),
-                evidence.thread,
+                asides,
             ),
             PICTURES => read::pictures(evidence.thread, tip, &evidence.folder),
             OWNER => evidence.owner(evidence.thread, tip),
@@ -413,7 +429,7 @@ pub fn standing(
             met.push((name.clone(), reading.detail));
         } else {
             let mut detail = match name.as_str() {
-                TESTS => tests_missing(evidence, tip, reading.detail),
+                TESTS => tests_missing(evidence, tip, reading.detail, asides),
                 _ => reading.detail,
             };
             if let Some(elsewhere) = needed.waived_elsewhere(name, tip) {
