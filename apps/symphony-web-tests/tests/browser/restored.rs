@@ -822,8 +822,14 @@ fn reconnect_pills_are_statuses_and_leave_document_reading_layout_unchanged() {
         ), "{path}: {}", browser.eval("document.body.innerText"));
         let reading = path.starts_with("/docs/");
         if reading {
+            // A mounted paragraph does not guarantee enough laid-out content for this scroll.
+            // An early scroll is clamped and does not advance when the page grows.
+            browser.until(
+                &format!("{path}: the document laid out past the reading offset"),
+                "document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight > 1200",
+            );
             // Disable the browser aid that can conceal a reconnect notice moving the page.
-            browser.eval("document.documentElement.style.overflowAnchor='none'; scrollTo({top:1200,behavior:'instant'})");
+            browser.eval(&format!("document.documentElement.style.overflowAnchor='none';{READER}scrollTo({{top:1200,behavior:'instant'}})"));
             browser.frames();
             assert_eq!(
                 browser.eval("scrollY"),
