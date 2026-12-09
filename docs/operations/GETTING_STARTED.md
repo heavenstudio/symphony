@@ -83,6 +83,23 @@ is committed. Without the commit a worktree has no `justfile`, and every `just t
 `symphony init` is safe to run again at any time, and is how a project takes the skills and
 recipes of a newer version.
 
+Keep useful project skills in the project's `.agents/skills/`, with links under `.claude/skills/`.
+`just symphony-cli docs-audit --check` reports real copies there, broken links and links outside
+the project's skills; move the files into `.agents/skills/` and replace each copy with a link.
+Init preserves a project's own skills and does not write an `AGENTS.md`.
+
+Init merges `Edit(~/.claude/projects/**/memory/**)` into Claude's deny list, preserving the
+project's entries and restoring the rule on a later run if it is missing. This covers built-in
+file writes even when the memory guard hook cannot run: Claude Code's
+[Edit rules cover Write, NotebookEdit and legacy MultiEdit](https://code.claude.com/docs/en/permissions#read-and-edit);
+separate path rules for those tools do not match. The hook also checks shell command text,
+with the limits its [module](../../crates/symphony/src/hook/memory_guard.rs) describes.
+Symphony installs no memory-folder guard for Codex: its installed
+[command rules](https://learn.chatgpt.com/docs/agent-configuration/rules) control command prefixes.
+Codex filesystem [permission profiles](https://learn.chatgpt.com/docs/permissions) are separate
+session configuration; init does not select or replace them. Keep persistent notes in committed
+project guidance, skills, documents or board tasks.
+
 ## 3. A first document and a first decision
 
 A document is a Markdown file under `docs/`; `docs/README.md` is the folder's front page. A

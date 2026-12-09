@@ -639,8 +639,8 @@ fn a_fresh_project_allows_just_land_and_is_asked_before_nothing_init_wrote() {
     let after = settings(&tree);
     assert_eq!(
         after["permissions"],
-        json!({"allow": ALLOW}),
-        "the allow rules alone, `just land` among them, and no ask list"
+        json!({"allow": ALLOW, "deny": ["Edit(~/.claude/projects/**/memory/**)"]}),
+        "the allow rules, `just land` among them, the memory deny rule, and no ask list"
     );
     assert!(ALLOW.contains(&"Bash(just land:*)"));
     // The server recipes stay asked first: no rule allows them.
@@ -653,6 +653,46 @@ fn a_fresh_project_allows_just_land_and_is_asked_before_nothing_init_wrote() {
             "{server}"
         );
     }
+}
+
+#[test]
+fn memory_deny_rules_preserve_project_entries_and_refresh_without_duplicates() {
+    let tree = Tree::new();
+    let own = ["Read(~/private/**)", "Edit(./local/**)"];
+    tree.write(SETTINGS, &json!({"permissions": {"deny": own}}).to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "updated"
+    );
+    let mut want = own.to_vec();
+    want.extend(DENY);
+    assert_eq!(settings(&tree)["permissions"]["deny"], json!(want));
+    let current = tree.read(SETTINGS);
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "current"
+    );
+    assert_eq!(tree.read(SETTINGS), current);
+
+    // Refresh a file otherwise current: the missing deny rule alone must cause a write.
+    let mut changed = settings(&tree);
+    changed["permissions"]["deny"] = json!(own);
+    tree.write(SETTINGS, &changed.to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "updated"
+    );
+    assert_eq!(tree.read(SETTINGS), current);
+
+    // A project may already have the rule between entries of its own. Keep its order.
+    let ordered = json!([own[0], DENY[0], own[1]]);
+    changed["permissions"]["deny"] = ordered.clone();
+    tree.write(SETTINGS, &changed.to_string());
+    assert_eq!(
+        outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
+        "current"
+    );
+    assert_eq!(settings(&tree)["permissions"]["deny"], ordered);
 }
 
 /// Whether Claude's allow rule `rule` passes `command`, as its permissions read a rule of the one
@@ -789,7 +829,10 @@ fn the_env_prefixed_board_rule_goes_and_the_projects_own_rules_stay_in_their_pla
     want.extend(ALLOW.iter().filter(|rule| **rule != "Bash(just land:*)"));
     want.extend(["Bash(just land:*)", "Bash(rm:*)"]);
     assert_eq!(after["permissions"]["allow"], json!(want));
-    assert_eq!(after["permissions"]["deny"], json!(["Edit(~/.secrets/**)"]));
+    assert_eq!(
+        after["permissions"]["deny"],
+        json!(["Edit(~/.secrets/**)", DENY[0]])
+    );
     let report = init(&tree.root, &kit(vec![])).unwrap();
     assert_eq!(outcome(&report, "claude settings"), "current");
     assert_eq!(settings(&tree), after);
@@ -853,7 +896,10 @@ fn an_ask_list_of_only_the_retired_rules_goes_with_them_and_the_rest_keep_their_
     let after = settings(&tree);
     let keys: Vec<&String> = after["permissions"].as_object().unwrap().keys().collect();
     assert_eq!(keys, ["allow", "deny"]);
-    assert_eq!(after["permissions"]["deny"], json!(["Edit(~/.secrets/**)"]));
+    assert_eq!(
+        after["permissions"]["deny"],
+        json!(["Edit(~/.secrets/**)", DENY[0]])
+    );
     assert_eq!(
         outcome(&init(&tree.root, &kit(vec![])).unwrap(), "claude settings"),
         "current"
@@ -1013,6 +1059,9 @@ fn settings_that_are_not_json_or_not_an_object_are_refused_and_left() {
         "{not json",
         "[]",
         r#"{"permissions": []}"#,
+        r#"{"permissions": {"deny": null}}"#,
+        r#"{"permissions": {"deny": "Edit(./private/**)"}}"#,
+        r#"{"permissions": {"deny": {}}}"#,
         r#"{"hooks": 3}"#,
     ] {
         let tree = Tree::new();
