@@ -28,11 +28,10 @@ pub(super) fn audit(root: &Path, errors: &mut Vec<String>) {
                 .canonicalize()
                 .is_ok_and(|target| target.starts_with(&expected))
     };
-    // A link of the whole folder to the project's skills is equivalent to per-skill links.
-    if metadata.is_symlink() && linked_inside(&folder) {
-        return;
-    }
-    if !metadata.is_dir() {
+    // A link of the whole folder exposes real skill directories stored in .agents/skills.
+    // Its children still need validation: a child link can be broken or point outside it.
+    let linked_folder = metadata.is_symlink() && linked_inside(&folder);
+    if !metadata.is_dir() && !linked_folder {
         errors.push(format!(
             "{FOLDER}: must be a folder of links into .agents/skills, or a link to that folder"
         ));
@@ -53,7 +52,9 @@ pub(super) fn audit(root: &Path, errors: &mut Vec<String>) {
     for entry in entries {
         let rel = format!("{FOLDER}/{}", entry.file_name().to_string_lossy());
         match entry.file_type() {
-            Ok(kind) if kind.is_symlink() && linked_inside(&entry.path()) => {}
+            Ok(kind)
+                if (kind.is_symlink() || (linked_folder && kind.is_dir()))
+                    && linked_inside(&entry.path()) => {}
             Ok(_) => errors.push(format!(
                 "{rel}: keep skill files in the project's .agents/skills and put only links to those folders here"
             )),
