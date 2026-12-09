@@ -5,8 +5,9 @@
 //! clone or this machine lacks is warned of (`artifacts`). In the Symphony's own checkout, every
 //! `just NAME` its documents, what it delivers and its guides name is one the rule of its lists
 //! allows (`recipes_named`, by the reader the hooks test shares); a consuming project's texts name
-//! its own recipes and are not judged for them. Reference and structure checks are compilation
-//! failures in docs-index, not duplicated here.
+//! its own recipes and are not judged for them. Every project keeps Claude's skills as links into
+//! its own `.agents/skills`, with real copies reported by [`skills::audit`]. Reference and structure
+//! checks are compilation failures in docs-index, not duplicated here.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -23,6 +24,7 @@ use crate::text::{read_text, splitlines};
 
 mod pictures;
 mod recipes;
+mod skills;
 
 #[cfg(test)]
 mod paths_tests;
@@ -670,6 +672,7 @@ fn artifacts(
 
 pub fn audit(root: &Path) -> Result {
     let mut result = Result::default();
+    skills::audit(root, &mut result.errors);
     let renderer = Render::new(root);
     let mut docs = doc_paths(root);
     symphony_board::order::sort_by(&mut docs, &Ord::cmp);
@@ -837,7 +840,8 @@ pub fn main(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
                 out,
                 "{USAGE}\n\nCheck that every document renders and every waiting card can be answered; in the \
                  Symphony's own checkout, that every recipe its texts name is one tools/named-recipes.txt \
-                 allows.\n\n\
+                 allows. Check that .claude/skills contains only links into the project's \
+                 .agents/skills.\n\n\
                  options:\n  \
                  -h, --help   show this help message and exit\n  \
                  --root ROOT  the project's folder (default: here)\n  \

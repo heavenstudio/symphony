@@ -13,9 +13,11 @@
 //! Symphony's is used. The project's own skills and guards sit beside the shipped ones and are never
 //! touched, and so is a file of the project's in a shipped skill's folder that the stamp does not
 //! name: `project.md` there is the project's standing instructions for that skill's role, which
-//! the `work`, `review-task` and `assess-task` skills read first. It writes no permission rule but
-//! the allow rules: each names a recipe `symphony.just` holds, its board and reply recipes and
-//! `land`, never the server ones nor `tasks-people`, a change to a board's people ([`ALLOW`]). A
+//! the `work`, `review-task` and `assess-task` skills read first. Its allow rules each name a recipe
+//! `symphony.just` holds, its board and reply recipes and `land`, never the server ones nor
+//! `tasks-people`, a change to a board's people ([`ALLOW`]). A deny rule covers Claude's memory
+//! folder ([`DENY`]), independently of the guard hook; Codex gets command rules alone, no
+//! memory-folder guard. The project's own deny entries stay in place. A
 //! rule carries no stamp, so every rule a run finds is the project's own but one a landed init
 //! wrote and this one dropped, which a run removes: an allow rule ([`RETIRED`], the env-prefixed
 //! board rule, whose `*` passed any program) or an ask rule ([`RETIRED_ASK`], those that asked
@@ -176,6 +178,12 @@ const ALLOW: [&str; 6] = [
     "Bash(just symphony-ask:*)",
     "Bash(just land:*)",
 ];
+
+/// Claude Code checks Write, NotebookEdit and legacy MultiEdit paths against Edit rules too;
+/// their own path-specific rules do not match. See
+/// <https://code.claude.com/docs/en/permissions#read-and-edit>. This covers built-in file edits
+/// even when the memory-guard hook has no executable; the hook also checks shell command text.
+const DENY: [&str; 1] = ["Edit(~/.claude/projects/**/memory/**)"];
 
 /// Allow rules a landed init wrote that [`ALLOW`] no longer holds, removed wherever a run finds
 /// them ([`retire`]). A rule carries no stamp, so one goes here only once an init on the default
@@ -1048,6 +1056,17 @@ fn install_settings(root: &Path, report: &mut Report) -> io::Result<()> {
         }
     }
     changed |= retire_ask(permissions, not_object)?;
+    let deny = permissions
+        .entry("deny")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or_else(not_object)?;
+    for rule in DENY {
+        if !deny.iter().any(|have| have.as_str() == Some(rule)) {
+            deny.push(json!(rule));
+            changed = true;
+        }
+    }
 
     let hooks = top
         .entry("hooks")
