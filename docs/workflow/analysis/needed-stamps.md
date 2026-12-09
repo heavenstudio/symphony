@@ -57,7 +57,7 @@ assessed needs, is `review`, which is today's rule.
 - **Skips:** documents and guides alone; pictures and other files nothing tests; a hotfix whose
   break no test shows in the time it has, its tests coming with its postmortem.
 
-- [x] **red-run-authority** — A failure already on main can keep an unrelated task from landing even after its focused tests pass. Setting that recorded run aside at the task's tip would keep the red visible with who did it and why; it would supply no green evidence itself. Who may do this? **A:** the owner or a fresh reviewer, so an executor cannot dismiss their own failure; a task without a reviewer needs one for this decision. **B:** any named session, including its executor or orchestrator, so recovery can proceed immediately but the reason may have no independent reader. Recommended: A. Approve with A or B, or comment. [[analysis/needed-stamps#tests]]
+- [r] **red-run-authority** — A failure already on main can keep an unrelated task from landing even after its focused tests pass. Setting that recorded run aside at the task's tip would keep the red visible with who did it and why; it would supply no green evidence itself. Who may do this? **A:** the owner or a fresh reviewer, so an executor cannot dismiss their own failure; a task without a reviewer needs one for this decision. **B:** any named session, including its executor or orchestrator, so recovery can proceed immediately but the reason may have no independent reader. Recommended: A. Approve with A or B, or comment. [[analysis/needed-stamps#tests]]
 
     Each choice names one finished red run and one full task tip. A new run or tip needs a new decision. A reason that names a failing main commit is checked against the newest recorded result of the same command there, when present: a green or unfinished result refuses it; no recorded result is said explicitly. Focused green test evidence is still required.
 
@@ -65,6 +65,7 @@ assessed needs, is `review`, which is today's rule.
 
   [2026-12-09 19:52] owner · approved — “orchestrator could executor not”. Recorded from chat by dusky-falcon-761 on the task thread: A amended to allow the owner, an independent reviewer, or the task's orchestrator. A session that executed the task remains excluded after changing roles; other named sessions have no authority.
   [2026-12-09 19:54] agent — Implementing the amended authority rule with the same run and tip binding, baseline validation, focused green evidence and retained actor and reason.
+  [2026-12-09 20:08] agent · resolved
 
 ### `review`
 
