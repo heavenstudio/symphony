@@ -98,13 +98,12 @@ impl Aside {
         {
             return Err("a newer run of this command stands at the tip".into());
         }
-        if let (Some(explicit), Some(mentioned)) = (self.main.as_deref(), self.reason_main()) {
-            if !explicit
+        if let (Some(explicit), Some(mentioned)) = (self.main.as_deref(), self.reason_main())
+            && !explicit
                 .to_ascii_lowercase()
                 .starts_with(&mentioned.to_ascii_lowercase())
-            {
-                return Err("the reason and the main claim name different commits".into());
-            }
+        {
+            return Err("the reason and the main claim name different commits".into());
         }
         let baseline = match self.main_claim() {
             None => "no main claim".into(),
