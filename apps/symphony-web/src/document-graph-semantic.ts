@@ -45,6 +45,11 @@ export function topicGroups(
   return { buckets, indexed };
 }
 
+function unorderedPair(a: string, b: string) {
+  const [source, target] = a < b ? [a, b] : [b, a];
+  return { source, target, key: `${source}\0${target}` };
+}
+
 /** The index writes one unordered document pair. Also accept older or repeated reciprocal
  * entries, which represent the same relationship and contribute their strongest score once. */
 function mutualSimilarities(graph: GraphIndex, links: readonly DocumentSimilarity[]) {
@@ -57,9 +62,7 @@ function mutualSimilarities(graph: GraphIndex, links: readonly DocumentSimilarit
       !graph.documents.has(link.target)
     )
       continue;
-    const [low, high] =
-      link.source < link.target ? [link.source, link.target] : [link.target, link.source];
-    const key = `${low}\0${high}`;
+    const { key } = unorderedPair(link.source, link.target);
     const previous = pairs.get(key);
     if (!previous || link.score > previous.score) pairs.set(key, link);
   }
@@ -90,8 +93,7 @@ export function topicScene(
     const a = bucket.get(link.source),
       b = bucket.get(link.target);
     if (a === undefined || b === undefined || a === b || link.score <= 0) continue;
-    const [source, target] = a < b ? [a, b] : [b, a];
-    const key = `${source}\0${target}`;
+    const { source, target, key } = unorderedPair(a, b);
     const earlier = pairs.get(key);
     const weight =
       link.score / Math.sqrt((items.get(source)?.count ?? 1) * (items.get(target)?.count ?? 1));
