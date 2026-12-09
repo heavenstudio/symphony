@@ -78,11 +78,28 @@ impl Checkout {
 
     fn beat(&self, board: &Fixture, event: &Value) {
         let client = board.other_database();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_symphony"))
-            .args(["hook", "tasks-beat"])
+        let mut command = if self.top.join(".claude/settings.json").is_file() {
+            let settings = serde_json::from_slice(
+                &std::fs::read(self.top.join(".claude/settings.json")).unwrap(),
+            )
+            .unwrap();
+            let hook = super::common::hook_commands(&settings, "PostToolUse")
+                .remove(0)
+                .1;
+            let mut command = Command::new("sh");
+            command.args(["-c", &hook]);
+            command
+        } else {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_symphony"));
+            command.args(["hook", "tasks-beat"]);
+            command
+        };
+        command.env_clear();
+        super::common::retain_coverage_env(&mut command);
+        let mut child = command
             .current_dir(&self.top)
-            .env_clear()
             .env("CLAUDE_PROJECT_DIR", &self.top)
+            .env("SYMPHONY_MACHINE_DIR", self.scratch.join("machine"))
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("TASKS_SERVER", client.addr())
             .env("TASKS_DATABASE", client.database())
@@ -115,6 +132,44 @@ impl Checkout {
             "{output:?}"
         );
     }
+}
+
+#[test]
+fn an_installed_app_hook_records_the_heartbeat_without_project_binary_links() {
+    let checkout = Checkout::new(true);
+    std::fs::remove_file(checkout.top.join(".target/bin/tasks")).unwrap();
+    let bin = checkout.scratch.join("machine/current/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(super::common::BIN, bin.join("symphony")).unwrap();
+    std::os::unix::fs::symlink(crate::support::tasks_binary(), bin.join("tasks")).unwrap();
+    let done = Command::new(super::common::BIN)
+        .args(["init", "--root"])
+        .arg(&checkout.top)
+        .env("SYMPHONY_MACHINE_DIR", checkout.scratch.join("machine"))
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "{done:?}");
+    assert!(
+        !String::from_utf8_lossy(&done.stderr).contains("no tool call counts as a beat"),
+        "{done:?}"
+    );
+    let board = Fixture::empty();
+    let child = board.session("worker");
+    board
+        .store
+        .bind_agent("installed-app-child", &child, false)
+        .unwrap();
+    board.advance(GONE);
+    assert_eq!(board.health(&child), Health::Lost);
+    checkout.beat(
+        &board,
+        &json!({"agent_id":"installed-app-child", "cwd":checkout.top, "tool_name":"Read"}),
+    );
+    let session = board.store.session(&child).unwrap();
+    assert_eq!(session.row.last_seen, board.now());
+    assert_eq!(session.health, Health::Live);
+    assert!(!checkout.top.join(".target/bin/symphony").exists());
+    assert!(!checkout.top.join(".target/bin/tasks").exists());
 }
 
 impl Drop for Checkout {

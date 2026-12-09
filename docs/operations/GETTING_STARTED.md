@@ -83,6 +83,22 @@ is committed. Without the commit a worktree has no `justfile`, and every `just t
 `symphony init` is safe to run again at any time, and is how a project takes the skills and
 recipes of a newer version.
 
+### Hooks
+
+Claude Code's heartbeat and memory guard use the same binary resolver as the recipes: the
+checkout's `.target/bin/`, its main checkout's, the installed release's `current/bin/` in the
+machine folder, then `PATH`. The machine folder is `SYMPHONY_MACHINE_DIR` when set, otherwise
+`~/Library/Application Support/Symphony` on macOS or `$XDG_DATA_HOME/symphony` (default
+`~/.local/share/symphony`) on Linux. Hooks build nothing.
+
+When no `symphony` binary is found, the guard blocks tool calls with setup guidance. The heartbeat
+warns once on stderr per checkout until a successful lookup, and lets the tool call through.
+A guard that fails to run also blocks the call. Link the project's build, install a Symphony
+release or put its binaries on `PATH`, then run `symphony init` to refresh the managed hooks.
+Both `symphony init` and `just tasks status` report missing hook binaries; the heartbeat also
+needs `tasks`. Codex sessions use the installed rules and their native callbacks, and run no
+Claude Code hooks.
+
 ## 3. A first document and a first decision
 
 A document is a Markdown file under `docs/`; `docs/README.md` is the folder's front page. A

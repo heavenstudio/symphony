@@ -326,6 +326,7 @@ memory guard refuses a write there, and it reads a shell command as text, so one
 folder beside a write (a commit message, a board post) is refused too: say "the memory folder",
 or put the text in a file. What it reads and misses is its module doc
 (`crates/symphony/src/hook/memory_guard.rs`); nothing guards a Codex session.
+A guard that cannot run blocks; init and status report missing binaries.
 
 ### `tools/parallel-by-default`
 
