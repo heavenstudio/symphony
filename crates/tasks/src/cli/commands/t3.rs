@@ -1,7 +1,7 @@
 //! Explicit handoff from the supported T3 delegate tools. A thread id is not a Codex callback.
 
 use super::{Context, Stop};
-use crate::store::t3::{Delegate, PREFIX};
+use crate::store::t3::{Delegate, PREFIX, TERMINAL_OBSERVATIONS, is_terminal_observation};
 use crate::{Store, git, sweep::git::rev};
 
 fn id(value: &str) -> bool {
@@ -104,13 +104,12 @@ pub(super) fn status(store: &Store, c: &mut Context) -> Result<(), Stop> {
 
 pub(super) fn observe(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let state = c.arg("state");
-    if !matches!(
-        state.as_str(),
-        "running" | "waiting" | "completed" | "failed" | "cancelled" | "interrupted"
-    ) {
-        return Err(Stop::Refused(
-            "expected running, waiting, completed, failed, cancelled or interrupted".into(),
-        ));
+    if !matches!(state.as_str(), "running" | "waiting") && !is_terminal_observation(&state) {
+        let [first @ .., last] = TERMINAL_OBSERVATIONS;
+        return Err(Stop::Refused(format!(
+            "expected running, waiting, {} or {last}",
+            first.join(", ")
+        )));
     }
     let changed = store.observe_t3(
         &c.actor()?,
