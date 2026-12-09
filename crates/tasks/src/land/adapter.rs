@@ -452,6 +452,12 @@ impl Landing<'_> {
     ) -> Result<String, Stop> {
         let (slug, default) = (self.slug, self.settings.default_branch.clone());
         let mut landed = workflow_landed(slug, &default, merge, intent);
+        landed.push_str(&crate::stamps::run_asides::landed(
+            self.store,
+            self.env,
+            slug,
+            &intent.bindings.head,
+        ));
         if finishing {
             landed.push_str(", finishing a land interrupted after its merge");
         }

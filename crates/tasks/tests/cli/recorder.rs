@@ -1076,6 +1076,8 @@ fn a_command_that_cannot_start_is_said_and_recorded_as_a_shell_says_it_and_never
         assert_eq!(finished.exit_code, Some(code));
         assert_eq!(finished.started_at, None, "it never ran");
         assert!(finished.reason.starts_with("its command did not start"));
+        assert_eq!(read::refused(&finished), Some(finished.reason.as_str()));
+        assert!(read::reds(&[finished], "irrelevant", |_| true).is_empty());
     }
 }
 
@@ -1919,7 +1921,7 @@ fn a_probe_answers_its_version_and_a_command_line_it_cannot_read_is_refused() {
     assert!(probe.status.success());
     assert_eq!(
         (probe.stdout.as_slice(), probe.stderr.as_slice()),
-        (&b"run 1\nrun 2\n"[..], &b""[..])
+        (&b"run 1\nrun 2\nrun 3\n"[..], &b""[..])
     );
     let refused = output(
         tasks(
@@ -2787,6 +2789,10 @@ fn a_command_line_its_runner_refuses_is_recorded_refused_and_a_command_that_fail
             Some("error: justfile does not contain recipe `no-such-recipe`"),
         ),
         (
+            "just 'one argument '".into(),
+            Some("error: justfile does not contain recipe `one argument `"),
+        ),
+        (
             "just on".into(),
             Some("error: justfile does not contain recipe `on`"),
         ),
@@ -3239,5 +3245,67 @@ fn a_test_runs_end_line_says_what_its_log_says_of_each_binary_and_each_failed_te
             .map(|test| test.name.as_str())
             .collect();
         assert_eq!(failed, ["fixture::compares", "fixture::panics"], "{end:?}");
+    }
+}
+
+/// A selector reports completed checks without printing anything; an empty selector has the
+/// same successful process exit, but cannot supply green evidence.
+#[test]
+fn a_quiet_selector_needs_a_completed_check_and_keeps_its_actual_arguments() {
+    let case = Case::new();
+    for (n, script, counts) in [
+        (0, ":", false),
+        (
+            1,
+            "test -f .git/HEAD && : > checked && printf 'ran\\n' >> \"$SYMPHONY_CHECK_REPORT\"",
+            true,
+        ),
+    ] {
+        let folders = Folders::new(&format!("selector-{n}"));
+        let repo = repository(&folders.dir.join("repo"));
+        let runs = folders.dir.join("runs");
+        let tip = git_says(&repo, &["rev-parse", "HEAD"]);
+        let mut command = tasks(
+            &case,
+            &folders,
+            None,
+            &[
+                "run",
+                "--phase",
+                "test",
+                "--pipeline",
+                "test",
+                "--selects-checks",
+                "--label",
+                "just selected --only quiet",
+                "--task",
+                "tools/selected",
+                "--",
+                "sh",
+                "-c",
+                script,
+            ],
+        );
+        command.env(RUNS_VAR, &runs).current_dir(&repo);
+        let done = output(command.stdin(Stdio::null())).unwrap();
+        assert!(done.status.success(), "{done:?}");
+        assert!(done.stdout.is_empty());
+        assert!(done.stderr.is_empty());
+        assert_eq!(
+            repo.join("checked").exists(),
+            counts,
+            "the quiet check actually ran"
+        );
+        let recorded = folders.once(Step::Finished);
+        assert_eq!(recorded.exit_code, Some(0));
+        assert_eq!(recorded.run.as_ref().unwrap().argv, ["sh", "-c", script]);
+        assert_eq!(recorded.label, "just selected --only quiet");
+        let stamp = read::tests(std::slice::from_ref(&recorded), &tip, |task| {
+            task == "tools/selected"
+        });
+        assert_eq!(stamp.met, counts, "{stamp:?}");
+        assert!(
+            !symphony_board::runs::empty::report(&folders.work, &recorded.operation_id).exists()
+        );
     }
 }

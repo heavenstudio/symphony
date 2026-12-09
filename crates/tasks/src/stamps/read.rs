@@ -125,12 +125,22 @@ pub fn red(run: &Record) -> Option<String> {
     }
 }
 
-/// The line the finished `run`'s runner refused its command line with, as its recorder read it in
-/// its log ([`crate::runs::refused`]); `None` for a run that built or ran something, or whose
-/// recorder could not tell.
+/// Why a finished attempt supplies no build or test evidence: a command that never started,
+/// the runner's refusal ([`crate::runs::refused`]), or a successful empty test selection.
+/// The process's exit remains its own; an empty-test reason never hides a failure.
 pub fn refused(run: &Record) -> Option<&str> {
-    let run = run.run.as_ref().filter(|_| run.state == Step::Finished)?;
-    run.refused.as_deref()
+    if run.state != Step::Finished {
+        return None;
+    }
+    if run.started_at.is_none() && run.reason.starts_with("its command did not start") {
+        return Some(&run.reason);
+    }
+    let kept = run.run.as_ref()?;
+    kept.refused.as_deref().or_else(|| {
+        (run.phase == Phase::Test && run.exit_code == Some(0) && run.signal.is_none())
+            .then_some(kept.no_tests.as_deref())
+            .flatten()
+    })
 }
 
 /// `labels` as a line names them, the first `n` and how many more.
@@ -144,6 +154,22 @@ fn listed(labels: &[&str]) -> String {
         said.push_str(&format!(" and {} more", labels.len() - SHOWN));
     }
     said
+}
+
+/// Recorded argument vectors distinguish two commands sharing an abbreviated wrapper label.
+/// Records without argv retain the label contract their recorder used.
+pub fn same_command(a: &Record, b: &Record) -> bool {
+    fn argv(run: &Record) -> Option<&[String]> {
+        run.run
+            .as_ref()
+            .map(|run| run.argv.as_slice())
+            .filter(|argv| !argv.is_empty())
+    }
+    a.label == b.label
+        && match (argv(a), argv(b)) {
+            (Some(a), Some(b)) => a == b,
+            _ => true,
+        }
 }
 
 /// The task's runs among `runs` (those whose task `ours` names) that name a commit, oldest first,
@@ -162,7 +188,7 @@ fn newest_at<'a>(
     let mut newest: Vec<&Record> = Vec::new();
     let ran = |run: &&&Record| run.commit.as_deref() == Some(tip) && refused(run).is_none();
     for run in mine.iter().filter(ran) {
-        match newest.iter_mut().find(|kept| kept.label == run.label) {
+        match newest.iter_mut().find(|kept| same_command(kept, run)) {
             Some(kept) => *kept = run,
             None => newest.push(run),
         }
@@ -195,8 +221,7 @@ pub struct Command<'a> {
 pub struct AtTip<'a> {
     /// Each command run at the tip, in the order each was first run there.
     pub commands: Vec<Command<'a>>,
-    /// The task's runs at the tip their runner refused ([`refused`]), oldest first: no command's
-    /// run there.
+    /// Attempts at the tip that supply no build or test evidence ([`refused`]), oldest first.
     pub refused: Vec<&'a Record>,
     /// The task's runs at other commits, oldest first: none of them is the tip's.
     pub elsewhere: Vec<&'a Record>,
@@ -212,7 +237,7 @@ pub fn at_tip<'a>(runs: &'a [Record], tip: &str, ours: impl Fn(&str) -> bool) ->
             newest,
             before: (mine.iter().copied())
                 .filter(|run| here(run) && refused(run).is_none())
-                .filter(|run| run.label == newest.label && !std::ptr::eq(*run, newest))
+                .filter(|run| same_command(run, newest) && !std::ptr::eq(*run, newest))
                 .collect(),
         })
         .collect();
@@ -236,15 +261,79 @@ pub fn newest_of<'a>(runs: &'a [Record], tip: &str, label: &str) -> Option<&'a R
         .max_by(|a, b| began(a).total_cmp(&began(b)))
 }
 
+/// The newest recorded baseline attempt of the actual command, including its arguments where
+/// recorded, for checking a claim about a red run on main.
+pub fn newest_like<'a>(runs: &'a [Record], tip: &str, command: &Record) -> Option<&'a Record> {
+    runs.iter()
+        .filter(|run| run.commit.as_deref() == Some(tip) && same_command(run, command))
+        .filter(|run| refused(run).is_none())
+        .max_by(|a, b| began(a).total_cmp(&began(b)))
+}
+
 /// The `tests` stamp at `tip`, from `runs`, the recorder's, of which those whose task `ours` names
 /// are the task's (its own, or work under it): met when the newest run at the tip of each build
 /// and test command the task ran there is green, and one test run at least is among them; not met
 /// while one is red ([`reds`]), still going or queued, or none ran at the tip, the last run
 /// elsewhere named, or the command a runner refused there ([`refused`]), which is no run of it.
 pub fn tests(runs: &[Record], tip: &str, ours: impl Fn(&str) -> bool) -> Reading {
-    let (mine, newest) = newest_at(runs, tip, &ours);
+    tests_ignoring(runs, tip, &ours, &[])
+}
+
+/// The same stamp, with validated, auditable decisions about individual red operations. The
+/// decision itself supplies no test run and never changes the recorded process result.
+pub fn tests_with_asides(
+    runs: &[Record],
+    tip: &str,
+    ours: impl Fn(&str) -> bool,
+    thread: &[Message],
+) -> Reading {
+    let asides = super::run_asides::applied(thread, runs, tip, &ours);
+    let ids: Vec<String> = asides.iter().map(|aside| aside.run.clone()).collect();
+    let mut reading = tests_ignoring(runs, tip, &ours, &ids);
+    for detail in super::run_asides::details(&asides, runs, tip, &ours) {
+        reading.detail.push_str(&format!("; {detail}"));
+    }
+    reading
+}
+
+/// Reds after the same decisions the tests stamp reads, for refusals and hosted evidence.
+pub fn reds_with_asides(
+    runs: &[Record],
+    tip: &str,
+    ours: impl Fn(&str) -> bool,
+    thread: &[Message],
+) -> Vec<(String, String)> {
+    let asides = super::run_asides::applied(thread, runs, tip, &ours);
+    let (_, newest) = newest_at(runs, tip, &ours);
+    newest
+        .into_iter()
+        .filter(|run| !asides.iter().any(|aside| aside.run == run.operation_id))
+        .filter(|run| run.state == Step::Finished)
+        .filter_map(|run| red(run).map(|why| (run.label.clone(), why)))
+        .collect()
+}
+
+fn tests_ignoring(
+    runs: &[Record],
+    tip: &str,
+    ours: &dyn Fn(&str) -> bool,
+    ignored: &[String],
+) -> Reading {
+    let (mine, mut newest) = newest_at(runs, tip, ours);
+    // Select each command's newest attempt before setting one aside: an older red of the same
+    // command must not resurface, nor may an older decision dismiss its new run.
+    newest.retain(|run| !ignored.contains(&run.operation_id));
     let at_tip = short(tip);
     let Some(last) = newest.iter().max_by(|a, b| began(a).total_cmp(&began(b))) else {
+        if !ignored.is_empty() {
+            return Reading {
+                commit: Some(tip.into()),
+                detail: format!(
+                    "No test evidence at {at_tip}: setting a red aside supplies no green run"
+                ),
+                ..Reading::default()
+            };
+        }
         let here = |run: &&&Record| run.commit.as_deref() == Some(tip);
         if let Some(run) = mine.iter().rfind(here) {
             return Reading {
@@ -252,8 +341,7 @@ pub fn tests(runs: &[Record], tip: &str, ours: impl Fn(&str) -> bool) -> Reading
                 at: run.ended_at.or(Some(began(run))),
                 commit: Some(tip.to_string()),
                 detail: format!(
-                    "No build or test ran at {at_tip}: `{}` was refused by its runner and never \
-                     ran ({})",
+                    "No build or test evidence at {at_tip}: `{}` did not qualify ({})",
                     run.label,
                     refused(run).unwrap_or_default()
                 ),

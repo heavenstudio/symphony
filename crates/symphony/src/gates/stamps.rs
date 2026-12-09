@@ -139,9 +139,12 @@ pub fn stamps(record: &Task, catalogue: &Catalogue, evidence: &Evidence<'_>) -> 
                 },
                 _ if !wanted => left_out(),
                 TESTS => read_at(name, GateState::Missing, &|tip| {
-                    read::tests(evidence.runs, tip, |task| {
-                        evidence.ours.iter().any(|ours| ours == task)
-                    })
+                    read::tests_with_asides(
+                        evidence.runs,
+                        tip,
+                        |task| evidence.ours.iter().any(|ours| ours == task),
+                        evidence.thread,
+                    )
                 }),
                 _ => read_at(name, GateState::Missing, &|tip| {
                     read::pictures(evidence.thread, tip, evidence.folder)

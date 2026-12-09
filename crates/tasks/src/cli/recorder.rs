@@ -125,8 +125,8 @@ pub const TASK_VAR: &str = "TASKS_TASK";
 pub const CLAUDE_SESSION_VAR: &str = "CLAUDE_CODE_SESSION_ID";
 /// What `tasks run --probe` answers: each version of this command line it takes, a line each,
 /// oldest first. A wrapper that reads only the first line takes it at its first; the second adds
-/// `--pipeline`, `--step`, `--commit` and `--branch`.
-pub const PROBE: &str = "run 1\nrun 2";
+/// `--pipeline`, `--step`, `--commit` and `--branch`; the third adds `--selects-checks`.
+pub const PROBE: &str = "run 1\nrun 2\nrun 3";
 /// How often, on macOS, the CPU of the command it watches is read while it runs.
 #[cfg(target_os = "macos")]
 const SAMPLE: Duration = Duration::from_millis(250);
@@ -148,7 +148,7 @@ const MOST_SCALE: u32 = 60;
 /// board has answered which task the run is for: a test's mark of that moment, read only when set
 /// ([`end_mark`]). It is made only where no file is, so it never replaces one.
 pub const END_MARK_VAR: &str = "TASKS_RUN_END_MARK";
-const USAGE: &str = "usage: tasks run --phase build|test [--label TEXT] [--task SLUG] [--as HANDLE]\n                 [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] -- COMMAND [ARGS...]\n       tasks run --probe\n";
+const USAGE: &str = "usage: tasks run --phase build|test [--label TEXT] [--task SLUG] [--as HANDLE]\n                 [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] [--selects-checks] -- COMMAND [ARGS...]\n       tasks run --probe\n";
 
 /// `tasks run --help`, `just tasks help run`: its usage and what it does.
 pub fn help() -> String {
@@ -171,6 +171,7 @@ pub fn help() -> String {
          --step NAME      a step of the run that runs it, by this name\n  \
          --commit SHA     the full commit id it checks, when not its checkout's\n  \
          --branch NAME    that commit's branch\n  \
+         --selects-checks require a completed-check report ($SYMPHONY_CHECK_REPORT)\n  \
          --probe          print each version of this command line it reads, a line each,\n                   \
          oldest first: {}\n",
         versions.join(", ")
@@ -193,6 +194,7 @@ struct Asked {
     /// That commit's branch.
     branch: Option<String>,
     command: Vec<OsString>,
+    selects_checks: bool,
 }
 
 impl Asked {
@@ -219,6 +221,7 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
     let (mut phase, mut label, mut task, mut handle) = (None, None, None, None);
     let (mut pipeline, mut step, mut commit, mut branch) = (None, None, None, None);
     let mut command = Vec::new();
+    let mut selects_checks = false;
     let mut at = 0;
     while let Some(arg) = args.get(at) {
         if arg == "--" {
@@ -226,6 +229,11 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
             break;
         }
         let name = arg.to_string_lossy();
+        if name == "--selects-checks" {
+            selects_checks = true;
+            at += 1;
+            continue;
+        }
         let value = args
             .get(at + 1)
             .filter(|value| *value != "--")
@@ -268,6 +276,9 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
         at += 2;
     }
     let phase = phase.ok_or("--phase build or --phase test is required")?;
+    if selects_checks && (phase != Phase::Test || pipeline.is_none()) {
+        return Err("--selects-checks needs --phase test and --pipeline NAME".into());
+    }
     if command.is_empty() {
         return Err("the command to run follows --".into());
     }
@@ -281,6 +292,7 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
         commit,
         branch,
         command,
+        selects_checks,
     }))
 }
 
@@ -404,16 +416,20 @@ pub fn run(
     err: &mut dyn Write,
     process: bool,
 ) -> i32 {
-    // Asked where one of its own options' names stands (each takes a value), before `--`: what
-    // follows that is the command's.
-    let options = args.split(|arg| arg == "--").next().unwrap_or_default();
-    if options
-        .iter()
-        .step_by(2)
-        .any(|arg| arg == "-h" || arg == "--help")
-    {
-        let _ = write!(out, "{}", help());
-        return 0;
+    // Help is an option only before `--`, never an option's value or the command's.
+    let mut options = args
+        .split(|arg| arg == "--")
+        .next()
+        .unwrap_or_default()
+        .iter();
+    while let Some(arg) = options.next() {
+        if arg == "-h" || arg == "--help" {
+            let _ = write!(out, "{}", help());
+            return 0;
+        }
+        if arg != "--selects-checks" {
+            let _ = options.next();
+        }
     }
     let asked = match parse(args) {
         Ok(Some(asked)) => asked,
@@ -616,6 +632,14 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
             Some(role) => command.env(recorded::PIPELINE_VAR, role.pipeline),
             None => command.env_remove(recorded::PIPELINE_VAR),
         };
+    }
+    if asked.selects_checks
+        && let Some(prepared) = &prepared
+    {
+        command.env(
+            crate::runs::empty::REPORT_VAR,
+            crate::runs::empty::report(&prepared.folder, &prepared.id),
+        );
     }
     if tee.is_some() {
         command
@@ -1151,6 +1175,13 @@ impl Recording {
                 log: log.map(|(name, _)| name),
                 log_bytes: None,
                 refused: None,
+                argv: asked
+                    .command
+                    .iter()
+                    .map(|word| word.to_string_lossy().into_owned())
+                    .collect(),
+                no_tests: None,
+                selects_checks: asked.selects_checks,
             }
         });
         let path = folder.join(recorded::OPERATIONS).join(format!("{id}.json"));
@@ -1304,6 +1335,8 @@ impl Recording {
         record.exit_code = exit_code;
         record.signal = signal;
         reason.clone_into(&mut record.reason);
+        let phase = record.phase;
+        let report = crate::runs::empty::report(&self.folder, &record.operation_id);
         if let Some(run) = &mut record.run {
             run.cpu_s = cpu.and_then(|cpu| cpu_seconds(cpu.seconds));
             run.cpu_partial = cpu
@@ -1319,6 +1352,24 @@ impl Recording {
                 }
                 _ => None,
             };
+            run.no_tests = match (&self.runs, &run.log) {
+                (Some(runs), Some(log))
+                    if phase == Phase::Test && exit_code == Some(0) && signal.is_none() =>
+                {
+                    crate::runs::empty::read(&runs.join(log))
+                }
+                _ => None,
+            };
+        }
+        if let Some(run) = &mut record.run {
+            if run.selects_checks
+                && exit_code == Some(0)
+                && signal.is_none()
+                && !crate::runs::empty::completed(&report)
+            {
+                run.no_tests = Some("no selected check reported completion".into());
+            }
+            let _ = fs::remove_file(report);
         }
         let _ = recorded::keep(&self.folder, &record);
         self.line(&record);
@@ -1418,6 +1469,17 @@ mod supervised {
             }
             // SAFETY: this process runs one thread: nothing reads its environment beside this.
             unsafe { std::env::set_var(recorded::PARENT_VAR, &id) };
+            if asked.selects_checks
+                && let Some(folder) = recorded::folder(env)
+            {
+                // SAFETY: as above, before exec in the single-threaded command process.
+                unsafe {
+                    std::env::set_var(
+                        crate::runs::empty::REPORT_VAR,
+                        crate::runs::empty::report(&folder, &id),
+                    )
+                };
+            }
             match role(asked, env) {
                 // SAFETY: as above.
                 Some(role) => unsafe { std::env::set_var(recorded::PIPELINE_VAR, role.pipeline) },
@@ -2431,6 +2493,7 @@ mod tests {
                 commit: None,
                 branch: None,
                 command: args(&["cargo", "--", "--exact"]),
+                selects_checks: false,
             }
         );
         assert_eq!(parse(&args(&["--probe"])), Ok(None));
@@ -2471,6 +2534,51 @@ mod tests {
             assert!(options.contains(&format!("`{version}`")), "{help}");
         }
         assert!(!help.contains(&format!("`{PROBE}`")), "{help}");
+    }
+
+    #[test]
+    fn a_selecting_run_declares_a_test_pipeline_and_help_follows_its_boolean_option() {
+        let asked = parse(&args(&[
+            "--selects-checks",
+            "--phase",
+            "test",
+            "--pipeline",
+            "test",
+            "--",
+            "true",
+        ]))
+        .unwrap()
+        .unwrap();
+        assert!(asked.selects_checks);
+        for words in [
+            vec![
+                "--phase",
+                "build",
+                "--pipeline",
+                "build",
+                "--selects-checks",
+                "--",
+                "true",
+            ],
+            vec!["--phase", "test", "--selects-checks", "--", "true"],
+        ] {
+            assert_eq!(
+                parse(&args(&words)).unwrap_err(),
+                "--selects-checks needs --phase test and --pipeline NAME"
+            );
+        }
+        let mut out = Vec::new();
+        assert_eq!(
+            run(
+                &args(&["--selects-checks", "--help"]),
+                &env(&[]),
+                &mut out,
+                &mut Vec::new(),
+                false
+            ),
+            0
+        );
+        assert_eq!(String::from_utf8(out).unwrap(), help());
     }
 
     #[test]

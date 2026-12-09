@@ -27,6 +27,12 @@ certificate or landing system.
    executor's word: a run the evidence names and nothing recorded is asked for in a changes, or
    rerun yourself in a project that records none. A scratch file you write is named by your
    handle.
+   Read the arguments and the recorded outcome: a refused command or an empty selection is no
+   green evidence, even when its process exited successfully. Evidence is the checks closest to
+   the change; a whole-suite run is never required for a task's review.
+   Read each recorded decision setting a red aside: the named run and tip, actor, reason and
+   baseline result, including where none was recorded. The red remains visible and supplies no
+   green evidence; a new run or tip needs its own decision.
 5. Judge, naming what is missing in a changes:
    - whether the change is correct and does what the brief asks, its documents included;
    - whether its tests cover the edge cases, and whether a test or a check was loosened to pass;

@@ -354,19 +354,39 @@ fn clears(tip: &str) -> String {
 /// clears it, else the reader's own words.
 fn tests_missing(evidence: &Evidence<'_>, tip: &str, detail: String) -> String {
     let ours = |task: &str| evidence.ours.iter().any(|ours| ours == task);
-    let reds = read::reds(&evidence.runs, tip, ours);
+    let reds = read::reds_with_asides(&evidence.runs, tip, ours, evidence.thread);
     if reds.is_empty() {
         return detail;
     }
     let named: Vec<String> = (reds.iter())
         .map(|(label, why)| format!("`{label}` ({why})"))
         .collect();
-    format!(
+    let mut detail = format!(
         "red at {}: {}; {}",
         short(tip),
         named.join(", "),
         clears(tip)
-    )
+    );
+    let green: Vec<&str> = read::at_tip(&evidence.runs, tip, ours)
+        .commands
+        .iter()
+        .filter(|command| {
+            command.newest.state == recorded::Step::Finished && read::red(command.newest).is_none()
+        })
+        .map(|command| command.newest.label.as_str())
+        .collect();
+    detail.push_str("; record the checks closest to the change, not the whole suite");
+    if !green.is_empty() {
+        detail.push_str(&format!(
+            "; already green at this tip: {}",
+            green
+                .iter()
+                .map(|label| format!("`{label}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    detail
 }
 
 /// Each stamp of `needed` but `review` (the land's own approval check) read at `tip` by its
@@ -379,9 +399,12 @@ pub fn standing(
     let (mut met, mut missing) = (Vec::new(), Vec::new());
     for name in needed.stamps.iter().filter(|name| *name != REVIEW) {
         let reading = match name.as_str() {
-            TESTS => read::tests(&evidence.runs, tip, |task| {
-                evidence.ours.iter().any(|ours| ours == task)
-            }),
+            TESTS => read::tests_with_asides(
+                &evidence.runs,
+                tip,
+                |task| evidence.ours.iter().any(|ours| ours == task),
+                evidence.thread,
+            ),
             PICTURES => read::pictures(evidence.thread, tip, &evidence.folder),
             OWNER => evidence.owner(evidence.thread, tip),
             _ => continue,

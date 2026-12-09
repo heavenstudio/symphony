@@ -276,7 +276,8 @@ pub fn snapshot(
             let detail = (missing.iter().find(|stamp| stamp.name == name))
                 .map_or_else(|| "No reader says it stands".into(), |m| m.detail.clone());
             // Its reader's line says which command; the check of it fails rather than waits.
-            let red = name == TESTS && !read::reds(&evidence.runs, head, ours).is_empty();
+            let red = name == TESTS
+                && !read::reds_with_asides(&evidence.runs, head, ours, thread).is_empty();
             Stamp {
                 red,
                 ..stamp(Standing::Missing, detail, Vec::new())

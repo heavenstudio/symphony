@@ -194,6 +194,15 @@ pub struct Run {
     /// its commit, and a stamp's reader passes it over (`crate::stamps::read`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// The executed argument vector, kept even when a wrapper supplies a shorter label.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub argv: Vec<String>,
+    /// A successful test command that explicitly ran no tests: no green test evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_tests: Option<String>,
+    /// A selecting wrapper owes a completed-check report, even if it exits successfully.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub selects_checks: bool,
 }
 
 impl Run {
@@ -208,9 +217,11 @@ impl Run {
                 &self.runs,
                 &self.log,
                 &self.refused,
+                &self.no_tests,
             ]
             .iter()
             .all(|text| text.as_ref().is_none_or(|text| text.len() <= MAX_TEXT))
+            && self.argv.iter().map(String::len).sum::<usize>() <= MAX_TEXT
             && self.log.as_deref().is_none_or(|log| {
                 Path::new(log)
                     .components()

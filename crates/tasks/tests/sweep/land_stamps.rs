@@ -859,7 +859,8 @@ fn a_stray_red_run_is_named_and_cleared_by_the_same_command_green_at_the_tip() {
          the newest run of each command at the tip is what counts, so running that command again, \
          green, at {at} clears it; one that cannot pass (a command that names what is not \
          there) is cleared only by a new commit, where the stamps the task needs are given \
-         again), which its executor gives at that tip"
+         again; record the checks closest to the change, not the whole suite; already green at \
+         this tip: `cargo test -p sim`), which its executor gives at that tip"
     );
     assert_refused(&r, &result, &line, &before);
     let (text, to) = told(&r, SLUG);
@@ -1026,4 +1027,128 @@ fn a_change_of_settings_values_lands_on_the_settings_check_green_at_its_tip_with
     );
     let (_, tip) = in_review(&r, "tools/land-command", &[("symphony.toml", &commands)]);
     assert_eq!(touched(&tip), Ok(vec!["symphony.toml [land]".to_string()]));
+}
+
+/// The incident replay, using a stored decision fixture while the live caller-authority choice
+/// is pending: an independently approved task with focused green tests can land past main's red.
+#[test]
+fn an_approved_task_lands_past_a_baseline_red_and_records_who_set_it_aside_and_why() {
+    use symphony_board::stamps::run_asides::{Aside, KIND};
+    let r = Repo::new();
+    manifest(&r, "");
+    let (staff, tip) = in_review(&r, SLUG, &[("sim/jump.gd", "extends Node\n")]);
+    let main = head(&r.root, "main");
+    assert_eq!(
+        symphony_board::stamps::run_asides::main_commit(&r.root, "main", &main).unwrap(),
+        main
+    );
+    assert!(
+        symphony_board::stamps::run_asides::main_commit(&r.root, "main", &tip)
+            .unwrap_err()
+            .contains("is not on main")
+    );
+    assert!(
+        symphony_board::stamps::run_asides::main_commit(&r.root, "main", "no-such-commit").is_err()
+    );
+    assess(&r, SLUG, &staff.assessor, &["tests", "review"], &tip);
+    let reviewer = r.board.session("reviewer");
+    r.board
+        .store
+        .take_role(SLUG, &reviewer, "reviewer")
+        .unwrap();
+    r.board
+        .store
+        .verdict(
+            SLUG,
+            &reviewer,
+            "approve",
+            &format!("{tip}: focused evidence and unchanged failures on main"),
+        )
+        .unwrap();
+    ran(&r, "release/main", &main, "just check", Phase::Test, 1);
+    ran(&r, SLUG, &tip, "just check", Phase::Test, 1);
+    green(&r, SLUG, &tip);
+    let (_, refused) = landed_by(&r, SLUG, &staff.orch);
+    let refused = refused.expect_err("the approved task still has a red run");
+    assert!(
+        refused.contains("record the checks closest to the change, not the whole suite"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("already green at this tip: `cargo test -p sim`"),
+        "{refused}"
+    );
+    let mut env = r.env(&r.root);
+    env.vars
+        .insert(FOLDER_VAR.into(), work(&r).to_string_lossy().into_owned());
+    let snapshot = || {
+        symphony_board::land::evidence::snapshot(
+            &r.board.store,
+            &env,
+            &r.root,
+            &r.board.store.get(SLUG).unwrap(),
+            &r.board.store.thread(SLUG).unwrap(),
+            &tip,
+        )
+        .unwrap()
+    };
+    let before = snapshot();
+    assert!(
+        before
+            .stamps
+            .iter()
+            .find(|stamp| stamp.name == "tests")
+            .unwrap()
+            .red
+    );
+    let runs = recorded::runs(&work(&r));
+    let red = runs
+        .iter()
+        .find(|run| run.task.as_deref() == Some(SLUG) && run.label == "just check")
+        .unwrap();
+    let why = format!("fails on main at {main} without this branch");
+    let aside = Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: tip.clone(),
+        by: reviewer.clone(),
+        why: why.clone(),
+        main: Some(main),
+    };
+    let line = aside.line(&runs, &|task| task == SLUG).unwrap();
+    // No public set-aside operation exists before the authority verdict. Seed precisely the
+    // board-owned kind, never treating an ordinary message's quoted content as a decision.
+    let post = r.board.store.say(SLUG, &reviewer, &line, None).unwrap();
+    r.board
+        .store
+        .raw()
+        .row("message", post.id)
+        .set(serde_json::json!({"kind": KIND}))
+        .unwrap();
+    let after = snapshot();
+    let tests = after
+        .stamps
+        .iter()
+        .find(|stamp| stamp.name == "tests")
+        .unwrap();
+    assert!(after.eligible, "{:?}", after.blocking);
+    assert!(!tests.red);
+    assert!(tests.detail.contains(&why));
+    assert_ne!(before.revision, after.revision);
+    let (said, result) = landed_by(&r, SLUG, &staff.orch);
+    let landed = result.as_ref().unwrap();
+    assert!(said.contains(&format!("set aside at {} by {reviewer}", &tip[..7])));
+    assert!(
+        landed.contains(&format!("by {reviewer}: {why}")),
+        "{landed}"
+    );
+    assert_eq!(
+        recorded::runs(&work(&r))
+            .iter()
+            .find(|run| run.operation_id == red.operation_id)
+            .unwrap()
+            .exit_code,
+        Some(1)
+    );
+    assert_landed(&r, SLUG, &tip, result);
 }

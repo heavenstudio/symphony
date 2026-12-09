@@ -304,6 +304,27 @@ fn each_needed_stamp_is_met_at_the_tip_it_names() {
     assert_eq!(gates[3].link.as_deref(), Some("/task/tools/x#message-4"));
 }
 
+#[test]
+fn a_successful_empty_selection_is_missing_on_the_task_page_too() {
+    let record = task("review", Some(assessed(&["tests"], Some(TIP))));
+    let mut empty = run(1, "just selected", Phase::Test, TIP);
+    empty.run = Some(
+        serde_json::from_value(serde_json::json!({
+            "pipeline": "test", "trigger": "owner", "selects_checks": true,
+            "no_tests": "no selected check reported completion"
+        }))
+        .unwrap(),
+    );
+    let gates = read(&record, &[], &[empty], Some(TIP));
+    let tests = gates.iter().find(|gate| gate.name == "tests").unwrap();
+    assert_eq!(tests.state, GateState::Missing);
+    assert!(
+        tests
+            .detail
+            .contains("no selected check reported completion")
+    );
+}
+
 /// The owner's approve said in chat and recorded by the task's orchestrator meets the owner gate
 /// as the owner's, the gate naming who recorded it and linking its line, and ends the page's
 /// Approve offer as the owner's own line does.

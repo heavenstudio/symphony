@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use symphony_api::{End, FailedTest, RUN_SCHEMA, RunLine, run_day};
 
+pub mod empty;
 pub mod refused;
 pub mod rollup;
 pub mod suites;
@@ -427,7 +428,7 @@ mod tests {
     /// as an answer not given.
     const PATIENT: Duration = test_time::backstop(Duration::from_secs(30));
 
-    fn scratch(name: &str) -> PathBuf {
+    pub(super) fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("symphony-runs-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -831,6 +832,9 @@ mod tests {
                 log: Some(format!("logs/2026-11-11/{}.log", "a".repeat(32))),
                 log_bytes: Some(12),
                 refused: None,
+                argv: Vec::new(),
+                no_tests: None,
+                selects_checks: false,
             }),
             reading: None,
         }

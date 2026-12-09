@@ -875,3 +875,29 @@ fn the_work_folder_is_named_else_the_live_boards_else_none_for_a_test_board() {
     );
     fs::remove_dir_all(&repository).unwrap();
 }
+
+#[test]
+fn run_evidence_fields_read_older_records_and_refuse_unbounded_new_fields() {
+    let mut record = record(ONE, Step::Finished);
+    record.run = Some(
+        serde_json::from_value(serde_json::json!({"pipeline": "test", "trigger": "owner"}))
+            .unwrap(),
+    );
+    let legacy = record.run.as_ref().unwrap();
+    assert!(legacy.argv.is_empty());
+    assert!(!legacy.selects_checks);
+    assert_eq!(legacy.no_tests, None);
+    assert!(record.valid(ONE));
+    let run = record.run.as_mut().unwrap();
+    run.argv = vec!["check".into(), "--only".into(), "one argument".into()];
+    run.selects_checks = true;
+    run.no_tests = Some("no selected check reported completion".into());
+    assert!(record.valid(ONE));
+    let json = serde_json::to_value(&record).unwrap();
+    assert_eq!(serde_json::from_value::<Record>(json).unwrap(), record);
+    record.run.as_mut().unwrap().no_tests = Some("x".repeat(recorded::MAX_TEXT + 1));
+    assert!(!record.valid(ONE));
+    record.run.as_mut().unwrap().no_tests = None;
+    record.run.as_mut().unwrap().argv = vec!["x".repeat(recorded::MAX_TEXT + 1)];
+    assert!(!record.valid(ONE));
+}

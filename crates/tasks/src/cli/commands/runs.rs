@@ -68,6 +68,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
     let runs = recorded::folder(c.env)
         .map(|folder| recorded::runs(&folder))
         .unwrap_or_default();
+    let thread = store.thread(&slug)?;
     let check = Settings::of(&main).map(|settings| {
         let check = if settings.check.is_empty() {
             settings.main_check
@@ -84,6 +85,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
         ours: &family(store, &slug),
         check: check.as_deref().map_err(String::as_str),
         failed: &crate::runs::failed,
+        thread: &thread,
     };
     for line in lines(&shown) {
         c.say(&line);
@@ -115,6 +117,7 @@ pub(super) struct Shown<'a> {
     pub check: Result<&'a str, &'a str>,
     /// The tests a finished run failed, as the recorder kept them ([`crate::runs::failed`]).
     pub failed: &'a dyn Fn(&Record) -> Option<Vec<FailedTest>>,
+    pub thread: &'a [crate::Message],
 }
 
 /// The lines `runs` prints: `TIP`, then `RUNS`, each command the task ran at the tip a row (its
@@ -122,8 +125,8 @@ pub(super) struct Shown<'a> {
 /// under the task ran it, how many runs of it came before there), then a `LOG` line for each red
 /// run there that kept a log, oldest first within its command, each followed by the tests it
 /// failed as the recorder kept them ([`failed_lines`]), `TESTS`, the `tests` stamp as its
-/// reader reads it (after `REFUSED`, the commands a runner refused at the tip, each with the
-/// refusal's line, when there are any), `CHECK`, the `[verdicts] check` at the tip as its gate reads it (none when the
+/// reader reads it (after `NOT RUN`, attempts with no qualifying evidence, each with its
+/// reason, when there are any), `CHECK`, the `[verdicts] check` at the tip as its gate reads it (none when the
 /// project names none), and `ELSEWHERE`, the task's runs at other commits (none when there are
 /// none).
 pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
@@ -147,6 +150,7 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
         let each = (found.commands.iter())
             .flat_map(|command| command.before.iter().copied().chain([command.newest]));
         for run in each {
+            lines.extend(argv_line(run));
             let red = run.state == Step::Finished && read::red(run).is_some();
             let Some(log) = log_of(run).filter(|_| red) else {
                 continue;
@@ -162,15 +166,17 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
     }
     if !found.refused.is_empty() {
         lines.push(format!(
-            "REFUSED at {at}, each by its runner before it built or ran anything: no red and no \
-             green there"
+            "NOT RUN at {at}: no build or test evidence from these attempts"
         ));
         let rows: Vec<Vec<String>> = (found.refused.iter())
             .map(|run| refused_row(shown.slug, run))
             .collect();
         lines.extend(columns(&rows).into_iter().map(|row| format!("  {row}")));
+        for run in &found.refused {
+            lines.extend(argv_line(run));
+        }
     }
-    let tests = read::tests(shown.runs, tip, ours);
+    let tests = read::tests_with_asides(shown.runs, tip, ours, shown.thread);
     let met = if tests.met { "met" } else { "not met" };
     lines.push(format!("TESTS {met}: {}", tests.detail));
     match shown.check {
@@ -196,6 +202,18 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
         ));
     }
     lines
+}
+
+/// The actual argument vector, without losing argument boundaries to a label's spaces.
+fn argv_line(run: &Record) -> Option<String> {
+    let argv = &run.run.as_ref()?.argv;
+    (!argv.is_empty()).then(|| {
+        format!(
+            "  ARGV {}: {}",
+            run.operation_id,
+            serde_json::to_string(argv).expect("argv is JSON")
+        )
+    })
 }
 
 /// How many of a red run's failed tests are named under its `LOG` line; the rest are counted.
@@ -285,7 +303,7 @@ fn refused_row(slug: &str, run: &Record) -> Vec<String> {
         notes.push(format!("for {task}"));
     }
     vec![
-        "refused".into(),
+        "not run".into(),
         phase(run).into(),
         run.label.clone(),
         local_minute(when(run)),

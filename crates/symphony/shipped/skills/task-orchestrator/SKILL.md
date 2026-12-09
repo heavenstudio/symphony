@@ -64,9 +64,12 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    parent's, and reads its inbox between steps. When a headless run ends, read its task's thread
    before resuming its recorded conversation.
 8. Executors post ready tips with their evidence before review; a brief asks for focused
-   checks, never the full suite. A reviewer is independent of author, requester and lander: the
+   checks, never the full suite. Check recorded arguments and outcomes: an empty selection or a
+   command that never ran is no green evidence. A reviewer is independent of author, requester and lander: the
    board refuses the verdict of a session that executed the task or a slice of it, and the
    reviewer's role to one that orchestrates, orchestrated or filed it, you included.
+   A red attributed to the default branch needs a recorded run decision with its exact tip,
+   actor, reason and baseline evidence, never a tip moved merely to hide the failed run.
    - Land with `just land SLUG --as HANDLE` once every stamp the task needs stands on its tip,
      in the background, never a merge by hand; a project's own `land` recipe replaces it. Where
      a move to review dispatches (`[land] delivery`), land only a merge that did not come. A

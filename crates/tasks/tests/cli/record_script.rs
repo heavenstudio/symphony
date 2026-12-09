@@ -208,7 +208,7 @@ fn warmed() {
     static WARM: std::sync::Once = std::sync::Once::new();
     WARM.call_once(|| {
         let probe = output(Command::of(RECORDER).args(["run", "--probe"])).unwrap();
-        assert_eq!(probe.stdout, b"run 1\nrun 2\n", "{probe:?}");
+        assert_eq!(probe.stdout, b"run 1\nrun 2\nrun 3\n", "{probe:?}");
     });
 }
 
@@ -231,7 +231,7 @@ fn logging() -> &'static Path {
                 .env_remove(LOG_VAR),
         )
         .unwrap();
-        assert_eq!(probe.stdout, b"run 1\nrun 2\n", "{probe:?}");
+        assert_eq!(probe.stdout, b"run 1\nrun 2\nrun 3\n", "{probe:?}");
         path
     })
 }
@@ -436,7 +436,7 @@ fn the_recorder_answers_its_probe_well_within_the_scripts_own_wait() {
             )
             .unwrap();
             let span = asked.elapsed();
-            assert_eq!(probe.stdout, b"run 1\nrun 2\n", "{probe:?}");
+            assert_eq!(probe.stdout, b"run 1\nrun 2\nrun 3\n", "{probe:?}");
             spans.push(span.as_secs_f64());
             (span < PROMPT_PROBE).then_some(span)
         },
@@ -1835,4 +1835,38 @@ fn an_interrupt_stops_a_verify_once_the_step_it_reached_ends() {
         "{:?}",
         String::from_utf8_lossy(&done.stderr)
     );
+}
+
+#[test]
+fn selecting_wrappers_require_the_third_recorder_version_and_a_completed_check() {
+    let setup = Setup::new("record-script-selects");
+    let args = [
+        "--pipeline",
+        "test",
+        "--selects-checks",
+        "test",
+        "just selected --only quiet",
+        "sh",
+        "-c",
+        ":",
+    ];
+    let done = setup.run(&mut setup.command("record.sh", &args, Some(RECORDER)));
+    assert!(done.status.success());
+    let records = setup.history(1);
+    assert_eq!(records[0].label, "just selected --only quiet");
+    assert_eq!(
+        records[0].run.as_ref().unwrap().no_tests.as_deref(),
+        Some("no selected check reported completion")
+    );
+    let old = setup.dir.join("old-recorder");
+    executable(
+        &old,
+        "#!/bin/sh\nif [ \"$1 $2\" = 'run --probe' ]; then printf 'run 1\\nrun 2\\n'; else exit 99; fi\n",
+    );
+    let done = setup.run(&mut setup.command("record.sh", &args, Some(old.to_str().unwrap())));
+    assert!(
+        done.status.success(),
+        "old recorder must leave selection unrecorded: {done:?}"
+    );
+    assert_eq!(setup.history(1).len(), 1);
 }

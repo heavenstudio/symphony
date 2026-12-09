@@ -923,6 +923,9 @@ with its newest run's result, when, how long and who, and how many runs of it
 came before there; the tests stamp as its reader reads it; the project's
 [verdicts] check with its newest run there, or none; and how many of the
 task's runs are at other commits, none of them the tip's.
+Actual argv is printed beside each command. Attempts that never ran, runner
+refusals and successful empty selections are listed under NOT RUN and supply
+no green evidence.
 
 positional arguments:
   slug

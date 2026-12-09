@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 
 pub mod posted;
 pub mod read;
+pub mod run_asides;
 
 /// The stamps the Symphony has a reader for, by name, in the order the catalogue is listed.
 pub const READERS: [&str; 4] = ["tests", "review", "pictures", "owner"];

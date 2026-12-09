@@ -27,6 +27,11 @@ Every task, parent or slice, feature or fix, proves that what it changed works:
 No task runs `just verify`, the whole browser target or the whole workspace's tests as its gate,
 whatever its brief asks: that is [the release run](#the-release-run)'s.
 
+Record each focused command with its arguments, including package and test selectors. A command
+that never started, a runner's usage refusal and a successful empty selection supply no green
+evidence. Selecting wrappers use the recorder's completed-check report
+([MACHINE_WORK](MACHINE_WORK.md#selecting-checks)); a quiet check can count without printing output.
+
 What a task needs to land is its assessment's ([needed stamps](TASKS.md#needed-stamps)): an
 assessor that neither filed, orchestrates nor executed it reads its diff when it is filed and each
 time it moves to review, before any reviewer, and writes the stamps it needs from the project's

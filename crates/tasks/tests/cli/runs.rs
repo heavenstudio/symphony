@@ -204,6 +204,9 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
         log: Some(log.into()),
         log_bytes: None,
         refused: None,
+        argv: Vec::new(),
+        no_tests: None,
+        selects_checks: false,
     });
     recorded::keep(&work, &red).unwrap();
     // Its end line, as its recorder wrote it from its log: seven tests failed.

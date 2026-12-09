@@ -2489,6 +2489,11 @@ impl Landing<'_> {
     ) -> Result<String, Stop> {
         let (slug, default) = (self.slug, self.settings.default_branch.clone());
         let mut landed = landed_line(slug, &default, merge);
+        if let Some(tip) = rev(&self.main, &format!("{merge}^2")) {
+            landed.push_str(&crate::stamps::run_asides::landed(
+                self.store, self.env, slug, &tip,
+            ));
+        }
         if let Judged::Stamped(stood) = judged {
             landed.push_str(stood);
         }
