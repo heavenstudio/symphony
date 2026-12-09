@@ -212,6 +212,10 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
                 "as its assessor: the stamps a task needs, at a tip, and why",
             ),
             (
+                "aside-run",
+                "set aside one red operation at a tip, retaining who and why",
+            ),
+            (
                 "gate",
                 "as its orchestrator: raise a limit, or waive a stamp at one tip",
             ),
@@ -913,8 +917,8 @@ options:
     ),
     (
         "runs",
-        "usage: just tasks runs [-h] [--as ACTOR] [--tip TIP] slug\n",
-        r#"usage: just tasks runs [-h] [--as ACTOR] [--tip TIP] slug
+        "usage: just tasks runs [-h] [--as ACTOR] [--tip TIP] [--ids] slug\n",
+        r#"usage: just tasks runs [-h] [--as ACTOR] [--tip TIP] [--ids] slug
 
 What the recorder kept of a task at its branch's tip in the main checkout, or
 at the commit --tip names there, which its reviewer reads in place of building
@@ -935,6 +939,34 @@ options:
   --as ACTOR
   --tip TIP   the commit to read at, resolved in the main checkout; left out,
               the task's branch's tip
+  --ids       print operation IDs for a decision with aside-run
+"#,
+    ),
+    (
+        "aside-run",
+        "usage: just tasks aside-run [-h] [--as ACTOR] --tip TIP --why WHY [--main MAIN] slug run\n",
+        r#"usage: just tasks aside-run [-h] [--as ACTOR] --tip TIP --why WHY [--main MAIN] slug run
+
+Set aside one newest finished red operation at the task's current evidence tip.
+Its red result remains visible; this supplies no green evidence. The owner,
+independent reviewer or current orchestrator may decide, never a session that
+executed the task or work under it, even after changing roles. Other sessions
+have no authority. Use runs --ids to name an operation.
+
+A main claim, --main or main at COMMIT in the reason, must name a commit on the
+default branch. Its newest matching recorded result must be red when present;
+no recorded result is said explicitly. The task and landing retain who and why.
+
+positional arguments:
+  slug
+  run         the whole operation ID
+
+options:
+  -h, --help  show this help message and exit
+  --as ACTOR
+  --tip TIP   the task evidence tip, resolved to a whole commit
+  --why WHY   the reason, retained on the task and landing
+  --main MAIN a claimed failing commit on the default branch
 "#,
     ),
     (

@@ -1,6 +1,6 @@
 //! A recorded decision about one red operation at one task tip. Validation and readers are
-//! independent of who may give the decision; no command writes these until that authority is
-//! decided (docs/workflow/analysis/needed-stamps.md, `red-run-authority`). A decision supplies no
+//! shared by `Store::set_run_aside` and its readers. The owner, independent reviewer or task's
+//! orchestrator decides; an executor never does, even after a role change. A decision supplies no
 //! green evidence. Its reserved task field, audit line, tests detail and landing retain who and why.
 
 use super::{read, short};

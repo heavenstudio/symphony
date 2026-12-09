@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: 28f2b076cdd57603 files=SKILL.md,dream.md,refactor-review.md -->
+<!-- symphony-stamp: 26a9d470e8bc7a8e files=SKILL.md,dream.md,refactor-review.md -->
 
 # Orchestrate development from the board
 
@@ -57,18 +57,18 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    - A later review round resumes the same reviewer with the new tip, posted `--to @reviewer`;
      resumed, it is still a fresh reviewer for the land. Only one that cannot be resumed is
      replaced.
-6. Choose a launch method under project policy: an in-process agent, a headless run, or
+6. Under project policy, launch an in-process agent, a headless run, or
    `just tasks launch SLUG --kind claude|codex|pi` for work that needs a terminal or outlives
    your session. Pass the model `just tasks limits` names for the role, and its required
    effort. Never run tests in another agent's terminal.
 7. A full-session worker registers its own callback; an in-process one never binds its
    parent's, and reads its inbox between steps. When a headless run ends, read its task's thread
    before resuming its recorded conversation.
-8. Executors post tips with focused evidence before review, never the full suite.
+8. Executors post focused evidence before review, never the full suite.
    A reviewer is independent of author, requester and lander: the board refuses the verdict of a
-   session that executed the task or a slice of it, and the reviewer's role to one that
+   session that executed it or a work slice, and the reviewer's role to one that
    orchestrates, orchestrated or filed it, you included.
-   Empty runs give no evidence; decisions name run, tip, actor and reason.
+   Empty runs give no evidence. You may set a red aside by run, tip, actor and reason; never its executor.
    - Land with `just land SLUG --as HANDLE` once every stamp the task needs stands on its tip,
      in the background, never a merge by hand; a project's own `land` recipe replaces it. Where
      a move to review dispatches (`[land] delivery`), land only a merge that did not come. A

@@ -409,6 +409,7 @@ fn a_rules_write_is_each_part_its_change_holds_and_a_move_says_whether_it_cancel
         reason: Some("why".into()),
         needs: some(),
         gates: some(),
+        run_asides: some(),
         blocked: some(),
         unlanded: some(),
         status: Some("cancelled".into()),
@@ -449,6 +450,7 @@ fn a_rules_write_is_each_part_its_change_holds_and_a_move_says_whether_it_cancel
             blocked: true,
             needs: true,
             gates: true,
+            run_asides: true,
             unlanded: true,
             moved: Some(true),
             holds: true,
@@ -494,6 +496,16 @@ fn a_rules_write_is_each_part_its_change_holds_and_a_move_says_whether_it_cancel
         },
         RuleParts {
             blocked: true,
+            ..none
+        },
+    );
+    only(
+        Change {
+            run_asides: some(),
+            ..Change::default()
+        },
+        RuleParts {
+            run_asides: true,
             ..none
         },
     );

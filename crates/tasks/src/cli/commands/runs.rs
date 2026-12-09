@@ -90,6 +90,18 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
     for line in lines(&shown) {
         c.say(&line);
     }
+    if c.parsed.flag("ids") {
+        for command in read::at_tip(&runs, &tip, |task| {
+            shown.ours.iter().any(|ours| ours == task)
+        })
+        .commands
+        {
+            c.say(&format!(
+                "RUN {}: `{}`",
+                command.newest.operation_id, command.newest.label
+            ));
+        }
+    }
     Ok(())
 }
 

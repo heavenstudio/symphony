@@ -31,18 +31,37 @@ pub(in crate::store) const ADDED_GONE: &str = "EXISTS (SELECT 1 FROM session s \
 /// and the incoming holders fenced, the actor seen, the roles dropped and added, the task moved
 /// on, and its line (`say`) on the thread.
 pub(in crate::store) fn write() -> String {
-    format!(
+    writing(true)
+}
+
+/// The same write for a session (`acts`) or a person authenticated by the store's host. A
+/// person's write keeps the task and witness fences, and neither needs nor creates a session.
+pub(in crate::store) fn writing(acts: bool) -> String {
+    let actor = if acts {
         "IF NOT EXISTS (SELECT 1 FROM session WHERE handle = v ->> 'actor' AND left_at IS NULL) THEN \
     RAISE EXCEPTION 'stale'; \
-END IF; \
-IF (SELECT version FROM task WHERE slug = v ->> 'slug') IS DISTINCT FROM (v ->> 'version')::bigint THEN \
+END IF; "
+    } else {
+        ""
+    };
+    let touch = if acts {
+        "UPDATE session SET last_seen = greatest(last_seen, (v ->> 'now')::double precision) \
+    WHERE handle = v ->> 'actor'; "
+    } else {
+        ""
+    };
+    let acting = if acts {
+        "SELECT v ->> 'actor' UNION "
+    } else {
+        ""
+    };
+    format!(
+        "{actor}IF (SELECT version FROM task WHERE slug = v ->> 'slug') IS DISTINCT FROM (v ->> 'version')::bigint THEN \
     RAISE EXCEPTION 'stale'; \
 END IF; \
 {SEEN} \
 {} \
-UPDATE session SET last_seen = greatest(last_seen, (v ->> 'now')::double precision) \
-    WHERE handle = v ->> 'actor'; \
-DELETE FROM role WHERE id IN (SELECT jsonb_build_array(v ->> 'slug', d ->> 'handle', d ->> 'role') \
+{touch}DELETE FROM role WHERE id IN (SELECT jsonb_build_array(v ->> 'slug', d ->> 'handle', d ->> 'role') \
     FROM jsonb_array_elements(v -> 'drop') AS d); \
 IF {ADDED_GONE} THEN \
     RAISE EXCEPTION 'stale'; \
@@ -59,10 +78,10 @@ UPDATE task SET version = version + 1, status = coalesce(v ->> 'status', status)
 IF v ? 'say' THEN \
     {} \
 END IF;",
-        fenced(
-            "SELECT v ->> 'actor' UNION SELECT g ->> 'handle' FROM jsonb_array_elements(v -> 'seen') AS g \
+        fenced(&format!(
+            "{acting}SELECT g ->> 'handle' FROM jsonb_array_elements(v -> 'seen') AS g \
         UNION SELECT a ->> 'handle' FROM jsonb_array_elements(v -> 'add') AS a"
-        ),
+        )),
         logged(
             "v ->> 'slug'",
             "v ->> 'actor'",

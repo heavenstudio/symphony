@@ -211,7 +211,7 @@ impl Store {
     /// Whether a custom workflow holds `slug` at a pair it does not mark terminal, its land still
     /// to come however its board status reads: false on a board with no workflow active, in one
     /// small read.
-    fn held_short_of_terminal(&self, slug: &str) -> Result<bool, Error> {
+    pub(super) fn held_short_of_terminal(&self, slug: &str) -> Result<bool, Error> {
         if self.workflow_active()?.is_none() {
             return Ok(false);
         }

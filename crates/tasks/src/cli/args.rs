@@ -326,7 +326,27 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "runs",
         pos: SLUG,
-        opts: &[AS, opt("--tip", "tip", STR)],
+        opts: &[
+            AS,
+            opt("--tip", "tip", STR),
+            opt("--ids", "ids", Takes::Bool),
+        ],
+    },
+    Command {
+        name: "aside-run",
+        pos: &[pos("slug"), pos("run")],
+        opts: &[
+            AS,
+            Opt {
+                required: true,
+                ..opt("--tip", "tip", STR)
+            },
+            Opt {
+                required: true,
+                ..opt("--why", "why", STR)
+            },
+            opt("--main", "main", STR),
+        ],
     },
     Command {
         name: "needs",
@@ -1720,6 +1740,32 @@ mod tests {
         let launch = run(&["launch", "s"]);
         assert_eq!(launch.get("slug"), Some("s"));
         assert_eq!(launch.get("model"), None);
+    }
+
+    #[test]
+    fn aside_run_requires_its_run_tip_and_reason_and_reads_an_optional_main_claim() {
+        let asked = run(&[
+            "aside-run",
+            "a/b",
+            "nonce",
+            "--tip",
+            "tip",
+            "--why",
+            "w",
+            "--main",
+            "base",
+        ]);
+        assert_eq!(asked.get("slug"), Some("a/b"));
+        assert_eq!(asked.get("run"), Some("nonce"));
+        assert_eq!(asked.get("main"), Some("base"));
+        for words in [
+            vec!["aside-run", "a/b", "nonce", "--why", "w"],
+            vec!["aside-run", "a/b", "nonce", "--tip", "tip"],
+            vec!["aside-run", "a/b", "--tip", "tip", "--why", "w"],
+        ] {
+            assert!(refused(&words).contains("the following arguments are required"));
+        }
+        assert!(run(&["runs", "a/b", "--ids"]).flag("ids"));
     }
 
     #[test]

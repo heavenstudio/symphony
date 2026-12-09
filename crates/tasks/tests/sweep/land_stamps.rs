@@ -1028,11 +1028,11 @@ fn a_change_of_settings_values_lands_on_the_settings_check_green_at_its_tip_with
     assert_eq!(touched(&tip), Ok(vec!["symphony.toml [land]".to_string()]));
 }
 
-/// The incident replay, using a stored decision fixture while the live caller-authority choice
-/// is pending: an independently approved task with focused green tests can land past main's red.
+/// The incident replay through the live writer: an independently approved task with focused
+/// green tests can land past main's red, retaining the actor and reason.
 #[test]
 fn an_approved_task_lands_past_a_baseline_red_and_records_who_set_it_aside_and_why() {
-    use symphony_board::stamps::run_asides::{Aside, FIELD};
+    use symphony_board::stamps::run_asides::Aside;
     let r = Repo::new();
     manifest(&r, "");
     let (staff, tip) = in_review(&r, SLUG, &[("sim/jump.gd", "extends Node\n")]);
@@ -1115,23 +1115,15 @@ fn an_approved_task_lands_past_a_baseline_red_and_records_who_set_it_aside_and_w
         main: Some(main),
     };
     let line = aside.line(&runs, &|task| task == SLUG).unwrap();
-    // Seed the board-owned field while the live writing operation waits on caller authority.
-    // The audit line is readable content and cannot grant the decision by itself.
+    // Readable audit content cannot grant the decision by itself.
     r.board.store.say(SLUG, &reviewer, &line, None).unwrap();
     assert!(
         !snapshot().eligible,
         "ordinary messages cannot set a red aside"
     );
-    let mut fields = r.board.store.get(SLUG).unwrap().fields;
-    fields
-        .entry("_board".into())
-        .or_default()
-        .insert(FIELD.into(), serde_json::json!([aside]));
     r.board
         .store
-        .raw()
-        .row("task", SLUG)
-        .set(serde_json::json!({"fields": fields}))
+        .set_run_aside(&aside, &reviewer, &runs)
         .unwrap();
     let after = snapshot();
     let tests = after

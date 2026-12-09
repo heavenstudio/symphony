@@ -1054,9 +1054,14 @@ the default branch, checked against the same command's newest recorded result th
 exists: green or unfinished contradicts the claim; no recorded result is said explicitly. A
 new run or tip needs its own decision. The reserved task field `fields._board.run_asides` keeps the record, with a readable audit line
 on the thread; quoted decision text in a message grants nothing. Task and
-landing readers retain the reason and actor. The writer's authority is the
-[open choice](analysis/needed-stamps.md#red-run-authority); no live command writes decisions
-until that choice is made.
+landing readers retain the reason and actor. The owner, an independent reviewer or the task's
+current orchestrator may decide; a session that executed the task or work under it never may,
+even after changing roles. Other sessions have no authority ([the decision](analysis/needed-stamps.md#red-run-authority)).
+Use `just tasks runs SLUG --ids` to find the operation, then
+`just tasks aside-run SLUG RUN --tip TIP --why WHY [--main COMMIT] --as HANDLE`.
+The command resolves the named tip and refuses one other than the task's current evidence tip.
+The caller's identity is retained in both the decision and its audit line. The owner's store
+call uses the identity their host admitted; the command line takes registered sessions alone.
 
 ### A land delivered by a pull request
 
