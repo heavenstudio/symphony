@@ -1,6 +1,12 @@
 //! Task-scoped registration and runtime observations for T3 delegates.
 
 use super::{Pg, act, logged};
+use crate::store::t3::TERMINAL_OBSERVATIONS;
+
+fn terminal_literals() -> String {
+    // Only fixed vocabulary values enter the SQL. Keep IN/NOT IN so NULL stays unknown.
+    format!("'{}'", TERMINAL_OBSERVATIONS.join("', '"))
+}
 
 pub(in crate::store) fn register() -> Pg<'static> {
     // The fenced registration checks the physical checkout independently of branch, role and
@@ -40,7 +46,7 @@ IF EXISTS (SELECT 1 FROM task_session WHERE pane = '' AND claude_session = ''
 THEN RAISE EXCEPTION '%', v ->> 'conflict'; END IF;
 IF EXISTS (SELECT 1 FROM task_session WHERE worktree = v ->> 'worktree'
         AND pane = '' AND claude_session = '' AND starts_with(restore, 't3:')
-        AND closed_why NOT IN ('completed', 'failed', 'cancelled', 'interrupted'))
+        AND closed_why NOT IN ({terminal}))
 THEN RAISE EXCEPTION '%', v ->> 'checkout_conflict'; END IF;
 INSERT INTO task_session (id, slug, handle, role, claude_session, worktree, branch, pane, model, started, closed, closed_why, restore)
 VALUES (jsonb_build_array(v -> 'slug', v -> 'handle'), v ->> 'slug', v ->> 'handle',
@@ -51,6 +57,7 @@ board_answer := 'true';
 END register_;",
         act(),
         logged("v ->> 'slug'", "v ->> 'actor'", "'system'", "v ->> 'said'", "NULL"),
+        terminal = terminal_literals(),
     ))
 }
 
@@ -70,7 +77,7 @@ IF NOT FOUND OR NOT starts_with(prior_.restore, 't3:') OR prior_.pane <> '' OR p
     OR split_part(prior_.restore, '|', 2) <> v ->> 'thread'
 THEN RAISE EXCEPTION '%', v ->> 'missing'; END IF;
 IF prior_.closed_why = v ->> 'state' THEN board_answer := 'false'; EXIT observe_; END IF;
-IF prior_.closed_why IN ('completed', 'failed', 'cancelled', 'interrupted')
+IF prior_.closed_why IN ({terminal})
 THEN RAISE EXCEPTION '%', v ->> 'ended'; END IF;
 UPDATE task_session SET closed_why = v ->> 'state' WHERE id = prior_.id;
 {}
@@ -84,6 +91,7 @@ END observe_;",
             "v ->> 'said'",
             "NULL"
         ),
+        terminal = terminal_literals(),
     ))
 }
 
@@ -104,7 +112,7 @@ SELECT * INTO prior_ FROM task_session WHERE id = jsonb_build_array(v -> 'slug',
 IF NOT FOUND OR NOT starts_with(prior_.restore, 't3:') OR prior_.pane <> '' OR prior_.claude_session <> ''
     OR split_part(prior_.restore, '|', 2) <> v ->> 'thread'
     OR prior_.worktree <> v ->> 'checkout' OR prior_.branch <> v ->> 'branch'
-    OR prior_.closed_why IN ('completed', 'failed', 'cancelled', 'interrupted')
+    OR prior_.closed_why IN ({terminal})
     OR NOT ((prior_.role = 'executor' AND status_ = 'in_progress')
          OR (prior_.role = 'reviewer' AND status_ = 'review'))
     OR NOT EXISTS (SELECT 1 FROM role WHERE slug = prior_.slug AND handle = prior_.handle
@@ -158,6 +166,7 @@ ON CONFLICT (id) DO UPDATE SET input = usage.input + EXCLUDED.input,
 board_answer := to_jsonb((SELECT count(*) FROM jsonb_array_elements(v -> 'calls') AS x
                          WHERE (x ->> 'end')::bigint > coalesce(offset_, 0)));
 END codex_usage_;",
-        act()
+        act(),
+        terminal = terminal_literals(),
     ))
 }
