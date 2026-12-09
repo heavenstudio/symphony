@@ -111,15 +111,20 @@ fn aside_run_checks_the_main_claim_and_records_the_callers_authority_at_the_curr
     let contradicted = c.run_as(&orch, &args, "");
     assert_eq!(contradicted.code, 1);
     assert!(contradicted.err.contains("not a finished red"));
-    for actor in [&exe, &outsider, "owner"] {
+    ran(&work, 4, Some("release/main"), "just check", &main, 1);
+    for (actor, why) in [
+        (exe.as_str(), "executed"),
+        (outsider.as_str(), "only its owner"),
+        ("owner", "owner acts from the Symphony"),
+    ] {
         let refused = c.run_as(actor, &args, "");
         assert_eq!(refused.code, 1, "{}", refused.err);
+        assert!(refused.err.contains(why), "{}", refused.err);
     }
     assert_eq!(c.ok("", &["show", SLUG]), before);
     let ids = c.ok("", &["runs", SLUG, "--ids"]);
     assert!(ids.contains(&format!("RUN {id}: `just check`")));
     assert!(ids.contains("TESTS not met"));
-    ran(&work, 4, Some("release/main"), "just check", &main, 1);
     let stale = c.run_as(
         &orch,
         &["aside-run", SLUG, &id, "--tip", &main, "--why", &why],
@@ -163,10 +168,18 @@ fn aside_run_checks_the_main_claim_and_records_the_callers_authority_at_the_curr
 #[test]
 fn aside_run_refuses_missing_records_no_repository_and_unknown_commits() {
     let (c, root, _) = project("aside-run-refusals");
-    let tip = commit(&root, "src/query.rs");
     let task = c.store().get(SLUG).unwrap();
     let orch = task.holders("orchestrator")[0].to_string();
     let id = format!("{:032x}", 99);
+    let base = git_says(&root, &["rev-parse", "main"]);
+    let no_branch = c.run_as(
+        &orch,
+        &["aside-run", SLUG, &id, "--tip", &base, "--why", "reason"],
+        "",
+    );
+    assert_eq!(no_branch.code, 1);
+    assert!(no_branch.err.contains("no branch"));
+    let tip = commit(&root, "src/query.rs");
     let args = ["aside-run", SLUG, &id, "--tip", &tip, "--why", "reason"];
     let missing = c.run_as(&orch, &args, "");
     assert_eq!(missing.code, 1);
