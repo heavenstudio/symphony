@@ -155,6 +155,11 @@ fn an_installed_app_hook_records_the_heartbeat_without_project_binary_links() {
     );
     let board = Fixture::empty();
     let child = board.session("worker");
+    board.task("tools/installed-app-hook");
+    board
+        .store
+        .claim("tools/installed-app-hook", &child)
+        .unwrap();
     board
         .store
         .bind_agent("installed-app-child", &child, false)

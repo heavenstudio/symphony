@@ -239,7 +239,9 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = scratch("hooks");
         fs::create_dir_all(dir.join(".claude")).unwrap();
-        fs::write(dir.join(".claude/settings.json"), serde_json::json!({"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"old hook # symphony-stamp: heartbeat-v2"}]}]}}).to_string()).unwrap();
+        fs::create_dir_all(dir.join(".git")).unwrap();
+        let nested = dir.join("docs");
+        fs::create_dir_all(&nested).unwrap();
         let path = dir.join("health.json");
         let machine = dir.join("machine");
         let vars = [
@@ -249,10 +251,16 @@ mod tests {
             ("SYMPHONY_MACHINE_DIR", machine.to_str().unwrap()),
         ];
         let missing = "warning: symphony and tasks have no build at .target/bin/, in the installed Symphony release or on PATH: no tool call counts as a beat; the memory guard blocks tool calls because it cannot run. Link the missing binaries, install a Symphony release or put them on PATH; then run symphony init";
-        for args in [&["status"][..], &["status", "--json"]] {
-            let (code, out, err) = run(args, &vars, &dir);
-            assert_eq!((code, err.as_str()), (0, ""));
-            assert!(out.contains(missing), "{out}");
+        for command in [
+            "old hook # symphony-stamp: heartbeat-v2",
+            "old hook # symphony-stamp: memory-guard-v2",
+        ] {
+            fs::write(dir.join(".claude/settings.json"), serde_json::json!({"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":command}]}]}}).to_string()).unwrap();
+            for args in [&["status"][..], &["status", "--json"]] {
+                let (code, out, err) = run(args, &vars, &nested);
+                assert_eq!((code, err.as_str()), (0, ""));
+                assert!(out.contains(missing), "{out}");
+            }
         }
         let bin = machine.join("current/bin");
         fs::create_dir_all(&bin).unwrap();
@@ -269,6 +277,10 @@ mod tests {
         let (_, out, _) = run(&["status"], &vars, &dir);
         assert!(out.contains("tasks has no build"), "{out}");
         assert!(!out.contains("memory guard blocks"), "{out}");
+        // A project's own settings carry no managed hook and need no resolver diagnosis.
+        fs::write(dir.join(".claude/settings.json"), "{}").unwrap();
+        let (_, out, _) = run(&["status"], &vars, &dir);
+        assert!(!out.contains("tasks has no build"), "{out}");
         fs::remove_dir_all(&dir).unwrap();
     }
 
