@@ -43,6 +43,7 @@
 use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -101,25 +102,12 @@ const RUNS: [(&str, &str); 5] = [
 /// The mark on a skill's `SKILL.md` and on the Codex rules file.
 const MARK: &str = "symphony-stamp:";
 
-/// The shell that sets `b` to the project's build of `symphony` as the recipes find it
-/// ([`builds::find`]): the session's checkout's `.target/bin/symphony`, else its main checkout's
-/// (a session started in a linked worktree with no links of its own), else `symphony` on `PATH`,
-/// else empty. git runs only when the checkout has no link, and reads nothing of the event.
-macro_rules! find_symphony {
-    () => {
-        "b=$CLAUDE_PROJECT_DIR/.target/bin/symphony; [ -x \"$b\" ] || { m=$(git -C \
-         \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null \
-         </dev/null); case $m in */.git) b=${m%/.git}/.target/bin/symphony;; esac; [ -x \"$b\" ] \
-         || b=$(command -v symphony) || b=; }; "
-    };
-}
-
 /// A hook the Symphony installs in `.claude/settings.json`. Each runs the project's build of
-/// `symphony` ([`find_symphony`]) and builds nothing.
+/// `symphony` through the recipes' resolver ([`builds::shell`]) and builds nothing.
 struct Hook {
     /// What names the hook in a command: one that names it without the stamp is the project's own.
     name: &'static str,
-    command: &'static str,
+    command: String,
     /// The ownership stamp, independent of a managed command's executable path or quoting.
     stamp: &'static str,
     timeout: u64,
@@ -127,34 +115,43 @@ struct Hook {
     events: &'static [(&'static str, &'static str)],
 }
 
-/// The heartbeat: with no build to run it passes quietly, and it never refuses a call.
-const HEARTBEAT: Hook = Hook {
+/// The heartbeat never refuses a call. A missing binary is said once per checkout until a
+/// successful lookup clears the marker, including when PreToolUse and PostToolUse both run.
+static HEARTBEAT: LazyLock<Hook> = LazyLock::new(|| Hook {
     name: "tasks-beat",
-    command: concat!(
-        find_symphony!(),
-        "[ -z \"$b\" ] || \"$b\" hook tasks-beat 2>/dev/null || true # symphony-stamp: heartbeat-v2"
+    command: format!(
+        "{}w=\"${{CLAUDE_PROJECT_DIR:-$PWD}}/.target/symphony-hooks-missing\"; \
+         if symphony_find \"${{CLAUDE_PROJECT_DIR:-$PWD}}\" symphony; then \
+         rmdir \"$w\" 2>/dev/null || true; \"$b\" hook tasks-beat 2>/dev/null || true; \
+         else if {{ mkdir -p \"${{w%/*}}\" && mkdir \"$w\"; }} 2>/dev/null || [ ! -d \"$w\" ]; then \
+         printf '%s\\n' \"Symphony binary was not found: no tool call counts as a heartbeat. \
+         Link .target/bin/symphony, install a Symphony release, or put symphony on PATH; \
+         then run symphony init.\" >&2; fi; fi; true # symphony-stamp: heartbeat-v3",
+        builds::shell()
     ),
     stamp: "# symphony-stamp: heartbeat-",
     timeout: 10,
     events: &[("PreToolUse", "Bash"), ("PostToolUse", "")],
-};
+});
 
 /// The memory guard (`crate::hook`). Its command passes on the guard's refusal, its one line and exit
-/// 2, and nothing else: with no build to run, or one built before the guard (whose `hook` refuses
-/// the name with its usage, exit 2 too), the call goes through.
-const MEMORY_GUARD: Hook = Hook {
+/// 2. A guard that cannot run blocks the call too, with setup guidance.
+static MEMORY_GUARD: LazyLock<Hook> = LazyLock::new(|| Hook {
     name: "memory-guard",
-    command: concat!(
-        find_symphony!(),
-        "[ -z \"$b\" ] || { r=$(\"$b\" hook memory-guard 2>&1 >/dev/null) || case $r in Blocked:*) \
-         printf '%s\\n' \"$r\" >&2; exit 2;; esac; } # symphony-stamp: memory-guard-v2"
+    command: format!(
+        "{}if ! symphony_find \"${{CLAUDE_PROJECT_DIR:-$PWD}}\" symphony; then \
+         printf '%s\\n' \"Blocked: Symphony binary was not found. Link .target/bin/symphony, \
+         install a Symphony release, or put symphony on PATH; then run symphony init.\" >&2; \
+         exit 2; fi; r=$(\"$b\" hook memory-guard 2>&1 >/dev/null) || {{ case $r in \
+         Blocked:*) printf '%s\\n' \"$r\" >&2;; *) printf '%s\\n' \
+         \"Blocked: Symphony memory guard could not run. Install a current Symphony release \
+         and run symphony init. $r\" >&2;; esac; exit 2; }} # symphony-stamp: memory-guard-v3",
+        builds::shell()
     ),
     stamp: "# symphony-stamp: memory-guard-",
     timeout: 10,
     events: &[("PreToolUse", "Write|Edit|MultiEdit|NotebookEdit|Bash")],
-};
-
-const HOOKS: [Hook; 2] = [HEARTBEAT, MEMORY_GUARD];
+});
 
 /// What Claude allows without a prompt: the board and reply recipes of `symphony.just`, and `land`.
 /// The Symphony's default land lands only what its checks pass, every stamp the task needs
@@ -1076,7 +1073,7 @@ fn install_settings(root: &Path, report: &mut Report) -> io::Result<()> {
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(not_object)?;
-    for hook in &HOOKS {
+    for hook in [&*HEARTBEAT, &*MEMORY_GUARD] {
         for (event, matcher) in hook.events {
             changed |= ensure_hook(hooks, hook, event, matcher)?;
         }
@@ -1277,9 +1274,6 @@ fn defined(text: &str) -> Vec<&str> {
         })
         .collect()
 }
-
-/// The heartbeat's builds.
-const HEARTBEAT_BUILDS: [&str; 2] = ["symphony", "tasks"];
 
 /// Where a Symphony checkout's `cargo build --release` leaves its builds.
 const RELEASE: &str = ".target/release";
@@ -1505,40 +1499,10 @@ fn registered(root: &Path, folder: &Path) -> bool {
         .is_ok_and(|registry| registry.projects.iter().any(|entry| entry.root == main))
 }
 
-/// The warning a run at `root` ends with when the heartbeat has no build to run there, each found
-/// as the hooks find it, past its links in `beyond`: `symphony` as the hooks' own shell does
-/// ([`find_symphony`]: the links, then the search path, never the machine's release), and `tasks`
-/// as the beat does ([`builds::find`], the machine's release before the search path). So a project
-/// with no build of its own is warned though a release is installed: its recipes run the release,
-/// and its hooks run nothing.
+/// The warning a run at `root` ends with when the heartbeat has no build to run there. Shared
+/// with the board's health command; both hooks and recipes search the installed release too.
 pub fn heartbeat_warning(root: &Path, beyond: &builds::Beyond) -> Option<String> {
-    let shell = builds::Beyond::path(beyond.path.as_deref());
-    let missing: Vec<&str> = HEARTBEAT_BUILDS
-        .into_iter()
-        .filter(|name| {
-            let past = if *name == "symphony" { &shell } else { beyond };
-            builds::find(root, name, past).is_none()
-        })
-        .collect();
-    if missing.is_empty() {
-        return None;
-    }
-    let names = names_and(&missing, str::to_string);
-    let (have, they, do_) = if missing.len() == 1 {
-        ("has", "it", "does")
-    } else {
-        ("have", "they", "do")
-    };
-    let guard = if missing.contains(&"symphony") {
-        " and the memory guard refuses nothing"
-    } else {
-        ""
-    };
-    Some(format!(
-        "warning: {names} {have} no build at {}/ or on PATH: no tool call counts as a beat{guard} \
-         until {they} {do_} (see Next)",
-        builds::LINKS
-    ))
+    symphony_board::builds::hooks_warning(root, beyond)
 }
 
 /// What a run says after [`next`], whatever is left: what init cannot see from the folder.
