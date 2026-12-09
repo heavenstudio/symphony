@@ -321,15 +321,12 @@ Rust. An agent's throwaway script may be Python, never committed.
 
 Nothing goes in an agent's own memory folder (`~/.claude/projects/…/memory/`,
 `~/.codex/memories/`): what must outlast a session is a rule here, guidance in an AGENTS.md, a
-skill, a doc or a board task, committed where every agent sees it. Project skills live in the
-project's `.agents/skills/`; `.claude/skills/` holds only links into it, which the docs audit
-checks. In a Claude Code session init's Edit deny rule covers built-in file writes to Claude's
-memory folder even without the hook; the memory guard also refuses writes there, and it reads a
-shell command as text, so one that names the folder beside a write (a commit message, a board
-post) is refused too: say "the memory folder",
-or put the text in a file. What it reads and misses is its module doc
-(`crates/symphony/src/hook/memory_guard.rs`); Symphony installs no memory-folder guard for a Codex
-session.
+skill, a doc or a board task, committed where every agent sees it. Skills live in
+`.agents/skills/`, with only links under `.claude/skills/`, checked by the docs audit. In Claude
+Code, init's Edit deny rule covers memory-folder writes even without the hook. The
+memory guard checks shell command text, so it can refuse a post naming the folder beside a
+write: say "the memory folder". Its limits are in `crates/symphony/src/hook/memory_guard.rs`.
+Symphony installs no memory-folder guard for Codex.
 
 ### `tools/parallel-by-default`
 
