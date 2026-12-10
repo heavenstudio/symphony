@@ -800,6 +800,14 @@ impl Landing<'_> {
                 Some(self.settle(journal, None))
             }
             "merged" | "closed" => {
+                // A live run is temporary, not a delivery that needs a person to reconcile.
+                if said == "merged"
+                    && journal.head == tip
+                    && result["head"].as_str() == Some(tip)
+                    && let Err(wait) = self.wait_for_live_work(&journal)
+                {
+                    return Some(Err(wait));
+                }
                 let what = if said == "closed" {
                     format!("pull request #{} was closed without a merge", binding.pull)
                 } else if journal.head != tip {
@@ -2006,8 +2014,20 @@ impl Landing<'_> {
         Ok(receipt)
     }
 
-    /// From a merge proved: follow the remote in the main checkout, close the task once, and
-    /// start once what follows a land.
+    /// A host merge cannot be recalled. Leave its checkout and task alone while a run of the
+    /// delivered head is live, without holding its journal for a person.
+    fn wait_for_live_work(&self, journal: &Journal) -> Result<(), Stop> {
+        if let Some(line) = super::needs::live_at(self.store, self.env, self.slug, &journal.head) {
+            return Err(Stop::Refused(format!(
+                "{} merged at the host; its delivery waits for {line}. The task is not closed",
+                self.slug
+            )));
+        }
+        Ok(())
+    }
+
+    /// From a merge proved: once its live work ends, follow the remote in the main checkout,
+    /// close the task once, and start once what follows a land.
     fn reconcile(&mut self, mut journal: Journal) -> Result<String, Stop> {
         let slug = self.slug;
         let default = self.settings.default_branch.clone();
@@ -2021,6 +2041,7 @@ impl Landing<'_> {
             .clone()
             .ok_or_else(|| here("unbound".into()))?;
         if journal.stage == Stage::RemoteMerged {
+            self.wait_for_live_work(&journal)?;
             let pending = |why: String| {
                 format!(
                     "{slug} landed remotely as {} by pull request #{} of {}; reconciliation \
@@ -2099,6 +2120,7 @@ impl Landing<'_> {
                 LandingLine::read(&post.text).is_some_and(|l| l.at(slug, &default, &squash))
             };
             if !thread.iter().any(closed) {
+                self.wait_for_live_work(&journal)?;
                 let said = format!("{line}{}", self.tokens_said());
                 let from: Vec<&str> = journal.closes.iter().map(String::as_str).collect();
                 if let Err(error) = self.store.landed(slug, self.actor, &said, true, &from) {

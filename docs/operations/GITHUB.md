@@ -416,6 +416,9 @@ pending again is written as a new run beside the old one, as GitHub goes by the 
 name; one pending that completes is that run, completed. Once `symphony/eligible` has passed at a
 head, evidence there that is short of standing again fails it, titled as withdrawn, rather than
 leave it pending, and it stays failing at that head until the evidence stands again.
+GitHub can merge on an already published green check before the watcher publishes its withdrawal.
+If the head still has recorded work when the watcher observes that merge, Symphony keeps the
+task open and defers the landing's cleanup until the work ends.
 
 The pull request's title and text, and the squash commit's title, are the task's curated text
 (`publish SLUG`) or, with none, its slug; an import's merge commit is titled as below. The title and brief the land hands over, the thread,

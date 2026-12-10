@@ -244,6 +244,45 @@ fn a_running_check_holds_an_armed_merge_until_the_watcher_sees_it_finish() {
 }
 
 #[test]
+fn a_running_check_delays_closing_a_merge_the_host_made_on_published_green() {
+    let (r, bare) = delivering();
+    let (people, wt, tip) = in_review(&r, SLUG, "sim/jump.gd");
+    assess(&r, SLUG, &people.assessor, &[], &tip);
+    let before = head(&r.root, "main");
+    let (host, _) = armed_green(&r, &bare, &people);
+    host.waits();
+    let (id, finish) = crate::land::stamps::running(&r, SLUG, &tip, "cargo test -p sim");
+    // The external check clears before the watcher can withdraw the published green.
+    *host.waiting.borrow_mut() = false;
+    host.merge_on_green();
+    let squash = head(&bare, "main");
+    assert_ne!(squash, before);
+    let (_, manual) = landed(&r, SLUG, &people.orch, &host);
+    let manual = manual.unwrap_err();
+    assert!(manual.contains(&id), "{manual}");
+    assert!(journal(&r, SLUG).watched());
+    let (said, _, _) = watched(&r, &host, dispatch::seconds(), 2, &[]);
+    assert!(
+        said.contains(&format!("run {id}) is still running, started by amber")),
+        "{said}"
+    );
+    assert_eq!(journal(&r, SLUG).stage, Stage::RemoteMerged);
+    assert_eq!(Receipt::read(&lands(&r), SLUG).unwrap().squash, squash);
+    assert!(landings(&r, SLUG).is_empty());
+    assert_eq!(status(&r, SLUG), "review");
+    assert_eq!(head(&r.root, "main"), before);
+    assert_eq!(head(&wt, "HEAD"), tip);
+    assert!(!host.verbs().contains(&"landed".to_string()));
+
+    finish();
+    let (_, line, _) = watched(&r, &host, dispatch::seconds(), 2, &[]);
+    assert_eq!(line, "nothing is armed at the host: the watcher ends");
+    assert_eq!(head(&r.root, "main"), squash);
+    assert_eq!(landings(&r, SLUG).len(), 1);
+    assert_eq!(status(&r, SLUG), "done");
+}
+
+#[test]
 fn an_approve_turns_eligible_green_the_host_merges_and_the_watcher_closes_it_once() {
     let (r, bare) = delivering();
     project_file(

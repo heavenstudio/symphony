@@ -1136,8 +1136,9 @@ A land keeps a journal of the delivery in the lands' folder, written before each
    does not go back to review. A slug is delivered once: the release run counts, holds a release
    and reads its notes by that receipt and that head, so neither is ever replaced
    ([below](#a-slug-is-delivered-once)).
-6. **Reconciled.** A clean main checkout whose default branch the remote's descends from is
-   fast-forwarded. A dirty or diverged one is left as it is, the land answering "landed remotely,
+6. **Reconciled.** While recorded work at the delivered head is live, the watcher waits before
+   following the remote or closing the task. A clean main checkout whose default branch the
+   remote's descends from is fast-forwarded. A dirty or diverged one is left as it is, the land answering "landed remotely,
    reconciliation pending" once on the thread, and a land run again closes the task once the
    checkout can follow. Nothing here is reset, merged or pushed for it.
 7. **Closed**, then what follows a land: the landed line names the commit, the head and the pull
@@ -1163,8 +1164,11 @@ run, by `result`:
 | A commit that is not the squash of the head (a merge commit, another tree), an import the host squashed, or the pull request closed unmerged | held for reconciliation: said once to the orchestrator, nothing closed, no receipt |
 | A land run again after it closed | it says the task landed already, at the commit its landed line names, and nothing on the thread: the task landed once |
 
-One limit holds by design: evidence withdrawn after the last reading and before the host acts on
-a request already made does not recall it. The receipt names the revision that was read.
+The host acts on the last checks it saw. A check can start after eligible evidence was published
+and the host can merge before the watcher withdraws it, for example if a required external check
+clears first. The receipt names the evidence revision the host merged under. The watcher proves
+and records the merge but waits for recorded work at the delivered head to finish before it
+closes the task or starts the landing's sweep. It does not undo the host's merge.
 
 #### A land dispatched at review
 

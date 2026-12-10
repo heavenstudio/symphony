@@ -27,8 +27,9 @@
 //! dispatch that arms a merge, which reads each armed task every `[land] watch_seconds` and ends
 //! once none is left. No webhook: nothing on this machine answers one. A round of one task
 //! ([`Landing::watched`]) settles a merge as a land settles one, the task closed from review or
-//! done alike; publishes again a task whose head or evidence changed since (a write no command
-//! dispatched for: the owner's, through the Symphony); and, once the evidence it published stood,
+//! done alike, once recorded work at the delivered head has ended; publishes again a task whose
+//! head or evidence changed since (a write no command dispatched for: the owner's, through the
+//! Symphony); and, once the evidence it published stood,
 //! takes a red check that is not the program's, a conflict with the default branch, or the pull
 //! request closed unmerged as a failure: the merge disarmed first, so a later green cannot merge
 //! behind the board, and the task back in progress for its executor ([`Landing::undelivered`]). One

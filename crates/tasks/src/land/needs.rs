@@ -254,12 +254,7 @@ impl<'a> Evidence<'a> {
                 if needed.has(TESTS) {
                     recorded::runs(&folder)
                 } else {
-                    recorded::read(&folder)
-                        .records
-                        .into_iter()
-                        .map(|(run, _)| run)
-                        .filter(|run| run.state != recorded::Step::Finished)
-                        .collect()
+                    live(&folder).collect()
                 }
             })
             .unwrap_or_default();
@@ -307,29 +302,48 @@ impl<'a> Evidence<'a> {
     /// A live run at this exact tip holds the land independently of the tests stamp. Every
     /// unfinished operation counts, even an older invocation of the same command.
     pub(super) fn in_flight(&self, tip: &str) -> Option<String> {
-        let runs: Vec<_> = self
-            .runs
-            .iter()
-            .filter(|run| {
-                run.state != recorded::Step::Finished
-                    && run.commit.as_deref() == Some(tip)
-                    && run
-                        .task
-                        .as_ref()
-                        .is_some_and(|task| self.ours.contains(task))
-            })
-            .map(|run| {
-                let by = run.handle.as_deref().unwrap_or("an unrecorded session");
-                let detail = if run.state == recorded::Step::Queued {
-                    format!("is queued by {by}")
-                } else {
-                    format!("is still running, started by {by}")
-                };
-                format!("`{}` (run {}) {detail}", run.label, run.operation_id)
-            })
-            .collect();
-        (!runs.is_empty()).then(|| format!("recorded work at {}: {}", short(tip), runs.join("; ")))
+        in_flight(&self.runs, tip, &self.ours)
     }
+}
+
+fn live(folder: &Path) -> impl Iterator<Item = Record> {
+    recorded::read(folder)
+        .records
+        .into_iter()
+        .map(|(run, _)| run)
+        .filter(|run| run.state != recorded::Step::Finished)
+}
+
+/// Read only live work, not stamps or history, when the host already made the merge.
+pub(super) fn live_at(store: &Store, env: &Env, slug: &str, tip: &str) -> Option<String> {
+    let runs: Vec<_> = live(&recorded::folder(env)?)
+        .filter(|run| run.commit.as_deref() == Some(tip))
+        .collect();
+    if runs.is_empty() {
+        return None;
+    }
+    in_flight(&runs, tip, &family(store, slug))
+}
+
+fn in_flight(runs: &[Record], tip: &str, ours: &[String]) -> Option<String> {
+    let runs: Vec<_> = runs
+        .iter()
+        .filter(|run| {
+            run.state != recorded::Step::Finished
+                && run.commit.as_deref() == Some(tip)
+                && run.task.as_ref().is_some_and(|task| ours.contains(task))
+        })
+        .map(|run| {
+            let by = run.handle.as_deref().unwrap_or("an unrecorded session");
+            let detail = if run.state == recorded::Step::Queued {
+                format!("is queued by {by}")
+            } else {
+                format!("is still running, started by {by}")
+            };
+            format!("`{}` (run {}) {detail}", run.label, run.operation_id)
+        })
+        .collect();
+    (!runs.is_empty()).then(|| format!("recorded work at {}: {}", short(tip), runs.join("; ")))
 }
 
 /// Native refusal for work that has yet to finish, independent of which stamps are needed.
