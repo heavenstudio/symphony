@@ -93,6 +93,7 @@ mod resume;
 mod role_lines;
 mod roles;
 mod round_trip;
+mod run_asides;
 mod schema;
 mod search;
 mod session_marker;

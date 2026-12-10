@@ -22,6 +22,10 @@ after screenshots of a changed page, a measurement before and after). That repor
 judges. Higher risk asks for stronger evidence, never for the whole suite, which runs on the
 project's own schedule.
 
+Include selectors in the label. Empty selections supply no green: `--selects-checks`
+requires a completed check. The owner, independent reviewer or task orchestrator may set a red
+aside, never its executor. Name run, tip, actor and reason; it stays red and supplies no green.
+
 ## Milestones
 
 Post milestones only, with `just tasks say SLUG "text" --to @orchestrator --as HANDLE`: a tip

@@ -277,6 +277,9 @@ signal is `red`; a command that never started, or whose end is not known, is
 `incomplete`. A command its runner refused before it built or ran anything ends `red` here as
 its exit says; that it never ran is its record's `refused` in the work folder, which the stamps'
 readers go by ([MACHINE_WORK](MACHINE_WORK.md#a-command-its-runner-refused)).
+A successful empty selection likewise ends `green` here by its process exit, while its work
+record's `no_tests` supplies no test evidence
+([selecting checks](MACHINE_WORK.md#selecting-checks)). Process success alone does not meet a stamp.
 
 An end line of the workspace tests of a verify, a step, recorded on macOS, two of its
 suites shown:

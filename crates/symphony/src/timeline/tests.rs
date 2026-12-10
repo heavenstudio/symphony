@@ -120,6 +120,7 @@ fn record(n: u32, phase: Phase, label: &str, times: (f64, Option<f64>, Option<f6
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

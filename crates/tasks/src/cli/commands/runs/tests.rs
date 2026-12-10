@@ -44,6 +44,7 @@ fn run(id: u8, task: &str, label: &str, commit: &str, state: Step, exit: i32) ->
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 
@@ -81,6 +82,7 @@ fn printed_failing(
         ours: &ours,
         check,
         failed,
+        asides: &[],
     })
 }
 
@@ -243,6 +245,7 @@ fn a_tip_named_with_tip_says_so() {
         ours: &[SLUG.to_string()],
         check: Ok(""),
         failed: &|_| None,
+        asides: &[],
     });
     assert_eq!(shown[0], format!("TIP {TIP} (--tip)"));
 }
@@ -284,15 +287,13 @@ fn a_command_its_runner_refused_is_named_apart_with_its_line() {
                 "  green  build  just symphony-cli docs-audit --check  {}  60 s  agent-4",
                 at(4060.0)
             ),
-            "REFUSED at 4be91c2, each by its runner before it built or ran anything: no red and \
-             no green there"
-                .into(),
+            "NOT RUN at 4be91c2: no build or test evidence from these attempts".into(),
             format!(
-                "  refused  test   {typed}  {}  agent-3  {usage}",
+                "  not run  test   {typed}  {}  agent-3  {usage}",
                 at(3060.0)
             ),
             format!(
-                "  refused  build  just symphony-cli docs-audit --check             {}  agent-5  \
+                "  not run  build  just symphony-cli docs-audit --check             {}  agent-5  \
                  error: justfile does not contain recipe `symphony-cl`; for tools/x/work",
                 at(5060.0)
             ),
@@ -310,13 +311,10 @@ fn a_command_its_runner_refused_is_named_apart_with_its_line() {
         printed(&[refusal(red(3, typed, TIP, 1), usage)], Ok(""))[1..],
         [
             "RUNS none at 4be91c2: no build or test of the task is recorded there".to_string(),
-            "REFUSED at 4be91c2, each by its runner before it built or ran anything: no red and \
-             no green there"
-                .into(),
-            format!("  refused  test  {typed}  {}  agent-3  {usage}", at(3060.0)),
+            "NOT RUN at 4be91c2: no build or test evidence from these attempts".into(),
+            format!("  not run  test  {typed}  {}  agent-3  {usage}", at(3060.0)),
             format!(
-                "TESTS not met: No build or test ran at 4be91c2: `{typed}` was refused by its \
-                 runner and never ran ({usage})"
+                "TESTS not met: No build or test evidence at 4be91c2: `{typed}` did not qualify ({usage})"
             ),
         ]
     );
@@ -401,7 +399,7 @@ fn each_red_run_at_the_tip_that_kept_a_log_is_followed_by_the_logs_path_and_no_o
     // They follow the rows of the tip's runs, before the refused and the stamp.
     assert!(lines[first - 1].starts_with("  "), "{lines:#?}");
     assert!(
-        lines[first + logs.len()].starts_with("REFUSED"),
+        lines[first + logs.len()].starts_with("NOT RUN"),
         "{lines:#?}"
     );
     assert_eq!(lines.iter().filter(|line| line.contains("LOG")).count(), 4);
@@ -492,4 +490,63 @@ fn a_red_runs_log_is_followed_by_the_first_tests_it_failed_then_how_many_more() 
         lines[first + under.len()].starts_with("TESTS"),
         "{lines:#?}"
     );
+}
+
+#[test]
+fn empty_selection_is_not_run_and_actual_arguments_are_visible() {
+    let mut empty = green(1, "just selected --only hooks", TIP);
+    empty.phase = Phase::Test;
+    empty.run = Some(serde_json::from_value(serde_json::json!({
+        "pipeline": "test", "trigger": "owner", "no_tests": "no selected check reported completion",
+        "argv": ["sh", "select.sh", "--only", "hooks"]
+    })).unwrap());
+    let shown = printed(&[empty], Ok(""));
+    assert!(shown.iter().any(|line| line == "NOT RUN at 4be91c2: no build or test evidence from these attempts"));
+    assert!(shown.iter().any(|line| line.starts_with("TESTS not met:")
+        && line.contains("no selected check reported completion")));
+    let mut actual = green(2, "just test --only hooks", TIP);
+    actual.run = Some(
+        serde_json::from_value(serde_json::json!({
+            "pipeline": "test", "trigger": "owner", "argv": ["sh", "check.sh", "--only", "hooks"]
+        }))
+        .unwrap(),
+    );
+    let shown = printed(&[actual], Ok(""));
+    assert!(
+        shown
+            .iter()
+            .any(|line| line.ends_with(r#"["sh","check.sh","--only","hooks"]"#))
+    );
+}
+
+#[test]
+fn a_run_decision_keeps_the_red_row_and_names_who_and_why_in_the_stamp() {
+    let red = red(1, "just check", TIP, 1);
+    let runs = [red.clone(), green(2, "cargo test focused", TIP)];
+    let asides = [crate::stamps::run_asides::Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: TIP.into(),
+        by: "fresh-reader".into(),
+        why: "unchanged failure on main".into(),
+        main: None,
+    }];
+    let shown = lines(&Shown {
+        slug: SLUG,
+        tip: TIP,
+        from: &Tip::Named,
+        runs: &runs,
+        ours: &[SLUG.into()],
+        check: Ok(""),
+        failed: &|_| None,
+        asides: &asides,
+    });
+    assert!(
+        shown
+            .iter()
+            .any(|line| line.trim_start().starts_with("red") && line.contains("just check"))
+    );
+    assert!(shown.iter().any(|line| line.starts_with("TESTS met:")
+        && line.contains("by fresh-reader: unchanged failure on main")));
+    assert_eq!(runs[0].exit_code, Some(1));
 }

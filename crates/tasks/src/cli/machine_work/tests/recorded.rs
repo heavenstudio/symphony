@@ -62,6 +62,7 @@ fn record(id: &str, state: Step) -> Record {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 
@@ -149,6 +150,7 @@ fn a_reading_reads_back_as_written_is_left_out_when_there_is_none_and_the_doc_na
         .flat_map(|row| quoted(row.split('|').nth(1).unwrap()))
         .collect();
     let mut every = read.clone();
+    every.invocation = Some(recorded::Invocation::default());
     every.run = Some(
         serde_json::from_value(serde_json::json!({
             "pipeline": "verify", "trigger": "owner"
@@ -874,4 +876,72 @@ fn the_work_folder_is_named_else_the_live_boards_else_none_for_a_test_board() {
         Some(common.join("symphony/tasks/work.scratch"))
     );
     fs::remove_dir_all(&repository).unwrap();
+}
+
+#[test]
+fn run_evidence_fields_read_older_records_and_refuse_unbounded_new_fields() {
+    let mut record = record(ONE, Step::Finished);
+    record.run = Some(
+        serde_json::from_value(serde_json::json!({"pipeline": "test", "trigger": "owner"}))
+            .unwrap(),
+    );
+    let legacy = record.run.as_ref().unwrap();
+    assert!(legacy.argv.is_empty());
+    assert!(!legacy.selects_checks);
+    assert_eq!(legacy.no_tests, None);
+    assert!(record.valid(ONE));
+    let run = record.run.as_mut().unwrap();
+    run.argv = vec!["check".into(), "--only".into(), "one argument".into()];
+    run.selects_checks = true;
+    run.no_tests = Some("no selected check reported completion".into());
+    assert!(record.valid(ONE));
+    let json = serde_json::to_value(&record).unwrap();
+    assert_eq!(serde_json::from_value::<Record>(json).unwrap(), record);
+    record.run.as_mut().unwrap().no_tests = Some("x".repeat(recorded::MAX_TEXT + 1));
+    assert!(!record.valid(ONE));
+    record.run.as_mut().unwrap().no_tests = None;
+    record.run.as_mut().unwrap().argv = vec!["x".repeat(recorded::MAX_TEXT + 1)];
+    assert!(!record.valid(ONE));
+}
+
+#[test]
+fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
+    let mut record = record(ONE, Step::Finished);
+    assert!(record.invocation.is_none());
+    assert!(record.argv().is_empty());
+    record.invocation = Some(recorded::Invocation {
+        argv: vec!["check".into(), "--only".into(), "one argument".into()],
+        refused: Some("runner refused the arguments".into()),
+        no_tests: Some("no tests ran".into()),
+        selects_checks: false,
+    });
+    assert!(record.run.is_none());
+    assert!(record.valid(ONE));
+    assert_eq!(record.argv(), ["check", "--only", "one argument"]);
+    assert_eq!(record.refused(), Some("runner refused the arguments"));
+    assert_eq!(record.no_tests(), Some("no tests ran"));
+    let json = serde_json::to_value(&record).unwrap();
+    assert_eq!(serde_json::from_value::<Record>(json).unwrap(), record);
+    for field in ["argv", "refused", "no_tests"] {
+        let mut too_large = record.clone();
+        let invocation = too_large.invocation.as_mut().unwrap();
+        let large = "x".repeat(recorded::MAX_TEXT + 1);
+        match field {
+            "argv" => invocation.argv = vec![large],
+            "refused" => invocation.refused = Some(large),
+            _ => invocation.no_tests = Some(large),
+        }
+        assert!(!too_large.valid(ONE), "{field}");
+    }
+    record.invocation = None;
+    record.run = Some(
+        serde_json::from_value(serde_json::json!({
+            "pipeline": "test", "trigger": "owner", "argv": ["legacy"],
+            "refused": "old refusal", "no_tests": "old empty"
+        }))
+        .unwrap(),
+    );
+    assert_eq!(record.argv(), ["legacy"]);
+    assert_eq!(record.refused(), Some("old refusal"));
+    assert_eq!(record.no_tests(), Some("old empty"));
 }

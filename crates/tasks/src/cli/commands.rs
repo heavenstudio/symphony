@@ -31,6 +31,7 @@ mod owner_approve;
 mod panes;
 mod people;
 mod reread;
+mod run_asides;
 mod runs;
 mod settings;
 mod stamps;
@@ -218,6 +219,7 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         "workflow" => workflow::run(store, c)?,
         "stamps" => stamps::stamps(store, c)?,
         "runs" => runs::runs(store, c)?,
+        "aside-run" => run_asides::aside_run(store, c)?,
         "needs" => stamps::needs(store, c)?,
         "gate" => gate::gate(store, c)?,
         "owner-ok" => owner_approve::owner_ok(store, c)?,

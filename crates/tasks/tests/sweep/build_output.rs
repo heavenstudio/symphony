@@ -491,6 +491,7 @@ pub(crate) fn recorded_in(work: &Path, checkout: &Path, ended: f64) {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     };
     recorded::write(&folder.join(format!("{id}.json")), &record).unwrap();
 }

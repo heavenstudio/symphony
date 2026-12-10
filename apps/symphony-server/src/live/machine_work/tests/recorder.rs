@@ -170,6 +170,7 @@ fn made(id: &str, task: &str, state: Step, beat_at: f64) -> Record {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

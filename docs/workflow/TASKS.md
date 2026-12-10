@@ -1023,20 +1023,45 @@ already work in (`--affinity`, and the slug prefix of tasks you hold).
 
 The `tests` stamp reads, of each build and test command the task ran at the tip, its newest run
 there (`crates/tasks/src/stamps/read.rs`), a command being its recorded label, the recipe and
-its arguments as typed:
+its arguments as typed. The actual argument vector, where recorded, also distinguishes commands:
+a shortened wrapper label cannot make one selector's green clear another selector's red.
 
 | At the tip | What it is | What clears it |
 | --- | --- | --- |
 | a command's newest run red (a failing test, a compile error, a timeout, a kill) | a red: the stamp does not stand | the same command, typed the same, run again green at the tip |
-| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | a new commit only, where each stamp the task needs is given again |
+| a red run of a command that cannot pass at this commit (a stale `Cargo.lock` under `--locked`, a manifest that does not parse, a feature the package lacks) | a red | repair it and record the checks, or give an authorized recorded decision about that operation and tip, with its reason |
 | a run its runner refused before it built or ran anything (a usage error of Cargo, nextest or just, a recipe the justfile does not hold, a package or a target Cargo does not find) | no run of its command: no red and no green | nothing to clear; a red of that command before it there still stands, and so does a green |
+| a command that could not start | not run, with its exit and reason kept | no red or green evidence |
+| a successful selecting run with no completed check, or Cargo suites with zero executed tests in all targets | no test evidence, even with exit 0 | run a focused check that actually exercises the change; an empty attempt clears no earlier red |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
 | a run still going or queued | not yet either | its end |
 
 A green run of another command never clears a red, and a refused run never stands for a test: the
-stamp still needs one test run green at the tip. Nobody marks a real red as not counting, and the
-land takes no waiver: a refusal is what the run's own log says, read by its recorder as it ended
+stamp still needs one test run green at the tip. The land takes no tests waiver: a refusal is
+what the run's own log says, read by its recorder as it ended
 ([MACHINE_WORK](MACHINE_WORK.md#a-command-its-runner-refused)).
+
+Record the checks closest to the change. A land refused for a whole-suite red names the focused
+commands already green there; those greens remain evidence, and do not themselves erase the red.
+Selecting wrappers declare the recorder's
+[completed-check contract](MACHINE_WORK.md#selecting-checks), so a clean tree that selected nothing
+does not supply a test stamp. `just tasks runs` prints the actual arguments beside the label and
+the attempts with no qualifying evidence under `NOT RUN`.
+
+A recorded run decision sets aside one named red operation at one full tip, with its actor and
+reason. It leaves the run red and supplies no green evidence. A main claim names a commit on
+the default branch, checked against the same command's newest recorded result there when one
+exists: green or unfinished contradicts the claim; no recorded result is said explicitly. A
+new run or tip needs its own decision. The reserved task field `fields._board.run_asides` keeps the record, with a readable audit line
+on the thread; quoted decision text in a message grants nothing. Task and
+landing readers retain the reason and actor. The owner, an independent reviewer or the task's
+current orchestrator may decide; a session that executed the task or work under it never may,
+even after changing roles. Other sessions have no authority ([the decision](analysis/needed-stamps.md#red-run-authority)).
+Use `just tasks runs SLUG --ids` to find the operation, then
+`just tasks aside-run SLUG RUN --tip TIP --why WHY [--main COMMIT] --as HANDLE`.
+The command resolves the named tip and refuses one other than the task's current evidence tip.
+The caller's identity is retained in both the decision and its audit line. The owner's store
+call uses the identity their host admitted; the command line takes registered sessions alone.
 
 ### A land delivered by a pull request
 
@@ -1689,9 +1714,10 @@ why.
   says so, waived.
 - **tests**: the board's recorder's runs ([MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests))
   of the task and the work under it, at the tip: met when the newest run there of each
-  build and test command the task ran is green and one test run is among them; missing
-  while one is red, still going or queued, or when none ran at the tip, the last run
-  elsewhere named.
+  qualifying build and test command is green apart from recorded run decisions, which retain
+  the red, actor and reason. At least one test must have run green; an empty selection supplies
+  none. Missing while an unaccounted red, running or queued command stands, or no test ran at
+  the tip, the last run elsewhere named.
 - **pictures**: a post on the task's thread naming the tip and showing a picture (`png`,
   `jpg`, `jpeg`, `gif` or `webp`) under the task's artifacts folder (`artifacts/SLUG/` by
   default) or uploaded (`/artifacts/uploads/`, the owner's or an agent's `symphony attach`):
@@ -1823,9 +1849,9 @@ landing](#the-default-landing)).
   [RUNS](RUNS.md)), the newest of its command or one before it, a `LOG` line with when it ran and
   the log's path, where the command's own output says what failed, at its end, whatever its
   runner, and under it the first five tests it failed with their binaries, then how many more,
-  where its end line in the day files names them ([RUNS](RUNS.md)); `REFUSED`, when there are
-  any, a row for each run there its runner refused, with the refusal's line ([what clears
-  what](#what-clears-a-red-run)); `TESTS`, the `tests` stamp met or not with its reader's line;
+  where its end line in the day files names them ([RUNS](RUNS.md)); `ARGV`, the actual arguments
+  where recorded; `NOT RUN`, when there are any, each attempt with no qualifying evidence and
+  its reason ([what clears what](#what-clears-a-red-run)); `TESTS`, the `tests` stamp met or not with its reader's line;
   `CHECK`, the project's `[verdicts] check` as the task page's check gate reads it, its newest
   run there by anyone or `no run`; and `ELSEWHERE`, how many of the task's runs are at other
   commits, none of them the tip's. It is what a reviewer reads in place of building again

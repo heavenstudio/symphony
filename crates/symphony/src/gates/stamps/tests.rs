@@ -95,6 +95,7 @@ fn run(id: u8, label: &str, phase: Phase, commit: &str) -> Record {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 
@@ -302,6 +303,27 @@ fn each_needed_stamp_is_met_at_the_tip_it_names() {
     assert_eq!(gates[1].by.as_deref(), Some("lucid-heron"));
     assert_eq!(gates[2].link.as_deref(), Some("/task/tools/x#message-2"));
     assert_eq!(gates[3].link.as_deref(), Some("/task/tools/x#message-4"));
+}
+
+#[test]
+fn a_successful_empty_selection_is_missing_on_the_task_page_too() {
+    let record = task("review", Some(assessed(&["tests"], Some(TIP))));
+    let mut empty = run(1, "just selected", Phase::Test, TIP);
+    empty.run = Some(
+        serde_json::from_value(serde_json::json!({
+            "pipeline": "test", "trigger": "owner", "selects_checks": true,
+            "no_tests": "no selected check reported completion"
+        }))
+        .unwrap(),
+    );
+    let gates = read(&record, &[], &[empty], Some(TIP));
+    let tests = gates.iter().find(|gate| gate.name == "tests").unwrap();
+    assert_eq!(tests.state, GateState::Missing);
+    assert!(
+        tests
+            .detail
+            .contains("no selected check reported completion")
+    );
 }
 
 /// The owner's approve said in chat and recorded by the task's orchestrator meets the owner gate
@@ -1201,4 +1223,45 @@ fn the_owner_is_not_waited_on_where_their_approve_carries_to_the_tip() {
     assert!(!awaits_owner("review", &owner(&approved), &tip, root, &[]));
     assert!(awaits_owner("review", &owner(&first), &tip, root, &[]));
     assert!(!awaits_owner("review", &owner(&tip), &tip, root, &[]));
+}
+
+#[test]
+fn a_recorded_run_decision_keeps_the_red_and_its_reason_on_the_task_page() {
+    use symphony_board::stamps::run_asides::{Aside, FIELD};
+    let mut record = task("review", Some(assessed(&["tests"], Some(TIP))));
+    let mut red = run(1, "just check", Phase::Test, TIP);
+    red.exit_code = Some(1);
+    let focus = run(2, "cargo test focused", Phase::Test, TIP);
+    let runs = [red.clone(), focus];
+    let before = read(&record, &[], &runs, Some(TIP));
+    assert_eq!(
+        before
+            .iter()
+            .find(|gate| gate.name == "tests")
+            .unwrap()
+            .state,
+        GateState::Missing
+    );
+    let aside = Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: TIP.into(),
+        by: "fresh-reader".into(),
+        why: "unchanged failure on main".into(),
+        main: None,
+    };
+    record
+        .fields
+        .entry("_board".into())
+        .or_default()
+        .insert(FIELD.into(), serde_json::json!([aside]));
+    let after = read(&record, &[], &runs, Some(TIP));
+    let tests = after.iter().find(|gate| gate.name == "tests").unwrap();
+    assert_eq!(tests.state, GateState::Met);
+    assert!(
+        tests
+            .detail
+            .contains("by fresh-reader: unchanged failure on main")
+    );
+    assert_eq!(runs[0].exit_code, Some(1));
 }

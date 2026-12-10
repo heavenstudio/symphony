@@ -813,8 +813,9 @@ impl Store {
             };
             let version = view.snap.tasks.first().map_or(0, |t| t.version);
             let parts = change.parts(&ruled.slots, placing.as_ref());
-            let body = Statement::from(pg::rule(parts)).posting();
-            let mut vars = change.vars(slug, actor, version, view.now);
+            let body = Statement::from(pg::rule(parts, !self.is_person(actor))).posting();
+            let mut vars =
+                self.acting(actor, view.now, change.vars(slug, actor, version, view.now));
             vars["slots"] = Value::Array(ruled.slots);
             if let Some(placing) = placing {
                 vars["placed"] = json!(placing.position());
@@ -1307,6 +1308,8 @@ struct Change {
     /// The task's gate decisions it writes, every one, the board's own field
     /// ([`crate::gates::Decision`], [`Store::decide_gate`]).
     gates: Option<Value>,
+    /// Run decisions, kept with their audit line by `Store::set_run_aside`.
+    run_asides: Option<Value>,
     /// What the block it makes waits on, the board's own field ([`crate::waits_on::Blocked`]).
     blocked: Option<Value>,
     /// The mark of a task approved and not landed, the board's own field
@@ -1329,6 +1332,8 @@ struct RuleParts {
     needs: bool,
     /// The task's gate decisions written.
     gates: bool,
+    /// The task's recorded red-run decisions written.
+    run_asides: bool,
     /// Its mark of an approve not landed set or lifted.
     unlanded: bool,
     /// A change of status, and whether to cancelled: what a block waited on removed, its hold
@@ -1348,6 +1353,7 @@ impl Change {
             blocked: self.blocked.is_some(),
             needs: self.needs.is_some(),
             gates: self.gates.is_some(),
+            run_asides: self.run_asides.is_some(),
             unlanded: self.unlanded.is_some(),
             moved: (self.status.as_deref()).map(|status| status == "cancelled"),
             holds: !slots.is_empty(),
@@ -1454,6 +1460,7 @@ impl Change {
             "move_reason": self.reason,
             "needs": self.needs,
             "gates": self.gates,
+            "run_asides": self.run_asides,
             "blocked": self.blocked,
             "unlanded": self.unlanded,
         })

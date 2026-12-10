@@ -84,13 +84,14 @@ pub(in crate::store) fn claimable() -> Pg<'static> {
 /// the task's `needs` and its `gates` written, its mark of an approve not landed set or lifted
 /// (`unlanded`), a change of status (`moved`, whether to cancelled) settling its hold and its
 /// dependants, and the slot counters it `holds` guarded ([`RuleParts`]).
-pub(in crate::store) fn rule(parts: RuleParts) -> Pg<'static> {
+pub(in crate::store) fn rule(parts: RuleParts, acts: bool) -> Pg<'static> {
     let RuleParts {
         placed,
         reason,
         blocked,
         needs,
         gates,
+        run_asides,
         unlanded,
         moved,
         holds,
@@ -101,7 +102,11 @@ pub(in crate::store) fn rule(parts: RuleParts) -> Pg<'static> {
     } else {
         String::new()
     };
-    body.push_str(&write::write());
+    body.push_str(&if acts {
+        write::write()
+    } else {
+        write::writing(false)
+    });
     let mut add = |part: &str| {
         body.push('\n');
         body.push_str(part);
@@ -120,6 +125,9 @@ pub(in crate::store) fn rule(parts: RuleParts) -> Pg<'static> {
     }
     if gates {
         add(&work::field_set("_board,gates", "v -> 'gates'"));
+    }
+    if run_asides {
+        add(&work::field_set("_board,run_asides", "v -> 'run_asides'"));
     }
     if unlanded {
         add(&work::field_set("_board,unlanded", work::UNLANDED));
@@ -803,15 +811,34 @@ mod tests {
             reason,
             needs,
             gates: needs,
+            run_asides: needs,
             unlanded: needs,
             blocked,
             moved,
             holds,
             placed: false,
         };
-        match rule(parts) {
+        match rule(parts, true) {
             Pg::Script(block, None) => block.into_owned(),
             other => panic!("a rule is a block answering its own: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_persons_rule_keeps_task_and_witness_fences_without_a_phantom_session() {
+        let block = |acts| match rule(RuleParts::default(), acts) {
+            Pg::Script(body, None) => body.into_owned(),
+            other => panic!("expected a rule block: {other:?}"),
+        };
+        let (session, person) = (block(true), block(false));
+        let actor_guard = "SELECT 1 FROM session WHERE handle = v ->> 'actor' AND left_at IS NULL";
+        assert!(session.contains(actor_guard));
+        assert!(!person.contains(actor_guard));
+        assert!(!person.contains("UPDATE session SET last_seen"));
+        for body in [session, person] {
+            assert!(body.contains("version FROM task WHERE slug = v ->> 'slug'"));
+            assert!(body.contains(write::SEEN));
+            assert!(body.contains("DELETE FROM role"));
         }
     }
 
@@ -826,6 +853,7 @@ mod tests {
             work::reason_written(),
             work::field_set("_board,needs", "v -> 'needs'"),
             work::field_set("_board,gates", "v -> 'gates'"),
+            work::field_set("_board,run_asides", "v -> 'run_asides'"),
             work::field_set("_board,unlanded", work::UNLANDED),
             cap::HOLDING.to_string(),
             work::block_cancelled_dependencies(true),

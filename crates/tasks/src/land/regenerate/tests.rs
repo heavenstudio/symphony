@@ -243,6 +243,7 @@ fn run(id: u8, label: &str, phase: Phase, exit: Option<i32>) -> Record {
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 

@@ -75,6 +75,7 @@ fn finished(n: u32, task: Option<&str>, label: &str, commit: &str, exit: i32) ->
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 
@@ -90,6 +91,120 @@ fn project(name: &str) -> (Case, std::path::PathBuf, std::path::PathBuf) {
     c.ok(&orch, &["create", SLUG, "A store query"]);
     c.ok(&exe, &["claim", SLUG]);
     (c, root, work)
+}
+
+#[test]
+fn aside_run_checks_the_main_claim_and_records_the_callers_authority_at_the_current_tip() {
+    let (c, root, work) = project("aside-run");
+    let main = git_says(&root, &["rev-parse", "main"]);
+    let tip = commit(&root, "src/query.rs");
+    let task = c.store().get(SLUG).unwrap();
+    let orch = task.holders("orchestrator")[0].to_string();
+    let exe = task.holders("executor")[0].to_string();
+    let outsider = c.register("orchestrator");
+    ran(&work, 1, Some("release/main"), "just check", &main, 0);
+    ran(&work, 2, Some(SLUG), "just check", &tip, 1);
+    ran(&work, 3, Some(SLUG), "just test-rs -p q", &tip, 0);
+    let id = format!("{:032x}", 2);
+    let why = format!("fails on main at `{}`, without this branch", &main[..8]);
+    let args = ["aside-run", SLUG, &id, "--tip", &tip[..8], "--why", &why];
+    let before = c.ok("", &["show", SLUG]);
+    let contradicted = c.run_as(&orch, &args, "");
+    assert_eq!(contradicted.code, 1);
+    assert!(contradicted.err.contains("not a finished red"));
+    ran(&work, 4, Some("release/main"), "just check", &main, 1);
+    for (actor, why) in [
+        (exe.as_str(), "executed"),
+        (outsider.as_str(), "only its owner"),
+        ("owner", "owner acts from the Symphony"),
+    ] {
+        let refused = c.run_as(actor, &args, "");
+        assert_eq!(refused.code, 1, "{}", refused.err);
+        assert!(refused.err.contains(why), "{}", refused.err);
+    }
+    assert_eq!(c.ok("", &["show", SLUG]), before);
+    let ids = c.ok("", &["runs", SLUG, "--ids"]);
+    assert!(ids.contains(&format!("RUN {id}: `just check`")));
+    assert!(ids.contains("TESTS not met"));
+    let stale = c.run_as(
+        &orch,
+        &["aside-run", SLUG, &id, "--tip", &main, "--why", &why],
+        "",
+    );
+    assert_eq!(stale.code, 1);
+    assert!(stale.err.contains("not the task's current evidence tip"));
+    let forged_main = c.run_as(
+        &orch,
+        &[
+            "aside-run",
+            SLUG,
+            &id,
+            "--tip",
+            &tip,
+            "--why",
+            "baseline",
+            "--main",
+            &tip,
+        ],
+        "",
+    );
+    assert_eq!(forged_main.code, 1);
+    assert!(forged_main.err.contains("is not on main"));
+    let done = c.ok(&orch, &args);
+    assert!(done.contains(&format!("set aside at {} by {orch}", &tip[..7])));
+    let printed = c.ok("", &["runs", SLUG]);
+    assert!(printed.contains("TESTS met"), "{printed}");
+    assert!(printed.contains(&why));
+    assert!(printed.contains("red    build  just check"), "{printed}");
+    let task = c.store().get(SLUG).unwrap();
+    let decisions = symphony_board::stamps::run_asides::of(&task.fields, SLUG);
+    assert_eq!(decisions[0].by, orch);
+    assert_eq!(decisions[0].main.as_deref(), Some(main.as_str()));
+    assert!(
+        c.ok("", &["show", SLUG])
+            .contains(&format!("by {orch}: {why}"))
+    );
+}
+
+#[test]
+fn aside_run_refuses_missing_records_no_repository_and_unknown_commits() {
+    let (c, root, _) = project("aside-run-refusals");
+    let task = c.store().get(SLUG).unwrap();
+    let orch = task.holders("orchestrator")[0].to_string();
+    let id = format!("{:032x}", 99);
+    let base = git_says(&root, &["rev-parse", "main"]);
+    let no_branch = c.run_as(
+        &orch,
+        &["aside-run", SLUG, &id, "--tip", &base, "--why", "reason"],
+        "",
+    );
+    assert_eq!(no_branch.code, 1);
+    assert!(no_branch.err.contains("no branch"));
+    let tip = commit(&root, "src/query.rs");
+    let args = ["aside-run", SLUG, &id, "--tip", &tip, "--why", "reason"];
+    let missing = c.run_as(&orch, &args, "");
+    assert_eq!(missing.code, 1);
+    assert!(missing.err.contains("recorded operation is not available"));
+    for (option, value) in [("--tip", "no-such-tip"), ("--main", "no-such-main")] {
+        let mut words = args.to_vec();
+        if option == "--tip" {
+            words[4] = value;
+        } else {
+            words.extend([option, value]);
+        }
+        let refused = c.run_as(&orch, &words, "");
+        assert_eq!(refused.code, 1);
+        assert!(refused.err.contains("no commit"), "{}", refused.err);
+    }
+    let mut outside = Case::new();
+    outside.env.vars = c.env.vars.clone();
+    let refused = outside.run_as(&orch, &args, "");
+    assert_eq!(refused.code, 1);
+    assert!(refused.err.contains("runs in a checkout"));
+    assert!(
+        symphony_board::stamps::run_asides::of(&c.store().get(SLUG).unwrap().fields, SLUG)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -204,6 +319,9 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
         log: Some(log.into()),
         log_bytes: None,
         refused: None,
+        argv: Vec::new(),
+        no_tests: None,
+        selects_checks: false,
     });
     recorded::keep(&work, &red).unwrap();
     // Its end line, as its recorder wrote it from its log: seven tests failed.

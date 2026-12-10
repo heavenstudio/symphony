@@ -48,8 +48,10 @@
 //! comes once that is said.
 //!
 //! Nothing it records reaches the command's streams: a record it cannot write leaves the command
-//! running as it would unrecorded. A run's or a step's stdout and stderr, which its lines name a
-//! log of ([`crate::run_logs`]), are the one exception, by what its caller handed it ([`keeps`]).
+//! running as it would unrecorded. Capturing stdout and stderr ([`crate::run_logs`]) is the one
+//! exception, by what its caller handed it ([`keeps`]). Pipelines retain that log; an ordinary
+//! operation uses it to classify refusals and empty checks, then removes it. Both retain actual
+//! arguments and classification in `Record::invocation`, independent of a pipeline.
 //! Where either is a terminal, the command keeps the caller's streams and the run keeps no log.
 //! Where either is a regular file, the command keeps them as well, and what it added to the
 //! caller's files past where they ended as it started is copied, plain, into the log once it ended
@@ -125,8 +127,8 @@ pub const TASK_VAR: &str = "TASKS_TASK";
 pub const CLAUDE_SESSION_VAR: &str = "CLAUDE_CODE_SESSION_ID";
 /// What `tasks run --probe` answers: each version of this command line it takes, a line each,
 /// oldest first. A wrapper that reads only the first line takes it at its first; the second adds
-/// `--pipeline`, `--step`, `--commit` and `--branch`.
-pub const PROBE: &str = "run 1\nrun 2";
+/// `--pipeline`, `--step`, `--commit` and `--branch`; the third adds `--selects-checks`.
+pub const PROBE: &str = "run 1\nrun 2\nrun 3";
 /// How often, on macOS, the CPU of the command it watches is read while it runs.
 #[cfg(target_os = "macos")]
 const SAMPLE: Duration = Duration::from_millis(250);
@@ -148,7 +150,7 @@ const MOST_SCALE: u32 = 60;
 /// board has answered which task the run is for: a test's mark of that moment, read only when set
 /// ([`end_mark`]). It is made only where no file is, so it never replaces one.
 pub const END_MARK_VAR: &str = "TASKS_RUN_END_MARK";
-const USAGE: &str = "usage: tasks run --phase build|test [--label TEXT] [--task SLUG] [--as HANDLE]\n                 [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] -- COMMAND [ARGS...]\n       tasks run --probe\n";
+const USAGE: &str = "usage: tasks run --phase build|test [--label TEXT] [--task SLUG] [--as HANDLE]\n                 [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] [--selects-checks] -- COMMAND [ARGS...]\n       tasks run --probe\n";
 
 /// `tasks run --help`, `just tasks help run`: its usage and what it does.
 pub fn help() -> String {
@@ -171,6 +173,7 @@ pub fn help() -> String {
          --step NAME      a step of the run that runs it, by this name\n  \
          --commit SHA     the full commit id it checks, when not its checkout's\n  \
          --branch NAME    that commit's branch\n  \
+         --selects-checks require a completed-check report ($SYMPHONY_CHECK_REPORT)\n  \
          --probe          print each version of this command line it reads, a line each,\n                   \
          oldest first: {}\n",
         versions.join(", ")
@@ -193,6 +196,7 @@ struct Asked {
     /// That commit's branch.
     branch: Option<String>,
     command: Vec<OsString>,
+    selects_checks: bool,
 }
 
 impl Asked {
@@ -219,6 +223,7 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
     let (mut phase, mut label, mut task, mut handle) = (None, None, None, None);
     let (mut pipeline, mut step, mut commit, mut branch) = (None, None, None, None);
     let mut command = Vec::new();
+    let mut selects_checks = false;
     let mut at = 0;
     while let Some(arg) = args.get(at) {
         if arg == "--" {
@@ -226,6 +231,11 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
             break;
         }
         let name = arg.to_string_lossy();
+        if name == "--selects-checks" {
+            selects_checks = true;
+            at += 1;
+            continue;
+        }
         let value = args
             .get(at + 1)
             .filter(|value| *value != "--")
@@ -268,6 +278,9 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
         at += 2;
     }
     let phase = phase.ok_or("--phase build or --phase test is required")?;
+    if selects_checks && (phase != Phase::Test || pipeline.is_none()) {
+        return Err("--selects-checks needs --phase test and --pipeline NAME".into());
+    }
     if command.is_empty() {
         return Err("the command to run follows --".into());
     }
@@ -281,6 +294,7 @@ fn parse(args: &[OsString]) -> Result<Option<Asked>, String> {
         commit,
         branch,
         command,
+        selects_checks,
     }))
 }
 
@@ -404,16 +418,20 @@ pub fn run(
     err: &mut dyn Write,
     process: bool,
 ) -> i32 {
-    // Asked where one of its own options' names stands (each takes a value), before `--`: what
-    // follows that is the command's.
-    let options = args.split(|arg| arg == "--").next().unwrap_or_default();
-    if options
-        .iter()
-        .step_by(2)
-        .any(|arg| arg == "-h" || arg == "--help")
-    {
-        let _ = write!(out, "{}", help());
-        return 0;
+    // Help is an option only before `--`, never an option's value or the command's.
+    let mut options = args
+        .split(|arg| arg == "--")
+        .next()
+        .unwrap_or_default()
+        .iter();
+    while let Some(arg) = options.next() {
+        if arg == "-h" || arg == "--help" {
+            let _ = write!(out, "{}", help());
+            return 0;
+        }
+        if arg != "--selects-checks" {
+            let _ = options.next();
+        }
     }
     let asked = match parse(args) {
         Ok(Some(asked)) => asked,
@@ -501,7 +519,7 @@ enum Keeps {
     Files,
 }
 
-/// How the log of a command is written, by whether it is a run or a step (`run`) and what the
+/// How the log is written, by whether the command is recorded (`run`) and what the
 /// stdout and stderr its caller handed it are: none at a terminal, so a person sees the command
 /// exactly as it would run unrecorded; from a regular file, which nothing then stands between the
 /// command and, so its bytes are there before its status reaches anyone; else through pipes, whose
@@ -535,9 +553,9 @@ fn callers() -> [Caller; 2] {
     })
 }
 
-/// How `asked`'s log is written in `env`, as [`keeps`] decides for this process's own streams.
-fn kept(asked: &Asked, env: &Env) -> Keeps {
-    keeps(role(asked, env).is_some(), callers())
+/// How this recorded command captures its own streams, with or without a pipeline.
+fn kept() -> Keeps {
+    keeps(true, callers())
 }
 
 /// This process's stdout and stderr, each a descriptor of its own, close-on-exec: where the streams
@@ -564,7 +582,7 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
     let waits = Waits::of(env);
     // A run's log, kept as [`keeps`] says from this process's own streams, both of which it can
     // copy.
-    let keeps = kept(asked, env);
+    let keeps = kept();
     let originals = (keeps != Keeps::Nothing)
         .then(originals)
         .and_then(Result::ok);
@@ -616,6 +634,14 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
             Some(role) => command.env(recorded::PIPELINE_VAR, role.pipeline),
             None => command.env_remove(recorded::PIPELINE_VAR),
         };
+    }
+    if asked.selects_checks
+        && let Some(prepared) = &prepared
+    {
+        command.env(
+            crate::runs::empty::REPORT_VAR,
+            crate::runs::empty::report(&prepared.folder, &prepared.id),
+        );
     }
     if tee.is_some() {
         command
@@ -991,6 +1017,8 @@ struct Prepared {
     run: Option<(Role, Option<String>, Option<bool>)>,
     /// The day files' folder its lines go to, when it has one.
     runs: Option<PathBuf>,
+    /// The day-file folder for a pipeline, otherwise the operation folder for a transient log.
+    logs: PathBuf,
     /// A run's or a step's log, by its name in `runs`, and its file until its copy takes it
     /// ([`crate::run_logs`]).
     log: Option<(String, Option<fs::File>)>,
@@ -1036,10 +1064,15 @@ impl Prepared {
             (role, tree, dirty)
         });
         let runs = crate::runs::folder(env).map(|runs| env.cwd.join(runs));
-        let log = match (&run, &runs, queued_at) {
-            (Some(_), Some(runs), Some(at)) => {
+        let logs = if run.is_some() {
+            runs.clone().unwrap_or_else(|| folder.clone())
+        } else {
+            folder.clone()
+        };
+        let log = match queued_at {
+            Some(at) => {
                 let name = crate::run_logs::name(&id, at);
-                crate::run_logs::create(runs, &name)
+                crate::run_logs::create(&logs, &name)
                     .ok()
                     .map(|file| (name, Some(file)))
             }
@@ -1052,6 +1085,7 @@ impl Prepared {
             commit,
             run,
             runs,
+            logs,
             log,
             waits,
         })
@@ -1064,8 +1098,8 @@ impl Prepared {
 
     /// Its log no longer kept, its file removed: its command's streams are not copied after all.
     fn unlogged(&mut self) {
-        if let (Some((name, _)), Some(runs)) = (self.log.take(), &self.runs) {
-            let _ = fs::remove_file(runs.join(name));
+        if let Some((name, _)) = self.log.take() {
+            let _ = fs::remove_file(self.logs.join(name));
         }
     }
 }
@@ -1076,6 +1110,8 @@ struct Recording {
     folder: PathBuf,
     /// The day files of its project's runs, where its line goes when it is a run or a step.
     runs: Option<PathBuf>,
+    logs: PathBuf,
+    log: Option<String>,
     /// The longest an append of its lines waits for their folder's lock.
     wait: Duration,
     path: PathBuf,
@@ -1107,6 +1143,7 @@ impl Recording {
             commit,
             run,
             runs,
+            logs,
             log,
             waits,
         } = prepared;
@@ -1148,9 +1185,19 @@ impl Recording {
                     .and_then(|runs| runs.to_str())
                     .filter(|runs| runs.len() <= recorded::MAX_TEXT)
                     .map(str::to_owned),
-                log: log.map(|(name, _)| name),
+                log: log
+                    .as_ref()
+                    .filter(|_| runs.is_some())
+                    .map(|(name, _)| name.clone()),
                 log_bytes: None,
                 refused: None,
+                argv: asked
+                    .command
+                    .iter()
+                    .map(|word| word.to_string_lossy().into_owned())
+                    .collect(),
+                no_tests: None,
+                selects_checks: asked.selects_checks,
             }
         });
         let path = folder.join(recorded::OPERATIONS).join(format!("{id}.json"));
@@ -1186,6 +1233,15 @@ impl Recording {
             reason: String::new(),
             run,
             reading: None,
+            invocation: Some(recorded::Invocation {
+                argv: asked
+                    .command
+                    .iter()
+                    .map(|word| word.to_string_lossy().into_owned())
+                    .collect(),
+                selects_checks: asked.selects_checks,
+                ..recorded::Invocation::default()
+            }),
         };
         recorded::write(&path, &record)?;
         let session = (record.handle.clone())
@@ -1199,6 +1255,8 @@ impl Recording {
         let recording = Recording {
             folder,
             runs,
+            logs,
+            log: log.map(|(name, _)| name),
             wait: if apart {
                 waits.lock()
             } else {
@@ -1304,25 +1362,52 @@ impl Recording {
         record.exit_code = exit_code;
         record.signal = signal;
         reason.clone_into(&mut record.reason);
+        let phase = record.phase;
+        let report = crate::runs::empty::report(&self.folder, &record.operation_id);
+        let log = self.log.as_ref().map(|name| self.logs.join(name));
+        let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
+        let refused = log
+            .as_ref()
+            .filter(|_| red && signal.is_none())
+            .and_then(|path| crate::runs::refused::read(path));
+        let mut no_tests = log
+            .as_ref()
+            .filter(|_| phase == Phase::Test && exit_code == Some(0) && signal.is_none())
+            .and_then(|path| crate::runs::empty::read(path));
+        let selects_checks = record
+            .invocation
+            .as_ref()
+            .is_some_and(|invocation| invocation.selects_checks)
+            || record.run.as_ref().is_some_and(|run| run.selects_checks);
+        if selects_checks
+            && exit_code == Some(0)
+            && signal.is_none()
+            && !crate::runs::empty::completed(&report)
+        {
+            no_tests = Some("no selected check reported completion".into());
+        }
+        if let Some(invocation) = &mut record.invocation {
+            invocation.refused = refused.clone();
+            invocation.no_tests = no_tests.clone();
+        }
         if let Some(run) = &mut record.run {
             run.cpu_s = cpu.and_then(|cpu| cpu_seconds(cpu.seconds));
             run.cpu_partial = cpu
                 .and_then(|cpu| cpu.partial)
                 .filter(|_| run.cpu_s.is_some());
-            // A command that ended red may never have run: its log, whole by now
-            // ([`Recording::logged`]), says whether its runner refused its command line. One
-            // that timed out or was stopped ran.
-            let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
-            run.refused = match (&self.runs, &run.log) {
-                (Some(runs), Some(log)) if red && signal.is_none() => {
-                    crate::runs::refused::read(&runs.join(log))
-                }
-                _ => None,
-            };
+            // Keep the earlier pipeline representation readable by an older recorder reader.
+            run.refused = refused;
+            run.no_tests = no_tests;
         }
+        let _ = fs::remove_file(report);
         let _ = recorded::keep(&self.folder, &record);
         self.line(&record);
         let _ = recorded::write(&self.path, &record);
+        if (record.run.is_none() || self.runs.is_none())
+            && let Some(log) = log
+        {
+            let _ = fs::remove_file(log);
+        }
         drop(record);
         drop(self.lease);
         // Its session was there until now: it ages from the run's end.
@@ -1409,7 +1494,7 @@ mod supervised {
         argv.push(std::ptr::null());
         // A run's log, kept as [`super::keeps`] says from this process's own streams: through pipes
         // its recorder copies on, once it says it does, or from its caller's files.
-        let tee = Tee::new(kept(asked, env));
+        let tee = Tee::new(kept());
         if let Ok(id) = recorded::new_id()
             && let Some(teed) = watched(asked, env, (&id, queued_at), waits, tee.as_ref())
         {
@@ -1418,6 +1503,17 @@ mod supervised {
             }
             // SAFETY: this process runs one thread: nothing reads its environment beside this.
             unsafe { std::env::set_var(recorded::PARENT_VAR, &id) };
+            if asked.selects_checks
+                && let Some(folder) = recorded::folder(env)
+            {
+                // SAFETY: as above, before exec in the single-threaded command process.
+                unsafe {
+                    std::env::set_var(
+                        crate::runs::empty::REPORT_VAR,
+                        crate::runs::empty::report(&folder, &id),
+                    )
+                };
+            }
             match role(asked, env) {
                 // SAFETY: as above.
                 Some(role) => unsafe { std::env::set_var(recorded::PIPELINE_VAR, role.pipeline) },
@@ -2431,6 +2527,7 @@ mod tests {
                 commit: None,
                 branch: None,
                 command: args(&["cargo", "--", "--exact"]),
+                selects_checks: false,
             }
         );
         assert_eq!(parse(&args(&["--probe"])), Ok(None));
@@ -2471,6 +2568,51 @@ mod tests {
             assert!(options.contains(&format!("`{version}`")), "{help}");
         }
         assert!(!help.contains(&format!("`{PROBE}`")), "{help}");
+    }
+
+    #[test]
+    fn a_selecting_run_declares_a_test_pipeline_and_help_follows_its_boolean_option() {
+        let asked = parse(&args(&[
+            "--selects-checks",
+            "--phase",
+            "test",
+            "--pipeline",
+            "test",
+            "--",
+            "true",
+        ]))
+        .unwrap()
+        .unwrap();
+        assert!(asked.selects_checks);
+        for words in [
+            vec![
+                "--phase",
+                "build",
+                "--pipeline",
+                "build",
+                "--selects-checks",
+                "--",
+                "true",
+            ],
+            vec!["--phase", "test", "--selects-checks", "--", "true"],
+        ] {
+            assert_eq!(
+                parse(&args(&words)).unwrap_err(),
+                "--selects-checks needs --phase test and --pipeline NAME"
+            );
+        }
+        let mut out = Vec::new();
+        assert_eq!(
+            run(
+                &args(&["--selects-checks", "--help"]),
+                &env(&[]),
+                &mut out,
+                &mut Vec::new(),
+                false
+            ),
+            0
+        );
+        assert_eq!(String::from_utf8(out).unwrap(), help());
     }
 
     #[test]

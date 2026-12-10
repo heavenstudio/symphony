@@ -2076,7 +2076,11 @@ impl Landing<'_> {
             journal.stage = Stage::Reconciled;
             journal.write(&self.folder).map_err(here)?;
         }
-        let landed = landed_line(slug, &default, &squash);
+        let landed = format!(
+            "{}{}",
+            landed_line(slug, &default, &squash),
+            crate::stamps::run_asides::landed(self.store, self.env, slug, &journal.head)
+        );
         let how = match &journal.import {
             Some(import) => format!(
                 "merged from {}, an import of {},",

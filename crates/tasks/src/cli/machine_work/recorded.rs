@@ -130,6 +130,31 @@ pub struct Record {
     /// watches them (macOS); left out before the first, and by a recorder that does not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reading: Option<CpuReading>,
+    /// Command identity and evidence classification, for every operation with or without a
+    /// pipeline. Older records kept these only in `run`, or did not keep them at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invocation: Option<Invocation>,
+}
+
+/// What an operation actually invoked, independently of its optional day-file pipeline.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Invocation {
+    pub argv: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_tests: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub selects_checks: bool,
+}
+
+impl Invocation {
+    fn valid(&self) -> bool {
+        self.argv.iter().map(String::len).sum::<usize>() <= MAX_TEXT
+            && [&self.refused, &self.no_tests]
+                .iter()
+                .all(|text| text.as_ref().is_none_or(|text| text.len() <= MAX_TEXT))
+    }
 }
 
 /// What a recorder that watches its command read of the command's processes while they ran.
@@ -194,6 +219,15 @@ pub struct Run {
     /// its commit, and a stamp's reader passes it over (`crate::stamps::read`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// The executed argument vector, kept even when a wrapper supplies a shorter label.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub argv: Vec<String>,
+    /// A successful test command that explicitly ran no tests: no green test evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_tests: Option<String>,
+    /// A selecting wrapper owes a completed-check report, even if it exits successfully.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub selects_checks: bool,
 }
 
 impl Run {
@@ -208,9 +242,11 @@ impl Run {
                 &self.runs,
                 &self.log,
                 &self.refused,
+                &self.no_tests,
             ]
             .iter()
             .all(|text| text.as_ref().is_none_or(|text| text.len() <= MAX_TEXT))
+            && self.argv.iter().map(String::len).sum::<usize>() <= MAX_TEXT
             && self.log.as_deref().is_none_or(|log| {
                 Path::new(log)
                     .components()
@@ -292,6 +328,7 @@ impl Record {
             && self.pid != 0
             && self.child_pid != Some(0)
             && self.run.as_ref().is_none_or(Run::valid)
+            && self.invocation.as_ref().is_none_or(Invocation::valid)
             && self
                 .reading
                 .as_ref()
@@ -302,6 +339,31 @@ impl Record {
     /// How long its command ran, once it finished.
     pub fn duration(&self) -> Option<f64> {
         Some(self.ended_at? - self.started_at?)
+    }
+
+    /// Actual arguments, falling back to the earlier pipeline-only representation.
+    pub fn argv(&self) -> &[String] {
+        self.invocation
+            .as_ref()
+            .map(|invocation| invocation.argv.as_slice())
+            .or_else(|| self.run.as_ref().map(|run| run.argv.as_slice()))
+            .unwrap_or_default()
+    }
+
+    /// A runner refusal, from operation metadata or the earlier pipeline-only representation.
+    pub fn refused(&self) -> Option<&str> {
+        self.invocation
+            .as_ref()
+            .and_then(|invocation| invocation.refused.as_deref())
+            .or_else(|| self.run.as_ref().and_then(|run| run.refused.as_deref()))
+    }
+
+    /// An empty successful check, from operation metadata or the earlier representation.
+    pub fn no_tests(&self) -> Option<&str> {
+        self.invocation
+            .as_ref()
+            .and_then(|invocation| invocation.no_tests.as_deref())
+            .or_else(|| self.run.as_ref().and_then(|run| run.no_tests.as_deref()))
     }
 
     /// The operation a reader shows for it on `machine_id`: its command's phase, queued or running,

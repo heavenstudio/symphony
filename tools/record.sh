@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [--pipeline NAME] [--step NAME] PHASE LABEL COMMAND [ARGS...]: COMMAND through the board's
+# [--pipeline NAME] [--step NAME] [--selects-checks] PHASE LABEL COMMAND [ARGS...]: COMMAND through the board's
 # recorder (`tasks run`), so the board's Build or Test column and its machine panel show it while it
 # runs and its work folder keeps how it ended (docs/workflow/MACHINE_WORK.md); its arguments, streams, status
 # and limits are its own either way. At top level, `--pipeline` makes it a run of that pipeline, of
@@ -19,13 +19,15 @@
 set -euo pipefail
 
 record() {
-    local pipeline='' step='' runs=() line='' first='' second=''
-    while [ "$#" -ge 2 ] && { [ "$1" = --pipeline ] || [ "$1" = --step ]; }; do
+    local pipeline='' step='' runs=() line='' first='' second='' third='' selects=''
+    while [ "$#" -gt 0 ]; do
+        if [ "$1" = --selects-checks ]; then selects=1; shift; continue; fi
+        if [ "$#" -lt 2 ] || { [ "$1" != --pipeline ] && [ "$1" != --step ]; }; then break; fi
         if [ "$1" = --pipeline ]; then pipeline="$2"; else step="$2"; fi
         shift 2
     done
     if [ "$#" -lt 3 ] || { [ "$1" != build ] && [ "$1" != test ]; }; then
-        printf 'usage: tools/record.sh [--pipeline NAME] [--step NAME] build|test LABEL COMMAND [ARGS...]\n' >&2
+        printf 'usage: tools/record.sh [--pipeline NAME] [--step NAME] [--selects-checks] build|test LABEL COMMAND [ARGS...]\n' >&2
         exit 2
     fi
     local phase="$1" label="$2" root recorder gitdir='' common=''
@@ -63,9 +65,13 @@ record() {
             case "$line" in
                 "run 1") first=1 ;;
                 "run 2") second=1 ;;
+                "run 3") third=1 ;;
             esac
         done < <(exec "$recorder" run --probe </dev/null 2>/dev/null) || true
     fi
+    # An older recorder cannot distinguish an empty selection: leave it unrecorded.
+    if [ -n "$selects" ] && [ -z "$third" ]; then exec "$@"; fi
+    if [ -n "$selects" ]; then runs+=(--selects-checks); fi
     if [ -n "$second" ]; then
         if [ -n "$pipeline" ]; then runs+=(--pipeline "$pipeline"); fi
         if [ -n "$step" ]; then runs+=(--step "$step"); fi

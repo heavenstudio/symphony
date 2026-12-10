@@ -47,7 +47,8 @@ assessed needs, is `review`, which is today's rule.
 
 - **Met:** the task's recorded runs at the tip, its own or work under it
   ([MACHINE_WORK](../MACHINE_WORK.md#recording-builds-and-tests)): the newest run there of each build
-  and test command it ran is green, and one test run at least is among them.
+  and test command is green or has a recorded decision naming the red operation, full tip, actor
+  and reason. At least one test must actually have run green; an empty selection supplies none.
 - **Applies:** any change to code, scripts, recipes, build settings, or a file a test reads (a
   fixture, a shipped skill whose install is tested). The tests closest to a change are what proves
   it works. A change of the values the project file gives its settings, which the settings check
@@ -55,6 +56,16 @@ assessed needs, is `review`, which is today's rule.
   value of its type, no model or recipe judged against a list), with no other suite.
 - **Skips:** documents and guides alone; pictures and other files nothing tests; a hotfix whose
   break no test shows in the time it has, its tests coming with its postmortem.
+
+- [r] **red-run-authority** — A failure already on main can keep an unrelated task from landing even after its focused tests pass. Setting that recorded run aside at the task's tip would keep the red visible with who did it and why; it would supply no green evidence itself. Who may do this? **A:** the owner or a fresh reviewer, so an executor cannot dismiss their own failure; a task without a reviewer needs one for this decision. **B:** any named session, including its executor or orchestrator, so recovery can proceed immediately but the reason may have no independent reader. Recommended: A. Approve with A or B, or comment. [[analysis/needed-stamps#tests]]
+
+    Each choice names one finished red run and one full task tip. A new run or tip needs a new decision. A reason that names a failing main commit is checked against the newest recorded result of the same command there, when present: a green or unfinished result refuses it; no recorded result is said explicitly. Focused green test evidence is still required.
+
+    **Earlier verdicts checked.** **needed-stamps** approves task-specific evidence and **generated-outputs-without-review** removes review for generated outputs alone. Neither decides who may set a red aside. The current task quotes the owner's ruling that a failure on main must not block an unrelated branch; both options serve that ruling.
+
+  [2026-12-09 19:52] owner · approved — “orchestrator could executor not”. Recorded from chat by dusky-falcon-761 on the task thread: A amended to allow the owner, an independent reviewer, or the task's orchestrator. A session that executed the task remains excluded after changing roles; other named sessions have no authority.
+  [2026-12-09 19:54] agent — Implementing the amended authority rule with the same run and tip binding, baseline validation, focused green evidence and retained actor and reason.
+  [2026-12-09 20:08] agent · resolved
 
 ### `review`
 

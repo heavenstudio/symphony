@@ -398,6 +398,7 @@ fn with_no_plugin_the_symphony_answers_review_check_and_owner_from_the_board_and
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     };
     symphony_board::cli::machine_work::recorded::keep(&work, &run).unwrap();
     // A run of another command at another task's tip says nothing of its check.
@@ -836,6 +837,7 @@ fn keep_run(root: &Path, id: u32, task: &str, label: &str, (commit, code): (&str
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     };
     recorded::keep(&root.join(".git/symphony/tasks/work"), &run).unwrap();
 }

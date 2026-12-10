@@ -70,7 +70,7 @@ board's:
 
 ```sh
 tasks run --phase build|test [--label TEXT] [--task SLUG] [--as HANDLE]
-          [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] -- COMMAND [ARGS...]
+          [--pipeline NAME] [--step NAME] [--commit SHA] [--branch NAME] [--selects-checks] -- COMMAND [ARGS...]
 ```
 
 It is the board's binary that runs it (`.target/bin/tasks run`, as `tools/record.sh` does for
@@ -111,7 +111,7 @@ A record it cannot write leaves COMMAND running unrecorded. `tasks run --probe`
 prints each version of the command line it takes, a line each: `run 1`, then
 `run 2`, which adds `--pipeline`, `--step`, `--commit` and `--branch`. A wrapper asks
 first, since an older `tasks` lacks the command or the options; one that reads only
-the first line takes the first version.
+the first line takes the first version. `run 3` adds `--selects-checks`.
 
 A recorded command that is a run of a pipeline, or a step of one, also writes a line
 to the project's day files when it starts and when it ends ([RUNS](RUNS.md)):
@@ -207,6 +207,7 @@ it is for; the record is written once that is known. The board's schema is uncha
 | `exit_code`, `signal` | how COMMAND ended; neither when that is not known |
 | `reason` | why it ended without a status, or never started, else empty |
 | `run` | for a run or a step only, else left out: its `pipeline`, `step`, `trigger`, `project`, `tree`, `dirty`, `rerun_of` and, once finished, `cpu_s` and `cpu_partial`, as its line in the day files says them ([RUNS](RUNS.md)), `runs`, the absolute path of the day files' folder its lines go to, and, once finished, `refused`, the line its runner refused its command line with, left out of a run that built or ran something ([below](#a-command-its-runner-refused)) |
+| `invocation` | for every newly recorded operation, with or without a pipeline: actual `argv`, a runner refusal or successful empty-check reason (`refused`, `no_tests`), and `selects_checks`; older records omit it |
 | `reading` | on macOS, where the recorder watches COMMAND's processes, the latest reading of them it wrote with a beat, else left out: `at`, when it read them (seconds since the epoch), `cpu_s`, the most CPU seconds any reading so far found they had taken, `partial`, whether a reading so far knew it missed some (as `cpu_partial` says), and `processes`, how many it read then, COMMAND's and each under it; a finished record keeps the last |
 
 **For which task.** The first of these that answers. Unless a task is named, the
@@ -271,6 +272,34 @@ works in again while the run goes on, never matched by a directory prefix, and n
 one of two agents placed in one checkout, so each of those is kept by its own runs
 alone. A recorder inside a recorded command says nothing, as the one around it does,
 and one that died says nothing more: its session ages from the last time it was said.
+
+### Selecting checks
+
+A recipe that chooses checks by what changed uses `tasks run --phase test --pipeline NAME
+--selects-checks --label "RECIPE AND ARGUMENTS" -- COMMAND …` (or `tools/record.sh --pipeline NAME
+--selects-checks test "RECIPE AND ARGUMENTS" COMMAND …`). After each selected check succeeds, its
+wrapper appends `ran` and a newline to the file `$SYMPHONY_CHECK_REPORT` names. It reports only a
+check that actually ran, never merely the selection itself. The report is private to the run,
+works for silent checks, and is removed when the recorder finishes. An empty selection needs no
+output or special exit: exit 0 stays 0, but with no completed check its record says
+`no selected check reported completion` and supplies no green evidence. A wrapper requires
+`run 3` from the probe before using this option; `tools/record.sh` leaves it unrecorded with an
+older recorder.
+
+For Cargo output the recorder also recognizes all-zero executed test counts, including ignored
+or filtered tests. A target with zero tests does not cancel another target's executed tests.
+A selecting wrapper's successful completed-check report does not override an all-zero Cargo
+result. A direct quiet check keeps its ordinary successful result. The recorder cannot infer
+whether an opaque command silently selected nothing: that wrapper must declare selection.
+
+The label includes the recipe's arguments. The record also keeps `invocation.argv`, the actual argument
+vector, and `just tasks runs` prints it beside the label; a custom label cannot hide what ran.
+`invocation.no_tests` keeps a successful empty run's reason and `invocation.selects_checks` its
+declaration. These fields apply to ordinary operations without `--pipeline` too. Pipeline records
+also retain the earlier `run` representation, which readers accept on older records. An ordinary
+operation captures non-terminal output only to classify its result, then removes that transient
+log; it gains no pipeline or day-file line.
+A command that could not start is also no run, with the process exit and its reason retained.
 
 ### A command its runner refused
 

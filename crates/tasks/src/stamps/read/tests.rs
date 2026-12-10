@@ -132,6 +132,7 @@ fn run(
         reason: String::new(),
         run: None,
         reading: None,
+        invocation: None,
     }
 }
 
@@ -258,6 +259,27 @@ fn refusal(mut run: Record, line: &str) -> Record {
 
 const USAGE: &str = "error: unexpected argument 'owner_words' found";
 
+#[test]
+fn an_empty_success_supplies_no_green_and_never_clears_an_earlier_red() {
+    let label = "just selected --only hooks";
+    let mut empty = run(2, SLUG, label, Test, TIP, Finished, 0);
+    empty.run = Some(serde_json::from_value(serde_json::json!({
+        "pipeline": "test", "trigger": "owner", "no_tests": "no selected check reported completion"
+    })).unwrap());
+    assert!(!tests(std::slice::from_ref(&empty), TIP, ours).met);
+    let red = run(1, SLUG, label, Test, TIP, Finished, 1);
+    assert_eq!(
+        reds(&[red.clone(), empty.clone()], TIP, ours),
+        [(label.into(), "exit 1".into())]
+    );
+    let other = run(3, SLUG, "cargo test --test focused", Test, TIP, Finished, 0);
+    assert!(tests(&[empty.clone(), other], TIP, ours).met);
+    // A forged empty reason on a failed command must not hide its failure.
+    empty.exit_code = Some(1);
+    assert_eq!(refused(&empty), None);
+    assert!(!tests(&[empty], TIP, ours).met);
+}
+
 /// A command its runner refused is no run of it at the tip: no red where the other runs are
 /// green, no green that could stand for a test, and nothing that clears a real red.
 #[test]
@@ -355,10 +377,7 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
     assert!(!reading.met);
     assert_eq!(
         reading.detail,
-        format!(
-            "No build or test ran at 4be91c2: `{typed}` was refused by its runner and never ran \
-             ({USAGE})"
-        )
+        format!("No build or test evidence at 4be91c2: `{typed}` did not qualify ({USAGE})")
     );
     assert_eq!(reading.commit.as_deref(), Some(TIP));
     let builds = [
@@ -1150,4 +1169,317 @@ fn an_approve_of_the_tip_or_of_the_cards_stands_before_a_carry() {
             .detail
             .ends_with("which changes more than the owner's lines")
     );
+}
+
+fn decision(red: &Record) -> super::super::run_asides::Aside {
+    super::super::run_asides::Aside {
+        task: SLUG.into(),
+        run: red.operation_id.clone(),
+        tip: TIP.into(),
+        by: "fresh-reader".into(),
+        why: format!("fails on main at {LATER} without this branch"),
+        main: Some(LATER.into()),
+    }
+}
+
+fn recorded_decision(
+    aside: &super::super::run_asides::Aside,
+    runs: &[Record],
+) -> super::super::run_asides::Aside {
+    aside.line(runs, &ours).unwrap();
+    aside.clone()
+}
+
+#[test]
+fn a_baseline_red_is_set_aside_at_one_tip_with_who_why_and_focused_green_evidence() {
+    let baseline = run(1, "release/main", "just check", Test, LATER, Finished, 1);
+    let red = run(2, SLUG, "just check", Test, TIP, Finished, 1);
+    let focus = run(3, SLUG, "cargo test --test focused", Test, TIP, Finished, 0);
+    let mut runs = vec![baseline, red.clone(), focus];
+    let aside = decision(&red);
+    let decisions = [recorded_decision(&aside, &runs)];
+    assert!(!tests(&runs, TIP, ours).met);
+    let reading = tests_with_asides(&runs, TIP, ours, &decisions);
+    assert!(reading.met, "{reading:?}");
+    assert!(
+        reading
+            .detail
+            .contains("set aside at 4be91c2 by fresh-reader")
+    );
+    assert!(reading.detail.contains(&aside.why));
+    assert!(reading.detail.contains("main 7c0ffee red in run"));
+    assert!(reds_with_asides(&runs, TIP, ours, &decisions).is_empty());
+    assert_eq!(
+        runs[1].exit_code,
+        Some(1),
+        "the recorded failure remains red"
+    );
+    // Setting a red aside never supplies a green test; a build alone cannot replace it either.
+    assert!(!tests_with_asides(&runs[..2], TIP, ours, &decisions).met);
+    runs[2].phase = Build;
+    assert!(!tests_with_asides(&runs, TIP, ours, &decisions).met);
+    runs[2].phase = Test;
+    // A new attempt of the same command needs its own decision.
+    runs.push(run(4, SLUG, "just check", Test, TIP, Finished, 1));
+    assert!(!tests_with_asides(&runs, TIP, ours, &decisions).met);
+    runs.pop();
+    // The newest recorded baseline result is authoritative, including an unfinished rerun.
+    let upper = super::super::run_asides::Aside {
+        main: Some(LATER.to_ascii_uppercase()),
+        ..aside.clone()
+    };
+    assert!(upper.checked(&runs, TIP, &ours).is_ok());
+    for state in [Finished, Running, Queued] {
+        runs.push(run(5, "release/main", "just check", Test, LATER, state, 0));
+        assert!(!tests_with_asides(&runs, TIP, ours, &decisions).met);
+        assert!(upper.checked(&runs, TIP, &ours).is_err());
+        assert!(
+            aside
+                .checked(&runs, TIP, &ours)
+                .unwrap_err()
+                .contains("not a finished red")
+        );
+        runs.pop();
+    }
+    let mut unknown = run(5, "release/main", "just check", Test, LATER, Finished, 0);
+    unknown.exit_code = None;
+    runs.push(unknown);
+    assert!(
+        aside.checked(&runs, TIP, &ours).is_err(),
+        "a lost recorder is no proof of a baseline failure"
+    );
+    runs.pop();
+    runs.push(run(
+        6,
+        "release/main",
+        "just check",
+        Test,
+        &LATER.to_ascii_uppercase(),
+        Finished,
+        0,
+    ));
+    assert!(
+        aside.checked(&runs, TIP, &ours).is_err(),
+        "the same commit with uppercase hex is still the recorded green baseline"
+    );
+    runs.pop();
+    assert!(!tests_with_asides(&runs, LATER, ours, &decisions).met);
+}
+
+#[test]
+fn a_run_decision_refuses_bad_bindings_and_only_reads_the_reserved_field() {
+    use super::super::run_asides::{FIELD, of};
+    use std::collections::BTreeMap;
+    let red = run(1, SLUG, "just check", Test, TIP, Finished, 1);
+    let focus = run(2, SLUG, "cargo test focused", Test, TIP, Finished, 0);
+    let runs = [red.clone(), focus];
+    let aside = decision(&red);
+    let recorded = recorded_decision(&aside, &runs);
+    assert!(
+        aside
+            .line(&runs, &ours)
+            .unwrap()
+            .contains("no recorded result of `just check` on main at 7c0ffee")
+    );
+    let fields = |namespace: &str, value| {
+        BTreeMap::from([(
+            namespace.to_string(),
+            BTreeMap::from([(FIELD.to_string(), value)]),
+        )])
+    };
+    let data = serde_json::json!([aside]);
+    assert_eq!(
+        of(&fields("_board", data.clone()), SLUG),
+        std::slice::from_ref(&aside)
+    );
+    assert!(of(&fields("plugin", data.clone()), SLUG).is_empty());
+    assert!(
+        of(&fields("_board", serde_json::json!(data.to_string())), SLUG).is_empty(),
+        "quoted JSON grants nothing"
+    );
+    assert!(
+        of(
+            &fields("_board", serde_json::json!({"unrecognized": true})),
+            SLUG
+        )
+        .is_empty()
+    );
+    assert!(
+        of(&fields("_board", data), "tools/other").is_empty(),
+        "a decision stays with its task"
+    );
+    for invalid in [
+        super::super::run_asides::Aside {
+            why: " ".into(),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            by: "".into(),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            tip: "short".into(),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            main: Some("short".into()),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            main: Some(TIP.into()),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            run: "unknown".into(),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            run: format!("{:032x}", 99),
+            ..aside.clone()
+        },
+        super::super::run_asides::Aside {
+            run: runs[1].operation_id.clone(),
+            ..aside.clone()
+        },
+    ] {
+        assert!(invalid.checked(&runs, TIP, &ours).is_err(), "{invalid:?}");
+    }
+    let elsewhere = [Record {
+        task: Some("tools/elsewhere".into()),
+        ..red
+    }];
+    assert!(aside.checked(&elsewhere, TIP, &ours).is_err());
+    // No main claim is distinct from a claim that could not be corroborated.
+    let unclaimed = super::super::run_asides::Aside {
+        main: None,
+        why: "the invocation was mistaken".into(),
+        ..aside.clone()
+    };
+    assert!(
+        unclaimed
+            .line(&runs, &ours)
+            .unwrap()
+            .contains("no main claim")
+    );
+    // The latest decision for the same operation is the one that is shown.
+    let updated = super::super::run_asides::Aside {
+        why: "a more precise reason".into(),
+        ..aside
+    };
+    let reading = tests_with_asides(
+        &runs,
+        TIP,
+        ours,
+        &[recorded, recorded_decision(&updated, &runs)],
+    );
+    assert!(reading.met);
+    assert!(reading.detail.contains("a more precise reason"));
+    assert!(!reading.detail.contains("fails on main at"));
+}
+
+#[test]
+fn a_reason_claiming_main_is_checked_even_without_a_separate_baseline_field() {
+    use super::super::run_asides::Aside;
+    let red = run(1, SLUG, "just check", Test, TIP, Finished, 1);
+    let mut baseline = run(2, "release/main", "just check", Test, LATER, Finished, 0);
+    let inferred = Aside {
+        main: None,
+        ..decision(&red)
+    };
+    assert_eq!(inferred.main_claim(), Some(LATER));
+    assert!(
+        inferred
+            .checked(&[red.clone(), baseline.clone()], TIP, &ours)
+            .unwrap_err()
+            .contains("not a finished red")
+    );
+    baseline.exit_code = Some(1);
+    let runs = [red.clone(), baseline];
+    assert!(inferred.checked(&runs, TIP, &ours).is_ok());
+    let shortened = Aside {
+        why: format!("fails on main at `{}`, without this branch", &LATER[..7]),
+        ..decision(&red)
+    };
+    assert!(shortened.checked(&runs, TIP, &ours).is_ok());
+    let unresolved = Aside {
+        main: None,
+        ..shortened
+    };
+    assert_eq!(unresolved.main_claim(), Some(&LATER[..7]));
+    assert!(unresolved.checked(&runs, TIP, &ours).is_err());
+    let contradicted = Aside {
+        main: Some(EARLIER.into()),
+        ..inferred
+    };
+    assert_eq!(
+        contradicted.checked(&runs, TIP, &ours).unwrap_err(),
+        "the reason and the main claim name different commits"
+    );
+}
+
+#[test]
+fn abbreviated_labels_cannot_hide_different_recorded_arguments() {
+    let recorded = |mut run: Record, arg: &str| {
+        run.run = Some(
+            serde_json::from_value(
+                serde_json::json!({"pipeline": "test", "trigger": "owner", "argv": ["check", arg]}),
+            )
+            .unwrap(),
+        );
+        run
+    };
+    let red = recorded(run(1, SLUG, "just check", Test, TIP, Finished, 1), "--all");
+    let other = recorded(
+        run(2, SLUG, "just check", Test, TIP, Finished, 0),
+        "--focused",
+    );
+    assert!(!same_command(&red, &other));
+    assert!(!tests(&[red.clone(), other.clone()], TIP, ours).met);
+    let rerun = recorded(run(3, SLUG, "just check", Test, TIP, Finished, 0), "--all");
+    assert!(tests(&[red.clone(), other, rerun], TIP, ours).met);
+    let baseline = recorded(
+        run(4, "release/main", "just check", Test, LATER, Finished, 0),
+        "--focused",
+    );
+    assert!(newest_like(&[baseline], LATER, &red).is_none());
+}
+
+#[test]
+fn baseline_commands_match_across_checkout_paths_without_losing_selectors() {
+    let recorded = |mut run: Record, checkout: &str, arg: &str| {
+        run.checkout = checkout.into();
+        run.run = Some(serde_json::from_value(serde_json::json!({"pipeline": "test", "trigger": "owner", "argv": ["just", "--justfile", format!("{checkout}/justfile"), "check", arg]})).unwrap());
+        run
+    };
+    let red = recorded(
+        run(1, SLUG, "just check", Test, TIP, Finished, 1),
+        "/worktree",
+        "--all",
+    );
+    let main = recorded(
+        run(2, "release/main", "just check", Test, LATER, Finished, 0),
+        "/main",
+        "--all",
+    );
+    assert!(same_command(&red, &main));
+    let asides = [decision(&red)];
+    let focus = run(3, SLUG, "cargo test focused", Test, TIP, Finished, 0);
+    let runs = [red.clone(), main, focus];
+    assert!(asides[0].checked(&runs, TIP, &ours).is_err());
+    assert!(
+        !tests_with_asides(&runs, TIP, ours, &asides).met,
+        "a recorded green on main contradicts the claim even across checkout paths"
+    );
+    let other = recorded(
+        run(3, "release/main", "just check", Test, LATER, Finished, 0),
+        "/main",
+        "--focused",
+    );
+    assert!(!same_command(&red, &other));
+    assert_eq!(argument("/worktree", "/worktree/"), ".");
+    assert_eq!(
+        argument("/worktree-old/justfile", "/worktree"),
+        "/worktree-old/justfile"
+    );
+    assert_eq!(argument("/absolute", ""), "/absolute");
 }

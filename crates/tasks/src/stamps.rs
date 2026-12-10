@@ -29,6 +29,7 @@ use std::path::{Path, PathBuf};
 
 pub mod posted;
 pub mod read;
+pub mod run_asides;
 
 /// The stamps the Symphony has a reader for, by name, in the order the catalogue is listed.
 pub const READERS: [&str; 4] = ["tests", "review", "pictures", "owner"];
@@ -55,9 +56,9 @@ const OWN: [Own; 4] = [
         name: "tests",
         waivable: false,
         default: false,
-        met: "the task's recorded runs at the tip, its own or work under it: the newest run there \
-              of each build and test command it ran is green, and one test run at least is among \
-              them; the executor's to produce",
+        met: "the task's recorded runs at the tip, its own or work under it: each command's newest \
+              qualifying run is green or has a recorded decision naming the red run, tip, actor \
+              and reason; at least one test actually ran green; the executor's to produce",
         applies: "any change to code, scripts, recipes, build settings, or a file a test reads (a \
                   fixture, a shipped skill whose install is tested): the tests closest to a change \
                   are what proves it works; a change of the values the project file gives its \

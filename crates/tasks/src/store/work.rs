@@ -41,6 +41,7 @@ mod moves;
 use moves::Moving;
 
 mod needs;
+mod run_asides;
 
 mod owner_approve;
 
