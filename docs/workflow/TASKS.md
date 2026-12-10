@@ -2115,7 +2115,13 @@ assessor = "haiku"
   one chooses. An assessor ([Needed stamps](#needed-stamps)) decides which of a few stamps
   apply, from a diff and their guidelines, so with no model written it runs on the smallest its
   agent offers. An agent starting a subagent passes the model `just tasks limits` names for the
-  subagent's role.
+  subagent's role explicitly rather than relying on its definition's frontmatter.
+  `just symphony-status --lint` compares the explicit models in `symphony.toml` with the
+  frontmatter of definitions in `.agents/agents` and `.claude/agents`. The role is the
+  frontmatter `name` when it names a role, otherwise the Markdown filename stem. A definition
+  with `model: inherit` is a mismatch when the configured orchestrator model differs from the
+  configured role model. Roles without a project setting are not checked, and machine-local
+  and board-store overrides do not affect this checkout check.
 - **An agent turned off.** `[agents.launch.on]` turns an agent off (`codex = false`), in any of
   the places a preference is written: `just tasks launch` naming it, the staffing pass and a
   restore of a closed pane of it (a reviewer's resume among them) are refused before anything is

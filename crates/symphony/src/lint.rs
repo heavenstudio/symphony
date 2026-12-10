@@ -1,6 +1,5 @@
-//! The prose rules `symphony-status --lint` holds: a document says what the design is, not how it was
-//! decided. The whole check is this file, which merge risk rates as a gate, and
-//! [`crate::closed_words`], which holds a closed card to the words its owner closed.
+//! The settings and document rules `symphony-status --lint` holds. A document says what the design
+//! is, not how it was decided, and [`crate::closed_words`] holds a closed card to its owner's words.
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -9,6 +8,8 @@ use std::path::Path;
 use crate::board::scan;
 use crate::register::{REGION_END, REGION_START, ReviewError, is_fence};
 use crate::text::{is_word, os_error, read_text, splitlines, strip};
+
+mod agent_models;
 
 /// A word the lint found: (path, line, word).
 pub type Finding = (String, usize, String);
@@ -281,8 +282,8 @@ pub fn settings(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i3
     0
 }
 
-/// `symphony status --lint`: the project file, card slugs in prose, a card name more than one card
-/// carries, a closed card whose words changed ([`crate::closed_words`]), the plugins' prose rules
+/// `symphony status --lint`: the project file, agent definition models, card slugs in prose, a
+/// repeated card name, a closed card whose words changed ([`crate::closed_words`]), the plugins' prose rules
 /// and their document checks, each finding named on `err`; exit 1 on any, 2 when the docs or what
 /// git says of them cannot be read.
 pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
@@ -296,6 +297,10 @@ pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             "✖ the project file is refused, so the Symphony runs with what it does not know left out, or with the defaults in its place when it does not load."
         );
         return 1;
+    }
+    let model_problems = agent_models::findings(root);
+    for problem in &model_problems {
+        let _ = writeln!(err, "{problem}");
     }
     let slugs = match history_in_prose(root) {
         Ok(slugs) => slugs,
@@ -370,6 +375,7 @@ pub fn main(root: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         );
     }
     if !slugs.is_empty()
+        || !model_problems.is_empty()
         || !repeated.is_empty()
         || !closed.is_empty()
         || !verdicts.is_empty()

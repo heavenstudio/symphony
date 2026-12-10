@@ -145,7 +145,7 @@ Commit the documents, then check them:
 
 ```sh
 just symphony-status           # the cards and comments, counted by where they wait
-just symphony-status --lint    # a card's name used outside a register, and other slips
+just symphony-status --lint    # project settings, agent definition models, and document rules
 just symphony-cli docs-audit --check   # every document renders and every waiting card can be answered
 ```
 
