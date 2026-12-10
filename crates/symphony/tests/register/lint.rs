@@ -249,3 +249,78 @@ fn the_lint_flag_refuses_a_closed_card_whose_words_changed_and_names_the_words_t
         "{out}"
     );
 }
+
+fn model_tree() -> Tree {
+    let tree = Tree::new();
+    tree.write("docs/DECISIONS.md", "# D\n");
+    tree.write(
+        "symphony.toml",
+        "[agents.models]\norchestrator = 'sonnet'\nexecutor = 'opus'\nreviewer = 'sonnet'\n",
+    );
+    tree
+}
+
+#[test]
+fn agent_model_lint_names_each_mismatch_once() {
+    let tree = model_tree();
+    tree.write(
+        ".agents/agents/work.md",
+        "---\r\nname: 'executor'\r\nmodel: \"inherit\" # default\r\n---\r\nmodel: opus\r\n",
+    );
+    tree.write(".agents/agents/orchestrator.md", "---\nmodel: opus\n---\n");
+    std::fs::create_dir_all(tree.root.join(".claude/agents")).unwrap();
+    std::os::unix::fs::symlink(
+        "../../.agents/agents/work.md",
+        tree.root.join(".claude/agents/work.md"),
+    )
+    .unwrap();
+    tree.write(".claude/agents/reviewer.md", "---\nmodel: haiku\n---\n");
+
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 1, "{err}");
+    assert_eq!(
+        err,
+        concat!(
+            ".agents/agents/orchestrator.md: model \"opus\" differs from [agents.models] orchestrator = \"sonnet\"\n",
+            ".agents/agents/work.md: model \"inherit\" (inherits \"sonnet\" from [agents.models] orchestrator) differs from [agents.models] executor = \"opus\"\n",
+            ".claude/agents/reviewer.md: model \"haiku\" differs from [agents.models] reviewer = \"sonnet\"\n",
+        )
+    );
+}
+
+#[test]
+fn agent_model_lint_passes_on_matching_or_unconfigured_definitions() {
+    let tree = model_tree();
+    tree.write(
+        ".agents/agents/executor.md",
+        "---\nmodel: opus  # explicit\n---\n",
+    );
+    tree.write(".agents/agents/reviewer.md", "---\nmodel: inherit\n---\n");
+    tree.write(".agents/agents/assessor.md", "---\nmodel: haiku\n---\n");
+    tree.write(".agents/agents/other.md", "---\nmodel: haiku\n---\n");
+    tree.write(
+        ".claude/agents/executor.md",
+        "---\nmetadata:\n  model: haiku\n---\nmodel: haiku\n",
+    );
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "{err}");
+}
+
+#[test]
+fn agent_model_lint_passes_when_there_are_no_definitions() {
+    let tree = model_tree();
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "{err}");
+}
+
+#[test]
+fn agent_model_lint_does_not_guess_an_unconfigured_orchestrators_model() {
+    let tree = model_tree();
+    tree.write("symphony.toml", "[agents.models]\nexecutor = 'opus'\n");
+    tree.write(".agents/agents/executor.md", "---\nmodel: inherit\n---\n");
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.is_empty(), "{err}");
+}

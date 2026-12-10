@@ -44,7 +44,7 @@ options:
   --json       print the board as JSON
   --open       print only the open comments
   --tidy       mark plain approvals resolved and regroup every register under docs/, owner-first
-  --lint       fail when a document's prose names a card slug
+  --lint       check project settings, agent models and documents
   --now NOW    timestamp for --tidy (default: local time, YYYY-MM-DD HH:MM)";
 const REPLY_USAGE: &str =
     "usage: symphony reply [-h] [--question] [--now NOW] [--as HANDLE] path slug text";

@@ -54,7 +54,7 @@ together is [the server guide](../../apps/symphony-server/README.md).
 | `just symphony-status` | counts the cards by where they wait, and the open comments | [REVIEW](../workflow/REVIEW.md#two-commands) |
 | `just symphony-status --open` | only what waits on someone; `--json` gives it as data | |
 | `just symphony-status --tidy` | marks plainly approved cards resolved, regroups each register, archives answered comments | [REVIEW](../workflow/REVIEW.md#groups) |
-| `just symphony-status --lint` | fails on a card's name in a document's prose and on what a plugin's rules refuse | [REVIEW](../workflow/REVIEW.md#slugs-in-prose) |
+| `just symphony-status --lint` | checks project settings, agent definition models, and document rules | [TASKS](../workflow/TASKS.md#limits-and-models), [REVIEW](../workflow/REVIEW.md#slugs-in-prose) |
 | `just symphony-reply PATH SLUG TEXT` | an agent's dated line under a card; `--question` asks you back | [REVIEW](../workflow/REVIEW.md#card-history) |
 | `just symphony-ask list --open` | the questions you asked in the app that still wait; `show ID` and `answer ID TEXT --as HANDLE` read and answer one | [TASKS](../workflow/TASKS.md#asks) |
 | `just symphony-cli docs-audit --check` | fails when a document does not render, a waiting card cannot be answered or a picture is not committed | [REVIEW](../workflow/REVIEW.md#writing-a-card) |
