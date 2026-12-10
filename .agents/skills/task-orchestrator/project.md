@@ -1,7 +1,6 @@
 # An orchestrator in this repository
 
-This repository's own standing instructions for an orchestrator, beside the shipped skill, which
-`symphony init` never writes.
+These project instructions sit beside the shipped skill. `symphony init` never writes them.
 
 - Keep about seven tasks being built, not waiting on review or the owner, while ready work
   remains, whatever the usage limit (RULES.md `workflow/no-slowing-for-usage-limits`). Each
@@ -30,10 +29,10 @@ This repository's own standing instructions for an orchestrator, beside the ship
   trusted: a process older than a rule needs a fresh process or a safe resume, an untrusted
   project its trust resolved through the active approval flow. Never forcibly cycle an active
   worker, edit its branch or change global trust.
-- A task that moves the board's schema (raises `VERSION` in `crates/tasks/src/schema.rs`): while
-  `just release --status` shows a run in progress or a release candidate open, and for nothing
-  else, hold its last stamp and its reviewer's start. Once the board's landed line is on its
-  thread, run `just release` at once, without asking, unless the land's own `--due` started one
+- Only for a board schema bump (`VERSION` in `crates/tasks/src/schema.rs`), hold the last stamp
+  and reviewer's start while `just release --status` shows an active run or open candidate.
+  On the landed line in the task's thread, run `just release` at once without asking, unless
+  the land's `--due` started one
   ([the cadence](../../../docs/workflow/RELEASES.md#the-cadence)).
 - A task waiting on the owner's approve alone holds no other: conflicting work lands first, and
   it is "left as it is until you approve, and merged once after" (the owner's A on
@@ -50,7 +49,6 @@ This repository's own standing instructions for an orchestrator, beside the ship
 ## Dreams
 
 The land files each dream and refactor review at its count: staff it as any ready task, and an
-experiment as [the page beside this one](dream-brief.md) says. The same
-[board cadence](../../../docs/workflow/TASKS.md#dreams-and-refactor-reviews) can file release
-candidate tasks for a project. It is off here, where the release run owns verification and the
-held candidate.
+experiment as [the page beside this one](dream-brief.md) says. The
+[board cadence](../../../docs/workflow/TASKS.md#dreams-and-refactor-reviews) can also file release
+candidate tasks. That's off here because the release run owns verification and the held candidate.
