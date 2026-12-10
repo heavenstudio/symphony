@@ -220,6 +220,27 @@ fn a_managed_task_is_not_delivered_by_a_pull_request() {
 // -- prepare, dispatch, finalize --------------------------------------------------------------------
 
 #[test]
+fn a_running_check_holds_a_managed_land_before_it_prepares_an_effect() {
+    let r = Repo::new();
+    workflowed(&r);
+    let (people, _, tip) = approved_by_edge(&r, SLUG, None);
+    let before = head(&r.root, "main");
+    let position = at(&r, SLUG);
+    let (id, finish) = super::stamps::running(&r, SLUG, &tip, "cargo test -p sim");
+    let (_, result) = super::stamps::landed_by(&r, SLUG, &people.orch);
+    let line = result.unwrap_err();
+    assert!(
+        line.contains(&format!("run {id}) is still running, started by amber")),
+        "{line}"
+    );
+    assert_eq!(head(&r.root, "main"), before);
+    assert_eq!(at(&r, SLUG), position);
+    finish();
+    super::stamps::landed_by(&r, SLUG, &people.orch).1.unwrap();
+    assert_eq!(head(&r.root, "main^2"), tip);
+}
+
+#[test]
 fn an_approved_managed_task_lands_by_its_prepare_and_finalize_edges() {
     let r = Repo::new();
     workflowed(&r);

@@ -81,9 +81,19 @@ fn kept(
     exit: i32,
     refused: Option<&str>,
 ) {
+    let mut record = run(r, slug, commit, label, phase);
+    record.exit_code = Some(exit);
+    record.run = refused.map(|line| {
+        let said = serde_json::json!({"pipeline": "test", "trigger": "amber", "refused": line});
+        serde_json::from_value(said).unwrap()
+    });
+    recorded::keep(&work(r), &record).unwrap();
+}
+
+fn run(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase) -> Record {
     let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let started = 1000.0 + f64::from(n);
-    let record = Record {
+    Record {
         version: 1,
         operation_id: format!("{n:032x}"),
         parent_id: None,
@@ -103,17 +113,43 @@ fn kept(
         started_at: Some(started),
         ended_at: Some(started + 0.5),
         beat_at: started,
-        exit_code: Some(exit),
+        exit_code: Some(0),
         signal: None,
         reason: String::new(),
-        run: refused.map(|line| {
-            let said = serde_json::json!({"pipeline": "test", "trigger": "amber", "refused": line});
-            serde_json::from_value(said).unwrap()
-        }),
+        run: None,
         reading: None,
         invocation: None,
-    };
-    recorded::keep(&work(r), &record).unwrap();
+    }
+}
+
+/// A recorder holding a live run at this commit until the returned action finishes it green.
+pub(crate) fn running(
+    r: &Repo,
+    slug: &str,
+    commit: &str,
+    label: &str,
+) -> (String, impl FnOnce() + use<>) {
+    let mut record = run(r, slug, commit, label, Phase::Test);
+    record.operation_id.replace_range(..1, "a");
+    let directory = work(r).join(recorded::OPERATIONS);
+    fs::create_dir_all(&directory).unwrap();
+    let id = record.operation_id.clone();
+    let path = directory.join(format!("{id}.json"));
+    let lease = symphony_board::sys::FileLock::hold(
+        fs::File::create(path.with_extension("lease")).unwrap(),
+    )
+    .unwrap();
+    let ended_at = record.ended_at.take();
+    let exit_code = record.exit_code.take();
+    record.state = Step::Running;
+    recorded::write(&path, &record).unwrap();
+    (id, move || {
+        record.state = Step::Finished;
+        record.ended_at = ended_at;
+        record.exit_code = exit_code;
+        recorded::write(&path, &record).unwrap();
+        drop(lease);
+    })
 }
 
 /// A run of `label` for `slug` at `commit` that finished with `exit`, a test or a build.
@@ -873,6 +909,34 @@ fn a_stray_red_run_is_named_and_cleared_by_the_same_command_green_at_the_tip() {
     ran(&r, SLUG, &tip, stray, Phase::Test, 0);
     let (_, result) = landed_by(&r, SLUG, &staff.orch);
     assert_landed(&r, SLUG, &tip, result);
+}
+
+#[test]
+fn a_running_check_holds_a_native_land_even_without_a_tests_stamp() {
+    let r = Repo::new();
+    manifest(&r, "");
+    let (staff, tip) = in_review(&r, SLUG, &[("sim/jump.gd", "extends Node\n")]);
+    assess(&r, SLUG, &staff.assessor, &[], &tip);
+    let before = head(&r.root, "main");
+    let label = "cargo test -p sim";
+    green(&r, SLUG, &tip);
+    let (id, finish) = running(&r, SLUG, &tip, label);
+    // Even a newer green invocation of the same command cannot release the live run.
+    green(&r, SLUG, &tip);
+    let (_, finish_other_head) = running(&r, SLUG, &before, label);
+    let (_, finish_other_task) = running(&r, "sim/elsewhere", &tip, label);
+    let (_, result) = landed_by(&r, SLUG, &staff.orch);
+    let line = format!(
+        "recorded work at {}: `{label}` (run {id}) is still running, started by amber",
+        &tip[..7]
+    );
+    assert_refused(&r, &result, &line, &before);
+    assert_eq!(r.board.store.get(SLUG).unwrap().status, "review");
+    finish();
+    let (_, result) = landed_by(&r, SLUG, &staff.orch);
+    assert_landed(&r, SLUG, &tip, result);
+    finish_other_head();
+    finish_other_task();
 }
 
 /// A command its runner refused at the tip (Cargo's usage error for test names typed without

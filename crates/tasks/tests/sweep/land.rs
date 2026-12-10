@@ -1946,6 +1946,6 @@ mod regenerate;
 #[path = "land_signals.rs"]
 mod signals;
 #[path = "land_stamps.rs"]
-mod stamps;
+pub(super) mod stamps;
 #[path = "land_workflow.rs"]
 mod workflow;

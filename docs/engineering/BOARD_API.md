@@ -100,7 +100,8 @@ what ties evidence to the head: the assessment is of the head, so one of another
 brief waives nothing and none is no waiver; the approve names the head, never covering it by
 time; and every stamp is said, a waived one with who waived it and why, the assessment or a
 [gate decision](../workflow/TASKS.md#gate-decisions) for the head. A raise a gate decision gave that the head does
-not carry is among `blocking`, as it refuses the default land.
+not carry is among `blocking`, as it refuses the default land. Unfinished recorded work at the
+head also appears in `blocking`, even if the task needs no tests stamp.
 
 ### A task a custom workflow holds
 

@@ -548,8 +548,9 @@ with no branch so named names the branch whose tip is the commit the approve nam
 replaces a higher one: a project's own `land` recipe replaces it, everywhere. It runs only as `just land`, whose recipe sets `SYMPHONY_LAND`: `tasks
 land` without it refuses, so `just tasks land` run by itself never lands. The marker is a
 guard against accident, not the gate: anyone can set an environment variable, and what
-lands is decided by the checks below, every stamp the task needs standing on the tip, a fresh
-reviewer's approve among them where it needs review. So `symphony init` allows `just land` with no permission prompt, and writes no ask
+lands is decided by the checks below. Every stamp the task needs must stand on the tip, a fresh
+reviewer's approve among them where it needs review, and [recorded work there must have ended](#what-clears-a-red-run).
+So `symphony init` allows `just land` with no permission prompt, and writes no ask
 rule; one an older init wrote, for the marker or for `just tasks land`, a run removes. A
 project's own `land` recipe gets the same allow rule, and its own landing policy decides
 what it lands. A task a custom workflow holds lands by its graph alone, through the prepare and
@@ -1034,7 +1035,12 @@ a shortened wrapper label cannot make one selector's green clear another selecto
 | a command that could not start | not run, with its exit and reason kept | no red or green evidence |
 | a successful selecting run with no completed check, or Cargo suites with zero executed tests in all targets | no test evidence, even with exit 0 | run a focused check that actually exercises the change; an empty attempt clears no earlier red |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
-| a run still going or queued | not yet either | its end |
+| a run still going or queued | not yet either, and the land waits even when it needs no `tests` stamp | its end |
+
+Both the native land and pull request delivery hold for every recorded build or test of the
+task or work under it that is still running or queued at its exact tip. The hold names the
+command, operation and session. A finished green run does not release another live invocation
+of that command, and a run at another commit does not hold this one.
 
 A green run of another command never clears a red, and a refused run never stands for a test: the
 stamp still needs one test run green at the tip. The land takes no tests waiver: a refusal is
@@ -1130,8 +1136,9 @@ A land keeps a journal of the delivery in the lands' folder, written before each
    does not go back to review. A slug is delivered once: the release run counts, holds a release
    and reads its notes by that receipt and that head, so neither is ever replaced
    ([below](#a-slug-is-delivered-once)).
-6. **Reconciled.** A clean main checkout whose default branch the remote's descends from is
-   fast-forwarded. A dirty or diverged one is left as it is, the land answering "landed remotely,
+6. **Reconciled.** While recorded work at the delivered head is live, the watcher waits before
+   following the remote or closing the task. A clean main checkout whose default branch the
+   remote's descends from is fast-forwarded. A dirty or diverged one is left as it is, the land answering "landed remotely,
    reconciliation pending" once on the thread, and a land run again closes the task once the
    checkout can follow. Nothing here is reset, merged or pushed for it.
 7. **Closed**, then what follows a land: the landed line names the commit, the head and the pull
@@ -1145,7 +1152,7 @@ run, by `result`:
 | The bound pull request | What the land does |
 | --- | --- |
 | Open, the evidence standing | goes on: publishes and asks for the merge |
-| Open, the evidence not eligible now (a red run, a head nobody assessed) | publishes the snapshot that blocks, at the head the branch is at, so the check the host requires fails there; then refuses as any land does |
+| Open, the evidence not eligible now (a red or unfinished run, a head nobody assessed) | publishes the snapshot that blocks, at the head the branch is at, so the check the host requires does not pass there; then refuses as any land does |
 | Merged at the branch's head, the evidence standing (the host finished a merge whose lost answer was read as open, or a person merged it) | proves the commit and adopts it, or holds it, as any merge; nothing is published to it and no second merge asked |
 | Merged while the evidence does not stand, or with the branch at another head, or closed unmerged | held for reconciliation, by name; nothing closed |
 
@@ -1157,8 +1164,11 @@ run, by `result`:
 | A commit that is not the squash of the head (a merge commit, another tree), an import the host squashed, or the pull request closed unmerged | held for reconciliation: said once to the orchestrator, nothing closed, no receipt |
 | A land run again after it closed | it says the task landed already, at the commit its landed line names, and nothing on the thread: the task landed once |
 
-One limit holds by design: evidence withdrawn after the last reading and before the host acts on
-a request already made does not recall it. The receipt names the revision that was read.
+The host acts on the last checks it saw. A check can start after eligible evidence was published
+and the host can merge before the watcher withdraws it, for example if a required external check
+clears first. The receipt names the evidence revision the host merged under. The watcher proves
+and records the merge but waits for recorded work at the delivered head to finish before it
+closes the task or starts the landing's sweep. It does not undo the host's merge.
 
 #### A land dispatched at review
 

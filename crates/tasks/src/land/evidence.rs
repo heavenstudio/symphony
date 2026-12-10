@@ -18,6 +18,7 @@
 //!   decision for the head ([`crate::gates`]) with its author and reason, or missing; a raise a
 //!   gate decision gave and the head does not carry blocks it, as it refuses the default land
 //!   ([`needs::raises`]);
+//! - unfinished recorded work at the head blocks delivery even if no tests stamp is needed;
 //! - the upstream commit the assessment names the head an import of, where it names one, is part
 //!   of it, so its revision changes with it: a delivery merges an import only under a snapshot
 //!   that says it is one ([`super::delivery`]).
@@ -146,6 +147,19 @@ pub fn snapshot(
     thread: &[Message],
     head: &str,
 ) -> Result<Snapshot, String> {
+    observed(store, env, main, task, thread, head).map(|(snapshot, _)| snapshot)
+}
+
+/// Eligibility and its temporary live-work blocker from the same read. Manual adoption must
+/// distinguish this blocker from a hold for a person without reading the recorder again.
+pub(super) fn observed(
+    store: &Store,
+    env: &Env,
+    main: &Path,
+    task: &Task,
+    thread: &[Message],
+    head: &str,
+) -> Result<(Snapshot, Option<String>), String> {
     let slug = &task.slug;
     let settings = super::Settings::of(main)?;
     let catalogue = Catalogue::of(main)?;
@@ -206,6 +220,8 @@ pub fn snapshot(
         ))
     };
     let evidence = needs::Evidence::of(store, env, main, slug, thread, &needed);
+    let live = evidence.in_flight(head);
+    blocking.extend(live.iter().cloned());
     let run_asides = crate::stamps::run_asides::of(&task.fields, slug);
     let (met, missing) = needs::standing_with_asides(&needed, head, &evidence, &run_asides);
     let ours = |named: &str| evidence.ours.iter().any(|ours| ours == named);
@@ -316,7 +332,7 @@ pub fn snapshot(
         })
         .collect();
     let catalogue = digest(&listed.iter().map(String::as_str).collect::<Vec<_>>());
-    Ok(Snapshot {
+    let snapshot = Snapshot {
         version: VERSION,
         slug: slug.clone(),
         task: task.id,
@@ -332,7 +348,8 @@ pub fn snapshot(
         eligible,
         revision: String::new(),
     }
-    .revised())
+    .revised();
+    Ok((snapshot, live))
 }
 
 /// The evidence of the task `slug` on `store`, at the tip of the branch named as it in the main
