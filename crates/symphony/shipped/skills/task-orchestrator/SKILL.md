@@ -56,13 +56,10 @@ land by how an executor carries the work: [fast bug fixes](../work/start.md#fast
    - A later review round resumes the same reviewer with the new tip, posted `--to @reviewer`;
      resumed, it is still a fresh reviewer for the land. Only one that cannot be resumed is
      replaced.
-6. Under project policy, launch an in-process agent, a headless run, or
-   `just tasks launch SLUG --kind claude|codex|pi` for work that needs a terminal or outlives
-   your session. Pass the model `just tasks limits` names for the role, and its required
-   effort. On a native subagent call, set the role model explicitly in the call rather than
-   relying on the definition's frontmatter or inheriting your own model. If the launcher cannot
-   pass the required model, use a project-authorized launch path that can. Never run tests in
-   another agent's terminal.
+6. Under project policy, use an in-process or headless agent, or `just tasks launch SLUG`
+   when work needs a terminal or outlives you. Pass the role model from `just tasks limits`
+   and effort explicitly, including on native subagent calls. Never rely on frontmatter
+   or run tests in another agent's terminal.
 7. A full-session worker registers its own callback; an in-process one never binds its
    parent's, and reads its inbox between steps. When a headless run ends, read its task's thread
    before resuming its recorded conversation.
