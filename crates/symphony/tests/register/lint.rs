@@ -289,6 +289,30 @@ fn agent_model_lint_names_each_mismatch_once() {
 }
 
 #[test]
+fn agent_model_lint_keeps_distinct_roles_for_the_same_linked_file() {
+    let tree = model_tree();
+    tree.write(".agents/agents/executor.md", "---\nmodel: haiku\n---\n");
+    std::fs::create_dir_all(tree.root.join(".claude/agents")).unwrap();
+    for role in ["executor", "reviewer"] {
+        std::os::unix::fs::symlink(
+            "../../.agents/agents/executor.md",
+            tree.root.join(format!(".claude/agents/{role}.md")),
+        )
+        .unwrap();
+    }
+
+    let (code, _, err) = status(&tree.root, &["--lint"]);
+    assert_eq!(code, 1, "{err}");
+    assert_eq!(
+        err,
+        concat!(
+            ".agents/agents/executor.md: model \"haiku\" differs from [agents.models] executor = \"opus\"\n",
+            ".claude/agents/reviewer.md: model \"haiku\" differs from [agents.models] reviewer = \"sonnet\"\n",
+        )
+    );
+}
+
+#[test]
 fn agent_model_lint_passes_on_matching_or_unconfigured_definitions() {
     let tree = model_tree();
     tree.write(

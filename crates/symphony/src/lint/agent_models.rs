@@ -92,7 +92,7 @@ pub(super) fn findings(root: &Path) -> Vec<String> {
                 (model != expected).then_some(model)
             };
             if let Some(resolved) = mismatch
-                && seen.insert(path)
+                && seen.insert((path, role.to_owned()))
             {
                 let via = if model == "inherit" {
                     format!(" (inherits {resolved:?} from [agents.models] orchestrator)")
