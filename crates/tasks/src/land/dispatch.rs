@@ -12,8 +12,9 @@
 //! head pushed, never forced, its pull request opened ready and the checks written from the
 //! evidence at that head, whatever it says; then the host's own merge of that head armed
 //! ([`Landing::arm`]). The check the default branch requires, `symphony/eligible`, is pending while
-//! a stamp is missing, so the host merges once the last one stands, seconds after the write that
-//! made it stand published it, with nobody running a land. A dispatch whose head and evidence are
+//! its evidence has not yet stood and nothing is red. The host merges once its evidence stands
+//! and no recorded work at the head still runs, as the dispatch or watcher publishes, with nobody
+//! running a land. A dispatch whose head and evidence are
 //! as it published them asks the host nothing, and neither does one that runs once the task
 //! landed at that head: it says so in its log alone. One whose publication the host refuses
 //! because it merged that head meanwhile ([`Landing::merged_meanwhile`]) stops with no word on

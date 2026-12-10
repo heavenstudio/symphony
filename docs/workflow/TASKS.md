@@ -548,8 +548,9 @@ with no branch so named names the branch whose tip is the commit the approve nam
 replaces a higher one: a project's own `land` recipe replaces it, everywhere. It runs only as `just land`, whose recipe sets `SYMPHONY_LAND`: `tasks
 land` without it refuses, so `just tasks land` run by itself never lands. The marker is a
 guard against accident, not the gate: anyone can set an environment variable, and what
-lands is decided by the checks below, every stamp the task needs standing on the tip, a fresh
-reviewer's approve among them where it needs review. So `symphony init` allows `just land` with no permission prompt, and writes no ask
+lands is decided by the checks below. Every stamp the task needs must stand on the tip, a fresh
+reviewer's approve among them where it needs review, and [recorded work there must have ended](#what-clears-a-red-run).
+So `symphony init` allows `just land` with no permission prompt, and writes no ask
 rule; one an older init wrote, for the marker or for `just tasks land`, a run removes. A
 project's own `land` recipe gets the same allow rule, and its own landing policy decides
 what it lands. A task a custom workflow holds lands by its graph alone, through the prepare and

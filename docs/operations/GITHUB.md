@@ -408,7 +408,7 @@ A check says one of four things of the head:
 | --- | --- | --- | --- | --- |
 | `symphony/assessment` | an assessor read it | | | not read yet |
 | `symphony/NAME` | the stamp stands | the assessment waived it | missing, and red at the head (`red`) | missing |
-| `symphony/eligible` | every stamp the task needs stands | | a stamp it needs is red, or evidence that stood at this head was withdrawn | anything else |
+| `symphony/eligible` | the board's snapshot is eligible | | a stamp it needs is red, or evidence that stood at this head was withdrawn | anything else, including an unfinished run when the snapshot has not yet been eligible |
 
 A pending check is a check run still in progress, with no conclusion: GitHub holds a required
 check, and so a merge and an armed auto-merge, until it completes. A check that completed and is
