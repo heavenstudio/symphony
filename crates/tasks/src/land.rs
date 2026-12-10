@@ -2307,6 +2307,9 @@ impl Landing<'_> {
         // Standing on the tip: each stamp but `review` by its reader.
         let evidence =
             needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
+        if let Some(line) = evidence.in_flight(&tip) {
+            return Err(self.refuse(needs::running_refusal(line)));
+        }
         let (met, missing) = needs::standing_with_asides(
             &needed,
             &tip,

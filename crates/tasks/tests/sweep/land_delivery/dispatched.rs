@@ -219,6 +219,31 @@ fn a_stamp_red_at_the_head_is_published_as_red_and_one_not_given_yet_as_missing_
 }
 
 #[test]
+fn a_running_check_holds_an_armed_merge_until_the_watcher_sees_it_finish() {
+    let (r, bare) = delivering();
+    let (people, _, tip) = in_review(&r, SLUG, "sim/jump.gd");
+    assess(&r, SLUG, &people.assessor, &[], &tip);
+    let before = head(&bare, "main");
+    let (id, finish) = crate::land::stamps::running(&r, SLUG, &tip, "cargo test -p sim");
+    let host = Host::new(&r, &bare).arming(Arms::Always);
+    dispatched(&r, SLUG, &people.exe, &host).1.unwrap();
+    let publication = host.request("publish");
+    assert_eq!(publication["snapshot"]["eligible"], false);
+    assert!(
+        publication["snapshot"]["blocking"]
+            .to_string()
+            .contains(&id),
+        "{publication}"
+    );
+    watched(&r, &host, dispatch::seconds(), 1, &[]);
+    assert_nothing_landed(&r, &bare, &before);
+    finish();
+    let (_, line, _) = watched(&r, &host, dispatch::seconds(), 2, &[]);
+    assert_eq!(line, "nothing is armed at the host: the watcher ends");
+    assert_eq!(status(&r, SLUG), "done");
+}
+
+#[test]
 fn an_approve_turns_eligible_green_the_host_merges_and_the_watcher_closes_it_once() {
     let (r, bare) = delivering();
     project_file(

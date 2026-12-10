@@ -749,9 +749,9 @@ impl Landing<'_> {
     ///   read as open and that the host finished after, or one made by hand): settled as any
     ///   merge is, proved or held.
     /// - Merged or closed otherwise: held, by name, and nothing closed.
-    /// - Open, the evidence no longer eligible (a changes verdict, a red run, a new head): the
-    ///   snapshot that blocks is published, so the check the host requires says so, and the
-    ///   land goes on to its own refusal.
+    /// - Open, the evidence no longer eligible (a changes verdict, a red or unfinished run, a new
+    ///   head): the snapshot that blocks is published, so the check the host requires says so,
+    ///   and the land goes on to its own refusal.
     pub(super) fn bound_before(&mut self) -> Option<Result<String, Stop>> {
         let slug = self.slug;
         let journal = Journal::read(&self.folder, slug)?;

@@ -210,7 +210,7 @@ pub fn not_ready(slug: &str, status: &str) -> Option<(String, Option<&'static st
 /// What the stamps a land reads stand on.
 pub struct Evidence<'a> {
     pub thread: &'a [Message],
-    /// The recorder's runs, read only when `tests` is needed.
+    /// The recorder's runs, including history only when `tests` is needed.
     pub runs: Vec<Record>,
     /// The task and the work under it, whose runs are its own ([`family`]).
     pub ours: Vec<String>,
@@ -239,8 +239,8 @@ pub struct Evidence<'a> {
 impl<'a> Evidence<'a> {
     /// The evidence of the task `slug`, its `thread` read, for the stamps `needed`: the runs of the
     /// work folder the recorder keeps for `env`'s board ([`recorded::folder`]) and the tasks whose
-    /// runs are the task's, both read only when `tests` is needed; the artifacts folder the main
-    /// checkout `main` names; the task's deciders, read only when `owner` is.
+    /// runs are the task's; the artifacts folder the main checkout `main` names; the task's
+    /// deciders, read only when `owner` is needed.
     pub fn of(
         store: &Store,
         env: &Env,
@@ -249,14 +249,20 @@ impl<'a> Evidence<'a> {
         thread: &'a [Message],
         needed: &Needed,
     ) -> Evidence<'a> {
-        let (runs, ours) = if needed.has(TESTS) {
-            let runs = recorded::folder(env)
-                .map(|folder| recorded::runs(&folder))
-                .unwrap_or_default();
-            (runs, family(store, slug))
-        } else {
-            (Vec::new(), vec![slug.to_string()])
-        };
+        let runs: Vec<Record> = recorded::folder(env)
+            .map(|folder| {
+                if needed.has(TESTS) {
+                    recorded::runs(&folder)
+                } else {
+                    recorded::read(&folder)
+                        .records
+                        .into_iter()
+                        .map(|(run, _)| run)
+                        .filter(|run| run.state != recorded::Step::Finished)
+                        .collect()
+                }
+            })
+            .unwrap_or_default();
         let artifacts = crate::project::artifacts(main).unwrap_or_else(|| "artifacts".into());
         // The person at the machine decides on every board, under the name they gave themselves
         // as under `owner`, which no row says.
@@ -272,6 +278,11 @@ impl<'a> Evidence<'a> {
             )
         } else {
             (Vec::new(), None, None)
+        };
+        let ours = if runs.is_empty() {
+            vec![slug.to_string()]
+        } else {
+            family(store, slug)
         };
         Evidence {
             thread,
@@ -292,6 +303,42 @@ impl<'a> Evidence<'a> {
         let reading = read::owner_at_by(thread, tip, &self.main, &self.deciders, machine);
         owner_carried(reading, || self.held.clone())
     }
+
+    /// A live run at this exact tip holds the land independently of the tests stamp. Every
+    /// unfinished operation counts, even an older invocation of the same command.
+    pub(super) fn in_flight(&self, tip: &str) -> Option<String> {
+        let runs: Vec<_> = self
+            .runs
+            .iter()
+            .filter(|run| {
+                run.state != recorded::Step::Finished
+                    && run.commit.as_deref() == Some(tip)
+                    && run
+                        .task
+                        .as_ref()
+                        .is_some_and(|task| self.ours.contains(task))
+            })
+            .map(|run| {
+                let by = run.handle.as_deref().unwrap_or("an unrecorded session");
+                let detail = if run.state == recorded::Step::Queued {
+                    format!("is queued by {by}")
+                } else {
+                    format!("is still running, started by {by}")
+                };
+                format!("`{}` (run {}) {detail}", run.label, run.operation_id)
+            })
+            .collect();
+        (!runs.is_empty()).then(|| format!("recorded work at {}: {}", short(tip), runs.join("; ")))
+    }
+}
+
+/// Native refusal for work that has yet to finish, independent of which stamps are needed.
+pub(super) fn running_refusal(line: String) -> super::Refusal {
+    super::Refusal::to(
+        line,
+        "@executor",
+        "Let the recorded work finish, then land it again".into(),
+    )
 }
 
 /// The `owner` stamp `reading` as a land goes by it: where an owner's approve carries to the tip

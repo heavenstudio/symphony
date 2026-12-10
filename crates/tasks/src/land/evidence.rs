@@ -18,6 +18,7 @@
 //!   decision for the head ([`crate::gates`]) with its author and reason, or missing; a raise a
 //!   gate decision gave and the head does not carry blocks it, as it refuses the default land
 //!   ([`needs::raises`]);
+//! - unfinished recorded work at the head blocks delivery even if no tests stamp is needed;
 //! - the upstream commit the assessment names the head an import of, where it names one, is part
 //!   of it, so its revision changes with it: a delivery merges an import only under a snapshot
 //!   that says it is one ([`super::delivery`]).
@@ -206,6 +207,7 @@ pub fn snapshot(
         ))
     };
     let evidence = needs::Evidence::of(store, env, main, slug, thread, &needed);
+    blocking.extend(evidence.in_flight(head));
     let run_asides = crate::stamps::run_asides::of(&task.fields, slug);
     let (met, missing) = needs::standing_with_asides(&needed, head, &evidence, &run_asides);
     let ours = |named: &str| evidence.ours.iter().any(|ours| ours == named);

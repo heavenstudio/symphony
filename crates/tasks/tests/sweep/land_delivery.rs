@@ -1824,6 +1824,35 @@ fn a_run_cut_short_after_the_board_closed_the_task_closes_and_dispatches_nothing
 // -- evidence that changes while it is published ---------------------------------------------------
 
 #[test]
+fn a_running_check_holds_hosted_delivery_even_without_a_tests_stamp() {
+    let (r, bare) = delivering();
+    let (people, _, tip) = in_review(&r, SLUG, "sim/jump.gd");
+    assess(&r, SLUG, &people.assessor, &[], &tip);
+    let before = head(&bare, "main");
+    let label = "cargo test -p sim";
+    ran(&r, SLUG, &tip, label, 0);
+    let (id, finish) = crate::land::stamps::running(&r, SLUG, &tip, label);
+    let host = Host::new(&r, &bare);
+    let (_, result) = landed(&r, SLUG, &people.orch, &host);
+    let line = result.unwrap_err();
+    assert!(
+        line.contains(&format!(
+            "`{label}` (run {id}) is still running, started by amber"
+        )),
+        "{line}"
+    );
+    assert!(host.verbs().is_empty());
+    assert_nothing_landed(&r, &bare, &before);
+    finish();
+    let (_, result) = landed(&r, SLUG, &people.orch, &host);
+    result.unwrap();
+    assert_eq!(
+        host.verbs(),
+        ["publish", "arm", "merge", "result", "landed"]
+    );
+}
+
+#[test]
 fn evidence_that_changes_while_it_is_published_is_published_again_or_refused_never_merged_stale() {
     // Another green run at the head: the same standing on other evidence, published again.
     let (r, bare) = delivering();

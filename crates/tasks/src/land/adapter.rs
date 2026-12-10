@@ -97,6 +97,7 @@ impl DefaultLand<'_> {
             &missing,
             reviewed.as_ref(),
             head,
+            read.in_flight(head),
         ))
     }
 
@@ -151,8 +152,10 @@ fn evidence_revision(
     missing: &[needs::Missing],
     reviewed: Option<&Reviewed>,
     head: &str,
+    in_flight: Option<String>,
 ) -> String {
     let mut parts: Vec<String> = vec![format!("head {head}")];
+    parts.extend(in_flight);
     parts.extend(needed.stamps.iter().map(|stamp| format!("needs {stamp}")));
     parts.extend(needed.decisions.iter().map(|decision| decision.line()));
     parts.extend(met.iter().map(|(stamp, _)| format!("met {stamp}")));
@@ -287,6 +290,9 @@ impl Landing<'_> {
             .map_err(|refusal| self.refuse(refusal))?;
         let raised = self.raised(&base, &tip, &needed)?;
         let read = needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
+        if let Some(line) = read.in_flight(&tip) {
+            return Err(self.refuse(needs::running_refusal(line)));
+        }
         let (met, missing) = needs::standing_with_asides(
             &needed,
             &tip,

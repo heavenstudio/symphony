@@ -1034,7 +1034,12 @@ a shortened wrapper label cannot make one selector's green clear another selecto
 | a command that could not start | not run, with its exit and reason kept | no red or green evidence |
 | a successful selecting run with no completed check, or Cargo suites with zero executed tests in all targets | no test evidence, even with exit 0 | run a focused check that actually exercises the change; an empty attempt clears no earlier red |
 | a run of the command at another commit | not the tip's | nothing at the tip is changed by it |
-| a run still going or queued | not yet either | its end |
+| a run still going or queued | not yet either, and the land waits even when it needs no `tests` stamp | its end |
+
+Both the native land and pull request delivery hold for every recorded build or test of the
+task or work under it that is still running or queued at its exact tip. The hold names the
+command, operation and session. A finished green run does not release another live invocation
+of that command, and a run at another commit does not hold this one.
 
 A green run of another command never clears a red, and a refused run never stands for a test: the
 stamp still needs one test run green at the tip. The land takes no tests waiver: a refusal is
@@ -1145,7 +1150,7 @@ run, by `result`:
 | The bound pull request | What the land does |
 | --- | --- |
 | Open, the evidence standing | goes on: publishes and asks for the merge |
-| Open, the evidence not eligible now (a red run, a head nobody assessed) | publishes the snapshot that blocks, at the head the branch is at, so the check the host requires fails there; then refuses as any land does |
+| Open, the evidence not eligible now (a red or unfinished run, a head nobody assessed) | publishes the snapshot that blocks, at the head the branch is at, so the check the host requires does not pass there; then refuses as any land does |
 | Merged at the branch's head, the evidence standing (the host finished a merge whose lost answer was read as open, or a person merged it) | proves the commit and adopts it, or holds it, as any merge; nothing is published to it and no second merge asked |
 | Merged while the evidence does not stand, or with the branch at another head, or closed unmerged | held for reconciliation, by name; nothing closed |
 
