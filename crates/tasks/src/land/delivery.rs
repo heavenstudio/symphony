@@ -777,11 +777,13 @@ impl Landing<'_> {
             }
         };
         let (said, _) = state(&result);
-        let snapshot = match (self.store.get(slug), self.store.thread(slug)) {
+        let (snapshot, live) = match (self.store.get(slug), self.store.thread(slug)) {
             (Ok(task), Ok(thread)) => {
-                evidence::snapshot(self.store, self.env, &self.main, &task, &thread, tip).ok()
+                evidence::observed(self.store, self.env, &self.main, &task, &thread, tip)
+                    .map(|(snapshot, live)| (Some(snapshot), live))
+                    .unwrap_or_default()
             }
-            _ => None,
+            _ => (None, None),
         };
         let stands = snapshot.as_ref().is_some_and(|snapshot| snapshot.eligible);
         match said {
@@ -804,9 +806,9 @@ impl Landing<'_> {
                 if said == "merged"
                     && journal.head == tip
                     && result["head"].as_str() == Some(tip)
-                    && let Err(wait) = self.wait_for_live_work(&journal)
+                    && let Some(line) = live
                 {
-                    return Some(Err(wait));
+                    return Some(Err(self.live_work_wait(&line)));
                 }
                 let what = if said == "closed" {
                     format!("pull request #{} was closed without a merge", binding.pull)
@@ -2018,12 +2020,16 @@ impl Landing<'_> {
     /// delivered head is live, without holding its journal for a person.
     fn wait_for_live_work(&self, journal: &Journal) -> Result<(), Stop> {
         if let Some(line) = super::needs::live_at(self.store, self.env, self.slug, &journal.head) {
-            return Err(Stop::Refused(format!(
-                "{} merged at the host; its delivery waits for {line}. The task is not closed",
-                self.slug
-            )));
+            return Err(self.live_work_wait(&line));
         }
         Ok(())
+    }
+
+    fn live_work_wait(&self, line: &str) -> Stop {
+        Stop::Refused(format!(
+            "{} merged at the host; its delivery waits for {line}. The task is not closed",
+            self.slug
+        ))
     }
 
     /// From a merge proved: once its live work ends, follow the remote in the main checkout,
