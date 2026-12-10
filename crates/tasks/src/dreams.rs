@@ -1,10 +1,10 @@
 //! The loop's own tasks, filed by the land that reaches their count (docs/workflow/TASKS.md,
 //! "Dreams and refactor reviews"): a *dream*, which reads the tasks closed since the last one and
 //! files what that record shows should change, and a *refactor review*, which reads the code they
-//! landed and refactors it ([`LOOKS`]).
+//! landed and refactors it, and a *release candidate*, which verifies a stable branch ([`RECURRING_LOOKS`]).
 //!
-//! - **Off unless set.** `[dreams] every` and `refactor_every` in the main checkout's project file
-//!   are each kind's count ([`Settings`]); none written, or 0, files none. They are read as
+//! - **Off unless set.** `[dreams] every`, `refactor_every` and `release_every` in the main
+//!   checkout's project file are each kind's count; none written, or 0, files none. They are read as
 //!   `[experiments]` is, from the file alone: neither the board's store nor the local file holds
 //!   them, the loop's own trigger being one value for the machine.
 //! - **Counted, never kept.** A kind's window opens where the newest top-level task of its kind
@@ -78,8 +78,20 @@ pub const REFACTOR_REVIEW: Look = Look {
     reports: "docs/history/refactor-reviews",
 };
 
-/// Every kind, in the order a land asks for them.
+/// A release candidate: whole-project verification and stabilization on its own branch.
+pub const RELEASE_CANDIDATE: Look = Look {
+    name: "release candidate",
+    prefix: "release-candidate/",
+    key: "release_every",
+    template: "release-candidate.md",
+    reports: "docs/history/release-candidates",
+};
+
+/// The dream and refactor review kinds.
 pub const LOOKS: [Look; 2] = [DREAM, REFACTOR_REVIEW];
+
+/// Every recurring kind, in the order a land asks for them.
+pub const RECURRING_LOOKS: [Look; 3] = [DREAM, REFACTOR_REVIEW, RELEASE_CANDIDATE];
 
 impl Look {
     /// Whether `slug` is one of its tasks, or under one.
@@ -96,17 +108,17 @@ impl Look {
 
 /// Whether `slug` is one of the loop's own tasks, or under one.
 pub fn the_loops_own(slug: &str) -> bool {
-    LOOKS.iter().any(|look| look.holds(slug))
+    RECURRING_LOOKS.iter().any(|look| look.holds(slug))
 }
 
-/// Whether the close of a top-level task `slug` counts toward a dream or a refactor review: an
+/// Whether the close of a top-level task `slug` counts toward a recurring task: an
 /// agent's work ([`Kind::Worked`]), and none of the loop's own, which would count themselves. The
 /// same reading says which filing an experiment puts in an arm ([`crate::experiment::takes`]).
 pub fn counts(slug: &str) -> bool {
     Kind::of(slug) == Kind::Worked && !the_loops_own(slug)
 }
 
-/// `[dreams]` in the project file: each kind's count, 0 where none is written.
+/// The dream and refactor review counts in `[dreams]`, 0 where none is written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     /// A dream once this many counted tasks closed since the last.
@@ -116,17 +128,23 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Its keys, in the order the documents name them.
+    /// The keys for the dream and refactor review counts, in document order.
     pub const KEYS: [&str; 2] = [DREAM.key, REFACTOR_REVIEW.key];
 
     /// `[dreams]` of the project file `text`, every key it leaves out 0; refused, naming the key,
     /// where a value is not a whole number of tasks.
     pub fn parse(text: &str) -> Result<Settings, String> {
+        Self::parse_counts(text).map(|(settings, _)| settings)
+    }
+
+    // Keep the public Settings struct constructible with its original fields.
+    fn parse_counts(text: &str) -> Result<(Settings, u32), String> {
         let file: toml::Table =
             toml::from_str(text).map_err(|e| format!("symphony.toml: {}", e.message()))?;
         let mut settings = Settings::default();
+        let mut release_every = 0;
         let Some(table) = file.get(TABLE) else {
-            return Ok(settings);
+            return Ok((settings, release_every));
         };
         let table =
             (table.as_table()).ok_or_else(|| format!("symphony.toml: [{TABLE}] is a table"))?;
@@ -140,27 +158,32 @@ impl Settings {
             match key.as_str() {
                 "every" => settings.every = count()?,
                 "refactor_every" => settings.refactor_every = count()?,
+                "release_every" => release_every = count()?,
                 other => {
                     return Err(format!(
                         "symphony.toml: [{TABLE}] {other} is no key of the table, which takes {}",
-                        Self::KEYS.join(", ")
+                        RECURRING_LOOKS.map(|look| look.key).join(", ")
                     ));
                 }
             }
         }
-        Ok(settings)
+        Ok((settings, release_every))
     }
 
     /// The settings the project file at `path` writes: none where there is no file.
     pub fn of(path: &Path) -> Result<Settings, String> {
+        Self::counts_of(path).map(|(settings, _)| settings)
+    }
+
+    fn counts_of(path: &Path) -> Result<(Settings, u32), String> {
         match std::fs::read_to_string(path) {
-            Ok(text) => Settings::parse(&text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
+            Ok(text) => Self::parse_counts(&text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Settings::default(), 0)),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
     }
 
-    /// The count of `look`: 0 for none, as for a look that is none of [`LOOKS`].
+    /// The dream or refactor review count of `look`: 0 for any other look.
     pub fn every(&self, look: &Look) -> u32 {
         match *look {
             DREAM => self.every,
@@ -457,16 +480,23 @@ pub fn report(main: &Path, branch: &str, folder: &str) -> Option<(String, f64)> 
 /// filed. A line for each filed, or for one due that could not be; none where nothing was due, and
 /// nothing read of the board where no count is set.
 pub fn file_due(store: &Store, main: &Path, branch: &str) -> Vec<String> {
-    let settings = match Settings::of(&main.join(crate::project::FILE)) {
-        Ok(settings) => settings,
+    let (settings, release_every) = match Settings::counts_of(&main.join(crate::project::FILE)) {
+        Ok(counts) => counts,
         Err(why) => {
             return vec![format!(
                 "⚠ [{TABLE}] was not read, so nothing was filed: {why}"
             )];
         }
     };
-    let looks: Vec<(Look, u32)> = (LOOKS.iter())
-        .map(|look| (*look, settings.every(look)))
+    let looks: Vec<(Look, u32)> = (RECURRING_LOOKS.iter())
+        .map(|look| {
+            let every = if *look == RELEASE_CANDIDATE {
+                release_every
+            } else {
+                settings.every(look)
+            };
+            (*look, every)
+        })
         .filter(|(_, every)| *every > 0)
         .collect();
     if looks.is_empty() {
@@ -476,7 +506,7 @@ pub fn file_due(store: &Store, main: &Path, branch: &str) -> Vec<String> {
         Ok(read) => read,
         Err(why) => {
             return vec![format!(
-                "⚠ the board was not read for its dreams and refactor reviews, so nothing was \
+                "⚠ the board was not read for recurring tasks, so nothing was \
                  filed: {why}"
             )];
         }

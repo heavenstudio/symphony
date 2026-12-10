@@ -1,14 +1,15 @@
-//! The dreams and refactor reviews a land files at their counts (`symphony_board::dreams`), in a
+//! The recurring tasks a land files at their counts (`symphony_board::dreams`), in a
 //! scratch repository whose project file sets them: the land that reaches a count files the task
 //! from its template and says so among its own lines, none while one is open, the count going on
 //! from its filing; what the count leaves out; a refactor review counted from its newest report
-//! where the board holds none; both due at one land; and a project that sets no count, where
+//! where the board holds none; a release candidate with its shipped brief; both due at one land;
+//! and a project that sets no count, where
 //! nothing is ever filed. The board's clock is moved on a second before each close, so each is
 //! after the last.
 
 use super::*;
 use symphony_board::NewTask;
-use symphony_board::dreams::{DREAM, Look, REFACTOR_REVIEW, file_due};
+use symphony_board::dreams::{DREAM, Look, REFACTOR_REVIEW, RELEASE_CANDIDATE, file_due};
 
 /// The templates on main, where init installs them: the dream's with the project's own words
 /// beside it, the refactor review's alone.
@@ -29,6 +30,11 @@ fn templates(r: &Repo) {
         &r.root,
         &format!("{folder}/refactor-review.md"),
         "---\ntitle: A refactor review: the last {N}\n---\n\nSince {PREV}, to {LAST}.\n",
+    );
+    write(
+        &r.root,
+        &format!("{folder}/release-candidate.md"),
+        include_str!("../../../symphony/shipped/skills/task-orchestrator/release-candidate.md"),
     );
     git(&r.root, &["add", "-A"]);
     git(&r.root, &["commit", "-qm", "the templates"]);
@@ -258,6 +264,38 @@ fn both_due_at_one_land_are_both_filed_and_a_second_ask_files_neither() {
 }
 
 #[test]
+fn a_release_candidate_is_filed_at_the_count_with_its_filled_brief() {
+    let r = Repo::new();
+    dreaming(&r, "release_every = 2\n");
+    closed(&r, "dream/previous");
+    closed(&r, "refactor-review/previous");
+    let first = land_one(&r, "app/first");
+    assert!(!first.contains("filed release-candidate/"), "{first}");
+    assert!(of_kind(&r, &RELEASE_CANDIDATE).is_empty());
+
+    let second = land_one(&r, "app/second");
+    let date = day(&r);
+    let slug = format!("release-candidate/{date}");
+    assert!(
+        second.contains(&format!(
+            "land app/second: filed {slug}: a release candidate is due"
+        )),
+        "{second}"
+    );
+    let candidate = r.board.store.get(&slug).unwrap();
+    assert_eq!(
+        candidate.title,
+        format!("Release candidate {date} after 2 counted tasks")
+    );
+    assert!(candidate.body.starts_with(&format!(
+        "This is `{slug}`. The count opened at none: this is the first, and runs from\napp/first to app/second."
+    )));
+    assert_eq!(of_kind(&r, &DREAM), ["dream/previous"]);
+    assert_eq!(of_kind(&r, &REFACTOR_REVIEW), ["refactor-review/previous"]);
+    assert_eq!(file_due(&r.board.store, &r.root, "main"), [""; 0]);
+}
+
+#[test]
 fn a_project_that_sets_no_count_files_nothing_however_many_close() {
     let r = Repo::new();
     manifest(&r, "");
@@ -267,19 +305,25 @@ fn a_project_that_sets_no_count_files_nothing_however_many_close() {
     }
     let said = land_one(&r, "app/d");
     assert!(
-        !said.contains("dream") && !said.contains("refactor"),
+        !said.contains("dream")
+            && !said.contains("refactor")
+            && !said.contains("release-candidate"),
         "{said}"
     );
     assert!(of_kind(&r, &DREAM).is_empty() && of_kind(&r, &REFACTOR_REVIEW).is_empty());
+    assert!(of_kind(&r, &RELEASE_CANDIDATE).is_empty());
     // A count of 0 is none as well.
-    manifest(&r, "\n[dreams]\nevery = 0\nrefactor_every = 0\n");
+    manifest(
+        &r,
+        "\n[dreams]\nevery = 0\nrefactor_every = 0\nrelease_every = 0\n",
+    );
     assert_eq!(file_due(&r.board.store, &r.root, "main"), [""; 0]);
     // A count the board cannot read files nothing, and says why.
-    manifest(&r, "\n[dreams]\nevery = \"fifty\"\n");
+    manifest(&r, "\n[dreams]\nrelease_every = 2.5\n");
     assert_eq!(
         file_due(&r.board.store, &r.root, "main"),
         [
-            "⚠ [dreams] was not read, so nothing was filed: symphony.toml: [dreams] every is a \
+            "⚠ [dreams] was not read, so nothing was filed: symphony.toml: [dreams] release_every is a \
           whole number of tasks, 0 for none"
         ]
     );

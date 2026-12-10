@@ -3877,7 +3877,7 @@ just tasks experiment end NAME --why TEXT --as HANDLE
   save, `docs/owner-save-N`, or a quick task, acknowledged on its one
   creating transaction), a person's held task passed on, receipt or not,
   as the quick task it is, the regenerator's task (`generated/outputs-at-…`),
-  a `dream/` or a `refactor-review/` task, and refuses `--arm` given by hand
+  a `dream/`, `refactor-review/` or `release-candidate/` task, and refuses `--arm` given by hand
   on any task. A trial task's brief gains the trial's lines in the same
   write, under a line naming the experiment. `just tasks show SLUG` prints
   `arm: trial (experiment NAME: reviewer on sonnet)`.
@@ -3921,17 +3921,22 @@ from the board each time, never kept beside it but in a reading's line.
 
 A *dream* reads the tasks closed since the last one and files what they show
 should change; a *refactor review* reads the code they landed and refactors it
-(the design: [dreaming](analysis/dreaming.md#1-the-two-recurring-tasks)). The
-land that reaches a count files each, ready, with nobody counting
-(`crates/tasks/src/dreams.rs`). Neither is filed until the project sets its
-count: `[dreams] every` and `refactor_every`
+(the design: [dreaming](analysis/dreaming.md#1-the-two-recurring-tasks)). A
+*release candidate* verifies and stabilizes a branch cut from the default
+branch. The land that reaches a count files each kind ready
+(`crates/tasks/src/dreams.rs`). Each is off until the project sets its count
+under `[dreams]` as `every`, `refactor_every` or `release_every`
 ([PROJECT_FILE](../operations/PROJECT_FILE.md#dreams)); this repository sets 50
-and 25.
+and 25 for the first two, and leaves release-candidate filing off. The board
+only files the task. It neither runs verification nor moves a release branch.
+Symphony's own [release run](RELEASES.md#the-release-run) retains its separate
+verification, candidate and delivery rules.
 
 - **What counts.** The top-level tasks done since the newest task of the
   kind was filed, each by when it took that status (`in_status_since`),
   leaving out the regenerator's (`generated/outputs-at-…`), the owner's saves
-  (`docs/owner-save-N`) and the loop's own (`dream/`, `refactor-review/`),
+  (`docs/owner-save-N`) and the loop's own (`dream/`, `refactor-review/`,
+  `release-candidate/`),
   which would count themselves: the release cadence's reading of which
   landings are agents' work ([RELEASES](RELEASES.md#the-count),
   `crates/tasks/src/counted.rs`). A release red's fix counts; a cancelled task
@@ -3942,7 +3947,8 @@ and 25.
 - **Where the window opens.** At the newest top-level task of the kind's
   filing, so the windows follow one another with no gap and no overlap. With
   none on the board, at the landing of the newest report in its folder
-  (`docs/history/dreams/`, `docs/history/refactor-reviews/`), the commit of the
+  (`docs/history/dreams/`, `docs/history/refactor-reviews/`,
+  `docs/history/release-candidates/`), the commit of the
   default branch's first-parent line that added it; with neither, at the
   board's start.
 - **Asked at each land.** Once a land has closed its task (here, by its
@@ -3950,15 +3956,18 @@ and 25.
   round), still under the land's lock and before it starts its sweep and the
   regenerator, it asks for each kind with a count. While one of the kind is
   open none is filed, and the count goes on from that one's filing; at the
-  count one is filed as `dream/DATE` or `refactor-review/DATE`, this machine's
-  date, with `-2`, `-3` after it where the day has one. Two lands of one
+  count one is filed as `dream/DATE`, `refactor-review/DATE` or
+  `release-candidate/DATE`, using this machine's date with `-2`, `-3` after
+  it where the day has one. Two lands of one
   repository hold the lock in turn, so the second reads what the first filed;
   the slug, unique on the board, refuses a second filing all the same.
 - **What it is filed with.** Its template, which `symphony init` installs
   beside the orchestrator's skill
-  (`.agents/skills/task-orchestrator/dream.md`, `refactor-review.md`), and
+  (`.agents/skills/task-orchestrator/dream.md`, `refactor-review.md`,
+  `release-candidate.md`), and
   after it the project's own words from the file beside it that init never
-  writes (`dream.project.md`, `refactor-review.project.md`). Each file's front
+  writes (`dream.project.md`, `refactor-review.project.md`,
+  `release-candidate.project.md`). Each file's front
   matter, between `---` lines, gives `title:` and `link:` lines, the project's
   title standing in the template's. The blanks `{DATE}` (the slug after its
   kind's prefix), `{PREV}` (the last one: its slug, its report, or none),

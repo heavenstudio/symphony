@@ -50,4 +50,7 @@ This repository's own standing instructions for an orchestrator, beside the ship
 ## Dreams
 
 The land files each dream and refactor review at its count: staff it as any ready task, and an
-experiment as [the page beside this one](dream-brief.md) says.
+experiment as [the page beside this one](dream-brief.md) says. The same
+[board cadence](../../../docs/workflow/TASKS.md#dreams-and-refactor-reviews) can file release
+candidate tasks for a project. It is off here, where the release run owns verification and the
+held candidate.

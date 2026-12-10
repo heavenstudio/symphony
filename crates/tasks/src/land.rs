@@ -2571,9 +2571,8 @@ impl Landing<'_> {
                     "⚠ land {slug}: the open experiment was not read: {why}"
                 )),
             }
-            // A land is what closes the tasks a dream and a refactor review count, so it asks
-            // whether either is due and files it ([`crate::dreams`]), still under the land's lock:
-            // a second land waiting for it reads what this one filed.
+            // A land asks whether any recurring tasks are due and files them under its lock
+            // ([`crate::dreams`]): a second land waiting for it reads what this one filed.
             let main = self.main.clone();
             let branch = self.settings.default_branch.clone();
             for line in crate::dreams::file_due(self.store, &main, &branch) {

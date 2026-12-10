@@ -667,18 +667,19 @@ repository's board ([why these](../workflow/analysis/dreaming.md#the-settings-an
 
 ## `[dreams]`
 
-When a land files a dream and a refactor review
+When a land files dreams, refactor reviews and release candidates
 ([TASKS](../workflow/TASKS.md#dreams-and-refactor-reviews)): each once this many counted tasks have
 closed since the last of its kind was filed. Read by the board from the main checkout's copy at
 each land, as `[experiments]` is: neither the board's store nor the local file holds these, as
 they are the loop's own trigger and one value for the machine. With none written, or `0`, none is
-filed, so a project has neither until it sets a count; `symphony init` writes neither. A change of
-a count is a setting's ([the settings check](#the-settings-check)). This repository sets 50 and 25.
+filed for that kind, and `symphony init` writes no counts. A change of
+a count is a setting's ([the settings check](#the-settings-check)). This repository sets 50 for dreams and 25 for refactor reviews, and leaves release-candidate filing off.
 
 | Key | Default | What it sets |
 | --- | --- | --- |
 | `every` | `0`, none | the counted tasks closed since the last dream at which a land files the next |
 | `refactor_every` | `0`, none | the same for a refactor review |
+| `release_every` | `0`, none | the same for a release candidate task |
 
 ## `[workflow]`
 
