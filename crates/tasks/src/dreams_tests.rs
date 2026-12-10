@@ -97,7 +97,7 @@ fn a_count_that_is_no_whole_number_or_a_key_the_table_lacks_is_refused_by_name()
         (
             "[dreams]\nrefactor = 25\n",
             "symphony.toml: [dreams] refactor is no key of the table, which takes every, \
-             refactor_every",
+             refactor_every, release_every",
         ),
         ("dreams = 50\n", "symphony.toml: [dreams] is a table"),
     ] {
@@ -197,6 +197,7 @@ fn a_window_counts_an_agents_closes_after_it_opened_in_the_order_they_closed() {
         close("docs/owner-save-7", 113.0),
         close("dream/2026-12-01", 114.0),
         close("refactor-review/2026-12-01", 115.0),
+        close("release-candidate/2026-12-01", 116.0),
         close("app/second", 120.0),
         close("app/second-too", 120.0),
     ];

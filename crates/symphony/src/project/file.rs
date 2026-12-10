@@ -257,7 +257,7 @@ pub(super) struct FileExperiments {
     pub(super) unknown: Unknown,
 }
 
-/// The `[dreams]` table: the counts at which a land files a dream and a refactor review, which the
+/// The `[dreams]` table: the counts at which a land files recurring tasks, which the
 /// board reads itself from the main checkout's committed file at each land
 /// (`symphony_board::dreams::Settings`). Each is known here by name, so a misspelt one is refused
 /// by name and line; [`super::Project::parse`] refuses a value the board would refuse, as it says
@@ -267,6 +267,7 @@ pub(super) struct FileExperiments {
 pub(super) struct FileDreams {
     pub(super) every: Option<toml::Value>,
     pub(super) refactor_every: Option<toml::Value>,
+    pub(super) release_every: Option<toml::Value>,
     #[serde(flatten)]
     pub(super) unknown: Unknown,
 }

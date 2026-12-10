@@ -1176,8 +1176,15 @@ fn dreams(board: &FileRead) -> SettingsEntry {
                 SettingKind::Number,
                 none,
             ),
+            board.setting(
+                &["dreams"],
+                "release_every",
+                "Counted tasks closed between two release candidates",
+                SettingKind::Number,
+                none,
+            ),
         ],
-        ..entry("dreams", "Dreams and refactor reviews")
+        ..entry("dreams", "Dreams, refactor reviews and release candidates")
     }
 }
 

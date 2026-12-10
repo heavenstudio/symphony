@@ -258,15 +258,15 @@ fn a_skill_missing_unstamped_or_no_longer_shipped_is_named() {
     );
 }
 
-/// The templates a land fills when it files a dream or a refactor review are where init installs
+/// The templates a land fills when it files a recurring task are where init installs
 /// them, beside the orchestrator's skill, and the board reads each whole: a title, a brief, and no
 /// blank it does not fill. A project's own words beside one are added after it.
 #[test]
 fn the_templates_the_land_fills_are_installed_where_the_board_reads_them() {
-    use symphony_board::dreams::{BLANKS, LOOKS, TEMPLATES, Template};
+    use symphony_board::dreams::{BLANKS, RECURRING_LOOKS, TEMPLATES, Template};
     let project = installed();
     let root = project.path();
-    for look in LOOKS {
+    for look in RECURRING_LOOKS {
         let template = Template::read(root, &look).unwrap();
         assert!(
             !template.title.is_empty() && !template.body.is_empty(),
