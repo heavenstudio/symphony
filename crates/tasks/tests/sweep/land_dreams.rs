@@ -290,7 +290,7 @@ fn a_release_candidate_is_filed_at_the_count_with_its_filled_brief() {
     assert!(candidate.body.starts_with(&format!(
         "This is `{slug}`. The count opened at none: this is the first, and runs from\napp/first to app/second."
     )));
-    assert!(of_kind(&r, &DREAM).is_empty());
+    assert_eq!(of_kind(&r, &DREAM), ["dream/previous"]);
     assert_eq!(of_kind(&r, &REFACTOR_REVIEW), ["refactor-review/previous"]);
     assert_eq!(file_due(&r.board.store, &r.root, "main"), [""; 0]);
 }
