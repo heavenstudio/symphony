@@ -1,0 +1,12 @@
+name: Fabru forge probe
+on:
+  push:
+    branches: ["fabru/01a2951e-e5ee-71cf-8eeb-902afcaf6497"]
+permissions: {}
+jobs:
+  probe:
+    name: Fabru forge probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "Fabru forge probe"
