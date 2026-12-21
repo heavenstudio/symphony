@@ -1703,7 +1703,7 @@ its why, its assessor the who and its line the link; with no assessment, a stamp
 catalogue does not need by default is waived, saying so. A stamp stands on the tip alone:
 evidence naming another commit, a merge of the default branch included, is stale, not met,
 and the gate names the commit it stood on. A commit is named by a word of 7 to 40 hex
-digits, one digit at least, that the tip's id starts with. A done task whose branch the sweep
+digits, or a SHA-256 repository's whole 64, one digit at least, that the tip's id starts with. A done task whose branch the sweep
 removed is read at the tip its land merged: the second parent of the merge its landing's line
 names (`landed SLUG on main at MERGE`), else the commit the land's own line names (`land SLUG:
 merged TIP as MERGE`). With no tip, an open task's needed stamp is not met, and a closed task's

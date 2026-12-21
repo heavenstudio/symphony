@@ -191,7 +191,7 @@ fn exercise_land_approve(address: std::net::SocketAddr) {
     assert_eq!(response.status, 400, "{response:?}");
     assert_eq!(
         response.json()["error"],
-        "the owner's approve names the commit it approves, 7 to 40 hex digits: not \"the tip\""
+        "the owner's approve names the commit it approves, 7 to 40 or 64 hex digits: not \"the tip\""
     );
     assert_eq!(f.board.thread(slug).unwrap().len(), heard);
     let response = own("0123abc4");

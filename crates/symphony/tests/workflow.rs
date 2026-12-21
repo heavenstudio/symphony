@@ -994,13 +994,21 @@ fn project_of_reports_custom_workflow_instead_of_silently_ignoring_it() {
 }
 
 #[test]
-fn committed_reader_ignores_dirty_and_staged_configuration() {
+fn committed_reader_ignores_dirty_and_staged_configuration_on_either_object_format() {
+    for (format, digits) in [("sha1", 40), ("sha256", 64)] {
+        ignores_dirty_and_staged_configuration(format, digits);
+    }
+}
+
+fn ignores_dirty_and_staged_configuration(format: &str, digits: usize) {
     let tree = tree::Tree::new();
-    layouts::git(&tree.root, &["init", "-q"]);
+    layouts::git(&tree.root, &["init", "-q", "--object-format", format]);
     tree.write("symphony.toml", CUSTOM);
     layouts::git(&tree.root, &["add", "symphony.toml"]);
     layouts::git(&tree.root, &["commit", "-qm", "workflow fixture"]);
     let (definition, revision) = committed(&tree.root, "HEAD").unwrap();
+    assert_eq!(revision.source.commit.len(), digits);
+    assert_eq!(revision.source.project_blob.len(), digits);
     definition.check_revision(&revision).unwrap();
     tree.write("symphony.toml", "[workflow]\nformat = 999");
     layouts::git(&tree.root, &["add", "symphony.toml"]);

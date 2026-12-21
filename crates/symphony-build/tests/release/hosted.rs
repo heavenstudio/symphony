@@ -459,6 +459,10 @@ fn what_is_no_believed_result_is_said_and_the_commit_is_verified_here() {
             "a commit origin/main does not hold".into(),
         ),
         (
+            ended(&"f".repeat(64), "success", &green, &lint),
+            "a commit origin/main does not hold".into(),
+        ),
+        (
             ended("main", "success", &green, &lint),
             "its run names no commit its workflow file is of: \"main\"".into(),
         ),

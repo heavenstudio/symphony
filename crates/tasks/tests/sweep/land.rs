@@ -236,6 +236,61 @@ fn an_approved_branch_lands_as_one_merge_commit_checked_and_the_task_closes() {
     assert!(log.ends_with("exit 0\n"), "{log}");
 }
 
+/// A repository whose objects are named by SHA-256 lands as any other: the approve names its tip
+/// whole or short, and the stamps are read at it.
+#[test]
+fn a_sha256_repositorys_branch_lands_by_an_approve_naming_its_tip_whole_or_short() {
+    let r = Repo::new();
+    fs::remove_dir_all(r.root.join(".git")).unwrap();
+    git(
+        &r.root,
+        &["init", "-q", "-b", "main", "--object-format=sha256"],
+    );
+    for (key, value) in [
+        ("user.email", "t@example.com"),
+        ("user.name", "t"),
+        ("commit.gpgsign", "false"),
+    ] {
+        git(&r.root, &["config", key, value]);
+    }
+    git(&r.root, &["add", "-A"]);
+    git(&r.root, &["commit", "-qm", "base"]);
+    manifest(&r, "");
+    for (slug, digits) in [(SLUG, 64), ("sim/dash", 12)] {
+        let wt = branch(&r, slug, &format!("{slug}.gd"), "extends Node\n");
+        let tip = head(&wt, "HEAD");
+        assert_eq!(tip.len(), 64);
+        let covers = format!("covers {}, good", &tip[..digits]);
+        let people = approved(&r, slug, &covers);
+        // A commit after the approved one lands nothing, and sends the task back to its reviewer.
+        let before = head(&r.root, "main");
+        write(&wt, "late.gd", "extends Node\n");
+        git(&wt, &["add", "-A"]);
+        git(&wt, &["commit", "-qm", "late"]);
+        let (_, refused) = landed(&r, slug, &people.orch);
+        let why = refused.unwrap_err();
+        assert!(why.contains("1 commit after the approved"), "{why}");
+        assert_eq!(head(&r.root, "main"), before);
+        git(&wt, &["reset", "-q", "--hard", &tip]);
+        (r.board.store)
+            .verdict(slug, &people.rev, "approve", &covers)
+            .unwrap();
+
+        let (said, result) = landed(&r, slug, &people.orch);
+        let merge = head(&r.root, "main");
+        assert_eq!(
+            result.unwrap(),
+            format!(
+                "landed {slug} on main at {}; not pushed: no origin remote",
+                &merge[..12]
+            ),
+            "{said}"
+        );
+        assert_eq!(head(&r.root, "main^2"), tip);
+        assert_eq!(r.board.store.get(slug).unwrap().status, "done");
+    }
+}
+
 /// A land moves the open experiment's count of landed tasks, so it makes the read that is due, and
 /// says what it read and, at an end, what it kept, with nobody asked.
 #[test]

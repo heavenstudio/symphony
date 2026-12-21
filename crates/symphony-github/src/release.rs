@@ -175,7 +175,7 @@ impl Run<'_> {
         }
         if !deliver::commit(commit) {
             return Err(refused(format!(
-                "a release's commit is its whole name, 40 hexadecimal digits: {commit:?}"
+                "a release's commit is its whole name, 40 or 64 hexadecimal digits: {commit:?}"
             )));
         }
         let body = body(text("body"));

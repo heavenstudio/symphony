@@ -156,7 +156,7 @@ impl Store {
                 }
                 (written.from, written.to) = (None, None);
                 let tip = decision.tip.as_deref().map(str::trim).unwrap_or_default();
-                if tip.len() != 40 || !tip.chars().all(|c| c.is_ascii_hexdigit()) {
+                if !crate::land::whole(tip) {
                     return Err(refused(format!(
                         "a waiver names the tip it is for, whole: not {tip:?}"
                     )));

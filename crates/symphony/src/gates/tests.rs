@@ -1602,6 +1602,62 @@ fn a_branchs_tip_is_its_commit_and_the_work_folder_is_in_the_common_dir() {
     assert_eq!(work_folder(&tree.root), Some(recorded::in_common(&common)));
 }
 
+/// Git's two object formats, SHA-1 and SHA-256: a branch's tip, whether it holds work of its own
+/// and the tip a land merged are read in either, from loose objects and from packed ones.
+#[test]
+fn a_branch_is_read_in_a_repository_of_either_object_format() {
+    for (format, digits, other) in [("sha1", 40, 64), ("sha256", 64, 40)] {
+        let tree = Tree::new();
+        let init = ["init", "-q", "-b", "main", "--object-format", format];
+        git(&tree.root, &init);
+        let commit = |message: &str| {
+            git(
+                &tree.root,
+                &["commit", "-q", "--allow-empty", "-m", message],
+            );
+            git(&tree.root, &["rev-parse", "HEAD"])
+        };
+        let made = commit("a");
+        git(&tree.root, &["checkout", "-q", "-b", "tools/x"]);
+        let own = commit("x");
+        assert_eq!(own.len(), digits);
+        git(&tree.root, &["checkout", "-q", "main"]);
+        for packed in [false, true] {
+            if packed {
+                git(&tree.root, &["gc", "-q"]);
+                git(&tree.root, &["commit-graph", "write", "--reachable"]);
+            }
+            assert_eq!(tip(&tree.root, "tools/x"), Some(own.clone()), "{format}");
+            assert_eq!(
+                commits(&tree.root, ["tools/x", &own[..12], "missing"]),
+                [Some(own.clone()), Some(own.clone()), None],
+                "{format}"
+            );
+            assert!(own_commits(&tree.root, &own, "main"), "{format}");
+            assert!(!own_commits(&tree.root, &made, "main"), "{format}");
+            // An id of the other format's length names nothing here.
+            assert_eq!(super::commit(&tree.root, &"1".repeat(other)), None);
+        }
+        let merge = ["merge", "-q", "--no-ff", "--no-edit", "tools/x"];
+        git(&tree.root, &merge);
+        let merge = git(&tree.root, &["rev-parse", "HEAD"]);
+        for text in [
+            format!("landed tools/x on main at {}", &merge[..12]),
+            format!("land tools/x: merged {own} as {merge}"),
+        ] {
+            assert_eq!(
+                stamps::landed_tip(
+                    &tree.root,
+                    "tools/x",
+                    &[line(1, "verdict", "x", &text, 1.0)]
+                ),
+                Some(own.clone()),
+                "{format}: {text}"
+            );
+        }
+    }
+}
+
 #[test]
 fn the_work_folder_read_is_the_one_the_recorder_keeps_runs_in_for_the_board_reached() {
     let tree = Tree::new();

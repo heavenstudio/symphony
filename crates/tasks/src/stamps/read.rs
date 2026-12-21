@@ -90,6 +90,14 @@ pub fn named(text: &str) -> Option<&str> {
     crate::land::named(text).into_iter().next()
 }
 
+/// The first word of `text` that may name a commit of the repository `tip` is in, as written: one
+/// longer than its ids, such as a file's SHA-256 beside a SHA-1 tip, is none.
+pub fn named_beside<'a>(text: &'a str, tip: &str) -> Option<&'a str> {
+    crate::land::named(text)
+        .into_iter()
+        .find(|word| word.len() <= tip.len())
+}
+
 /// The stamps a task with the assessment `needs` needs at `tip`, in the catalogue's order: the
 /// assessment's on the tip it read; on another tip, or none (an assessment made from the brief),
 /// those and the catalogue's defaults, since an assessment lowers what a task needs only on the
@@ -492,7 +500,11 @@ fn newest<'a>(
         Some(post) => (post, true),
         None => (posts.next_back()?, false),
     };
-    let commit = if met { Some(tip) } else { named(naming(post)) };
+    let commit = if met {
+        Some(tip)
+    } else {
+        named_beside(naming(post), tip)
+    };
     let reading = Reading {
         met,
         by: Some(by(post)),
@@ -541,9 +553,8 @@ pub fn recorded(post: &Message) -> Option<&str> {
         return None;
     }
     let rest = post.text.strip_prefix(RECORDED)?;
-    let tip = rest.get(..40)?;
-    let whole = tip.chars().all(|c| c.is_ascii_hexdigit()) && rest[40..].starts_with(IN_CHAT);
-    whole.then_some(tip)
+    let (tip, _) = rest.split_once(IN_CHAT)?;
+    crate::land::whole(tip).then_some(tip)
 }
 
 /// Whether a line saying `text` reads as an approve under a decider's name: its first word, before

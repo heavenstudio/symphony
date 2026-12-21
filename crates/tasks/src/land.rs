@@ -633,13 +633,18 @@ fn first_line(text: &str) -> &str {
     text.lines().next().unwrap_or_default()
 }
 
-/// The words of `text` that may name a commit: 7 to 40 lowercase hex digits, one a digit at least
-/// (so a word such as "defaced" is none), between characters that are not letters, digits or `_`
-/// (so an identifier such as `4b5e7b0_tip` is none).
+/// Whether `text` is a whole commit id: 40 hex digits (SHA-1) or 64 (SHA-256).
+pub fn whole(text: &str) -> bool {
+    matches!(text.len(), 40 | 64) && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The words of `text` that may name a commit: 7 to 40 lowercase hex digits, or a whole SHA-256
+/// id's 64, one a digit at least (so a word such as "defaced" is none), between characters that
+/// are not letters, digits or `_` (so an identifier such as `4b5e7b0_tip` is none).
 pub fn named(text: &str) -> Vec<&str> {
     text.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
         .filter(|word| {
-            (7..=40).contains(&word.len())
+            matches!(word.len(), 7..=40 | 64)
                 && word
                     .bytes()
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))

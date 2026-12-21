@@ -168,7 +168,7 @@ fn a_request_that_names_no_whole_commit_or_no_folder_starts_nothing() {
     let rig = rig("verify-request");
     for commit in ["main", "cccccccc", "", &"g".repeat(40)] {
         let asked = json!({"commit": commit, "folder": folder(&rig)});
-        stopped(&ask(&rig, &asked), "refused", "40 hexadecimal digits");
+        stopped(&ask(&rig, &asked), "refused", "40 or 64 hexadecimal digits");
     }
     for at in [
         json!("relative"),

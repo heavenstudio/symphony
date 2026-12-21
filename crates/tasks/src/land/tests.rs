@@ -1206,9 +1206,16 @@ fn the_words_that_may_name_a_commit() {
         named("Approve at 4b5e7b0, merged with main 4f4c8fd (tip 4b5e7b0a1c2d)."),
         ["4b5e7b0", "4f4c8fd", "4b5e7b0a1c2d"]
     );
-    // Forty digits at most.
-    let full = "a".repeat(39) + "1";
-    assert_eq!(named(&format!("{full} {full}0")), [full.as_str()]);
+    // A whole SHA-1 id or a whole SHA-256 one, and no length between or past them.
+    let (sha1, sha256) = ("a".repeat(39) + "1", "a".repeat(63) + "1");
+    let near = format!("{sha1} {sha1}0 {} {sha256} {sha256}0", &sha256[1..]);
+    assert_eq!(named(&near), [&sha1, &sha256]);
+    for text in near.split(' ') {
+        assert_eq!(whole(text), text == sha1 || text == sha256, "{text}");
+    }
+    for text in ["", "4b5e7b0", &"g".repeat(40), &"g".repeat(64)] {
+        assert!(!whole(text), "{text:?}");
+    }
     // Too short, a letter past f, upper case, no digit, part of a longer word.
     for text in [
         "abc123",
