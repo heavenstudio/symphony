@@ -967,8 +967,8 @@ fn merges(merged: &[&str]) -> Approval {
     }
 }
 
-/// Over merges that change nothing but their conflicts the owner's approve carries by itself, met
-/// with no reviewer; past one that changes more, it waits on one as below.
+/// Over clean merges the owner's approve carries by itself, met with no reviewer; past one settled
+/// or changed by hand, it waits on one as below.
 #[test]
 fn the_owners_approve_carries_by_itself_as_far_as_the_merges_let_it() {
     let read = |from: &str| {

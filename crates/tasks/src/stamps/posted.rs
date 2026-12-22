@@ -22,9 +22,8 @@
 //!    those approves: the commit the owner's page showed when the owner gave it. Each commit after
 //!    B up to T, on T's first-parent line, adds the owner's lines under the posted cards and
 //!    nothing else ([`owners_only`]: their marks and their places in the register may move with
-//!    them, as a save regroups it), or is a merge of the default branch that changes nothing but
-//!    the paths it conflicted in ([`carried`]). A commit a reviewer approved is no exception: the
-//!    owner asked for a look of their own.
+//!    them, as a save regroups it), or is a clean merge of the default branch ([`carried::clean`]).
+//!    A commit a reviewer approved is no exception: the owner asked for a look of their own.
 //!
 //! The walk goes from T down its first-parent line to the first commit that is neither; the
 //! approve stands when that commit does not carry it yet, so it came after it.
