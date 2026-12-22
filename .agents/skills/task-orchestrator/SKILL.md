@@ -2,7 +2,7 @@
 name: task-orchestrator
 description: "Keep the development pipeline healthy through the task board: find approved work, file complete briefs, staff executors and independent reviewers, and follow the project's landing contract."
 ---
-<!-- symphony-stamp: 6840ff7374357a62 files=SKILL.md,dream.md,refactor-review.md,release-candidate.md -->
+<!-- symphony-stamp: 03ee6398cf33a5c5 files=SKILL.md,dream.md,refactor-review.md,release-candidate.md -->
 
 # Orchestrate development from the board
 
