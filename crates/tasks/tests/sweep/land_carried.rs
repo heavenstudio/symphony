@@ -210,8 +210,9 @@ fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
     let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
     assert!(
         refused.contains(&format!(
-            "tests (No build or test recorded for it at {}",
-            &second[..7]
+            "tests (No build or test at {}: the last ran at {})",
+            &second[..7],
+            &tip[..7]
         )),
         "{refused}"
     );
