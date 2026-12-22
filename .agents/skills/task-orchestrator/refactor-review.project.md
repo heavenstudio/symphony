@@ -11,5 +11,4 @@ guides it names and RULES.md, whole. An open experiment is left alone. The repor
 line where the docs audit asks for one.
 
 **Gates.** The tests of each crate and package a slice touches, green and recorded at the tip;
-`just lint-rs`; `just docs-check`; `just size-check`. Never `just verify`. Merge main once before
-review; no distribution committed; no raw File lock outside sys/file_lock.rs.
+`just lint-rs`; `just docs-check`; `just size-check`. Never `just verify`; no distribution committed; no raw File lock outside sys/file_lock.rs.

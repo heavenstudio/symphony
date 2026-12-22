@@ -10,11 +10,14 @@
 //! 3. **Standing on the tip** ([`standing`]): `review` by the land's approval check, each other
 //!    stamp by its reader. A missing one refuses, naming each and who gives it ([`refusal`]).
 //!
+//! What stands at a commit that merges of the default branch alone came after, the assessment
+//! among it, stands at the tip ([`Needed::over`], [`super::carried`]).
+//!
 //! The task's gate decisions ([`crate::gates`]) are read with them: a waiver for the tip lifts its
 //! stamp there ([`Needed::of`]), one for another tip lifts nothing and the refusal names it, and
 //! each raise must be carried in its file at the tip ([`raises`]).
 
-use super::short;
+use super::{carried, short};
 use crate::cli::Env;
 use crate::cli::machine_work::recorded::{self, Record};
 use crate::gates::{self, Decision, Kind, Limit, grouped};
@@ -45,6 +48,9 @@ pub struct Needed {
     pub waived: Vec<Decision>,
     /// The waivers of a stamp it needs given for another tip, which lift nothing there.
     pub elsewhere: Vec<Decision>,
+    /// The commits whose stamps stand at the tip over merges of the default branch, newest first
+    /// ([`carried::standing`]).
+    pub over: Vec<String>,
 }
 
 impl Needed {
@@ -66,9 +72,32 @@ impl Needed {
         commit: &str,
         tip: Option<&str>,
     ) -> Result<Needed, String> {
+        let over = tip.map_or_else(Vec::new, |tip| {
+            let base = carried::before(main, commit, tip);
+            carried::standing(main, &base, &base, tip)
+        });
+        Needed::read(task, main, commit, tip, over)
+    }
+
+    /// [`Needed::of`] by what names `head` itself alone, over no merge: what a delivery by pull
+    /// request goes by ([`super::evidence`]).
+    pub fn at_head(task: &Task, main: &Path, head: &str) -> Result<Needed, String> {
+        Needed::read(task, main, "HEAD", Some(head), Vec::new())
+    }
+
+    fn read(
+        task: &Task,
+        main: &Path,
+        commit: &str,
+        tip: Option<&str>,
+        over: Vec<String>,
+    ) -> Result<Needed, String> {
         let catalogue = Catalogue::committed(main, commit)?;
         let needs = task.needs();
-        let mut stamps = read::needed(&catalogue, needs.as_ref(), tip);
+        // An assessment of a commit that stands at the tip is read as one of the tip.
+        let read = (needs.as_ref().and_then(|needs| needs.tip.as_deref()))
+            .filter(|read| over.iter().any(|commit| commit == read));
+        let mut stamps = read::needed(&catalogue, needs.as_ref(), read.or(tip));
         let decisions = task.gates();
         let (here, elsewhere) = gates::waivers(&decisions, &catalogue, &stamps, tip);
         let (waived, elsewhere): (Vec<Decision>, Vec<Decision>) = (
@@ -82,6 +111,7 @@ impl Needed {
             decisions,
             waived,
             elsewhere,
+            over,
         })
     }
 
@@ -95,11 +125,21 @@ impl Needed {
     }
 
     /// The stamp `name` needed too, whatever the assessment and the catalogue name: the tests of
-    /// a tip whose approve stands over a merge it did not read ([`super::carried`]).
+    /// a tip whose approve stands over a document settled by hand ([`super::carried`]).
     pub fn require(&mut self, name: &str) {
         if !self.has(name) {
             self.stamps.push(name.to_string());
         }
+    }
+
+    /// What a line adds of a stamp that stands at the commit `read` of [`Needed::over`]: the
+    /// merges it stands over.
+    fn merges_since(&self, read: &str) -> Option<String> {
+        let at = self.over.iter().position(|commit| commit == read)?;
+        Some(format!(
+            ", standing over {}",
+            carried::merges(at + 1, "the default branch")
+        ))
     }
 
     /// Whether the land says what the task needs: it was assessed, or needs more than `review`,
@@ -110,11 +150,11 @@ impl Needed {
 
     /// Why its assessment does not stand on `tip`: it read another commit, or the brief alone, so
     /// the catalogue's defaults stand beside the stamps it names. None with no assessment, or one
-    /// of the tip.
+    /// that does.
     pub fn stale(&self, tip: &str) -> Option<String> {
         let needs = self.needs.as_ref()?;
         let read = match needs.tip.as_deref() {
-            Some(read) if read == tip => return None,
+            Some(read) if read == tip || self.merges_since(read).is_some() => return None,
             Some(read) => short(read).to_string(),
             None => "the brief alone".into(),
         };
@@ -135,9 +175,14 @@ impl Needed {
                 format!("its assessment by {}", needs.by)
             }
             Some(needs) => format!(
-                "its assessment by {} {} and the catalogue's defaults",
+                "its assessment by {} {}{}",
                 needs.by,
-                needs.read()
+                needs.read(),
+                (needs
+                    .tip
+                    .as_deref()
+                    .and_then(|read| self.merges_since(read)))
+                .unwrap_or_else(|| " and the catalogue's defaults".into())
             ),
             None => "the catalogue's defaults, no assessment".into(),
         };
@@ -455,8 +500,22 @@ fn tests_missing(
     detail
 }
 
+/// Whether a command the task ran at `at` is red there, with no decision setting it aside, or has
+/// yet to finish.
+fn unsettled(
+    evidence: &Evidence<'_>,
+    at: &str,
+    asides: &[crate::stamps::run_asides::Aside],
+) -> bool {
+    let ours = |task: &str| evidence.ours.iter().any(|ours| ours == task);
+    !read::reds_with_asides(&evidence.runs, at, ours, asides).is_empty()
+        || (read::at_tip(&evidence.runs, at, ours).commands.iter())
+            .any(|command| command.newest.state != recorded::Step::Finished)
+}
+
 /// Each stamp of `needed` but `review` (the land's own approval check) read at `tip` by its
-/// reader: those that stand, with the reader's detail, and those that do not.
+/// reader, else at the commits that stand there ([`Needed::over`]): those that stand, with the
+/// reader's detail, and those that do not.
 pub fn standing(
     needed: &Needed,
     tip: &str,
@@ -475,22 +534,41 @@ pub fn standing_with_asides(
 ) -> (Vec<(String, String)>, Vec<Missing>) {
     let (mut met, mut missing) = (Vec::new(), Vec::new());
     for name in needed.stamps.iter().filter(|name| *name != REVIEW) {
-        let reading = match name.as_str() {
-            TESTS => read::tests_with_asides(
+        let read = |at: &str| match name.as_str() {
+            TESTS => Some(read::tests_with_asides(
                 &evidence.runs,
-                tip,
+                at,
                 |task| evidence.ours.iter().any(|ours| ours == task),
                 asides,
-            ),
-            PICTURES => read::pictures(evidence.thread, tip, &evidence.folder),
-            OWNER => evidence.owner(evidence.thread, tip),
-            _ => continue,
+            )),
+            PICTURES => Some(read::pictures(evidence.thread, at, &evidence.folder)),
+            // Its reader carries the approve itself ([`read::Carry`]).
+            OWNER if at == tip => Some(evidence.owner(evidence.thread, at)),
+            _ => None,
         };
-        if reading.met {
-            met.push((name.clone(), reading.detail));
+        let Some(reading) = read(tip) else { continue };
+        // Not at the tip, it stands at the newest commit under merges of the default branch where
+        // it does; a run there or at the tip that is red or unfinished is newer word of the tests.
+        let mut at = tip;
+        let mut stood = reading.met.then_some(reading.detail.clone());
+        for from in &needed.over {
+            if stood.is_some() || (name == TESTS && unsettled(evidence, at, asides)) {
+                break;
+            }
+            at = from;
+            stood = read(from).filter(|reading| reading.met).map(|reading| {
+                let since = needed.merges_since(from).unwrap_or_default();
+                format!("{}{since}", reading.detail)
+            });
+        }
+        if let Some(detail) = stood {
+            met.push((name.clone(), detail));
         } else {
             let mut detail = match name.as_str() {
-                TESTS => tests_missing(evidence, tip, reading.detail, asides),
+                TESTS if unsettled(evidence, at, asides) => {
+                    let detail = read(at).map_or(reading.detail, |reading| reading.detail);
+                    tests_missing(evidence, at, detail, asides)
+                }
                 _ => reading.detail,
             };
             if let Some(elsewhere) = needed.waived_elsewhere(name, tip) {

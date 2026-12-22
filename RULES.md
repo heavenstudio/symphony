@@ -31,13 +31,11 @@ suite: no task runs `just verify`, whatever a brief asks. It is the release run'
 
 ### `workflow/never-chase-main`
 
-A task merges main into its branch once, when its work is complete and it is about to ask for
-review, and runs its closest tests again at that tip. From then on it never merges main because
-main moved, and a reviewer never sends a branch back only for that: it merges again only when
-its land reports a conflict, or a reviewer names what main gained that breaks the change or that
-the change breaks ([CHECKS](docs/workflow/CHECKS.md#after-main-moves)). A figure a guide quotes is
-measured once, at the review tip. A release candidate's fix merges `release-candidate` in main's
-place (`workflow/release-reds-first`).
+The land merges a task's tip into main: a task never merges main into its branch unless its land
+refused, and a reviewer never sends a branch back because main moved
+([CHECKS](docs/workflow/CHECKS.md#after-main-moves)). A figure a guide quotes is measured once, at
+the review tip. A release candidate's fix merges `release-candidate` before review
+(`workflow/release-reds-first`).
 
 ### `workflow/no-second-build-in-review`
 

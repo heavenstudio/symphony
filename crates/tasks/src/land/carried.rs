@@ -1,29 +1,28 @@
-//! An approve that stands over the one merge of the default branch made on the commit it names
-//! ([TASKS](../../../../docs/workflow/TASKS.md#the-default-landing)): the merge an executor makes to
-//! settle a land's conflict in documents, which no reviewer reads again.
+//! What stands at a tip reached by merges of the default branch alone
+//! ([TASKS](../../../../docs/workflow/TASKS.md#the-default-landing), "Merges of the default
+//! branch"): each stamp given at a commit A, the review and the assessment among them, stands at
+//! the tip T where every commit after A on T's first-parent line is a merge M of the default
+//! branch:
 //!
-//! It stands at the tip T when all of these hold ([`over`]):
+//! 1. M has two parents and no more, the second a commit the default branch holds
+//!    ([`of_default`]).
+//! 2. M is git's own merge of the two (`git merge-tree`), no conflict in it and nothing changed by
+//!    hand, but for the outputs of `[land] generators`, of which the land keeps the default
+//!    branch's side whatever M holds ([`clean`]). A conflict settled by hand is new work of the
+//!    task's own, as a commit is.
 //!
-//! 1. T is a merge of two parents and no more, its first the commit the approve names and its
-//!    second a commit the default branch holds. T is the branch's tip, so nothing is on top.
-//! 2. Every path git's own merge of those two parents leaves in conflict (`git merge-tree`, by
-//!    its status and the paths it lists, whatever the conflict: both changed, one deleted, a
-//!    mode) is a document ([`document`]) that T holds as a regular file ([`REGULAR`]).
-//! 3. T differs from that merge's tree in conflicted paths alone. So what nobody read is the
-//!    settling of a conflict in a document and nothing else: each other path, a document
-//!    included, is as git merges what the reviewer read with what the default branch landed,
-//!    which is what the land itself makes of a tip.
+//! The approve alone stands too over merges whose conflicts settled by hand are all in documents
+//! ([`document`]), which no reviewer reads again ([`over`]); the tests are then read at T whatever
+//! the task's needs name ([`super::needs::TESTS`]).
 //!
-//! A merge that settles a conflict anywhere else, or changes by hand a path that did not
-//! conflict, is read by a reviewer, as before. The land then reads the task's tests at T whatever
-//! its needs name ([`super::needs::TESTS`]): the approve says the change was read, and the
-//! recorded run that it still works on the default branch as merged.
+//! What the task wrote was judged at A, and what the default branch brought where it landed. How
+//! the two work together is the release run's to prove, never a land's.
 
-use super::{git_z, run_git, short};
-use crate::sweep::git::{ancestor, git, stdout};
+use super::{Settings, git_z, owns, short};
+use crate::sweep::git::{ancestor, git, rev, stdout};
 use std::path::Path;
 
-/// How many paths a refusal names of those that keep a merge with its reviewer.
+/// How many paths a line names of those a merge settles or changes by hand.
 const NAMED: usize = 5;
 
 /// The mode of a regular file in a tree: no executable, symbolic link or submodule.
@@ -35,42 +34,208 @@ const INSTRUCTIONS: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "RULES.md"];
 /// The folder whose files are skills, agent instructions too, at any depth.
 const SKILLS: &str = "skills";
 
-/// The one merge an approve stands over ([`over`]).
+/// The merges of the default branch an approve stands over ([`over`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Carried {
-    /// The merge: the branch's tip.
-    pub merge: String,
-    /// The commit the approve names: the merge's first parent.
+    /// The merges, newest first: the first is the branch's tip.
+    pub merges: Vec<String>,
+    /// The commit the approve names: the first parent of the oldest merge.
     pub approved: String,
-    /// The default branch's commit the merge brought in: its second parent.
-    pub from: String,
-    /// The documents whose conflict the merge settles; none where git merged the two alone.
+    /// The documents whose conflicts the merges settle by hand, sorted; none where all are clean.
     pub settled: Vec<String>,
 }
 
 impl Carried {
-    /// What the land says of it after naming the approve: the merge of the branch `default` it
-    /// stands over, and what that merge settles.
+    /// What the land says of it after naming the approve: the merges of the branch `default` it
+    /// stands over, and the documents they settle by hand.
     pub fn said(&self, default: &str) -> String {
-        let tip = &self.merge;
         let settled = if self.settled.is_empty() {
-            "which is git's own merge of the two".to_string()
+            String::new()
         } else {
-            format!(
-                "which settles conflicts in documents alone ({}) and is git's own merge of the \
-                 two elsewhere",
-                self.settled.join(", ")
-            )
+            let documents = listed(&self.settled);
+            format!(", settling conflicts in documents alone ({documents})")
         };
         format!(
-            "naming {}, which stands over the one merge {} of {default} at {} into it, {settled}; \
-             its tests are read at {}",
+            "naming {}, which stands over {} ({}){settled}",
             short(&self.approved),
-            short(tip),
-            short(&self.from),
-            short(tip)
+            merges(self.merges.len(), default),
+            (self.merges.iter().map(|merge| short(merge)))
+                .collect::<Vec<_>>()
+                .join(", ")
         )
     }
+}
+
+/// `n` merges of the branch `default`, in words.
+pub fn merges(n: usize, default: &str) -> String {
+    match n {
+        1 => format!("1 merge of {default}"),
+        n => format!("{n} merges of {default}"),
+    }
+}
+
+/// `paths` as a line names them: the first few, and how many more.
+fn listed(paths: &[String]) -> String {
+    let mut said = paths
+        .iter()
+        .take(NAMED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if paths.len() > NAMED {
+        said.push_str(&format!(" and {} more", paths.len() - NAMED));
+    }
+    said
+}
+
+/// A merge of the default branch on a tip's first-parent line ([`line`]).
+struct Merge {
+    id: String,
+    /// Its first parent, on the task's side.
+    ours: String,
+    /// Its second, a commit the default branch holds.
+    theirs: String,
+}
+
+/// The parents `parents` of a commit in `dir` as a merge of the default branch, at `base`, into
+/// its first: two and no more, the second a commit the default branch holds, whatever the merge
+/// settled and by whose hand. None for any other commit.
+pub fn of_default<'a>(dir: &Path, base: &str, parents: &[&'a str]) -> Option<(&'a str, &'a str)> {
+    let [ours, theirs] = parents[..] else {
+        return None;
+    };
+    ancestor(dir, theirs, base).then_some((ours, theirs))
+}
+
+/// The merges of the default branch, at `base`, that end `tip`'s first-parent line past `fork`
+/// (where the branch left the default branch), newest first, down to the first commit that is
+/// none ([`of_default`]). None where git could not say.
+fn line(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<Merge>> {
+    let exclude = format!("^{fork}");
+    let line = stdout(
+        dir,
+        &["log", "--first-parent", "--format=%H %P", tip, &exclude],
+    )?;
+    let line: Vec<Vec<&str>> = (line.lines())
+        .map(|commit| commit.split_whitespace().collect())
+        .collect();
+    let mut found = Vec::new();
+    for (at, commit) in line.iter().enumerate() {
+        let Some((ours, theirs)) = of_default(dir, base, commit.get(1..).unwrap_or_default())
+        else {
+            break;
+        };
+        // The first parent past the fork is the default branch's, none of the task's.
+        if line.get(at + 1).and_then(|next| next.first()) != Some(&ours) {
+            break;
+        }
+        found.push(Merge {
+            id: commit[0].to_string(),
+            ours: ours.to_string(),
+            theirs: theirs.to_string(),
+        });
+    }
+    Some(found)
+}
+
+/// The commits below `tip` in `dir` that only merges of the default branch, at `base`, came after
+/// ([`of_default`]), newest first, whatever those merges change: each one's first parent, past
+/// `fork` (where the branch left the default branch). None where git could not say.
+pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String>> {
+    let line = line(dir, base, fork, tip)?;
+    Some(line.into_iter().map(|merge| merge.ours).collect())
+}
+
+/// Those of [`below`] whose stamps stand at `tip` (the module's doc), newest first: none past a
+/// merge settled or changed by hand, or one git cannot read.
+pub fn standing(dir: &Path, base: &str, fork: &str, tip: &str) -> Vec<String> {
+    (line(dir, base, fork, tip).unwrap_or_default().into_iter())
+        .take_while(|merge| clean(dir, &merge.id, &merge.ours, &merge.theirs))
+        .map(|merge| merge.ours)
+        .collect()
+}
+
+/// The default branch, at `base`, as it was before the merge that brought `tip` in (the first
+/// parent of the oldest commit on its first-parent line that holds `tip`), so what stands at a
+/// tip reads the same once it landed; `base` where it does not hold `tip`, or git could not say.
+pub fn before(dir: &Path, base: &str, tip: &str) -> String {
+    let landed = || {
+        let range = format!("{tip}..{base}");
+        let after = stdout(
+            dir,
+            &["rev-list", "--first-parent", "--ancestry-path", &range],
+        )?;
+        rev(dir, &format!("{}^1^{{commit}}", after.lines().last()?))
+    };
+    (ancestor(dir, tip, base).then(landed).flatten()).unwrap_or_else(|| base.to_string())
+}
+
+/// Whether an approve naming one of the commits `named` stands at `tip` in the checkout `dir`,
+/// `base` the default branch's tip: the merges it stands over. Otherwise nothing where a commit
+/// that is no merge of the default branch came after each commit named, the approve's ordinary
+/// reading then; or why one of the merges keeps it from standing.
+pub fn over(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    named: &[String],
+) -> Result<Carried, Option<String>> {
+    let mut line = line(dir, base, base, tip).ok_or(None)?;
+    let at = (line.iter())
+        .position(|merge| named.contains(&merge.ours))
+        .ok_or(None)?;
+    line.truncate(at + 1);
+    let mut settled = Vec::new();
+    for merge in &line {
+        settled.extend(by_hand(dir, &merge.id, &merge.ours, &merge.theirs).map_err(Some)?);
+    }
+    crate::order::sort_by(&mut settled, &Ord::cmp);
+    settled.dedup();
+    Ok(Carried {
+        approved: line[at].ours.clone(),
+        merges: line.into_iter().map(|merge| merge.id).collect(),
+        settled,
+    })
+}
+
+/// Whether the merge `id` of `theirs` into `ours` is clean: git's own, nothing in it by hand but
+/// in the generators' outputs.
+pub(crate) fn clean(dir: &Path, id: &str, ours: &str, theirs: &str) -> bool {
+    by_hand(dir, id, ours, theirs).is_ok_and(|documents| documents.is_empty())
+}
+
+/// The documents ([`document`]) whose conflicts the merge `id` of `theirs` into `ours` settles by
+/// hand, where it is git's own merge of the two elsewhere, but for the outputs of the generators
+/// the checkout `dir` has committed ([`Settings::of`]); else why an approve does not stand over it.
+fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>, String> {
+    let cannot = |why: String| format!("its merge {} cannot be read ({why})", short(id));
+    let generators = Settings::of(dir).map_err(cannot)?.generators;
+    let written = |path: &String| !generators.iter().any(|made| owns(&made.outputs, path));
+    let (tree, mut settled) = merged(dir, ours, theirs).map_err(cannot)?;
+    settled.retain(written);
+    let regular = regular(dir, id, &settled).map_err(cannot)?;
+    let unread: Vec<String> = (settled.iter())
+        .filter(|path| !document(path) || !regular.contains(path))
+        .cloned()
+        .collect();
+    if !unread.is_empty() {
+        return Err(format!(
+            "its merge {} settles by hand a conflict in {}",
+            short(id),
+            listed(&unread)
+        ));
+    }
+    let args = ["diff", "--name-only", "--no-renames", "-z", &tree, id];
+    let mut changed = git_z(dir, &args).map_err(cannot)?;
+    changed.retain(|path| written(path) && !settled.contains(path));
+    if !changed.is_empty() {
+        return Err(format!(
+            "its merge {} changes {} where the two did not conflict",
+            short(id),
+            listed(&changed)
+        ));
+    }
+    Ok(settled)
 }
 
 /// Whether `path` names a document whose conflict an executor settles unread: a Markdown file by
@@ -91,112 +256,6 @@ pub fn document(path: &str) -> bool {
     markdown && !instructs
 }
 
-/// `paths` as a refusal names them: the first few, and how many more.
-fn listed(paths: &[String]) -> String {
-    let mut said = paths
-        .iter()
-        .take(NAMED)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
-    if paths.len() > NAMED {
-        said.push_str(&format!(" and {} more", paths.len() - NAMED));
-    }
-    said
-}
-
-/// The parents `parents` of a commit in `dir` as a merge of the default branch, at `base`, into
-/// its first: two and no more, the second a commit the default branch holds, whatever the merge
-/// settled and by whose hand. None for any other commit. The one rule by which an approve stands
-/// over a merge it did not read ([`over`]), the owner's approve of the cards a branch posted over a
-/// merge git made (`stamps::posted`), and the owner's approve on the thread carries to a later tip
-/// ([`below`]).
-pub fn of_default<'a>(dir: &Path, base: &str, parents: &[&'a str]) -> Option<(&'a str, &'a str)> {
-    let [ours, theirs] = parents[..] else {
-        return None;
-    };
-    ancestor(dir, theirs, base).then_some((ours, theirs))
-}
-
-/// The commits below `tip` in `dir` that only merges of the default branch, at `base`, came after
-/// ([`of_default`]), newest first: on `tip`'s first-parent line past `fork` (where the branch left
-/// the default branch), each such merge's first parent, down to the first commit that is no such
-/// merge, which ends them and is the last. An approve of one of them carries to the tip over those
-/// merges; one of a commit below the last, a commit of the task's own after it, carries nothing.
-/// None where git could not say.
-pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String>> {
-    let exclude = format!("^{fork}");
-    let line = stdout(
-        dir,
-        &["log", "--first-parent", "--format=%H %P", tip, &exclude],
-    )?;
-    let line: Vec<Vec<&str>> = (line.lines())
-        .map(|commit| commit.split_whitespace().collect())
-        .collect();
-    let mut below = Vec::new();
-    for (at, commit) in line.iter().enumerate() {
-        let Some((ours, _)) = of_default(dir, base, commit.get(1..).unwrap_or_default()) else {
-            break;
-        };
-        // The first parent past the fork is the default branch's, none of the task's.
-        if line.get(at + 1).and_then(|next| next.first()) != Some(&ours) {
-            break;
-        }
-        below.push(ours.to_string());
-    }
-    Some(below)
-}
-
-/// Whether an approve naming one of the commits `named` stands at `tip` in the checkout `dir`,
-/// `base` the default branch's tip: the merge it stands over. Otherwise nothing where `tip` is no
-/// merge of a commit the default branch holds into a commit named ([`of_default`]), the approve's
-/// ordinary reading then; or, where it is that merge, why the approve does not stand over it.
-pub fn over(
-    dir: &Path,
-    base: &str,
-    tip: &str,
-    named: &[String],
-) -> Result<Carried, Option<String>> {
-    let parents = run_git(dir, &["rev-list", "--parents", "-n", "1", tip]).map_err(|_| None)?;
-    let parents: Vec<&str> = parents.split_whitespace().skip(1).collect();
-    if !(parents.first()).is_some_and(|first| named.iter().any(|sha| sha == first)) {
-        return Err(None);
-    }
-    let (approved, from) = of_default(dir, base, &parents).ok_or(None)?;
-    let cannot = |why: String| Some(format!("what that merge settles cannot be read ({why})"));
-    let (tree, conflicted) = merged(dir, approved, from).map_err(cannot)?;
-    let regular = regular(dir, tip, &conflicted).map_err(cannot)?;
-    let unread: Vec<String> = (conflicted.iter())
-        .filter(|path| !document(path) || !regular.contains(path))
-        .cloned()
-        .collect();
-    if !unread.is_empty() {
-        return Err(Some(format!(
-            "that merge settles a conflict in {}, no document its executor settles alone (a \
-             Markdown file kept as a regular file, no skill, guide or rules): an approve stands \
-             over a merge that settles conflicts in documents alone",
-            listed(&unread)
-        )));
-    }
-    let args = ["diff", "--name-only", "--no-renames", "-z", &tree, tip];
-    let beside: Vec<String> = (git_z(dir, &args).map_err(cannot)?.into_iter())
-        .filter(|path| !conflicted.contains(path))
-        .collect();
-    if !beside.is_empty() {
-        return Err(Some(format!(
-            "that merge changes {} where the two did not conflict: an approve stands over a \
-             merge that settles conflicts in documents alone",
-            listed(&beside)
-        )));
-    }
-    Ok(Carried {
-        merge: tip.to_string(),
-        approved: approved.to_string(),
-        from: from.to_string(),
-        settled: conflicted,
-    })
-}
-
 /// Those of `paths` the commit `tip` holds as a regular file ([`REGULAR`]) in `dir`.
 fn regular(dir: &Path, tip: &str, paths: &[String]) -> Result<Vec<String>, String> {
     if paths.is_empty() {
@@ -215,11 +274,7 @@ fn regular(dir: &Path, tip: &str, paths: &[String]) -> Result<Vec<String>, Strin
 /// Git's own merge of `ours` and `theirs` in `dir`, nothing checked out: its tree, which holds
 /// conflict markers where both changed a text and one side's version of any other conflict, and
 /// the paths it leaves in conflict, sorted, each once.
-pub(crate) fn merged(
-    dir: &Path,
-    ours: &str,
-    theirs: &str,
-) -> Result<(String, Vec<String>), String> {
+fn merged(dir: &Path, ours: &str, theirs: &str) -> Result<(String, Vec<String>), String> {
     let args = [
         "merge-tree",
         "--write-tree",

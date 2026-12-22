@@ -795,6 +795,7 @@ fn a_deciders_approve_on_the_thread_meets_the_owners_stamp_and_only_while_they_d
         },
         by: "ana".into(),
         merged: Vec::new(),
+        stands: 0,
     });
     assert_eq!(
         (cards.met, cards.by.as_deref(), cards.detail.as_str()),
@@ -811,6 +812,7 @@ fn a_deciders_approve_on_the_thread_meets_the_owners_stamp_and_only_while_they_d
         },
         by: "ana".into(),
         merged: Vec::new(),
+        stands: 0,
     });
     assert!(
         changed.detail.ends_with(
@@ -927,6 +929,7 @@ fn the_owner_stamp_names_the_machines_person_by_how_they_are_shown() {
         },
         by: "owner".into(),
         merged: Vec::new(),
+        stands: 0,
     });
     assert_eq!(
         cards.detail,
@@ -939,6 +942,7 @@ fn the_owner_stamp_names_the_machines_person_by_how_they_are_shown() {
         },
         by: "owner".into(),
         merged: Vec::new(),
+        stands: 0,
     });
     assert!(
         changed.detail.ends_with("; Stefano's approve of card layout came before 7c0ffee, which changes more than the owner's lines"),
@@ -953,13 +957,40 @@ const EARLIER: &str = "a1b2c3d4cccccccccccccccccccccccccccccccc";
 const BETWEEN: &str = "e5f6a7b8dddddddddddddddddddddddddddddddd";
 
 /// What git says of the tip where the cards say nothing: `merged` the commits only merges of the
-/// default branch came after.
+/// default branch came after, none of which an approve carries from by itself.
 fn merges(merged: &[&str]) -> Approval {
     Approval {
         posted: Posted::Nothing,
         by: "owner".into(),
         merged: strings(merged),
+        stands: 0,
     }
+}
+
+/// Over clean merges the owner's approve carries by itself, met with no reviewer; past one settled
+/// or changed by hand, it waits on one as below.
+#[test]
+fn the_owners_approve_carries_by_itself_as_far_as_the_merges_let_it() {
+    let read = |from: &str| {
+        let approve = [post(4, "msg", "owner", &format!("approve {from}"))];
+        owner_with_by(&approve, TIP, &[], None, || Approval {
+            stands: 1,
+            ..merges(&[BETWEEN, EARLIER])
+        })
+    };
+    let met = read(BETWEEN);
+    assert_eq!(
+        (met.met, met.commit.as_deref(), met.detail.as_str()),
+        (
+            true,
+            Some(TIP),
+            "Approved by the owner at e5f6a7b, carried over 1 merge of the default branch to \
+             4be91c2"
+        )
+    );
+    let waits = read(EARLIER);
+    assert!(!waits.met);
+    assert!(waits.detail.ends_with("once a fresh reviewer approves it"));
 }
 
 /// A fresh reviewer's verdict on the thread.

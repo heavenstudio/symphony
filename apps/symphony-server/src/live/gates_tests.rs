@@ -1378,8 +1378,8 @@ fn a_gates_read_with_nothing_new_asks_the_board_once_and_reads_nothing_again() {
     shared.stop();
 }
 
-/// An owner's approve carried over a merge of main to the tip is met on the task's page by a fresh
-/// reviewer's approve of that tip, until that reviewer orchestrates the task, which nothing on the
+/// An owner's approve carried to the tip over a merge of main with a change by hand is met on
+/// the task's page by a fresh reviewer's approve of that tip, until that reviewer orchestrates the task, which nothing on the
 /// board stops once the task waits on its land: the gate then reads it as the land does, missing,
 /// saying why in the land's own words (`land::needs::owner_carried`), where it read met before.
 #[test]
@@ -1396,6 +1396,10 @@ fn a_carried_approve_reads_missing_once_its_reviewer_orchestrates_the_task_as_th
         &root,
         &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
     );
+    // The merge changes a path of its own too, so it is a reviewer's approve that carries.
+    std::fs::write(root.join("hand.txt"), "by hand").unwrap();
+    git(&root, &["add", "hand.txt"]);
+    git(&root, &["commit", "-q", "--amend", "--no-edit"]);
     git(&root, &["checkout", "-q", "main"]);
     let tip = git_tip(&root, slug);
     let f = Fixture::empty();

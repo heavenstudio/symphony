@@ -1,5 +1,5 @@
-//! What the carried approve reads without a repository: which paths are documents, and what the
-//! land says of the merge. The merges themselves are `tests/sweep/land_carried.rs`'s.
+//! What the carried approve says and reads without a repository: the merges themselves are
+//! `tests/sweep/land_carried.rs`'s.
 
 use super::*;
 
@@ -35,32 +35,28 @@ fn a_document_is_a_markdown_file_by_its_extension() {
     }
 }
 
-fn carried(settled: &[&str]) -> Carried {
-    Carried {
-        merge: "c".repeat(40),
+#[test]
+fn the_land_names_the_approved_commit_the_merges_and_what_they_settle() {
+    let carried = |merges: &[char], settled: &[&str]| Carried {
+        merges: (merges.iter())
+            .map(|id| id.to_string().repeat(40))
+            .collect(),
         approved: "a".repeat(40),
-        from: "b".repeat(40),
-        settled: settled.iter().map(|s| s.to_string()).collect(),
-    }
-}
-
-#[test]
-fn the_land_names_the_approved_commit_the_merge_and_what_it_settles() {
+        settled: settled.iter().map(|path| path.to_string()).collect(),
+    };
     assert_eq!(
-        carried(&["docs/A.md", "docs/B.md"]).said("main"),
-        "naming aaaaaaa, which stands over the one merge ccccccc of main at bbbbbbb into it, \
-         which settles conflicts in documents alone (docs/A.md, docs/B.md) and is git's own \
-         merge of the two elsewhere; its tests are read at ccccccc"
+        carried(&['d', 'c'], &["docs/A.md", "docs/B.md"]).said("main"),
+        "naming aaaaaaa, which stands over 2 merges of main (ddddddd, ccccccc), settling \
+         conflicts in documents alone (docs/A.md, docs/B.md)"
     );
     assert_eq!(
-        carried(&[]).said("trunk"),
-        "naming aaaaaaa, which stands over the one merge ccccccc of trunk at bbbbbbb into it, \
-         which is git's own merge of the two; its tests are read at ccccccc"
+        carried(&['c'], &[]).said("trunk"),
+        "naming aaaaaaa, which stands over 1 merge of trunk (ccccccc)"
     );
 }
 
 #[test]
-fn a_refusal_names_the_first_paths_and_how_many_more() {
+fn a_line_names_the_first_paths_and_how_many_more() {
     let paths: Vec<String> = (1..=7).map(|n| format!("src/{n}.rs")).collect();
     assert_eq!(listed(&paths[..2]), "src/1.rs, src/2.rs");
     assert_eq!(
@@ -78,4 +74,12 @@ fn a_merge_of_the_default_branch_has_two_parents_and_no_more() {
     assert_eq!(of_default(nowhere, "main", &["a", "b", "c"]), None);
     // Two, the second one git cannot place on the default branch: none either.
     assert_eq!(of_default(nowhere, "main", &["a", "b"]), None);
+}
+
+#[test]
+fn nothing_stands_at_a_tip_git_cannot_read() {
+    let nowhere = Path::new("/nowhere");
+    assert!(standing(nowhere, "main", "main", "a").is_empty());
+    assert_eq!(before(nowhere, "main", "a"), "main");
+    assert_eq!(over(nowhere, "main", "a", &["b".into()]), Err(None));
 }

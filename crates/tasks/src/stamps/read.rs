@@ -65,15 +65,16 @@ pub struct Reading {
 }
 
 /// An approve of the owner's, of an earlier commit than the tip, that only merges of the default
-/// branch came after (`land::carried::below`): it carries to the tip once the thread's newest
-/// review verdict is a fresh reviewer's approve naming the tip ([`reviewed`]), and the tip waits on
-/// that reviewer, never on the owner, until then.
+/// branch came after (`land::carried::below`): it carries to the tip by itself, or, past a merge
+/// settled or changed by hand, once the thread's newest review verdict is a fresh
+/// reviewer's approve naming the tip ([`reviewed`]), and the tip waits on that reviewer, never on
+/// the owner, until then.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Carry {
     /// The commit the approve names, a whole id.
     pub from: String,
-    /// The reviewer's approve naming the tip: who gave it, and its line on the thread; none while
-    /// none does.
+    /// The reviewer's approve naming the tip, where it carries by one: who gave it, and its line on
+    /// the thread; none while none does.
     pub reviewer: Option<(String, i64)>,
 }
 
@@ -605,6 +606,7 @@ pub fn owner_with(thread: &[Message], tip: &str, posted: impl FnOnce() -> Posted
         posted: posted(),
         by: OWNER.into(),
         merged: Vec::new(),
+        stands: 0,
     })
 }
 
@@ -623,7 +625,12 @@ pub fn owner_with_by(
     if reading.met {
         return reading;
     }
-    let Approval { posted, by, merged } = posted();
+    let Approval {
+        posted,
+        by,
+        merged,
+        stands,
+    } = posted();
     if let Posted::Approved { cards } = posted {
         return Reading {
             met: true,
@@ -639,7 +646,7 @@ pub fn owner_with_by(
             ..Reading::default()
         };
     }
-    if let Some(carried) = carried(thread, tip, deciders, machine, &merged) {
+    if let Some(carried) = carried(thread, tip, deciders, machine, (&merged, stands)) {
         return carried;
     }
     match posted {
@@ -771,15 +778,16 @@ pub fn reviewed<'a>(thread: &'a [Message], tip: &str) -> Option<&'a Message> {
 
 /// The `owner` stamp at `tip` by the newest approve on the `thread` ([`approves`]) naming one of
 /// the commits `merged`, those below the tip that only merges of the default branch came after
-/// (`land::carried::below`): carried over those merges, met once a fresh reviewer's approve names
-/// the tip ([`reviewed`]), else waiting on one, never on the owner. None where no approve names one
-/// of them: a commit of the task's own after the approve, and the owner is asked again.
+/// (`land::carried::below`): carried over those merges, met by itself from one of the first
+/// `stands` ([`Approval::stands`]); from one past them, once a fresh reviewer's approve names the
+/// tip ([`reviewed`]), else waiting on one, never on the owner. None where no approve names one of
+/// them: a commit of the task's own after the approve, and the owner is asked again.
 fn carried(
     thread: &[Message],
     tip: &str,
     deciders: &[String],
     machine: Option<&MachinePerson>,
-    merged: &[String],
+    (merged, stands): (&[String], usize),
 ) -> Option<Reading> {
     let (post, at) = (thread.iter().rev())
         .filter(|post| approves(post, deciders))
@@ -790,28 +798,24 @@ fn carried(
     let from = merged[at].clone();
     let by = whose(post);
     let (recorder, from_chat) = from_chat(post);
-    let merges = match at + 1 {
-        1 => "1 merge".to_string(),
-        n => format!("{n} merges"),
-    };
-    let reviewer = reviewed(thread, tip).map(|verdict| (verdict.sender.clone(), verdict.id));
+    let merges = crate::land::carried::merges(at + 1, "the default branch");
+    let alone = at < stands;
+    let reviewer = (!alone).then(|| reviewed(thread, tip)).flatten();
+    let reviewer = reviewer.map(|verdict| (verdict.sender.clone(), verdict.id));
     let then = match &reviewer {
+        _ if alone => String::new(),
         Some((reviewer, _)) => format!(", which {reviewer} approved"),
         None => " once a fresh reviewer approves it".into(),
     };
+    let met = alone || reviewer.is_some();
     // Met, it stands on the tip; waiting, on the commit the owner approved.
-    let commit = if reviewer.is_some() {
-        tip.to_string()
-    } else {
-        from.clone()
-    };
+    let commit = if met { tip.to_string() } else { from.clone() };
     Some(Reading {
-        met: reviewer.is_some(),
+        met,
         at: Some(post.ts),
         commit: Some(commit),
         detail: format!(
-            "Approved by {} at {}{from_chat}, carried over {merges} of the default branch to \
-             {}{then}",
+            "Approved by {} at {}{from_chat}, carried over {merges} to {}{then}",
             MachinePerson::said(&by, machine),
             short(&from),
             short(tip)

@@ -138,7 +138,7 @@ says it passed, and a GitHub App accepts the attestation in place of running the
 
 The proposal's own words carry its weak point: "assuming the target branch has not changed
 incompatibly, integration returns to an ordinary merge". Main here gained 55 landings in four
-and a half hours on 2026-11-17. A branch's runs are of its tip, which merged main once before review
+and a half hours on 2026-11-17. A branch's runs are of its tip, which never merges main before its land
 (RULES.md `workflow/never-chase-main`); by its land main has moved, the merge's tree is a tree
 nothing ran, and a run on the prospective merge is stale as soon as the next task lands. Binding
 evidence to the merge tree needs either a queue or a run again at each land, and

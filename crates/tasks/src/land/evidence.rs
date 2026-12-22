@@ -2,7 +2,7 @@
 //! ([`super::delivery`]) and as `tasks api`'s `evidence` answers it to the program that publishes
 //! it: one function, [`snapshot`], so what is published and what the land decides on cannot
 //! disagree. It reads and decides nothing of its own: which stamps the task needs is
-//! [`Needed::of`]'s, the approve is [`super::approval`]'s, [`super::independent`]'s and
+//! [`Needed::at_head`]'s, the approve is [`super::approval`]'s, [`super::independent`]'s and
 //! [`super::covered`]'s, and every other stamp is [`needs::standing`]'s, the readers the default
 //! land goes by. It names no provider and writes nothing.
 //!
@@ -12,8 +12,8 @@
 //! - the assessment is of the head itself. One of another commit, or of the brief alone, lowers
 //!   nothing and waives nothing, and with none the task is not assessed: no default is taken for
 //!   a waiver;
-//! - the approve names the head. One that covers it by time, or that stands over a merge of
-//!   documents it did not read, does not;
+//! - the approve names the head. One that covers it by time, or that stands over merges of the
+//!   default branch ([`super::carried`]), does not, nor do tests or pictures of an earlier commit;
 //! - each stamp of the catalogue is said: met at the head, waived by that assessment or by a gate
 //!   decision for the head ([`crate::gates`]) with its author and reason, or missing; a raise a
 //!   gate decision gave and the head does not carry blocks it, as it refuses the default land
@@ -163,7 +163,7 @@ pub(super) fn observed(
     let slug = &task.slug;
     let settings = super::Settings::of(main)?;
     let catalogue = Catalogue::of(main)?;
-    let needed = Needed::of(task, main, Some(head))?;
+    let needed = Needed::at_head(task, main, head)?;
     let at = format!("HEAD:{MANIFEST}");
     let policy = if succeeds(main, &["cat-file", "-e", &at]) {
         digest(&[&run_git(main, &["show", &at])?])

@@ -400,9 +400,6 @@ audit on main after the land's round files it within minutes
    `crates/tasks/tests/raw_fence.rs`, and on macOS the workspace's clippy for Linux,
    `tools/clippy-linux.sh`), and, when `apps/symphony-web` changed, the client built (`just client-update`) for its tests and
    pictures, its distribution never committed.
-5. Main is merged once, when the work is complete, and the targets steps 1 to 3 pick run again
-   at the new tip, before review, as main may have changed what the branch's code meets
-   ([after main moves](#after-main-moves)).
 
 A package's own run (`-p PACKAGE`) and the workspace's can differ, as Cargo turns on a
 dependency's features for every package one build takes: the workspace and `-p symphony-server`
@@ -1037,40 +1034,27 @@ owner: no review builds for it.
 ## After main moves
 
 A branch's evidence is of the commit it ran at, and main moves on meanwhile: what main gained can
-break the branch's change, or be broken by it, in a test neither side's evidence ran. A branch
-that adds a `symphony` subcommand and merges main's new test that lists the subcommands is red at
-its own tip, in a 0.2 s test it never ran.
+break the branch's change, or be broken by it, in a test neither side's evidence ran. That is the
+full run's to find (below), not the branch's.
 
-**A branch merges main once, at review, and never chases it after.** A task merges main into its
-branch when its work is complete and it is about to ask for review, so the review is of the
-change on main as it is (RULES.md `workflow/never-chase-main`). From then on it does not merge
-main because main moved: main moves with every landing, so a branch that merges, builds and
-measures finds main moved again when that ends, and would never reach its review. It lands
-once its stamps stand on its tip and it merges without conflict. It merges main again in two
-cases alone: its land reports a conflict, or a reviewer asks for the merge by naming what main
-gained that breaks the change or that the change breaks. A reviewer does not send a branch back
-only because main moved. A figure a guide quotes, such as a page's first-visit bytes or a
-binary's size, is measured once, at the review tip, and stays as measured there: no check
-compares a guide's figures with a fresh build, and the budgets are held by their tests.
-
-**After merging main, before review: the executor's and the reviewer's rule.** After a branch
-merges main, the closest targets of the packages the branch itself changed run again on the
-branch, at the new tip, before review, as main may have changed what they meet. They are the
-targets [steps 1 to 3](#picking-the-focused-set) pick at the new tip, where `main...HEAD` still
-lists the branch's own files alone; a package only main's commits touched is main's evidence, not
-the branch's. The evidence posted names the new tip. The reviewer approves only a tip the
-evidence names, and a branch that merges main during its review, in one of those two cases, runs
-them again first.
+**A branch never merges main unless its land refused** (RULES.md `workflow/never-chase-main`). It
+lands once its stamps stand on its tip and it merges without conflict: the land makes the merge.
+On a conflict the branch merges main and settles it, its closest targets run again at the new tip,
+and its reviewer reads the merge unless the conflicts were in documents alone
+([the default landing](TASKS.md#the-default-landing), "Merges of the default branch"). A reviewer
+does not send a branch back because main moved. A figure a guide quotes, such as a page's
+first-visit bytes or a binary's size, is measured once, at the review tip, and stays as measured
+there: no check compares a guide's figures with a fresh build, and the budgets are held by their
+tests.
 
 **A release candidate's fix merges `release-candidate`, never main, before its land.** A red's
 own task while the release run holds a candidate ([RELEASES](RELEASES.md#the-release-candidate))
 starts at the local branch `release-candidate` and merges it again before review, as that branch
-moves when another red's fix lands; the same rule then holds with `release-candidate` in place of
-main: its closest targets run again at the new tip, and the evidence names it. Its evidence is
+moves when another red's fix lands: its closest targets run again at the new tip, and the
+evidence names it. Its evidence is
 the red check's failures run alone at its tip, the commands its task names. Main is merged only
-when its land conflicts, after an approve, and then the approve, standing over a merge that
-settles documents alone or given afresh for the merged tip
-([TASKS](TASKS.md#the-default-landing)), leaves
+when its land conflicts, after an approve, and then the approve, standing over a
+merge that settles documents alone or given afresh for the merged tip ([TASKS](TASKS.md#the-default-landing)) leaves
 the candidate on the commit approved before the merge; a fix that needed no review has none, so
 its land then drops the candidate. One that merges main before any approve gives the candidate
 nothing it can take, and drops it. Where a pull request delivers it, the fix never merges

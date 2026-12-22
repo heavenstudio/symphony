@@ -18,16 +18,12 @@ A changes verdict returns the work to you: fix every finding, post the new compl
 request review again. Never review your own work, waive a required approval or perform a landing
 the task did not authorize.
 
-## The default branch, once
+## The default branch
 
-Merge the default branch into the branch once, when the work is complete and you are about to
-ask for review, so the review is of the change on the default branch as it is. Run the focused
-checks again at that tip and name it in the evidence. From then on never merge it because it
-moved. Merge again only when a land reports a conflict
-([rare-endings.md](rare-endings.md#a-refused-land)) or a reviewer asks for it by naming what the
-default branch gained. A figure a document quotes (a size, a count of bytes) is measured once, at
-that tip. Where the project names another branch for a task to merge, that branch stands in the
-default branch's place.
+The land merges your tip into the default branch: never merge the default branch into yours unless
+a land refused ([rare-endings.md](rare-endings.md#a-refused-land)). A figure a document quotes (a
+size, a count of bytes) is measured once, at the tip you ask review for. Where the project names
+another branch for a task to merge, merge that one once, before review.
 
 ## Evidence at the tip, once
 

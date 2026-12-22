@@ -586,11 +586,12 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   closes it with no verdict) or done by an approve standing; in progress or ready it is
   refused to `@executor`, to move it to review. Each other stamp is read at the tip: `tests`
   the task's recorded runs there, by [what clears what](#what-clears-a-red-run), `pictures` a post naming the tip with a picture, `owner` the owner's approve of the
-  tip, or of every card the task's branch posted, or of an earlier tip that only merges of the
-  default branch came after once a fresh reviewer approves the tip ([Needed stamps](#needed-stamps)). A missing one refuses, naming each and who gives it: `tests` or `pictures` to
-  `@executor`, at that tip; `review`, or an assessment of another tip, to `@orchestrator`, to
-  start an assessor or staff a fresh reviewer; an owner's approve that carries once a fresh
-  reviewer approves the tip, to `@orchestrator`, to staff one, holding nothing; one waiting on
+  tip, or of every card the task's branch posted ([Needed stamps](#needed-stamps)); or at a commit
+  that merges of the default branch alone came after (below). A missing
+  one refuses, naming each and who gives it: `tests` or `pictures` to `@executor`, at that tip;
+  `review`, or an assessment of another tip, to `@orchestrator`, to start an assessor
+  or staff a fresh reviewer; an owner's approve that carries once a fresh reviewer
+  approves the tip, to `@orchestrator`, to staff one, holding nothing; one waiting on
   `owner` alone, to
   `@orchestrator`, holds the task blocked from review (`Store::hold_blocked_on`, keeping its
   slot, on `check:owner`, the owner's approve of the tip, which reads as his decision: [what a
@@ -664,32 +665,22 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   each commit made before the verdict and before the task last went to review; the
   landing's line on the thread then says it judged by time. A commit after the named
   one, after the verdict, or during the review without a named tip refuses, naming it.
-- **An approve over one merge.** An approve naming a commit stands at a tip that is one
-  merge of the default branch into that commit, where the merge settles conflicts in
-  documents alone (`crates/tasks/src/land/carried.rs`): the merge an executor makes when a
-  land conflicts in a document, which no reviewer reads again. Three things hold of it. The
-  tip is a merge of two parents, the first the commit the approve names and the second a
-  commit the default branch holds, with nothing on top. Every path git's own merge of those
-  two leaves in conflict (`git merge-tree`, by its status and the paths it lists, whatever
-  the conflict: both sides changed, one deleted, a mode) is a document: a Markdown file
-  (`*.md`) the tip holds as a regular file (mode `100644`, no symbolic link or submodule)
-  that instructs no agent, so none under a `skills` folder and none named `AGENTS.md`,
-  `CLAUDE.md` or `RULES.md`, where a wrong settling misleads every agent and no test says so.
-  And the tip differs from that merge's tree in the conflicted paths alone. So what nobody
-  read is the settling of a conflict in a document: every other path, a document that did
-  not conflict among them, is as git merges what the reviewer read with what the default
-  branch landed, which is what the land itself makes of a tip. The land then needs the
-  task's `tests` green at that tip whatever its needs name, and says what it went by: `land
-  SLUG: approved by HANDLE at TIME, naming A, which stands over the one merge T of main at M
-  into it, which settles conflicts in documents alone (PATHS) and is git's own merge of the
-  two elsewhere; its tests are read at T`, the landing's line on the thread adding `its
-  approve of A stands over the one merge T of main into it`. A merge that settles a conflict
-  anywhere else (code, a file one side deleted, a guide, the rules, a skill) or changes a
-  path that did not conflict, each named with its paths, a commit on top of the merge, a
-  merge made on another commit than the approved one or of a commit the default branch does
-  not hold, and an approve naming no commit each go to the reviewer as before. The other
-  stamps read at the tip are as they were: a picture's post and the owner's approve name the
-  merge, and an assessment that read the approved commit is of another tip there.
+- **Merges of the default branch.** What stood at a commit A (`review`, `tests`, `pictures`,
+  the owner's approve, the assessment) stands at a tip reached from A by clean merges of the
+  default branch alone, any number, and nothing is given or run again
+  (`crates/tasks/src/land/carried.rs`). A clean merge has two parents, the second a commit the
+  default branch holds, and is git's own merge of them (`git merge-tree`), with no conflict and
+  no change by hand but in the generators' outputs, of which the land keeps the default branch's
+  side. A conflict settled by hand anywhere else is new work of the task's own, so its reviewer
+  reads that merge and its tests are green there, as for any other commit: the refusal names it.
+  Where those conflicts are in documents alone (a Markdown file kept as a regular file, no skill,
+  `AGENTS.md`, `CLAUDE.md` or `RULES.md`) the approve still stands, with `tests` green at the tip
+  whatever the task's needs name.
+  A red or unfinished run at a merge is newer word of the tests, and refuses. The land's lines
+  say what each stamp stood over, `naming A, which stands over 2 merges of main (T, S)`. Two
+  changes that break each other are the release run's to find. A waiver is for its one tip still, and a [delivery by
+  pull request](#a-land-delivered-by-a-pull-request) and a land by a custom workflow's edges take an
+  approve naming the head.
 - **No owner's answer left behind.** A worktree at a commit the land brings (on the branch,
   on another branch or detached at one of its commits) whose documents hold an owner's dated
   line under a card that no commit has (the owner's answer on a card only the branch holds,
@@ -710,20 +701,13 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   that worktree meanwhile.
 - **Back to review.** An approve that does not do (someone else's to give, or not
   covering the tip) sends the task back to review, said to `@orchestrator` or
-  `@reviewer`. A conflict in documents alone (every conflicted path a document, as above)
-  under an approve that names the tip is
-  said to `@executor`, which merges the default branch into its branch once, settling
-  the conflict in those documents and changing nothing else, runs its tests at the new tip
-  (the task's by its branch, done as it is, with nothing named:
-  [MACHINE_WORK](MACHINE_WORK.md#recording-builds-and-tests), "For which task")
-  and lands it again: the task stays done, its approve standing over that one merge
-  ([above](#the-default-landing), "An approve over one merge"), and a move back to review
-  would ask for a fresh one. Any other conflict, one under an approve that names no commit
-  or stands over a merge already, or a red check on the merge of the tip as
-  approved, is said to `@executor`, which merges the default branch into its branch and
-  fixes it there, then moves the task back to review itself (`just tasks move SLUG
-  review`) for a fresh approve naming the new tip, and the land runs again. The one done
-  task that may go
+  `@reviewer`. A conflict in documents alone, under an approve that names a commit, is said to
+  `@executor`, which merges the default branch into its branch, settles those documents and
+  nothing else, runs its tests and lands it again, the task done as it is. Any other conflict, or
+  a red check on the merge of the tip as approved, is said to
+  `@executor`, which merges the default branch into its branch and fixes it there, then moves
+  the task back to review itself (`just tasks move SLUG review`) for a fresh approve naming the
+  new tip, and the land runs again. The one done task that may go
   back is an approved one no landing has closed whose tip the default branch does not
   hold (one landed or merged by hand stays done, and what it still needs is a new
   task), moved by its executor, reviewer or orchestrator; the command line and the API
@@ -740,8 +724,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   the release run's `--due`, reads the land afterwards and moves the candidate to the newest
   commit of the branch an approve named, or the tip the landing line says its needed stamps
   stood on, that holds the candidate and the fix alone. A conflict goes back to `@executor` as
-  above, who merges the default branch then and lands again on its approve where the merge
-  settles documents alone, or asks for a fresh approve; the candidate keeps
+  above, who merges the default branch then and lands again, on its approve where the merge settles
+  documents alone or on a fresh one; the candidate keeps
   the commit approved before that merge, and one that needed no review has none, and drops
   it. A red whose fix landed with another
   red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),
@@ -1700,9 +1684,10 @@ its order (`crates/symphony/src/gates/stamps.rs`), each read at the branch's tip
 reader (`crates/tasks/src/stamps/read.rs`). A stamp the task needs there is met, missing
 or, for `owner`, held. A stamp its assessment left out is waived, the assessment's reason
 its why, its assessor the who and its line the link; with no assessment, a stamp the
-catalogue does not need by default is waived, saying so. A stamp stands on the tip alone:
-evidence naming another commit, a merge of the default branch included, is stale, not met,
-and the gate names the commit it stood on. A commit is named by a word of 7 to 40 hex
+catalogue does not need by default is waived, saying so. A gate reads the tip alone, but for
+`owner`: evidence naming another commit is stale there, not met, the gate naming that commit,
+though the land, which reads the repository, takes it over [merges of the default
+branch](#the-default-landing). A commit is named by a word of 7 to 40 hex
 digits, or a SHA-256 repository's whole 64, one digit at least, that the tip's id starts with. A done task whose branch the sweep
 removed is read at the tip its land merged: the second parent of the merge its landing's line
 names (`landed SLUG on main at MERGE`), else the commit the land's own line names (`land SLUG:
@@ -1716,9 +1701,7 @@ why.
   own commands in `crates/tasks` read the verdict words apart): met by an `approve`
   in the last round that names the tip, missing until then, the earlier rounds its
   past; an approve naming another commit, or none, is missing, naming what it
-  approved, the commit a merge of the default branch was made on among them: only the
-  land, which reads the repository, tells that an approve stands over that merge
-  ([the default landing](#the-default-landing)). A task done with no round, its assessment not having waived `review`,
+  approved. A task done with no round, its assessment not having waived `review`,
   landed without review: missing. A task done by a covered close
   ([above](#a-task-another-landing-covers)) or a concluded one ([above](#a-task-that-concludes))
   says so, waived.
@@ -1737,9 +1720,9 @@ why.
   approve said in chat that the task's orchestrator recorded ([Needed stamps](#needed-stamps)),
   drawn as the owner's with who recorded it, `Approved by the owner at 1a2b3c4, recorded from
   chat by HANDLE`: met; held until then. The owner's approve of an earlier tip carried over
-  merges of the default branch ([Needed stamps](#needed-stamps)) is met once a fresh reviewer's
-  approve names the tip, fresh by the land's own rule, and missing, not held, until then, the
-  gate naming both commits. Needed or not, it is held while a card the task posted
+  merges of the default branch ([Needed stamps](#needed-stamps)) is met, or, where one of them
+  was settled by hand, missing, not held, until a fresh reviewer's approve names the
+  tip, the gate naming both commits. Needed or not, it is held while a card the task posted
   waits on the owner, by the sign-off lane's rule above. Until the task page is ported
   ([the design](analysis/needed-stamps.md#the-task-page)), its approval offers the stamp:
   where no plugin's board action offers anything, the Symphony's own, `owner-approve`,
@@ -1884,24 +1867,23 @@ landing](#the-default-landing)).
   approve stops it), and nothing came after the
   newest of those approves but the owner's lines: every commit on T's first-parent line after the
   one the owner's page showed when the owner gave it (the commit before the first that carries the
-  approve) adds the owner's lines under those cards and nothing else, or is a merge of the default
-  branch that is git's own merge of its two parents. Any other commit after it, code, a document or
-  a card's text, keeps it from standing, whoever reviewed it: the owner asked for a look of their
-  own, and its reading names that commit. Met by the cards, the reading names them, `Approved by the
-  owner on card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. The
+  approve) adds the owner's lines under those cards and nothing else, or is a clean merge of the default
+  branch ([the default landing](#the-default-landing)). Any other commit after it, code, a document or a card's text,
+  keeps it from standing, whoever reviewed it: the owner asked for a look of their own, and its
+  reading names that commit. Met by the cards, the reading names them, `Approved by the owner on
+  card NAME, at 1a2b3c4`, which the task page shows and the land's line carries. The
   owner's approve of an earlier tip of the task, on the thread or recorded from chat, carries to T
-  where every commit on T's first-parent line since it is a merge of the default branch
-  (`land::carried::of_default`, the rule by which a reviewer's approve stands over a merge: two
-  parents, the second a commit the default branch holds, git's own merge or one whose conflict was
-  settled by hand) and the thread's newest review verdict is a fresh reviewer's approve naming T
+  as every stamp does, `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
+  branch to 5e6f7a8`. Where one of those merges was settled by hand, it carries once
+  the thread's newest review verdict is a fresh reviewer's approve naming T
   (`read::reviewed`; the land, the task page's gate and the end of a hold on the owner's approve
   each hold that reviewer to the land's rule for an approve as the board reads it then,
   `land::needs::owner_carried`, `land::independent`, so one that orchestrates the task since its
-  approve gives none): `Approved by the owner at 1a2b3c4, carried over 1 merge of the default
-  branch to 5e6f7a8, which HANDLE approved`. Before that approve it reads `… once a fresh reviewer
-  approves it`: the land gives it to a fresh reviewer, to `@orchestrator`, holding nothing on the
-  owner, and the task page's gate reads it missing, with no Approve offered. A commit of the
-  task's own after the approve ends it, and the owner is asked again. That a task waiting on the
+  approve gives none), the reading ending `, which HANDLE approved`. Before that
+  approve it reads `… once a fresh reviewer approves it`: the land gives it
+  to a fresh reviewer, to `@orchestrator`, holding nothing on the owner, and the
+  task page's gate reads it missing, with no Approve offered. A commit of the task's own
+  after the approve ends it, and the owner is asked again. That a task waiting on the
   owner alone is left as it is until they approve, and merged once after, is the orchestrator's
   conduct ([its page](../../.agents/skills/task-orchestrator/project.md)). It is never waived.
 - **The owner's approve said in chat** reaches the board through the task's orchestrator, as the

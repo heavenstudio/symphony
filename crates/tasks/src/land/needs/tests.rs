@@ -119,16 +119,56 @@ fn the_lands_line_says_what_it_needs_from_where_and_each_stamp_standing() {
     );
 }
 
+/// Tests stand at the tip from the newest commit under merges of the default branch where they are
+/// green, and a newer red or unfinished run, at the tip or between, is the word that counts.
 #[test]
-fn a_stamp_required_beside_the_needs_is_added_once() {
-    let mut unassessed = Needed::of(&task(Vec::new()), &nowhere(), Some(TIP)).unwrap();
-    unassessed.require(TESTS);
-    unassessed.require(TESTS);
-    assert_eq!(unassessed.stamps, ["review", "tests"]);
-    assert!(unassessed.told(), "the land says what it needs");
-    let mut named = needed(&["tests", "review"], Some(TIP));
-    named.require(TESTS);
-    assert_eq!(named.stamps, ["tests", "review"]);
+fn tests_stand_from_an_earlier_commit_unless_a_newer_run_says_otherwise() {
+    const BETWEEN: &str = "e5f6a7b8dddddddddddddddddddddddddddddddd";
+    let mut tests = needed(&["tests"], Some(TIP));
+    let at = |commit: &str, number: u8, exit: i32| {
+        let mut run = run(number, "cargo test -p x", Phase::Test, exit);
+        run.commit = Some(commit.into());
+        run
+    };
+    let read = |needed: &Needed, runs: Vec<Record>| {
+        let (met, missing) = standing(needed, TIP, &evidence(&[], runs));
+        met.into_iter()
+            .map(|(_, detail)| (true, detail))
+            .chain(missing.into_iter().map(|stamp| (false, stamp.detail)))
+            .next()
+            .unwrap()
+    };
+    let green = at(OTHER, 1, 0);
+    assert!(!read(&tests, vec![green.clone()]).0, "no merge carries it");
+    tests.over = vec![BETWEEN.into(), OTHER.into()];
+    assert_eq!(
+        read(&tests, vec![green.clone()]),
+        (
+            true,
+            "Green at 7c0ffee: `cargo test -p x`, standing over 2 merges of the default branch"
+                .into()
+        )
+    );
+    for newer in [TIP, BETWEEN] {
+        let (met, detail) = read(&tests, vec![green.clone(), at(newer, 2, 101)]);
+        assert!(!met);
+        assert!(
+            detail.starts_with(&format!("red at {}: ", &newer[..7])),
+            "{detail}"
+        );
+    }
+    let mut going = at(BETWEEN, 2, 0);
+    going.state = recorded::Step::Running;
+    let (met, detail) = read(&tests, vec![green, going]);
+    assert!(
+        !met && detail.contains("still going at e5f6a7b"),
+        "{detail}"
+    );
+    // With no run anywhere, what is said is the tip's.
+    assert_eq!(
+        read(&tests, Vec::new()),
+        (false, "No build or test recorded for it at 4be91c2".into())
+    );
 }
 
 #[test]

@@ -26,14 +26,12 @@
 //!    orchestrated it, nor its filer ([`independent`]). The approval covers the branch's tip:
 //!    the commit the verdict names, else, when it names none of the branch's, every commit of the
 //!    branch made before it and before the task last went to review (the board records no tip, so
-//!    the landing says on the thread that it judged by time), or the commit the tip merges the
-//!    default branch into, by a merge that settles documents alone, the task's tests then read
-//!    at the tip whatever it needs ([`carried`]). A commit it does not cover refuses,
-//!    naming it. An approve that does not do sends the task back to review for a fresh one; a
-//!    conflict or a red on the tip as approved is said to its executor, which fixes it on the
-//!    branch and sends the task back to review itself (a conflict in documents alone it settles
-//!    by one merge the approve stands over, the task left done), and so is a worktree at a commit the land
-//!    brings (on the branch, on another or detached) that holds an owner's answer no commit has
+//!    the landing says on the thread that it judged by time), or a commit that merges of the
+//!    default branch alone came after, nothing but documents settled by hand ([`carried`]). A
+//!    commit it does not cover refuses, naming it. An approve that does not do sends the task back
+//!    to review for a fresh one; a conflict or a red on the tip as approved is said to its
+//!    executor, which fixes it on the branch and sends the task back to review itself, and so is a
+//!    worktree at a commit the land brings (on the branch, on another or detached) that holds an owner's answer no commit has
 //!    ([`Landing::owner_lines`]): the owner's answer on a card the branch posted, which a land of
 //!    its commits would leave behind. A worktree git cannot read for that refuses the land, said to
 //!    the one landing. A tip the default branch holds already is
@@ -760,8 +758,7 @@ pub enum Covered {
     Named,
     /// It names none of the branch's commits, and each of the branch's `n` commits is older.
     ByTime(usize),
-    /// It names the commit the tip merges the default branch into, a merge that settles documents
-    /// alone ([`carried`]).
+    /// It names a commit that merges of the default branch alone came after ([`carried`]).
     Merged(carried::Carried),
 }
 
@@ -829,7 +826,7 @@ pub fn covered(
         Ok(carried) => return Ok(Covered::Merged(carried)),
         Err(Some(why)) => {
             return Err(format!(
-                "{slug}'s tip {} is one merge over its approved commit, but {why}",
+                "{slug}'s tip {} is merges of the default branch over its approved commit, but {why}",
                 short(tip)
             ));
         }
@@ -1938,8 +1935,9 @@ struct Landing<'a> {
     now: &'a (dyn Fn() -> Instant + Sync),
     /// The `tasks` running the land, which records a review command it starts.
     recorder: Option<&'a Path>,
-    /// Whether the task's approve names the tip it lands, so a conflict in documents alone is
-    /// its executor's to settle by one merge the approve stands over ([`carried`]).
+    /// Whether the task's approve names the tip it lands or stands there over merges, so a
+    /// conflict in documents alone is its executor's to settle by a merge it stands over
+    /// ([`carried`]).
     named: bool,
     /// What answers a delivery's verbs in place of the command `[land] delivery` names
     /// ([`delivery::Transport`]): a test's.
@@ -2303,10 +2301,13 @@ impl Landing<'_> {
             }
             None => Judged::Stamped(needed.stood(&tip)),
         };
-        self.named = matches!(judged, Judged::Approved(Covered::Named));
-        // An approve standing over a merge it did not read says the change was read; that it
+        self.named = matches!(
+            judged,
+            Judged::Approved(Covered::Named | Covered::Merged(_))
+        );
+        // An approve standing over a document settled by hand says the change was read; that it
         // works as merged is the tests' to say, read at the tip whatever the task's needs name.
-        if let Judged::Approved(Covered::Merged(_)) = &judged {
+        if matches!(&judged, Judged::Approved(Covered::Merged(over)) if !over.settled.is_empty()) {
             needed.require(needs::TESTS);
         }
         // Standing on the tip: each stamp but `review` by its reader.
@@ -2530,10 +2531,9 @@ impl Landing<'_> {
                 if *n == 1 { "is" } else { "are" }
             ),
             Judged::Approved(Covered::Merged(carried)) => format!(
-                "{landed}; its approve of {} stands over the one merge {} of {default} into \
-                 it{pushed}",
+                "{landed}; its approve of {} stands over {}{pushed}",
                 short(&carried.approved),
-                short(&carried.merge)
+                carried::merges(carried.merges.len(), &default)
             ),
             _ => line.clone(),
         };
@@ -3566,18 +3566,17 @@ impl Landing<'_> {
         )
     }
 
-    /// What the executor does when the branch, its approve naming its tip, conflicts with the
-    /// default branch in documents alone ([`carried::document`]): the one merge an approve
-    /// stands over ([`carried`]), with no reviewer.
+    /// What the executor does when the branch, its approve standing at its tip, conflicts with the
+    /// default branch in documents alone ([`carried::document`]): a merge the approve stands over
+    /// ([`carried`]), with no reviewer.
     fn settle_on_branch(&self) -> String {
         let (slug, default) = (self.slug, &self.settings.default_branch);
         format!(
-            "Merge {default} into {slug} once, settling the conflict in those documents and \
-             changing nothing else, run its tests at the new tip through the project's recorded \
-             recipes, and land it again: an approve naming the commit merged into stands over \
-             that one merge, so {slug} stays as it is and no reviewer reads it again. A change \
-             beyond those conflicts, or a move back to review, asks for a fresh approve of the \
-             new tip"
+            "Merge {default} into {slug}, settling the conflict in those documents and changing \
+             nothing else, run its tests at the new tip through the project's recorded recipes, \
+             and land it again: its approve stands over that merge, so {slug} stays as it is and \
+             no reviewer reads it again. A change beyond those conflicts, or a move back to \
+             review, asks for a fresh approve of the new tip"
         )
     }
 

@@ -399,9 +399,10 @@ fn holding(roles: &[(&str, &str)]) -> Task {
 }
 
 /// The owner's approve carried to the tip over a merge of the default branch, read in the
-/// repository, ends the hold once a reviewer's approve of the tip stands that the land takes
-/// (`land::needs::owner_carried`): one by the session that orchestrates the task since, which the
-/// land refuses, ends nothing, nor does one whose roles the board cannot say.
+/// repository: over a clean one it ends the hold by itself; over one changed by hand, once a
+/// reviewer's approve of the tip stands that the land takes (`land::needs::owner_carried`): one by
+/// the session that orchestrates the task since, which the land refuses, ends nothing, nor does
+/// one whose roles the board cannot say.
 #[test]
 fn a_carried_approve_ends_the_hold_only_by_a_reviewers_approve_the_land_takes() {
     use crate::gates::tests::git;
@@ -424,7 +425,21 @@ fn a_carried_approve_ends_the_hold_only_by_a_reviewers_approve_the_land_takes() 
         root,
         &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
     );
+    let clean = git(root, &["rev-parse", "HEAD"]);
+    let owners = [post(1, "owner", "msg", &format!("approve {approved}"))];
+    assert_eq!(
+        approves(&owners, &clean, root, &[], None, unasked),
+        Some(format!(
+            "the owner approved {}, carried to {}",
+            &approved[..7],
+            &clean[..7]
+        ))
+    );
+    tree.write("hand.txt", "by hand");
+    git(root, &["add", "hand.txt"]);
+    git(root, &["commit", "-q", "--amend", "--no-edit"]);
     let tip = git(root, &["rev-parse", "HEAD"]);
+    assert_eq!(approves(&owners, &tip, root, &[], None, unasked), None);
     let thread = [
         post(1, "owner", "msg", &format!("approve {approved}")),
         post(
