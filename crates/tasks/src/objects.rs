@@ -1,11 +1,12 @@
 //! How the board reads its types from the JSON it holds: as a [`Value`] ([`read`]), every answer
 //! of the store (`Store::read`, `Store::transact` and their kin decode through it), an attempt's
 //! row, facts and artifacts, the fields the board keeps on a task, the dump's tables and the
-//! project file's workflow tables; and as text it drops when it does not read ([`parse`]), the
-//! files and lines the board keeps beside its database. The board and its database write each
-//! struct of them as an object, so a struct is read from an object alone. A read that needs no
-//! reader of a list or a struct of its own takes the value apart by field ([`items`], [`fields`]),
-//! each field read through [`read`], as the dispatch reads the rows of many recipients.
+//! project file's workflow tables; and as text, dropped when it does not read ([`parse`]) or
+//! refused with why ([`told`]), the files and lines the board keeps beside its database. The board
+//! and its database write each struct of them as an object, so a struct is read from an object
+//! alone. A read that needs no reader of a list or a struct of its own takes the value apart by
+//! field ([`items`], [`fields`]), each field read through [`read`], as the dispatch reads the rows
+//! of many recipients.
 //!
 //! `serde_json` reads a struct from an object or from an array of its fields in order, from a
 //! value and from text alike, so each derived `Deserialize` it reads links two readers of the
@@ -20,8 +21,8 @@
 //! - an array where a struct belongs is refused as the wrong type, as any other value there is;
 //! - a map's key is read as the string it is, where `serde_json` parses one for a key that is a
 //!   number, a boolean or a derived newtype: such a map is refused, and the board reads none;
-//! - text read by [`parse`] is a value first, so an object that says a field twice reads with
-//!   the later one, where `serde_json` refuses a struct's duplicate field from text;
+//! - text read by [`parse`] or [`told`] is a value first, so an object that says a field twice
+//!   reads with the later one, where `serde_json` refuses a struct's duplicate field from text;
 //! - a row of an open table is handed only the fields its struct names, so it reads past a field
 //!   an additive step added ([`Rows::Open`]), but where a copy reads it exactly
 //!   ([`read_exact`]), as `serde_json` does;
@@ -52,6 +53,12 @@ pub(crate) fn read_exact<T: DeserializeOwned>(value: &Value) -> Result<T, Error>
 /// `T`: for what the board drops when it cannot read it, as it says nothing of why.
 pub(crate) fn parse<T: DeserializeOwned>(text: impl AsRef<[u8]>) -> Option<T> {
     read(&value(text.as_ref())?).ok()
+}
+
+/// `text` read as [`parse`] reads it, or why not: for a file the board wrote whose refusal is told.
+/// Text that is not JSON is refused with its line and column, a value that is not a `T` without.
+pub(crate) fn told<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
+    read(&serde_json::from_slice(text.as_bytes())?)
 }
 
 /// `text` as the JSON value it is.

@@ -1,4 +1,4 @@
-use super::{fields, items, parse, read, read_exact};
+use super::{fields, items, parse, read, read_exact, told};
 use crate::execution::{
     Artifact, Asked, Binding, Cancellation, Cleanup, Collection, Dispatch, Ending, Identity, Lease,
     Pending, Pin, Relation, Row, State,
@@ -630,6 +630,22 @@ fn text_reads_differently_only_for_an_array_as_a_struct_and_a_field_said_twice()
         "duplicate field `id` at line 1 column 40"
     );
     assert_eq!(parse::<Binding>(twice).unwrap().id, "second");
+}
+
+#[test]
+fn text_told_why_it_does_not_read_names_its_place_only_where_it_is_not_json() {
+    let read = told::<Binding>(r#"{"id": "res", "generation": "g1"}"#);
+    assert_eq!(read.unwrap().id, "res");
+    for (text, why) in [
+        ("{", "EOF while parsing an object at line 1 column 1"),
+        (r#"{"id": "res"}"#, "missing field `generation`"),
+        (
+            r#"{"id": 1, "generation": "g1"}"#,
+            "invalid type: number, expected a string",
+        ),
+    ] {
+        assert_eq!(told::<Binding>(text).unwrap_err().to_string(), why);
+    }
 }
 
 /// A recipient's row as a derived reader reads it: a field it needs, an option of a struct, a

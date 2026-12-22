@@ -173,7 +173,7 @@ pub fn of(
     fields
         .get(crate::red::FIELDS)
         .and_then(|board| board.get(FIELD))
-        .and_then(|value| serde_json::from_value::<Vec<Aside>>(value.clone()).ok())
+        .and_then(|value| crate::objects::read::<Vec<Aside>>(value).ok())
         .unwrap_or_default()
         .into_iter()
         .filter(|aside| aside.task == slug)
