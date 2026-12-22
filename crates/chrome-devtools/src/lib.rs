@@ -538,8 +538,9 @@ fn prefetch(headers: &Value) -> bool {
     })
 }
 
-/// The variable a leash reads its browser and profile from, as JSON `[binary, profile]`. The
-/// launching program sets it for itself run again, so no person sets it and no read says anything.
+/// The variable a leash reads its browser, its profile and whether the browser starts at a phone's
+/// scale from, as JSON `[binary, profile, phone]`. The launching program sets it for itself run
+/// again, so no person sets it and no read says anything.
 const LEASH: symphony_env::Var = symphony_env::CHROME_LEASH;
 
 /// How a launch starts the leash that owns its browser: the launching program run again with
@@ -549,6 +550,7 @@ pub struct Leash {
     program: PathBuf,
     args: Vec<String>,
     reports: bool,
+    phone: bool,
 }
 
 impl Leash {
@@ -557,7 +559,17 @@ impl Leash {
             program: program.into(),
             args: args.iter().map(|arg| (*arg).to_string()).collect(),
             reports: true,
+            phone: false,
         }
+    }
+
+    /// Start the browser at the scale of the phone's screen ([`PHONE`]), for a page put on it
+    /// ([`Chrome::phone_screen`]): Chrome 159 lays a frame in a process of its own (a sandboxed
+    /// one) out at the browser's scale over the emulated one, a third of its size where they differ.
+    #[must_use]
+    pub fn phone(mut self) -> Self {
+        self.phone = true;
+        self
     }
 
     /// Keep the leash's own reports (each shutdown, a slow cleanup) off the launcher's stderr.
@@ -574,20 +586,21 @@ impl Leash {
 /// its profile. The exit code to end that run with; `None` in every other run.
 pub fn leash_main() -> Option<i32> {
     let config = std::env::var(LEASH.name).ok()?;
-    let Ok((binary, profile)) = serde_json::from_str::<(String, PathBuf)>(&config) else {
+    let Ok((binary, profile, phone)) = serde_json::from_str::<(String, PathBuf, bool)>(&config)
+    else {
         leash_report(format_args!(
             "Chrome leash: unreadable {} {config:?}",
             LEASH.name
         ));
         return Some(2);
     };
-    Some(leash(&binary, &profile))
+    Some(leash(&binary, &profile, phone))
 }
 
-fn leash(binary: &str, profile: &Path) -> i32 {
+fn leash(binary: &str, profile: &Path, phone: bool) -> i32 {
     let started = std::fs::File::create(profile.with_extension("stderr")).and_then(|stderr| {
         Command::new(binary)
-            .args(chrome_args(profile))
+            .args(chrome_args(profile, phone))
             // Chrome works in its profile, never in its launcher's folder (a test's package, in a
             // release run's checkout): what it starts that leaves its group, as its crash handler
             // does (double-forked into a group of its own), works where it was started until it
@@ -676,7 +689,7 @@ fn leash(binary: &str, profile: &Path) -> i32 {
     status.map_or(0, |status| status.code().unwrap_or(1))
 }
 
-fn chrome_args(profile: &Path) -> Vec<String> {
+fn chrome_args(profile: &Path, phone: bool) -> Vec<String> {
     [
         "--headless=new",
         "--mute-audio",
@@ -720,6 +733,7 @@ fn chrome_args(profile: &Path) -> Vec<String> {
     ]
     .into_iter()
     .map(String::from)
+    .chain(phone.then(|| format!("--force-device-scale-factor={}", PHONE.2)))
     .chain([
         format!("--user-data-dir={}", profile.display()),
         "about:blank".into(),
@@ -890,7 +904,10 @@ impl Owner {
             ])
             .arg(&leash.program)
             .args(&leash.args)
-            .env(LEASH.name, json!([binary, profile]).to_string())
+            .env(
+                LEASH.name,
+                json!([binary, profile, leash.phone]).to_string(),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(if leash.reports {

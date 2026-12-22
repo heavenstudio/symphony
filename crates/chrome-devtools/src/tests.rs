@@ -262,7 +262,11 @@ fn a_wait_says_the_check_that_ended_it_however_late_its_error_is_made() {
 #[test]
 fn browser_leash() {
     let Some(code) = crate::leash_main() else {
-        let args = chrome_args(Path::new("/private/profile"));
+        // At the phone's scale for a phone alone.
+        let scale = String::from("--force-device-scale-factor=3");
+        assert!(chrome_args(Path::new("/private/profile"), true).contains(&scale));
+        let args = chrome_args(Path::new("/private/profile"), false);
+        assert!(!args.contains(&scale));
         assert!(args.contains(&"--mute-audio".into()));
         assert!(args.contains(&"--user-data-dir=/private/profile".into()));
         // The page under test runs at foreground priority however Chrome counts its tab.

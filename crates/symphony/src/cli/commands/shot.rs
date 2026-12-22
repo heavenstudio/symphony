@@ -619,8 +619,12 @@ fn said<T>(
 fn run(shot: &Shot, binary: &str, out: &mut dyn Write) -> Result<(), String> {
     let program = std::env::current_exe()
         .map_err(|error| format!("this program's own path, to leash Chrome: {error}"))?;
-    let mut chrome = Chrome::launch(binary, &Leash::new(program, &[]).quiet())
-        .map_err(|error| error.to_string())?;
+    let leash = Leash::new(program, &[]).quiet();
+    let leash = match shot.view {
+        View::Phone => leash.phone(),
+        View::Size(..) => leash,
+    };
+    let mut chrome = Chrome::launch(binary, &leash).map_err(|error| error.to_string())?;
     // The page's load: its view, its navigation and its drawing, within one wait.
     let wait = Wait::begin(&mut chrome, shot.timeout, Duration::ZERO);
     prepare(&mut chrome, shot, wait)?;
