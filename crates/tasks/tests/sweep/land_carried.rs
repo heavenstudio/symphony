@@ -279,7 +279,11 @@ fn a_merge_that_settles_a_conflict_by_hand_goes_back_to_its_reviewer() {
     let task = r.board.store.get(SLUG).unwrap();
     assert_eq!(task.status, "review");
     let needed = Needed::of(&task, &r.root, Some(&top)).unwrap();
-    assert_eq!(needed.over, [by_hand.clone()], "nothing given at the tip A");
+    assert_eq!(
+        needed.over,
+        [by_hand.as_str()],
+        "nothing given at the tip A"
+    );
     // Approved itself, the merge stands under the clean one after it.
     assert!(matches!(answer(&r, &wt, &by_hand), Ok(Covered::Merged(_))));
 }
