@@ -157,6 +157,7 @@ fn read_posted(
         posted: posted(tip),
         by: "owner".into(),
         merged: Vec::new(),
+        stands: 0,
     };
     let read = Reads {
         thread,
@@ -888,6 +889,7 @@ fn a_deciders_approve_meets_the_owner_gate_on_the_thread_and_on_the_cards() {
         posted: Posted::Nothing,
         by: "owner".into(),
         merged: Vec::new(),
+        stands: 0,
     };
     let owner_gate =
         |thread: &[Message], deciders: &[String], posted: &dyn Fn(&str) -> Approval| {
@@ -913,6 +915,7 @@ fn a_deciders_approve_meets_the_owner_gate_on_the_thread_and_on_the_cards() {
         },
         by: "ana".into(),
         merged: Vec::new(),
+        stands: 0,
     };
     assert_eq!(
         owner_gate(&[], &deciders, &cards),
@@ -938,6 +941,7 @@ fn the_owner_gate_names_the_machines_person_by_how_they_are_shown() {
         posted: Posted::Nothing,
         by: "owner".into(),
         merged: Vec::new(),
+        stands: 0,
     };
     let owner_gate = |thread: &[Message]| {
         let read = Reads {
@@ -1111,8 +1115,8 @@ fn the_owners_approve_alone_gives_a_gate() {
 /// The commit the owner approved before the merge of the default branch that makes [`TIP`].
 const EARLIER: &str = "a1b2c3d4cccccccccccccccccccccccccccccccc";
 
-/// The owner's approve of an earlier commit that only merges of the default branch came after
-/// carries to the tip: its gate is missing, waiting on a fresh reviewer's approve and held on no
+/// The owner's approve of an earlier commit that only merges of the default branch came after, one
+/// of them changing more than its conflicts, carries to the tip by a reviewer: its gate is missing, waiting on a fresh reviewer's approve and held on no
 /// owner, and met, the owner's line its link, once one names the tip.
 #[test]
 fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_owner_gate() {
@@ -1122,6 +1126,7 @@ fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_own
         posted: Posted::Nothing,
         by: "owner".into(),
         merged: vec![EARLIER.into()],
+        stands: 0,
     };
     let owner_gate = |thread: &[Message]| {
         let read = Reads {
@@ -1188,6 +1193,7 @@ fn a_carry_meets_the_owner_gate_only_by_an_approve_the_land_takes() {
         posted: Posted::Nothing,
         by: "owner".into(),
         merged: vec![EARLIER.into()],
+        stands: 0,
     };
     let thread = [
         line(4, "msg", "owner", &format!("approve {}", &EARLIER[..7])),

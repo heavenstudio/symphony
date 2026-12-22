@@ -22,9 +22,9 @@
 //!    those approves: the commit the owner's page showed when the owner gave it. Each commit after
 //!    B up to T, on T's first-parent line, adds the owner's lines under the posted cards and
 //!    nothing else ([`owners_only`]: their marks and their places in the register may move with
-//!    them, as a save regroups it), or is a merge of the default branch that brings only what the
-//!    default branch had ([`of_main`]). A commit a reviewer approved is no exception: the owner
-//!    asked for a look of their own.
+//!    them, as a save regroups it), or is a merge of the default branch that changes nothing but
+//!    the paths it conflicted in ([`carried`]). A commit a reviewer approved is no exception: the
+//!    owner asked for a look of their own.
 //!
 //! The walk goes from T down its first-parent line to the first commit that is neither; the
 //! approve stands when that commit does not carry it yet, so it came after it.
@@ -70,6 +70,9 @@ pub struct Approval {
     /// (`land::carried::below`): an approve of the owner's naming one carries to the tip
     /// (`read::owner_with_by`).
     pub merged: Vec<String>,
+    /// How many of `merged`, from the first, it carries from by itself (`land::carried::standing`):
+    /// past a merge that changes more than its conflicts, a reviewer's approve carries it.
+    pub stands: usize,
 }
 
 /// What the cards the branch at `tip` posted say of its `owner` stamp, read in the main checkout
@@ -93,7 +96,13 @@ pub fn read_by(main: &Path, tip: &str, deciders: &[String]) -> Approval {
         let (posted, by) =
             approval(main, tip, &default_tip, &base, deciders).unwrap_or_else(nothing);
         let merged = carried::below(main, &default_tip, &base, tip).unwrap_or_default();
-        Some(Approval { posted, by, merged })
+        let stands = carried::standing(main, &default_tip, &base, tip).len();
+        Some(Approval {
+            posted,
+            by,
+            merged,
+            stands,
+        })
     });
     read.unwrap_or_else(|| {
         let (posted, by) = nothing();
@@ -101,6 +110,7 @@ pub fn read_by(main: &Path, tip: &str, deciders: &[String]) -> Approval {
             posted,
             by,
             merged: Vec::new(),
+            stands: 0,
         }
     })
 }
@@ -185,8 +195,7 @@ fn approval(
 
 /// Where `tip` forked from the default branch, at `default_tip`: their merge base. For a tip the
 /// default branch holds already, its merge base with the default branch as it was before the
-/// merge that brought it in (the oldest commit on the default branch's first-parent line that
-/// holds it), so what its branch posted reads the same once it landed: on a done task's page, and
+/// merge that brought it in ([`carried::before`]), so what its branch posted reads the same once it landed: on a done task's page, and
 /// to a delivery that reads the evidence again after its merge. None where git could not say.
 fn fork(main: &Path, tip: &str, default_tip: &str) -> Option<String> {
     let base = stdout(main, &["merge-base", default_tip, tip])?
@@ -195,15 +204,7 @@ fn fork(main: &Path, tip: &str, default_tip: &str) -> Option<String> {
     if base != tip {
         return Some(base);
     }
-    let range = format!("{tip}..{default_tip}");
-    let after = stdout(
-        main,
-        &["rev-list", "--first-parent", "--ancestry-path", &range],
-    )?;
-    let Some(merge) = after.lines().last() else {
-        return Some(base);
-    };
-    let before = rev(main, &format!("{merge}^1^{{commit}}"))?;
+    let before = carried::before(main, default_tip, tip);
     let base = stdout(main, &["merge-base", &before, tip])?;
     Some(base.trim().to_string())
 }
@@ -234,7 +235,7 @@ fn newest_of(card: &Card, whose: impl Fn(&Said) -> bool) -> Option<Said> {
 
 /// The newest commit on `tip`'s first-parent line past `base` that neither adds only the owner's
 /// lines under the cards `posted` ([`owners_only`]) nor merges the default branch, at
-/// `default_tip`, as git would ([`of_main`]); where every one does, the commit the oldest of them
+/// `default_tip`, changing nothing else ([`carried`]); where every one does, the commit the oldest of them
 /// follows. Inside, none where the line holds no commit; none at all where git could not say.
 fn first_other(
     main: &Path,
@@ -257,7 +258,7 @@ fn first_other(
         let only = match parents[..] {
             [parent] => owners_only(main, parent, id, posted, folders)?,
             _ => carried::of_default(main, default_tip, &parents)
-                .is_some_and(|(ours, theirs)| of_main(main, id, ours, theirs)),
+                .is_some_and(|(ours, theirs)| carried::settles(main, id, ours, theirs).is_ok()),
         };
         if !only {
             return Some(Some(id.to_string()));
@@ -292,16 +293,6 @@ fn owners_only(
         }
         _ => false,
     }))
-}
-
-/// Whether the commit `id`, which merges `theirs`, a commit the default branch holds, into `ours`
-/// ([`carried::of_default`]), brings only what the default branch had: its tree is git's own merge
-/// of the two, which it made without a conflict. A merge git cannot read is not one.
-fn of_main(main: &Path, id: &str, ours: &str, theirs: &str) -> bool {
-    let Ok((tree, conflicted)) = carried::merged(main, ours, theirs) else {
-        return false;
-    };
-    conflicted.is_empty() && rev(main, &format!("{id}^{{tree}}")).is_some_and(|own| own == tree)
 }
 
 /// What a card says that the branch wrote: its text and its lines but the owner's dated lines,

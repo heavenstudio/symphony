@@ -1,9 +1,9 @@
 //! The owner's approve of an earlier tip carried over merges of the default branch
 //! (docs/workflow/TASKS.md, "Needed stamps"), in scratch repositories on a board of their own:
 //! which commits an approve carries from, walking down a tip's first-parent line ([`below`]); and
-//! the land of a task the owner approved before main conflicted with it, its executor's merge
-//! settling the conflict by hand: it waits on a fresh reviewer's approve of that merge, never on
-//! the owner, and lands on it; a commit of the task's own after the approve asks the owner again;
+//! the land of a task the owner approved before main conflicted with it: over a merge that settles
+//! the conflict alone the approve stands by itself; one that changes another path too waits on a
+//! fresh reviewer's approve, never on the owner, and lands on it; a commit of the task's own after the approve asks the owner again;
 //! and an approve no fresh reviewer gave carries nothing.
 
 use super::stamps::{assess, green, in_review, landed_by, told};
@@ -100,8 +100,45 @@ fn an_approve_carries_from_the_commits_only_merges_of_main_came_after() {
     assert!(carried_from(&r, &bare).is_empty());
 }
 
+/// What a merge writes that settles the page's conflict and changes another path by hand.
+const BY_HAND: [(&str, &str); 2] = [
+    ("ui/page.gd", "extends Container\n"),
+    ("ui/hand.gd", "extends Node\n"),
+];
+
+/// The owner approved the task's tip, main then conflicted with it, and its executor settled the
+/// conflict and nothing else: it lands on that approve and the tests of that tip, no reviewer's
+/// approve and no run asked for.
+#[test]
+fn the_owners_approve_stands_over_a_merge_that_settles_its_conflict_alone() {
+    let r = Repo::new();
+    manifest(&r, "");
+    let slug = "ui/kept-look";
+    let (staff, approved) = in_review(&r, slug, &[("ui/page.gd", "extends Node\n")]);
+    (r.board.store)
+        .say(slug, "owner", &format!("approve {approved}"), None)
+        .unwrap();
+    assess(&r, slug, &staff.assessor, &["tests", "owner"], &approved);
+    green(&r, slug, &approved);
+    main_moves(&r, "ui/page.gd", "extends Control\n");
+    let wt = r.dir.join(slug.replace('/', "-"));
+    let tip = merged_in(&wt, "main", &BY_HAND[..1]);
+    let (said, result) = landed_by(&r, slug, &staff.orch);
+    result.unwrap();
+    assert!(
+        said.contains(&format!(
+            "owner: Approved by the owner at {}, carried over 1 merge of the default branch to \
+             {}\n",
+            &approved[..7],
+            &tip[..7]
+        )),
+        "{said}"
+    );
+    assert_eq!(head(&r.root, "main^2"), tip);
+}
+
 /// The card's case: the owner approved the task's tip, main then conflicted with it and its
-/// executor settled the conflict by one merge. The land waits on a fresh reviewer's approve of the
+/// executor settled the conflict, changing another path too. The land waits on a fresh reviewer's approve of the
 /// merge, said to the orchestrator, the task neither held nor waiting on the owner; once one
 /// approves it, it lands on the owner's approve of the earlier tip, its evidence standing on the
 /// owner's line and the reviewer's, and on neither where the board cannot say whose that approve is.
@@ -117,7 +154,7 @@ fn the_owners_approve_carries_over_a_conflicted_merge_once_a_fresh_reviewer_appr
         .unwrap();
     main_moves(&r, "ui/page.gd", "extends Control\n");
     let wt = r.dir.join(slug.replace('/', "-"));
-    let tip = merged_in(&wt, "main", &[("ui/page.gd", "extends Container\n")]);
+    let tip = merged_in(&wt, "main", &BY_HAND);
     assess(&r, slug, &staff.assessor, &["tests", "owner"], &tip);
     green(&r, slug, &tip);
     let before = head(&r.root, "main");
@@ -252,7 +289,7 @@ fn an_approve_no_fresh_reviewer_gave_carries_the_owners_approve_nowhere() {
         .unwrap();
     main_moves(&r, "ui/page.gd", "extends Control\n");
     let wt = r.dir.join(slug.replace('/', "-"));
-    let tip = merged_in(&wt, "main", &[("ui/page.gd", "extends Container\n")]);
+    let tip = merged_in(&wt, "main", &BY_HAND);
     assess(&r, slug, &staff.assessor, &["tests", "owner"], &tip);
     green(&r, slug, &tip);
     // The executor's approve of its own merge, as an older board took one.

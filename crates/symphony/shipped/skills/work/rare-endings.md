@@ -14,11 +14,10 @@ checkouts, stashes, other branches): check those first.
 A land that refused your approved task over a conflict or a red check says what to do next; do
 that and no more.
 
-- **A conflict in documents alone**, where the land says the approve stands over one merge:
-  merge the default branch into the branch once, settle the conflict in those documents and
-  change nothing else, run the focused checks at the new tip through the project's recorded
-  entrypoints, post the new complete tip, and ask for the land again. Leave the task as it is: a
-  request for review again, or any change beyond those conflicts, asks for a fresh approve.
-- **Any other conflict, or a red check**: merge the default branch into the branch and fix it
+- **A conflict**, where the land says the stamps stand over merges: merge the default branch into
+  the branch, settle those conflicts and change nothing else, post the new complete tip, and ask
+  for the land again; nothing is reviewed or run again. Leave the task as it is: a request for
+  review again, or any change beyond those conflicts, asks for a fresh approve.
+- **Any other refusal over a conflict, or a red check**: merge the default branch into the branch and fix it
   there, post the new complete tip and its evidence, then request review again
   (`just tasks move SLUG review --as HANDLE`) for a fresh approve.

@@ -153,7 +153,7 @@ pub(crate) fn running(
 }
 
 /// A run of `label` for `slug` at `commit` that finished with `exit`, a test or a build.
-fn ran(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase, exit: i32) {
+pub(super) fn ran(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase, exit: i32) {
     kept(r, slug, commit, (label, phase), exit, None);
 }
 

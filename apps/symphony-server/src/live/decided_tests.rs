@@ -492,7 +492,7 @@ fn other_blocks_stay_whatever_the_cards_say() {
     }
 }
 
-/// The owner's approve of an earlier tip carried over a merge of main ends the hold on the owner's
+/// The owner's approve of an earlier tip carried over a merge of main changed by hand ends the hold on the owner's
 /// approve once a reviewer's approve of the tip stands that the land takes, naming both commits;
 /// held again once that reviewer orchestrates the task, the same approve ends nothing, as the land
 /// refuses it (`land::needs::owner_carried`).
@@ -520,6 +520,10 @@ fn a_hold_ends_on_a_carried_approve_only_by_a_reviewers_approve_the_land_takes()
         &worktree,
         &["merge", "-q", "--no-ff", "-m", "Merge main", "main"],
     );
+    // The merge changes a path of its own too, so it is a reviewer's approve that carries.
+    std::fs::write(worktree.join("HAND.md"), "by hand\n").unwrap();
+    git(&worktree, &["add", "HAND.md"]);
+    git(&worktree, &["commit", "-q", "--amend", "--no-edit"]);
     let tip = rev(SLUG);
     let (f, orch) = board("review", true);
     f.store
