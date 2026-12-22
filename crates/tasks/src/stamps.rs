@@ -75,8 +75,9 @@ const OWN: [Own; 4] = [
         waivable: false,
         default: true,
         met: "a fresh reviewer's approve naming the tip, or a commit that only clean merges of the \
-              default branch came after (as for tests), from a session that never executed, \
-              orchestrated or filed the task",
+              default branch came after (as for tests), or merges that settle by hand conflicts in \
+              documents alone, the tests then green at the tip, from a session that never \
+              executed, orchestrated or filed the task",
         applies: "code whose mistake reaches past the task, into what every agent runs or every \
                   client reads (a store, a schema, a board command, the landing, a launcher, a \
                   hook, a recipe, a wire type, a route, a shared component); a change to a test, a \

@@ -4,19 +4,53 @@
 use super::*;
 
 #[test]
-fn the_land_names_the_approved_commit_and_the_merges() {
-    let carried = |merges: &[char]| Carried {
+fn a_document_is_a_markdown_file_by_its_extension() {
+    for path in [
+        "docs/DECISIONS.md",
+        "README.MD",
+        "a b/notes.md",
+        "docs/skills.md",
+        "docs/RULES-of-thumb.md",
+    ] {
+        assert!(document(path), "{path}");
+    }
+    for path in [
+        "src/land.rs",
+        "docs/md",
+        "docs/notes.md.rs",
+        "notes.mdx",
+        "md",
+        ".md/config",
+        "symphony.toml",
+        // What instructs agents: a guide, the rules, a skill, wherever they lie.
+        "RULES.md",
+        "AGENTS.md",
+        "crates/tasks/AGENTS.md",
+        "CLAUDE.md",
+        ".agents/skills/work/SKILL.md",
+        "crates/symphony/shipped/skills/work/finish.md",
+        "skills/notes.md",
+    ] {
+        assert!(!document(path), "{path}");
+    }
+}
+
+#[test]
+fn the_land_names_the_approved_commit_the_merges_and_what_they_settle() {
+    let carried = |merges: &[char], settled: &[&str]| Carried {
         merges: (merges.iter())
             .map(|id| id.to_string().repeat(40))
             .collect(),
         approved: "a".repeat(40),
+        settled: settled.iter().map(|path| path.to_string()).collect(),
     };
     assert_eq!(
-        carried(&['d', 'c']).said("main"),
-        "naming aaaaaaa, which stands over 2 merges of main (ddddddd, ccccccc)"
+        carried(&['d', 'c'], &["docs/A.md", "docs/B.md"]).said("main"),
+        "naming aaaaaaa, which stands over 2 merges of main (ddddddd, ccccccc), settling \
+         conflicts in documents alone (docs/A.md, docs/B.md)"
     );
     assert_eq!(
-        carried(&['c']).said("trunk"),
+        carried(&['c'], &[]).said("trunk"),
         "naming aaaaaaa, which stands over 1 merge of trunk (ccccccc)"
     );
 }

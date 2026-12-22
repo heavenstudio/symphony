@@ -673,6 +673,9 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   no change by hand but in the generators' outputs, of which the land keeps the default branch's
   side. A conflict settled by hand anywhere else is new work of the task's own, so its reviewer
   reads that merge and its tests are green there, as for any other commit: the refusal names it.
+  Where those conflicts are in documents alone (a Markdown file kept as a regular file, no skill,
+  `AGENTS.md`, `CLAUDE.md` or `RULES.md`) the approve still stands, with `tests` green at the tip
+  whatever the task's needs name.
   A red or unfinished run at a merge is newer word of the tests, and refuses. The land's lines
   say what each stamp stood over, `naming A, which stands over 2 merges of main (T, S)`. Two
   changes that break each other are the release run's to find. A waiver is for its one tip still, and a [delivery by
@@ -698,7 +701,10 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   that worktree meanwhile.
 - **Back to review.** An approve that does not do (someone else's to give, or not
   covering the tip) sends the task back to review, said to `@orchestrator` or
-  `@reviewer`. A conflict, or a red check on the merge of the tip as approved, is said to
+  `@reviewer`. A conflict in documents alone, under an approve that names a commit, is said to
+  `@executor`, which merges the default branch into its branch, settles those documents and
+  nothing else, runs its tests and lands it again, the task done as it is. Any other conflict, or
+  a red check on the merge of the tip as approved, is said to
   `@executor`, which merges the default branch into its branch and fixes it there, then moves
   the task back to review itself (`just tasks move SLUG review`) for a fresh approve naming the
   new tip, and the land runs again. The one done task that may go
@@ -718,7 +724,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   the release run's `--due`, reads the land afterwards and moves the candidate to the newest
   commit of the branch an approve named, or the tip the landing line says its needed stamps
   stood on, that holds the candidate and the fix alone. A conflict goes back to `@executor` as
-  above, who merges the default branch then and asks for a fresh approve; the candidate keeps
+  above, who merges the default branch then and lands again, on its approve where the merge settles
+  documents alone or on a fresh one; the candidate keeps
   the commit approved before that merge, and one that needed no review has none, and drops
   it. A red whose fix landed with another
   red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),

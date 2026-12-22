@@ -172,6 +172,85 @@ fn the_tests_and_the_assessment_of_a_commit_stand_over_a_merge_of_main() {
     assert_eq!(head(&r.root, "main^2"), merge);
 }
 
+/// Conflicts in documents alone, settled by hand in one merge of main after another: the refusal
+/// tells the executor to merge and land again, with no reviewer, and it lands on the approve of A
+/// once a test run is green at the tip, though its needs name none, and not before.
+#[test]
+fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
+    const DOC: &str = "docs/WORLD.md";
+    let r = Repo::new();
+    manifest(&r, "");
+    main_moves(&r, DOC, "The world.\n");
+    let wt = branch(&r, SLUG, DOC, "The world, in 2D.\n");
+    let tip = head(&wt, "HEAD");
+    let people = approved(&r, SLUG, &format!("{tip}: read it"));
+    let moved = main_moves(&r, DOC, "The world, round.\n");
+    let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
+    assert_eq!(
+        told(&r, SLUG),
+        (
+            format!(
+                "land refused: {SLUG} conflicts with main at {}: {DOC}. Merge main into {SLUG}, \
+                 settling the conflict in those documents and changing nothing else, run its \
+                 tests at the new tip through the project's recorded recipes, and land it again: \
+                 its approve stands over that merge, so {SLUG} stays as it is and no reviewer \
+                 reads it again. A change beyond those conflicts, or a move back to review, asks \
+                 for a fresh approve of the new tip",
+                &moved[..7]
+            ),
+            Some("@executor".into())
+        ),
+        "{refused}"
+    );
+    let first = merged(&wt, "main", &[(DOC, "The world, round, in 2D.\n")]);
+    main_moves(&r, DOC, "The world, round and blue.\n");
+    let second = merged(&wt, "main", &[(DOC, "The world, round and blue, in 2D.\n")]);
+    // The tests of A are of another tip here, as before a merge was settled by hand.
+    green(&r, SLUG, &tip);
+    let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
+    assert!(
+        refused.contains(&format!(
+            "tests (No build or test recorded for it at {}",
+            &second[..7]
+        )),
+        "{refused}"
+    );
+    assert_eq!(r.board.store.get(SLUG).unwrap().status, "done");
+    green(&r, SLUG, &second);
+    let (said, result) = landed_by(&r, SLUG, &people.orch);
+    result.unwrap();
+    assert!(
+        said.contains(&format!(
+            "naming {}, which stands over 2 merges of main ({}, {}), settling conflicts in \
+             documents alone ({DOC})",
+            &tip[..7],
+            &second[..7],
+            &first[..7]
+        )),
+        "{said}"
+    );
+    assert_eq!(head(&r.root, "main^2"), second);
+}
+
+/// A guide, the rules and a skill instruct every agent, so a conflict there is no document's: the
+/// merge that settles it goes to its reviewer.
+#[test]
+fn a_merge_that_settles_a_skill_by_hand_goes_back_to_its_reviewer() {
+    const SKILL: &str = "skills/jump/SKILL.md";
+    let r = Repo::new();
+    manifest(&r, "");
+    main_moves(&r, SKILL, "Jump.\n");
+    let wt = branch(&r, SLUG, SKILL, "Jump high.\n");
+    let tip = head(&wt, "HEAD");
+    main_moves(&r, SKILL, "Jump far.\n");
+    merged(&wt, "main", &[(SKILL, "Jump high and far.\n")]);
+    let refused = answer(&r, &wt, &tip).unwrap_err();
+    assert!(
+        refused.ends_with(&format!("settles by hand a conflict in {SKILL}")),
+        "{refused}"
+    );
+}
+
 /// A conflict settled by hand is new work of the task's own: the land sends the merge to its
 /// reviewer, the path named, whatever clean merges of main came after it, and no other stamp given
 /// before it stands, the tests' among them.

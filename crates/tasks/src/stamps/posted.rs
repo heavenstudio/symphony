@@ -259,7 +259,7 @@ fn first_other(
         let only = match parents[..] {
             [parent] => owners_only(main, parent, id, posted, folders)?,
             _ => carried::of_default(main, default_tip, &parents)
-                .is_some_and(|(ours, theirs)| carried::stands(main, id, ours, theirs).is_ok()),
+                .is_some_and(|(ours, theirs)| carried::clean(main, id, ours, theirs)),
         };
         if !only {
             return Some(Some(id.to_string()));

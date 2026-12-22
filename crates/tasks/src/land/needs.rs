@@ -124,6 +124,14 @@ impl Needed {
         self.stamps.iter().any(|stamp| stamp == name)
     }
 
+    /// The stamp `name` needed too, whatever the assessment and the catalogue name: the tests of
+    /// a tip whose approve stands over a document settled by hand ([`super::carried`]).
+    pub fn require(&mut self, name: &str) {
+        if !self.has(name) {
+            self.stamps.push(name.to_string());
+        }
+    }
+
     /// What a line adds of a stamp that stands at the commit `read` of [`Needed::over`]: the
     /// merges it stands over.
     fn merges_since(&self, read: &str) -> Option<String> {

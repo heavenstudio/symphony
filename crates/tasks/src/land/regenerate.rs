@@ -634,6 +634,7 @@ pub fn run_with_clock(
             interrupts: interrupts.as_ref(),
             now,
             recorder: None,
+            named: false,
             transport,
             delivery,
             mode: super::Mode::Land,

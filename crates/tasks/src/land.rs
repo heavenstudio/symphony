@@ -27,7 +27,7 @@
 //!    the commit the verdict names, else, when it names none of the branch's, every commit of the
 //!    branch made before it and before the task last went to review (the board records no tip, so
 //!    the landing says on the thread that it judged by time), or a commit that merges of the
-//!    default branch alone, none settled by hand, came after ([`carried`], every stamp's rule). A
+//!    default branch alone came after, nothing but documents settled by hand ([`carried`]). A
 //!    commit it does not cover refuses, naming it. An approve that does not do sends the task back
 //!    to review for a fresh one; a conflict or a red on the tip as approved is said to its
 //!    executor, which fixes it on the branch and sends the task back to review itself, and so is a
@@ -1271,6 +1271,7 @@ fn landing(
         interrupts: interrupts.as_ref(),
         now,
         recorder,
+        named: false,
         transport,
         delivery,
         mode,
@@ -1934,6 +1935,10 @@ struct Landing<'a> {
     now: &'a (dyn Fn() -> Instant + Sync),
     /// The `tasks` running the land, which records a review command it starts.
     recorder: Option<&'a Path>,
+    /// Whether the task's approve names the tip it lands or stands there over merges, so a
+    /// conflict in documents alone is its executor's to settle by a merge it stands over
+    /// ([`carried`]).
+    named: bool,
     /// What answers a delivery's verbs in place of the command `[land] delivery` names
     /// ([`delivery::Transport`]): a test's.
     transport: Option<&'a dyn delivery::Transport>,
@@ -2216,7 +2221,7 @@ impl Landing<'_> {
         let branch_tip = selection.as_ref().map(|head| head.tip.as_str());
         // Which stamps: the assessment's on the tip it read, else beside the catalogue's defaults;
         // with no assessment, the defaults, which are `review` alone in the Symphony's catalogue.
-        let needed = Needed::of(&task, &self.main, branch_tip)
+        let mut needed = Needed::of(&task, &self.main, branch_tip)
             .map_err(|line| self.refuse(Refusal::here(line)))?;
         let staff = |line: String| {
             Refusal::reopening(
@@ -2296,6 +2301,15 @@ impl Landing<'_> {
             }
             None => Judged::Stamped(needed.stood(&tip)),
         };
+        self.named = matches!(
+            judged,
+            Judged::Approved(Covered::Named | Covered::Merged(_))
+        );
+        // An approve standing over a document settled by hand says the change was read; that it
+        // works as merged is the tests' to say, read at the tip whatever the task's needs name.
+        if matches!(&judged, Judged::Approved(Covered::Merged(over)) if !over.settled.is_empty()) {
+            needed.require(needs::TESTS);
+        }
         // Standing on the tip: each stamp but `review` by its reader.
         let evidence =
             needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
@@ -3134,6 +3148,13 @@ impl Landing<'_> {
             )
         };
         match merging {
+            Merging::Tip(_)
+                if self.named
+                    && !files.is_empty()
+                    && files.iter().all(|f| carried::document(f)) =>
+            {
+                Refusal::to(line, "@executor", self.settle_on_branch())
+            }
             Merging::Tip(_) => Refusal::to(line, "@executor", self.fix_on_branch()),
             Merging::Origin(_) => Refusal::thread(line),
         }
@@ -3542,6 +3563,20 @@ impl Landing<'_> {
         format!(
             "Merge {default} into {slug} and fix it there, then move it back to review (`just \
              tasks move {slug} review`) and ask its reviewer to approve the new tip naming it"
+        )
+    }
+
+    /// What the executor does when the branch, its approve standing at its tip, conflicts with the
+    /// default branch in documents alone ([`carried::document`]): a merge the approve stands over
+    /// ([`carried`]), with no reviewer.
+    fn settle_on_branch(&self) -> String {
+        let (slug, default) = (self.slug, &self.settings.default_branch);
+        format!(
+            "Merge {default} into {slug}, settling the conflict in those documents and changing \
+             nothing else, run its tests at the new tip through the project's recorded recipes, \
+             and land it again: its approve stands over that merge, so {slug} stays as it is and \
+             no reviewer reads it again. A change beyond those conflicts, or a move back to \
+             review, asks for a fresh approve of the new tip"
         )
     }
 

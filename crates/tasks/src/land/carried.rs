@@ -8,8 +8,12 @@
 //!    ([`of_default`]).
 //! 2. M is git's own merge of the two (`git merge-tree`), no conflict in it and nothing changed by
 //!    hand, but for the outputs of `[land] generators`, of which the land keeps the default
-//!    branch's side whatever M holds ([`stands`]). A conflict settled by hand is new work of the
+//!    branch's side whatever M holds ([`clean`]). A conflict settled by hand is new work of the
 //!    task's own, as a commit is.
+//!
+//! The approve alone stands too over merges whose conflicts settled by hand are all in documents
+//! ([`document`]), which no reviewer reads again ([`over`]); the tests are then read at T whatever
+//! the task's needs name ([`super::needs::TESTS`]).
 //!
 //! What the task wrote was judged at A, and what the default branch brought where it landed. How
 //! the two work together is the release run's to prove, never a land's.
@@ -21,6 +25,15 @@ use std::path::Path;
 /// How many paths a line names of those a merge settles or changes by hand.
 const NAMED: usize = 5;
 
+/// The mode of a regular file in a tree: no executable, symbolic link or submodule.
+const REGULAR: &str = "100644";
+
+/// The files that instruct agents wherever they lie, never a document here.
+const INSTRUCTIONS: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "RULES.md"];
+
+/// The folder whose files are skills, agent instructions too, at any depth.
+const SKILLS: &str = "skills";
+
 /// The merges of the default branch an approve stands over ([`over`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Carried {
@@ -28,14 +41,22 @@ pub struct Carried {
     pub merges: Vec<String>,
     /// The commit the approve names: the first parent of the oldest merge.
     pub approved: String,
+    /// The documents whose conflicts the merges settle by hand, sorted; none where all are clean.
+    pub settled: Vec<String>,
 }
 
 impl Carried {
     /// What the land says of it after naming the approve: the merges of the branch `default` it
-    /// stands over.
+    /// stands over, and the documents they settle by hand.
     pub fn said(&self, default: &str) -> String {
+        let settled = if self.settled.is_empty() {
+            String::new()
+        } else {
+            let documents = listed(&self.settled);
+            format!(", settling conflicts in documents alone ({documents})")
+        };
         format!(
-            "naming {}, which stands over {} ({})",
+            "naming {}, which stands over {} ({}){settled}",
             short(&self.approved),
             merges(self.merges.len(), default),
             (self.merges.iter().map(|merge| short(merge)))
@@ -129,7 +150,7 @@ pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String
 /// merge settled or changed by hand, or one git cannot read.
 pub fn standing(dir: &Path, base: &str, fork: &str, tip: &str) -> Vec<String> {
     (line(dir, base, fork, tip).unwrap_or_default().into_iter())
-        .take_while(|merge| stands(dir, &merge.id, &merge.ours, &merge.theirs).is_ok())
+        .take_while(|merge| clean(dir, &merge.id, &merge.ours, &merge.theirs))
         .map(|merge| merge.ours)
         .collect()
 }
@@ -164,34 +185,49 @@ pub fn over(
         .position(|merge| named.contains(&merge.ours))
         .ok_or(None)?;
     line.truncate(at + 1);
+    let mut settled = Vec::new();
     for merge in &line {
-        stands(dir, &merge.id, &merge.ours, &merge.theirs).map_err(Some)?;
+        settled.extend(by_hand(dir, &merge.id, &merge.ours, &merge.theirs).map_err(Some)?);
     }
+    crate::order::sort_by(&mut settled, &Ord::cmp);
+    settled.dedup();
     Ok(Carried {
         approved: line[at].ours.clone(),
         merges: line.into_iter().map(|merge| merge.id).collect(),
+        settled,
     })
 }
 
-/// Whether the merge `id` of `theirs` into `ours` is git's own merge of the two, but for the
-/// outputs of the generators the checkout `dir` has committed ([`Settings::of`]); else why it does
-/// not stand as a merge.
-pub(crate) fn stands(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<(), String> {
+/// Whether the merge `id` of `theirs` into `ours` is clean: git's own, nothing in it by hand but
+/// in the generators' outputs.
+pub(crate) fn clean(dir: &Path, id: &str, ours: &str, theirs: &str) -> bool {
+    by_hand(dir, id, ours, theirs).is_ok_and(|documents| documents.is_empty())
+}
+
+/// The documents ([`document`]) whose conflicts the merge `id` of `theirs` into `ours` settles by
+/// hand, where it is git's own merge of the two elsewhere, but for the outputs of the generators
+/// the checkout `dir` has committed ([`Settings::of`]); else why an approve does not stand over it.
+fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>, String> {
     let cannot = |why: String| format!("its merge {} cannot be read ({why})", short(id));
     let generators = Settings::of(dir).map_err(cannot)?.generators;
     let written = |path: &String| !generators.iter().any(|made| owns(&made.outputs, path));
     let (tree, mut settled) = merged(dir, ours, theirs).map_err(cannot)?;
     settled.retain(written);
-    if !settled.is_empty() {
+    let regular = regular(dir, id, &settled).map_err(cannot)?;
+    let unread: Vec<String> = (settled.iter())
+        .filter(|path| !document(path) || !regular.contains(path))
+        .cloned()
+        .collect();
+    if !unread.is_empty() {
         return Err(format!(
             "its merge {} settles by hand a conflict in {}",
             short(id),
-            listed(&settled)
+            listed(&unread)
         ));
     }
     let args = ["diff", "--name-only", "--no-renames", "-z", &tree, id];
     let mut changed = git_z(dir, &args).map_err(cannot)?;
-    changed.retain(written);
+    changed.retain(|path| written(path) && !settled.contains(path));
     if !changed.is_empty() {
         return Err(format!(
             "its merge {} changes {} where the two did not conflict",
@@ -199,7 +235,40 @@ pub(crate) fn stands(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<(
             listed(&changed)
         ));
     }
-    Ok(())
+    Ok(settled)
+}
+
+/// Whether `path` names a document whose conflict an executor settles unread: a Markdown file by
+/// its extension that instructs no agent, so none under a `skills` folder and none named as a
+/// guide or the rules ([`INSTRUCTIONS`]), where a wrong settling misleads every agent and no test
+/// says so.
+pub fn document(path: &str) -> bool {
+    let path = Path::new(path);
+    let markdown = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+    let instructs = path
+        .file_name()
+        .is_some_and(|name| INSTRUCTIONS.iter().any(|guide| name == *guide))
+        || path
+            .parent()
+            .is_some_and(|folder| folder.components().any(|part| part.as_os_str() == SKILLS));
+    markdown && !instructs
+}
+
+/// Those of `paths` the commit `tip` holds as a regular file ([`REGULAR`]) in `dir`.
+fn regular(dir: &Path, tip: &str, paths: &[String]) -> Result<Vec<String>, String> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec!["ls-tree", "-z", tip, "--"];
+    args.extend(paths.iter().map(String::as_str));
+    // Each entry is `MODE TYPE OBJECT<TAB>PATH`.
+    Ok((git_z(dir, &args)?.iter())
+        .filter_map(|entry| entry.split_once('\t'))
+        .filter(|(meta, _)| meta.split(' ').next() == Some(REGULAR))
+        .map(|(_, path)| path.to_string())
+        .collect())
 }
 
 /// Git's own merge of `ours` and `theirs` in `dir`, nothing checked out: its tree, which holds
