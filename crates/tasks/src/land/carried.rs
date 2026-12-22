@@ -6,18 +6,19 @@
 //!
 //! 1. M has two parents and no more, the second a commit the default branch holds
 //!    ([`of_default`]).
-//! 2. M differs from git's own merge of the two (`git merge-tree`) in the paths that conflicted
-//!    alone, whatever they are ([`settles`]). One that changes another path holds a change of the
-//!    task's own, as a commit does.
+//! 2. M is git's own merge of the two (`git merge-tree`), no conflict in it and nothing changed by
+//!    hand, but for the outputs of `[land] generators`, of which the land keeps the default
+//!    branch's side whatever M holds ([`stands`]). A conflict settled by hand is new work of the
+//!    task's own, as a commit is.
 //!
 //! What the task wrote was judged at A, and what the default branch brought where it landed. How
 //! the two work together is the release run's to prove, never a land's.
 
-use super::{git_z, short};
+use super::{Settings, git_z, owns, short};
 use crate::sweep::git::{ancestor, git, rev, stdout};
 use std::path::Path;
 
-/// How many paths a line names of those a merge settles or changes.
+/// How many paths a line names of those a merge settles or changes by hand.
 const NAMED: usize = 5;
 
 /// The merges of the default branch an approve stands over ([`over`]).
@@ -27,21 +28,14 @@ pub struct Carried {
     pub merges: Vec<String>,
     /// The commit the approve names: the first parent of the oldest merge.
     pub approved: String,
-    /// The paths whose conflicts the merges settle, sorted; none where git merged them all alone.
-    pub settled: Vec<String>,
 }
 
 impl Carried {
     /// What the land says of it after naming the approve: the merges of the branch `default` it
-    /// stands over, and what they settle.
+    /// stands over.
     pub fn said(&self, default: &str) -> String {
-        let settled = if self.settled.is_empty() {
-            "git's own".to_string()
-        } else {
-            format!("settling conflicts in {} alone", listed(&self.settled))
-        };
         format!(
-            "naming {}, which stands over {} ({}), {settled}",
+            "naming {}, which stands over {} ({})",
             short(&self.approved),
             merges(self.merges.len(), default),
             (self.merges.iter().map(|merge| short(merge)))
@@ -132,10 +126,10 @@ pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String
 }
 
 /// Those of [`below`] whose stamps stand at `tip` (the module's doc), newest first: none past a
-/// merge that changes a path git merged alone, or one git cannot read.
+/// merge settled or changed by hand, or one git cannot read.
 pub fn standing(dir: &Path, base: &str, fork: &str, tip: &str) -> Vec<String> {
     (line(dir, base, fork, tip).unwrap_or_default().into_iter())
-        .take_while(|merge| settles(dir, &merge.id, &merge.ours, &merge.theirs).is_ok())
+        .take_while(|merge| stands(dir, &merge.id, &merge.ours, &merge.theirs).is_ok())
         .map(|merge| merge.ours)
         .collect()
 }
@@ -170,46 +164,42 @@ pub fn over(
         .position(|merge| named.contains(&merge.ours))
         .ok_or(None)?;
     line.truncate(at + 1);
-    let mut settled = Vec::new();
     for merge in &line {
-        settled.extend(settles(dir, &merge.id, &merge.ours, &merge.theirs).map_err(Some)?);
+        stands(dir, &merge.id, &merge.ours, &merge.theirs).map_err(Some)?;
     }
-    crate::order::sort_by(&mut settled, &Ord::cmp);
-    settled.dedup();
     Ok(Carried {
         approved: line[at].ours.clone(),
         merges: line.into_iter().map(|merge| merge.id).collect(),
-        settled,
     })
 }
 
-/// The paths whose conflicts the merge `id` of `theirs` into `ours` settles, where it differs from
-/// git's own merge of the two in those alone; else why it does not stand as a merge.
-pub(crate) fn settles(
-    dir: &Path,
-    id: &str,
-    ours: &str,
-    theirs: &str,
-) -> Result<Vec<String>, String> {
-    let cannot = |why: String| {
-        format!(
-            "what its merge {} settles cannot be read ({why})",
-            short(id)
-        )
-    };
-    let (tree, conflicted) = merged(dir, ours, theirs).map_err(cannot)?;
-    let args = ["diff", "--name-only", "--no-renames", "-z", &tree, id];
-    let beside: Vec<String> = (git_z(dir, &args).map_err(cannot)?.into_iter())
-        .filter(|path| !conflicted.contains(path))
-        .collect();
-    if beside.is_empty() {
-        return Ok(conflicted);
+/// Whether the merge `id` of `theirs` into `ours` is git's own merge of the two, but for the
+/// outputs of the generators the checkout `dir` has committed ([`Settings::of`]); else why it does
+/// not stand as a merge.
+pub(crate) fn stands(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<(), String> {
+    let cannot = |why: String| format!("its merge {} cannot be read ({why})", short(id));
+    let generators = Settings::of(dir).map_err(cannot)?.generators;
+    let written = |path: &String| !generators.iter().any(|made| owns(&made.outputs, path));
+    let (tree, mut settled) = merged(dir, ours, theirs).map_err(cannot)?;
+    settled.retain(written);
+    if !settled.is_empty() {
+        return Err(format!(
+            "its merge {} settles by hand a conflict in {}",
+            short(id),
+            listed(&settled)
+        ));
     }
-    Err(format!(
-        "its merge {} changes {} where the two did not conflict",
-        short(id),
-        listed(&beside)
-    ))
+    let args = ["diff", "--name-only", "--no-renames", "-z", &tree, id];
+    let mut changed = git_z(dir, &args).map_err(cannot)?;
+    changed.retain(written);
+    if !changed.is_empty() {
+        return Err(format!(
+            "its merge {} changes {} where the two did not conflict",
+            short(id),
+            listed(&changed)
+        ));
+    }
+    Ok(())
 }
 
 /// Git's own merge of `ours` and `theirs` in `dir`, nothing checked out: its tree, which holds

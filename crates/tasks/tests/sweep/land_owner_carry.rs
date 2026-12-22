@@ -1,10 +1,10 @@
 //! The owner's approve of an earlier tip carried over merges of the default branch
 //! (docs/workflow/TASKS.md, "Needed stamps"), in scratch repositories on a board of their own:
 //! which commits an approve carries from, walking down a tip's first-parent line ([`below`]); and
-//! the land of a task the owner approved before main conflicted with it: over a merge that settles
-//! the conflict alone the approve stands by itself; one that changes another path too waits on a
-//! fresh reviewer's approve, never on the owner, and lands on it; a commit of the task's own after the approve asks the owner again;
-//! and an approve no fresh reviewer gave carries nothing.
+//! the land of a task the owner approved before main moved: over a clean merge the approve stands
+//! by itself; one that settles a conflict by hand waits on a fresh reviewer's approve, never on the
+//! owner, and lands on it; a commit of the task's own after the approve asks the owner again; and
+//! an approve no fresh reviewer gave carries nothing.
 
 use super::stamps::{assess, green, in_review, landed_by, told};
 use super::*;
@@ -100,17 +100,13 @@ fn an_approve_carries_from_the_commits_only_merges_of_main_came_after() {
     assert!(carried_from(&r, &bare).is_empty());
 }
 
-/// What a merge writes that settles the page's conflict and changes another path by hand.
-const BY_HAND: [(&str, &str); 2] = [
-    ("ui/page.gd", "extends Container\n"),
-    ("ui/hand.gd", "extends Node\n"),
-];
+/// What a merge writes that settles the page's conflict by hand.
+const BY_HAND: [(&str, &str); 1] = [("ui/page.gd", "extends Container\n")];
 
-/// The owner approved the task's tip, main then conflicted with it, and its executor settled the
-/// conflict and nothing else: it lands on that approve and the tests of that tip, no reviewer's
-/// approve and no run asked for.
+/// The owner approved the task's tip and the branch then merged main without a conflict: it lands
+/// on that approve and the tests of that tip, no reviewer's approve and no run asked for.
 #[test]
-fn the_owners_approve_stands_over_a_merge_that_settles_its_conflict_alone() {
+fn the_owners_approve_stands_over_a_clean_merge_of_main() {
     let r = Repo::new();
     manifest(&r, "");
     let slug = "ui/kept-look";
@@ -120,9 +116,9 @@ fn the_owners_approve_stands_over_a_merge_that_settles_its_conflict_alone() {
         .unwrap();
     assess(&r, slug, &staff.assessor, &["tests", "owner"], &approved);
     green(&r, slug, &approved);
-    main_moves(&r, "ui/page.gd", "extends Control\n");
+    main_moves(&r, "ui/other.gd", "extends Control\n");
     let wt = r.dir.join(slug.replace('/', "-"));
-    let tip = merged_in(&wt, "main", &BY_HAND[..1]);
+    let tip = merged_in(&wt, "main", &[]);
     let (said, result) = landed_by(&r, slug, &staff.orch);
     result.unwrap();
     assert!(
@@ -138,8 +134,8 @@ fn the_owners_approve_stands_over_a_merge_that_settles_its_conflict_alone() {
 }
 
 /// The card's case: the owner approved the task's tip, main then conflicted with it and its
-/// executor settled the conflict, changing another path too. The land waits on a fresh reviewer's approve of the
-/// merge, said to the orchestrator, the task neither held nor waiting on the owner; once one
+/// executor settled the conflict. The land waits on a fresh reviewer's approve of the merge, said
+/// to the orchestrator, the task neither held nor waiting on the owner; once one
 /// approves it, it lands on the owner's approve of the earlier tip, its evidence standing on the
 /// owner's line and the reviewer's, and on neither where the board cannot say whose that approve is.
 #[test]

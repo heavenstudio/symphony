@@ -71,7 +71,7 @@ pub struct Approval {
     /// (`read::owner_with_by`).
     pub merged: Vec<String>,
     /// How many of `merged`, from the first, it carries from by itself (`land::carried::standing`):
-    /// past a merge that changes more than its conflicts, a reviewer's approve carries it.
+    /// past a merge settled or changed by hand, a reviewer's approve carries it.
     pub stands: usize,
 }
 
@@ -236,8 +236,8 @@ fn newest_of(card: &Card, whose: impl Fn(&Said) -> bool) -> Option<Said> {
 
 /// The newest commit on `tip`'s first-parent line past `base` that neither adds only the owner's
 /// lines under the cards `posted` ([`owners_only`]) nor merges the default branch, at
-/// `default_tip`, changing nothing else ([`carried`]); where every one does, the commit the oldest of them
-/// follows. Inside, none where the line holds no commit; none at all where git could not say.
+/// `default_tip`, with nothing by hand ([`carried`]); where every one does, the commit the oldest
+/// of them follows. Inside, none where the line holds no commit; none at all where git could not say.
 fn first_other(
     main: &Path,
     tip: &str,
@@ -259,7 +259,7 @@ fn first_other(
         let only = match parents[..] {
             [parent] => owners_only(main, parent, id, posted, folders)?,
             _ => carried::of_default(main, default_tip, &parents)
-                .is_some_and(|(ours, theirs)| carried::settles(main, id, ours, theirs).is_ok()),
+                .is_some_and(|(ours, theirs)| carried::stands(main, id, ours, theirs).is_ok()),
         };
         if !only {
             return Some(Some(id.to_string()));

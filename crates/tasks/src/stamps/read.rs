@@ -66,7 +66,7 @@ pub struct Reading {
 
 /// An approve of the owner's, of an earlier commit than the tip, that only merges of the default
 /// branch came after (`land::carried::below`): it carries to the tip by itself, or, past a merge
-/// that changes more than its conflicts, once the thread's newest review verdict is a fresh
+/// settled or changed by hand, once the thread's newest review verdict is a fresh
 /// reviewer's approve naming the tip ([`reviewed`]), and the tip waits on that reviewer, never on
 /// the owner, until then.
 #[derive(Clone, Debug, PartialEq)]

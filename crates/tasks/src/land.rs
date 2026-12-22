@@ -27,13 +27,11 @@
 //!    the commit the verdict names, else, when it names none of the branch's, every commit of the
 //!    branch made before it and before the task last went to review (the board records no tip, so
 //!    the landing says on the thread that it judged by time), or a commit that merges of the
-//!    default branch alone came after ([`carried`], every stamp's rule). A commit it does not
-//!    cover refuses,
-//!    naming it. An approve that does not do sends the task back to review for a fresh one; a
-//!    conflict or a red on the tip as approved is said to its executor, which fixes it on the
-//!    branch and sends the task back to review itself (a conflict it settles
-//!    by a merge the approve stands over, the task left done), and so is a worktree at a commit the land
-//!    brings (on the branch, on another or detached) that holds an owner's answer no commit has
+//!    default branch alone, none settled by hand, came after ([`carried`], every stamp's rule). A
+//!    commit it does not cover refuses, naming it. An approve that does not do sends the task back
+//!    to review for a fresh one; a conflict or a red on the tip as approved is said to its
+//!    executor, which fixes it on the branch and sends the task back to review itself, and so is a
+//!    worktree at a commit the land brings (on the branch, on another or detached) that holds an owner's answer no commit has
 //!    ([`Landing::owner_lines`]): the owner's answer on a card the branch posted, which a land of
 //!    its commits would leave behind. A worktree git cannot read for that refuses the land, said to
 //!    the one landing. A tip the default branch holds already is
@@ -1273,7 +1271,6 @@ fn landing(
         interrupts: interrupts.as_ref(),
         now,
         recorder,
-        named: false,
         transport,
         delivery,
         mode,
@@ -1937,9 +1934,6 @@ struct Landing<'a> {
     now: &'a (dyn Fn() -> Instant + Sync),
     /// The `tasks` running the land, which records a review command it starts.
     recorder: Option<&'a Path>,
-    /// Whether the task's approve names the tip it lands or stands there over merges of the
-    /// default branch, so a conflict is its executor's to settle by one more ([`carried`]).
-    named: bool,
     /// What answers a delivery's verbs in place of the command `[land] delivery` names
     /// ([`delivery::Transport`]): a test's.
     transport: Option<&'a dyn delivery::Transport>,
@@ -2302,7 +2296,6 @@ impl Landing<'_> {
             }
             None => Judged::Stamped(needed.stood(&tip)),
         };
-        self.named = !matches!(judged, Judged::Approved(Covered::ByTime(_)));
         // Standing on the tip: each stamp but `review` by its reader.
         let evidence =
             needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
@@ -3141,9 +3134,6 @@ impl Landing<'_> {
             )
         };
         match merging {
-            Merging::Tip(_) if self.named && !files.is_empty() => {
-                Refusal::to(line, "@executor", self.settle_on_branch())
-            }
             Merging::Tip(_) => Refusal::to(line, "@executor", self.fix_on_branch()),
             Merging::Origin(_) => Refusal::thread(line),
         }
@@ -3552,18 +3542,6 @@ impl Landing<'_> {
         format!(
             "Merge {default} into {slug} and fix it there, then move it back to review (`just \
              tasks move {slug} review`) and ask its reviewer to approve the new tip naming it"
-        )
-    }
-
-    /// What the executor does when the branch, its stamps standing at its tip, conflicts with the
-    /// default branch: a merge they stand over ([`carried`]), nothing reviewed or run again.
-    fn settle_on_branch(&self) -> String {
-        let (slug, default) = (self.slug, &self.settings.default_branch);
-        format!(
-            "Merge {default} into {slug}, settling those conflicts and changing nothing else, and \
-             land it again: its stamps stand over merges of {default}, so {slug} stays as it is \
-             and nothing is reviewed or run again. A change beyond those conflicts, or a move \
-             back to review, asks for a fresh approve of the new tip"
         )
     }
 

@@ -913,15 +913,14 @@ fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
     assert_eq!(
         told.text,
         format!(
-            "land refused: {line}. Merge main into {SLUG}, settling those conflicts and changing \
-             nothing else, and land it again: its stamps stand over merges of main, so {SLUG} \
-             stays as it is and nothing is reviewed or run again. A change beyond those \
-             conflicts, or a move back to review, asks for a fresh approve of the new tip"
+            "land refused: {line}. Merge main into {SLUG} and fix it there, then move it back to \
+             review (`just tasks move {SLUG} review`) and ask its reviewer to approve the new \
+             tip naming it"
         )
     );
     assert_eq!(told.recipient.as_deref(), Some("@executor"));
     assert!(runs(&r).is_empty());
-    // Approved still. Its executor merges main, and moves it back to review all the same.
+    // Approved still: the land asks the executor, which merges main and resolves on the branch.
     let store = &r.board.store;
     assert_eq!(store.get(SLUG).unwrap().status, "done");
     let merging = symphony_board::sys::output(

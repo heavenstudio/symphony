@@ -1039,8 +1039,8 @@ full run's to find (below), not the branch's.
 
 **A branch never merges main unless its land refused** (RULES.md `workflow/never-chase-main`). It
 lands once its stamps stand on its tip and it merges without conflict: the land makes the merge.
-On a conflict the branch merges main, settling it and nothing else, and lands again on the stamps
-it has, with nothing run or reviewed again
+On a conflict the branch merges main and settles it, its closest targets run again at the new tip,
+and its reviewer reads the merge
 ([the default landing](TASKS.md#the-default-landing), "Merges of the default branch"). A reviewer
 does not send a branch back because main moved. A figure a guide quotes, such as a page's
 first-visit bytes or a binary's size, is measured once, at the review tip, and stays as measured
@@ -1053,9 +1053,8 @@ starts at the local branch `release-candidate` and merges it again before review
 moves when another red's fix lands: its closest targets run again at the new tip, and the
 evidence names it. Its evidence is
 the red check's failures run alone at its tip, the commands its task names. Main is merged only
-when its land conflicts, after an approve, and then the approve, standing over that merge or
-given afresh for the merged tip
-([TASKS](TASKS.md#the-default-landing)), leaves
+when its land conflicts, after an approve, and then the approve given afresh for the
+merged tip ([TASKS](TASKS.md#the-default-landing)) leaves
 the candidate on the commit approved before the merge; a fix that needed no review has none, so
 its land then drops the candidate. One that merges main before any approve gives the candidate
 nothing it can take, and drops it. Where a pull request delivers it, the fix never merges

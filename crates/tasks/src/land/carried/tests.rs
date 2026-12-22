@@ -3,26 +3,21 @@
 
 use super::*;
 
-fn carried(merges: &[char], settled: &[&str]) -> Carried {
-    Carried {
+#[test]
+fn the_land_names_the_approved_commit_and_the_merges() {
+    let carried = |merges: &[char]| Carried {
         merges: (merges.iter())
             .map(|id| id.to_string().repeat(40))
             .collect(),
         approved: "a".repeat(40),
-        settled: settled.iter().map(|s| s.to_string()).collect(),
-    }
-}
-
-#[test]
-fn the_land_names_the_approved_commit_the_merges_and_what_they_settle() {
+    };
     assert_eq!(
-        carried(&['d', 'c'], &["docs/A.md", "src/b.rs"]).said("main"),
-        "naming aaaaaaa, which stands over 2 merges of main (ddddddd, ccccccc), settling \
-         conflicts in docs/A.md, src/b.rs alone"
+        carried(&['d', 'c']).said("main"),
+        "naming aaaaaaa, which stands over 2 merges of main (ddddddd, ccccccc)"
     );
     assert_eq!(
-        carried(&['c'], &[]).said("trunk"),
-        "naming aaaaaaa, which stands over 1 merge of trunk (ccccccc), git's own"
+        carried(&['c']).said("trunk"),
+        "naming aaaaaaa, which stands over 1 merge of trunk (ccccccc)"
     );
 }
 
