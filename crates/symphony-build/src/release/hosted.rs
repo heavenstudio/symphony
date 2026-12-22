@@ -185,8 +185,7 @@ impl Hosting<'_> {
     /// the one main commits at the tip fetched. A commit not held here is fetched for once, and a
     /// fetch that fails is said on `err`.
     fn committed(&self, commit: &str, within: Within<'_>, err: &mut dyn Write) -> Option<String> {
-        let plain = commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit());
-        if !plain {
+        if !symphony_board::land::whole(commit) {
             return Some(format!(
                 "its run names no commit its workflow file is of: {commit:?}"
             ));

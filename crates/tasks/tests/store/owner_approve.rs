@@ -65,6 +65,14 @@ fn the_orchestrator_records_the_owners_approve_as_a_line_the_owner_stamp_takes()
         (before.status.as_str(), before.fields.clone())
     );
     assert!(task.gates().is_empty());
+    // A SHA-256 repository's tip is recorded and read whole.
+    let sha256 = "2b3c4d5e".repeat(8);
+    f.store
+        .record_owner_approve("app/page", &orch, &sha256, WORDS)
+        .unwrap();
+    let thread = f.store.thread("app/page").unwrap();
+    assert_eq!(read::recorded(thread.last().unwrap()), Some(&*sha256));
+    assert!(read::owner(&thread, &sha256).met);
 }
 
 #[test]

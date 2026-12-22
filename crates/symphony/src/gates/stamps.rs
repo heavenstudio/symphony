@@ -198,7 +198,7 @@ pub fn review_at(
                     ..gate
                 };
             }
-            let (commit, approved) = match read::named(&last.said) {
+            let (commit, approved) = match read::named_beside(&last.said, tip) {
                 Some(commit) => (Some(commit.to_string()), format!("at {}", short(commit))),
                 None => (None, "naming no commit".into()),
             };
@@ -455,12 +455,13 @@ pub fn awaits_owner(
 }
 
 /// The owner's line [`OWNER_APPROVE`]'s action posts for `payload`, the commit the offer showed:
-/// `approve COMMIT`. Refused unless it is one commit's id (7 to 40 lowercase hex digits).
+/// `approve COMMIT`. Refused unless it is one commit's id (7 to 40 or 64 lowercase hex digits).
 pub fn approve_line(payload: &str) -> Result<String, String> {
     let commit = payload.trim();
     if read::named(commit) != Some(commit) {
         return Err(format!(
-            "the owner's approve names the commit it approves, 7 to 40 hex digits: not {commit:?}"
+            "the owner's approve names the commit it approves, 7 to 40 or 64 hex digits: not \
+             {commit:?}"
         ));
     }
     Ok(format!("approve {commit}"))

@@ -555,7 +555,7 @@ its release run verify its commit on GitHub's runners
 ([RELEASES](../workflow/RELEASES.md#on-githubs-runners)): the run starts `symphony-github verify --request
 FILE` in the main checkout and reads one line of JSON. The adapter answers only `enabled`
 settings whose `verification` is `"hosted"`; under any other it answers `refused` and asks GitHub
-nothing, keeping nothing. The request names the `commit`, its 40 hexadecimal digits, the
+nothing, keeping nothing. The request names the `commit`, its 40 or 64 hexadecimal digits, the
 `folder` the run's logs are downloaded into, which must be there, and the `seconds` the run may
 be waited for (six hours with none).
 

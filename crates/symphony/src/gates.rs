@@ -1059,9 +1059,7 @@ pub fn tip(root: &Path, branch: &str) -> Option<String> {
 fn commits<const N: usize>(root: &Path, specs: [&str; N]) -> [Option<String>; N] {
     let repo = gix::discover(root).ok();
     specs.map(|spec| {
-        let id = (repo.as_ref()?)
-            .rev_parse_single(format!("{spec}^{{commit}}").as_str())
-            .ok()?;
+        let id = crate::versions::revision(repo.as_ref()?, &format!("{spec}^{{commit}}"))?;
         Some(id.to_string())
     })
 }
@@ -1073,7 +1071,7 @@ fn commits<const N: usize>(root: &Path, specs: [&str; N]) -> [Option<String>; N]
 pub fn own_commits(root: &Path, tip: &str, default: &str) -> bool {
     let on_default = || -> Option<bool> {
         let repo = gix::discover(root).ok()?;
-        let tip = repo.rev_parse_single(tip).ok()?.detach();
+        let tip = crate::versions::revision(&repo, tip)?.detach();
         let default = repo
             .rev_parse_single(format!("refs/heads/{default}^{{commit}}").as_str())
             .ok()?
@@ -1086,11 +1084,8 @@ pub fn own_commits(root: &Path, tip: &str, default: &str) -> bool {
 /// The commit the revision `spec` names in the repository at `root`, a full id; `None` when it
 /// names none there.
 fn commit(root: &Path, spec: &str) -> Option<String> {
-    let repo = gix::discover(root).ok()?;
-    let id = repo
-        .rev_parse_single(format!("{spec}^{{commit}}").as_str())
-        .ok()?;
-    Some(id.to_string())
+    let [id] = commits(root, [spec]);
+    id
 }
 
 /// The work folder the board's recorder keeps runs in for the board this process reaches from the

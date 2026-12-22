@@ -1751,6 +1751,32 @@ fn each_save_waiting_on_an_agent_journals_its_ask_and_one_waiting_on_nobody_none
     );
 }
 
+/// A document's versions and patches in a SHA-256 repository, a version asked for by its id short
+/// or whole.
+#[test]
+fn versions_and_patches_are_read_in_a_sha256_repository() {
+    let tree = Tree::new();
+    let init = ["init", "-q", "-b", "main", "--object-format=sha256"];
+    command(&tree.root, &init, 1);
+    tree.write(DOC, "# One\n");
+    commit(&tree.root, "First", 1);
+    tree.write(DOC, "# Two\n");
+    commit(&tree.root, "Second", 2);
+    let whole = command(&tree.root, &["rev-parse", "HEAD"], 2);
+    assert_eq!(whole.len(), 64);
+    let rows = versions::versions(&tree.root, DOC, 0);
+    let subjects: Vec<&str> = rows.iter().map(|row| row.subject.as_str()).collect();
+    assert_eq!(subjects, ["Second", "First"]);
+    for sha in [rows[0].sha.as_str(), &whole] {
+        let patch = versions::diff(&tree.root, DOC, sha).unwrap();
+        assert!(patch.diff.contains("-# One\n+# Two\n"), "{}", patch.diff);
+        assert_eq!(versions::subject(&tree.root, sha), "Second");
+    }
+    for bad in ["1".repeat(40), "1".repeat(64), format!("{whole}0")] {
+        assert_eq!(versions::diff(&tree.root, DOC, &bad), None, "{bad}");
+    }
+}
+
 #[test]
 fn versions_and_patches_cover_first_commit_owner_verdict_and_invalid_revisions() {
     let tree = repository();
@@ -1808,6 +1834,7 @@ fn versions_and_patches_cover_first_commit_owner_verdict_and_invalid_revisions()
         "ABCD",
         "deadbeef",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        &"a".repeat(64),
     ] {
         assert_eq!(versions::diff(&tree.root, DOC, bad), None, "{bad}");
         assert_eq!(versions::subject(&tree.root, bad), "", "{bad}");

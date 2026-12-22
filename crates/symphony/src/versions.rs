@@ -165,6 +165,26 @@ fn open(root: &Path) -> Option<gix::Repository> {
     Some(repo)
 }
 
+/// The object the revision `spec` names in `repo`; `None` when it names none, or more than one.
+/// gix 0.87 reads a short id as a SHA-1's, and so finds no loose object of a SHA-256 repository by
+/// it: there the id `spec` starts with is found whole first.
+pub(crate) fn revision<'repo>(repo: &'repo gix::Repository, spec: &str) -> Option<gix::Id<'repo>> {
+    if let Ok(id) = repo.rev_parse_single(spec) {
+        return Some(id);
+    }
+    let kind = repo.object_hash();
+    let (short, rest) = spec.split_at(spec.find(['^', '~']).unwrap_or(spec.len()));
+    if kind == gix::hash::Kind::Sha1 || short.len() >= kind.len_in_hex() {
+        return None;
+    }
+    let padded = format!("{short:0<width$}", width = kind.len_in_hex());
+    let id = gix::ObjectId::from_hex(padded.as_bytes()).ok()?;
+    let prefix = gix::hash::Prefix::new(&id, short.len()).ok()?;
+    let whole = repo.objects.lookup_prefix(prefix, None).ok()??.ok()?;
+    repo.rev_parse_single(format!("{whole}{rest}").as_str())
+        .ok()
+}
+
 /// The versions of the document named `rel` (`docs/…`): its file's history in the
 /// project's documents folder. `limit` 0 keeps them all.
 pub fn versions(root: &Path, rel: &str, limit: usize) -> Vec<Version> {
@@ -184,9 +204,7 @@ pub fn subject(root: &Path, sha: &str) -> String {
     }
     open(root)
         .and_then(|repo| {
-            let commit = repo
-                .rev_parse_single(sha)
-                .ok()?
+            let commit = revision(&repo, sha)?
                 .object()
                 .ok()?
                 .try_into_commit()
@@ -211,7 +229,7 @@ fn commit_subject(commit: &gix::Commit<'_>) -> Option<String> {
 }
 
 fn valid_sha(sha: &str) -> bool {
-    (4..=40).contains(&sha.len())
+    matches!(sha.len(), 4..=40 | 64)
         && sha
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -222,7 +240,7 @@ pub fn diff(root: &Path, rel: &str, sha: &str) -> Option<DocumentDiff> {
         return None;
     }
     let repo = open(root)?;
-    let resolved = repo.rev_parse_single(sha).ok()?.detach();
+    let resolved = revision(&repo, sha)?.detach();
     let record = records(&repo, &crate::project::Project::of(root).file(rel))?
         .into_iter()
         .find(|record| record.id == resolved)?;

@@ -3,7 +3,7 @@
 //! "On GitHub's runners"), one JSON object read and one printed. It serves only `enabled` settings
 //! whose `verification` is `hosted`, to the repository the state is bound to by its number.
 //!
-//! The request names the `commit` to verify, its 40 hexadecimal digits, the `folder` the run's
+//! The request names the `commit` to verify, its 40 or 64 hexadecimal digits, the `folder` the run's
 //! logs are downloaded into, and optionally the `seconds` it may wait. It starts the workflow
 //! [`WORKFLOW`] of the repository's default branch for that commit, waits until the run it
 //! started has ended, and downloads each job's log and each artifact the run kept. The answer's
@@ -404,7 +404,7 @@ fn asked(request: &Value) -> Result<(String, std::path::PathBuf, u64), Stopped> 
     let commit = request["commit"].as_str().unwrap_or_default();
     if !deliver::commit(commit) {
         return Err(refused(format!(
-            "a commit to verify is its whole name, 40 hexadecimal digits: {commit:?}"
+            "a commit to verify is its whole name, 40 or 64 hexadecimal digits: {commit:?}"
         )));
     }
     let folder = Path::new(request["folder"].as_str().unwrap_or_default());

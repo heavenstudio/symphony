@@ -32,6 +32,17 @@ fn only_an_address_of_the_repository_on_github_names_it() {
     }
 }
 
+#[test]
+fn a_commit_is_a_whole_id_of_either_object_format() {
+    for digits in [40, 64] {
+        assert!(commit(&"a1".repeat(digits / 2)), "{digits}");
+        assert!(!commit(&"g1".repeat(digits / 2)), "{digits}");
+    }
+    for digits in [0, 7, 39, 41, 63, 65] {
+        assert!(!commit(&"a".repeat(digits)), "{digits}");
+    }
+}
+
 fn snapshot(eligible: bool, standing: &str) -> Snapshot {
     Snapshot {
         version: 1,

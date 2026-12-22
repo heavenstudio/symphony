@@ -70,7 +70,8 @@ toml.workspace = true
 symphony-board = { path = "../tasks", version = "=0.2.0" }
 # `symphony shot`: a page in a private headless Chrome, driven as the client's browser tests drive it.
 symphony-chrome = { path = "../chrome-devtools", version = "=0.2.0" }
-gix = { version = "0.87", default-features = false, features = ["basic", "blob-diff", "revision", "sha1"] }
+# Both of git's object formats: gix refuses to open a repository of one it is built without.
+gix = { version = "0.87", default-features = false, features = ["basic", "blob-diff", "revision", "sha1", "sha256"] }
 
 [dev-dependencies]
 # The notice format the server writes (`notices`), read back by the crate a plugin takes it with:

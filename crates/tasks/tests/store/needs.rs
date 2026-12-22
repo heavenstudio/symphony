@@ -164,7 +164,16 @@ fn an_empty_reason_or_a_stamp_the_catalogue_lacks_is_refused_and_writes_nothing(
     }
     assert_eq!(f.store.get("tools/query").unwrap().needs(), None);
     assert_eq!(f.said("tools/query"), before, "no line either");
-    // Named whole at a tip, it is kept and said, and a blank one is none.
+    // Named whole at a tip, it is kept and said, a SHA-256 id too, and a blank one is none.
+    let sha256 = "9f8e7d6c".repeat(8);
+    f.store
+        .set_needs("tools/query", &own, &import(Some(&sha256), &sha256))
+        .unwrap();
+    let written = f.store.get("tools/query").unwrap().needs().unwrap();
+    assert_eq!(written.import.as_deref(), Some(sha256.as_str()));
+    f.store
+        .set_needs("tools/query", &own, &import(None, " "))
+        .unwrap();
     f.store
         .set_needs(
             "tools/query",

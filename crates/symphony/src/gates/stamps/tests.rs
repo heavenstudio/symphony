@@ -424,6 +424,52 @@ fn each_needed_stamp_read_at_a_later_commit_is_stale_and_names_the_one_it_stood_
     );
 }
 
+/// A SHA-256 id, 64 digits, is a tip as a SHA-1 one is: every stamp stands at it, however its
+/// evidence names it, and goes stale at another. A digest as long in an approve of a SHA-1 commit
+/// is not the commit it names.
+#[test]
+fn stamps_stand_at_a_sha256_tip_and_a_digest_is_no_sha1_commit() {
+    let sha256 = |tip: &str| format!("{tip}{}", "c".repeat(24));
+    let (tip, later) = (sha256(TIP), sha256(LATER));
+    let every = assessed(&["tests", "review", "pictures", "owner"], Some(&tip));
+    let record = task("review", Some(every.clone()));
+    let runs = [run(1, "just test-rs", Phase::Test, &tip)];
+    let mut thread = given();
+    for post in &mut thread {
+        post.text = post.text.replace(TIP, &tip);
+    }
+    let mut from_chat = thread.clone();
+    from_chat.pop();
+    from_chat.push(line(
+        4,
+        "system",
+        "coral-badger",
+        &read::recorded_line(&tip, "ship it", "coral-badger"),
+    ));
+    for thread in [thread, from_chat] {
+        let met = read(&record, &thread, &runs, Some(&tip));
+        let stale = read(&record, &thread, &runs, Some(&later));
+        for (gate, stale) in met.iter().zip(&stale) {
+            assert_eq!(gate.state, GateState::Met, "{}: {}", gate.name, gate.detail);
+            assert_eq!(gate.commit.as_deref(), Some(tip.as_str()), "{}", gate.name);
+            assert_ne!(stale.state, GateState::Met, "{}", stale.name);
+        }
+    }
+
+    let digest = "1".repeat(64);
+    let said = format!("approve: report {digest}, at {TIP}");
+    let thread = [
+        line(3, "verdict", "lucid-heron", &said),
+        line(4, "msg", "owner", &said),
+    ];
+    let record = task("review", Some(assessed(&["review", "owner"], Some(LATER))));
+    let gates = read(&record, &thread, &[], Some(LATER));
+    for name in ["review", "owner"] {
+        let gate = gates.iter().find(|gate| gate.name == name).unwrap();
+        assert_eq!(gate.commit.as_deref(), Some(TIP), "{}", gate.detail);
+    }
+}
+
 #[test]
 fn a_needed_stamp_with_nothing_given_is_missing_and_the_owners_is_held() {
     let every = assessed(&["tests", "review", "pictures", "owner"], Some(TIP));
@@ -809,7 +855,10 @@ fn the_owners_approve_is_one_commits_id_posted_as_an_approve_line() {
         format!("approve {TIP}")
     );
     assert_eq!(approve_line("4be91c2").unwrap(), "approve 4be91c2");
+    let sha256 = "4be91c2a".repeat(8);
+    assert_eq!(approve_line(&sha256).unwrap(), format!("approve {sha256}"));
     for refused in [
+        &sha256[1..],
         "",
         "4be91c",
         "defaced",
@@ -818,7 +867,10 @@ fn the_owners_approve_is_one_commits_id_posted_as_an_approve_line() {
         "4BE91C2",
     ] {
         let why = approve_line(refused).unwrap_err();
-        assert!(why.contains("7 to 40 hex digits"), "{refused:?}: {why}");
+        assert!(
+            why.contains("7 to 40 or 64 hex digits"),
+            "{refused:?}: {why}"
+        );
     }
 }
 

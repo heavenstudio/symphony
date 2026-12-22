@@ -42,7 +42,7 @@ impl Store {
             ));
         }
         let tip = tip.trim();
-        if tip.len() != 40 || !tip.chars().all(|c| c.is_ascii_hexdigit()) {
+        if !crate::land::whole(tip) {
             return Err(refused(format!(
                 "the owner's approve names the tip it is of, whole: not {tip:?}"
             )));

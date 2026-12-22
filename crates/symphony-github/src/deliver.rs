@@ -445,8 +445,9 @@ fn short(commit: &str) -> String {
     commit.chars().take(7).collect()
 }
 
+/// Whether `text` is a commit's whole name: 40 hexadecimal digits (SHA-1) or 64 (SHA-256).
 pub(crate) fn commit(text: &str) -> bool {
-    text.len() == 40 && text.chars().all(|c| c.is_ascii_hexdigit())
+    matches!(text.len(), 40 | 64) && text.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// The checks of `snapshot` on repository `repository`, in the order they are written:

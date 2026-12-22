@@ -294,6 +294,30 @@ fn no_session_decides_its_own_gate_and_tests_review_and_owner_are_never_waived()
 }
 
 #[test]
+fn a_waiver_stands_at_a_sha256_tip() {
+    let f = Fixture::new(Seed::default());
+    let (orch, exe) = (f.session("orchestrator"), f.session("worker"));
+    worked(&f, "tools/size", &orch, &exe);
+    let own = Catalogue::symphony();
+    let tip = "1a2b3c4d".repeat(8);
+    assert_eq!(
+        refused(
+            f.store
+                .decide_gate("tools/size", &own, &waive(&orch, "pictures", &tip[1..]))
+        ),
+        format!(
+            "a waiver names the tip it is for, whole: not {:?}",
+            &tip[1..]
+        )
+    );
+    f.store
+        .decide_gate("tools/size", &own, &waive(&orch, "pictures", &tip))
+        .unwrap();
+    let kept = f.store.get("tools/size").unwrap().gates();
+    assert_eq!(kept[0].tip.as_deref(), Some(tip.as_str()));
+}
+
+#[test]
 fn an_approved_task_takes_a_decision_until_it_lands() {
     let f = Fixture::new(Seed::default());
     let (orch, exe, rev) = (

@@ -108,7 +108,7 @@ impl Store {
                         .into(),
                 ));
             }
-            if import.len() != 40 || !import.chars().all(|c| c.is_ascii_hexdigit()) {
+            if !crate::land::whole(import) {
                 return Err(refused(format!(
                     "an import names its upstream commit whole, not {import:?}"
                 )));
