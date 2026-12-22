@@ -1116,8 +1116,8 @@ fn the_owners_approve_alone_gives_a_gate() {
 const EARLIER: &str = "a1b2c3d4cccccccccccccccccccccccccccccccc";
 
 /// The owner's approve of an earlier commit that only merges of the default branch came after, one
-/// of them changing more than its conflicts, carries to the tip by a reviewer: its gate is missing, waiting on a fresh reviewer's approve and held on no
-/// owner, and met, the owner's line its link, once one names the tip.
+/// of them changing more than its conflicts, carries to the tip by a reviewer: its gate is missing,
+/// waiting on a fresh reviewer's approve and held on no owner, and met, the owner's line its link, once one names the tip.
 #[test]
 fn the_owners_approve_carried_over_merges_waits_on_a_reviewer_then_meets_the_owner_gate() {
     let record = task("review", Some(assessed(&["owner"], Some(TIP))));

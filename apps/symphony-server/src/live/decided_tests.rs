@@ -492,8 +492,8 @@ fn other_blocks_stay_whatever_the_cards_say() {
     }
 }
 
-/// The owner's approve of an earlier tip carried over a merge of main changed by hand ends the hold on the owner's
-/// approve once a reviewer's approve of the tip stands that the land takes, naming both commits;
+/// The owner's approve of an earlier tip carried over a merge of main changed by hand ends the
+/// hold on the owner's approve once a reviewer's approve of the tip stands that the land takes, naming both commits;
 /// held again once that reviewer orchestrates the task, the same approve ends nothing, as the land
 /// refuses it (`land::needs::owner_carried`).
 #[test]

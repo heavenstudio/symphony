@@ -195,8 +195,9 @@ fn approval(
 
 /// Where `tip` forked from the default branch, at `default_tip`: their merge base. For a tip the
 /// default branch holds already, its merge base with the default branch as it was before the
-/// merge that brought it in ([`carried::before`]), so what its branch posted reads the same once it landed: on a done task's page, and
-/// to a delivery that reads the evidence again after its merge. None where git could not say.
+/// merge that brought it in ([`carried::before`]), so what its branch posted reads the same once
+/// it landed: on a done task's page, and to a delivery that reads the evidence again after its
+/// merge. None where git could not say.
 fn fork(main: &Path, tip: &str, default_tip: &str) -> Option<String> {
     let base = stdout(main, &["merge-base", default_tip, tip])?
         .trim()
