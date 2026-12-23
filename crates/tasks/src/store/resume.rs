@@ -1,6 +1,6 @@
-//! Resume explicit task blocks once their named task and every prerequisite are done. Completion
-//! has the same meaning as claim/PULL: a done task satisfies it, including an approve awaiting its
-//! landing. Cancellation never satisfies it. Unknown and independent blockers stay as recorded.
+//! Resume explicit task blocks once their named task and every prerequisite are settled.
+//! Completion has the same meaning as claim/PULL: a done task satisfies it, but not one approved
+//! and still to land ([`crate::orchestration::settled`]). Cancellation never satisfies it. Unknown and independent blockers stay as recorded.
 //!
 //! Task writes reconcile before observing delivery; dispatch reconciles again after an interrupted
 //! writer. The task version fences a changed blocker, dependencies and roles. Each prerequisite
@@ -24,7 +24,7 @@ use serde_json::json;
 #[derive(Deserialize)]
 struct Prerequisite {
     slug: String,
-    status: String,
+    settled: bool,
     version: i64,
 }
 
@@ -62,9 +62,7 @@ impl Store {
                 Statement::from(pg::prerequisites()),
                 json!({"required": required}),
             )?;
-            if prerequisites.len() != required.len()
-                || prerequisites.iter().any(|p| p.status != "done")
-            {
+            if prerequisites.len() != required.len() || prerequisites.iter().any(|p| !p.settled) {
                 return Ok(None);
             }
             Ok(Some(Over {

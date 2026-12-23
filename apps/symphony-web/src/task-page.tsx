@@ -877,7 +877,10 @@ export function TaskHead({ page, scope, connected }: TaskHeadProps) {
       {/* The state, who filed it, then the owner's controls apart from them: the priority is said
           once, by its own control. */}
       <div className="task-state row">
-        <span className={`state pill st-${task.status}`}>{statusWords(task.status)}</span>
+        {/* A done task waits on nothing but its land, which its line says: "approved, not landed". */}
+        <span className={`state pill st-${task.status}`}>
+          {task.status === "done" && task.waits_on ? task.waits_on.why : statusWords(task.status)}
+        </span>
         <span className="by" title={filer.title}>
           {`filed by ${filer.text}`}
         </span>

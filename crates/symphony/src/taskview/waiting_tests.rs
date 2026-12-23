@@ -110,6 +110,19 @@ fn a_finished_task_waits_on_nothing() {
 }
 
 #[test]
+fn an_approved_task_not_landed_says_so_since_its_write() {
+    let mut task = board_task("sim/jump", "done");
+    let fields = serde_json::json!({ "_board": { "unlanded": 20.0 } });
+    task.fields = serde_json::from_value(fields).unwrap();
+    let wire = filled(&task, std::slice::from_ref(&task), &Stood::default());
+    let waits = wire.waits_on.unwrap();
+    assert_eq!(
+        (waits.why.as_str(), waits.since, wire.status.as_str()),
+        ("approved, not landed", 20.0, "done")
+    );
+}
+
+#[test]
 fn a_listing_counts_running_tests_present_as_pull_does() {
     let mut work = board_task("work", "in_progress");
     work.roles = vec![role("executor", "executor", Health::Lost)];

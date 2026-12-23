@@ -9,7 +9,7 @@ use super::common::{Fixture, Seed, refused};
 use super::orchestrators::go_quiet_but;
 use symphony_board::cli::pull::{Digest, UNLANDED, UNLANDED_SECONDS, digest};
 use symphony_board::health::LIVE_SECONDS;
-use symphony_board::{NewTask, orchestration};
+use symphony_board::{NewTask, On, orchestration};
 
 /// The task approved and never landed.
 const SLUG: &str = "tools/approved";
@@ -167,6 +167,51 @@ fn a_changes_verdict_marks_nothing_and_a_move_back_to_review_lifts_the_mark() {
         Some(made.f.now()),
         "the approve that stands dates it"
     );
+}
+
+/// `made` with two tasks after [`SLUG`], offered before any other: one depending on it, one
+/// blocked on it.
+fn followed(made: &Made) -> (&'static str, &'static str) {
+    let (after, blocked) = ("tools/after", "tools/blocked");
+    let on = |slug: &str, depends: &[&str]| NewTask {
+        depends: depends.iter().map(|d| (*d).to_string()).collect(),
+        priority: 0,
+        ..NewTask::new(slug, slug, &made.amber)
+    };
+    made.f.store.create(&on(after, &[SLUG])).unwrap();
+    made.f.store.create(&on(blocked, &[])).unwrap();
+    let thing = format!("task:{SLUG}");
+    let named = On {
+        thing: &thing,
+        why: None,
+    };
+    (made.f.store)
+        .move_on(blocked, "blocked", &made.amber, None, Some(named))
+        .unwrap();
+    (after, blocked)
+}
+
+#[test]
+fn what_depends_on_an_approved_task_waits_for_its_land() {
+    let made = approved();
+    let (after, blocked) = followed(&made);
+    let status = |slug: &str| made.f.store.get(slug).unwrap().status;
+    let offered = || {
+        let next = made.f.store.next_for(&made.worker).unwrap();
+        next.is_some_and(|task| task.slug == after)
+    };
+    assert_eq!(
+        refused(made.f.store.claim(after, &made.worker)),
+        format!("{after} waits on {SLUG}")
+    );
+    assert!(!offered());
+    made.f.store.dispatch_callbacks().unwrap();
+    assert_eq!(status(blocked), "blocked");
+    // The landing's own write lifts the mark, and with it the block.
+    made.land(&made.amber);
+    assert_eq!(status(blocked), "ready");
+    assert!(offered());
+    made.f.store.claim(after, &made.worker).unwrap();
 }
 
 #[test]

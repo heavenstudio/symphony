@@ -306,6 +306,12 @@ pub fn marked_unlanded(
         .filter(|_| status == "done")
 }
 
+/// Whether what depends on `task` may go on: it is done, and landed or closed with nothing to
+/// land, never approved and still to land ([`unlanded`]).
+pub fn settled(task: &Task) -> bool {
+    task.status == "done" && unlanded(task).is_none()
+}
+
 /// Whether somebody answers for `task`: it is unfinished, or approved and not landed
 /// ([`unlanded`]), whose land is still to make. What the board keeps an orchestrator on; the limit
 /// on the open tasks an orchestrator holds counts the unfinished alone ([`counted`]).
@@ -475,7 +481,7 @@ pub fn unowned_tops(tasks: &[Task]) -> Vec<&Task> {
 }
 
 /// `tops` with the tasks that wait on nothing first, each group in the order it came: a task whose
-/// every dependency on `tasks` is done ([`crate::waits_on::Look::free`], as the digest's
+/// every dependency on `tasks` is settled ([`crate::waits_on::Look::free`], as the digest's
 /// `ready_unstaffed` reads it) can be worked on now, so where the limit on the open tasks an
 /// orchestrator holds leaves places for only some, they go to those before a task that still waits
 /// on another, which nobody can start whoever orchestrates it. A partition, not a sort by the

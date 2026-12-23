@@ -627,6 +627,36 @@ fn the_ready_tasks_waiting_to_start_are_pulls_unstaffed_ones() {
 }
 
 #[test]
+fn an_approved_task_not_landed_waits_to_land_and_holds_what_depends_on_it() {
+    let board = [
+        board_field(
+            task("approved", "done"),
+            crate::orchestration::UNLANDED,
+            json!(5.0),
+        ),
+        task("landed", "done"),
+        depending(task("after", "ready"), &["approved", "landed"]),
+        blocked_on(task("on-approved", "blocked"), "task:approved", None),
+    ];
+    let look = Look::new(&board, &[]);
+    assert_eq!(look.open(&board[2]), ["approved"]);
+    assert_eq!(look.unstarted(&board), 0);
+    assert_eq!(
+        read(&board, "approved"),
+        says(QUEUED, "", "approved, not landed")
+    );
+    assert_eq!(line_of(&board, "landed"), None);
+    assert_eq!(
+        read(&board, "after"),
+        says(TASK, "approved", "its dependency")
+    );
+    assert_eq!(
+        read(&board, "on-approved"),
+        says(TASK, "approved", "waits on it")
+    );
+}
+
+#[test]
 fn the_show_line_says_kind_who_why_and_age() {
     let at_work = Line::new(WORKING, "amber-heron", "executor");
     assert_eq!(

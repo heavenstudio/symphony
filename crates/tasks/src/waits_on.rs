@@ -12,6 +12,7 @@
 use crate::alarm::{self, Assessed, Waits, Written};
 use crate::health::{EXECUTING, FINISHED};
 use crate::land::needs::{OWNER, REVIEW};
+use crate::orchestration::{settled, unlanded};
 use crate::{Health, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -222,19 +223,21 @@ impl<'a> Look<'a> {
         self.dependencies(task, |d| d.status == "cancelled")
     }
 
-    /// Its dependencies the board holds open: neither done nor cancelled.
+    /// Its dependencies the board holds open: neither cancelled nor settled ([`settled`]), so one
+    /// approved and still to land is among them.
     pub fn open<'t>(&self, task: &'t Task) -> Vec<&'t str> {
-        self.dependencies(task, |d| !FINISHED.contains(&d.status.as_str()))
+        self.dependencies(task, |d| d.status != "cancelled" && !settled(d))
     }
 
-    /// Whether every dependency the board holds is done: nothing open before it, nothing cancelled.
+    /// Whether every dependency the board holds is settled ([`settled`]): nothing open before it,
+    /// nothing cancelled.
     pub fn free(&self, task: &Task) -> bool {
         (task.depends.iter())
             .filter_map(|d| self.task(d))
-            .all(|d| d.status == "done")
+            .all(settled)
     }
 
-    /// The ready tasks of `tasks` no executor that is there holds, with every dependency done:
+    /// The ready tasks of `tasks` no executor that is there holds, with every dependency settled:
     /// what waits to start, the digest's `ready_unstaffed` and a ready red's alike.
     pub fn unstarted(&self, tasks: &[Task]) -> usize {
         (tasks.iter())
@@ -366,11 +369,11 @@ impl Line {
 }
 
 /// What `task` waits on, read on the board `look` sees, its landing's record judged by `landing`
-/// ([`Landing::of`]); none for a finished task.
+/// ([`Landing::of`]); none for a finished task, but one approved waits for its land.
 pub fn line(task: &Task, look: &Look<'_>, landing: Option<&Landing<'_>>) -> Option<Line> {
     let status = task.status.as_str();
     if FINISHED.contains(&status) {
-        return None;
+        return unlanded(task).map(|_| Line::new(QUEUED, "", "approved, not landed"));
     }
     if status == "blocked" {
         return Some(blocked(task, look, landing));
@@ -403,14 +406,16 @@ fn blocked(task: &Task, look: &Look<'_>, landing: Option<&Landing<'_>>) -> Line 
             Thing::Check(OWNER) => Line::new(DECISION, OWNER_APPROVE, said("the owner's approval")),
             Thing::Check(name) => Line::new(CHECK, name, said("a check to give")),
             Thing::Parked => Line::new(PARKED, "", said("parked on purpose")),
-            Thing::Task(slug) => match look.task(slug).map(|t| t.status.as_str()) {
+            Thing::Task(slug) => match look.task(slug) {
                 None => Line::new(
                     NOBODY,
                     slug,
                     format!("its dependency {slug} is not on the board"),
                 ),
-                Some("done") => Line::new(NOBODY, slug, format!("its dependency {slug} is done")),
-                Some("cancelled") => cancelled_line(&[slug]),
+                Some(t) if settled(t) => {
+                    Line::new(NOBODY, slug, format!("its dependency {slug} is done"))
+                }
+                Some(t) if t.status == "cancelled" => cancelled_line(&[slug]),
                 Some(_) => Line::new(TASK, slug, said("waits on it")),
             },
         };
