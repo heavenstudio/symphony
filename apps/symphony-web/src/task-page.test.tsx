@@ -30,7 +30,7 @@ import {
   voice,
 } from "./task-page";
 import { aRole, aTask, aTaskPage, memoryStorage, reply, until } from "./testing";
-import type { Block, TaskBrief, TaskEntry, TaskPage } from "./wire";
+import type { Block, TaskBrief, TaskEntry, TaskPage, WaitsOn } from "./wire";
 import { CHECKING } from "./words";
 
 beforeEach(() => {
@@ -465,6 +465,16 @@ describe("a task's page", () => {
     expect(come).toContain('<span class="owner-name">group: design</span>');
     expect(come).toContain('id="task-hand"');
     expect(come).not.toContain(bar);
+  });
+
+  it("says of an approved task its land has not closed that it is not landed, else its status", () => {
+    const state = (waits_on: WaitsOn | null) =>
+      detail({ page: aPage(aTask("fixture/task", { status: "done", waits_on })) });
+    const landing = { kind: "queued", who: "", why: "approved, not landed", since: 1 };
+    expect(state(landing)).toContain(
+      '<span class="state pill st-done">approved, not landed</span>',
+    );
+    expect(state(null)).toContain('<span class="state pill st-done">done</span>');
   });
 
   it("offers its subtasks while it has some, to load or load more", () => {

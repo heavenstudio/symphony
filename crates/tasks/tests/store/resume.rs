@@ -156,12 +156,14 @@ fn independent_unknown_and_cancelled_blocks_stay_blocked() {
 }
 
 #[test]
-fn an_approve_satisfies_the_existing_done_contract_before_landing() {
+fn an_approve_ends_no_block_before_its_landing_does() {
     let f = fixture("ready");
     block(&f, "task:sim/first");
     f.store
         .verdict(FIRST, "reviewer", "approve", "tip")
         .unwrap();
+    assert_eq!(status(&f), "blocked");
+    complete(&f, FIRST);
     assert_eq!(status(&f), "ready");
 }
 
@@ -344,9 +346,7 @@ fn a_dependency_reopened_after_its_completion_read_is_decided_again() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let f = fixture("ready");
     block(&f, "decision:layout");
-    f.store
-        .verdict(FIRST, "reviewer", "approve", "tip")
-        .unwrap();
+    complete(&f, FIRST);
     // Retarget without invoking the writer's reconciliation, then race the completion read.
     f.store
         .raw()
@@ -359,7 +359,10 @@ fn a_dependency_reopened_after_its_completion_read_is_decided_again() {
         f.other_database(),
         Box::new(move || {
             if calls.fetch_add(1, Ordering::SeqCst) == 1 {
-                other.move_to(FIRST, "review", "reviewer").unwrap();
+                // No writer reopens a landed task: its row is changed as one would.
+                let first = other.raw().row("task", FIRST);
+                first.set(json!({"status": "review"})).unwrap();
+                first.add("version", 1).unwrap();
             }
             crate::common::NOW
         }),

@@ -126,7 +126,8 @@ fn orchestrator<'a>(task: &'a Task, board: &'a Board) -> Option<&'a str> {
 /// The role `task` wants staffed, its prerequisites met. On a task a custom workflow holds, the
 /// one an edge leaving its position gives (an executor's before a reviewer's) whose dependency
 /// predicate is met, never by the status the position projects to; on any other, an executor for
-/// ready work and a reviewer for work in review, every prerequisite done.
+/// ready work and a reviewer for work in review, every prerequisite settled
+/// ([`crate::orchestration::settled`]).
 fn wanted(task: &Task, board: &Board, operating: Option<&Operating>) -> Option<&'static str> {
     if crate::store::workflow::position_held(&task.fields) {
         let operating = operating?;
@@ -153,8 +154,10 @@ fn wanted(task: &Task, board: &Board, operating: Option<&Operating>) -> Option<&
         "review" => "reviewer",
         _ => return None,
     };
-    let done = |slug: &String| (board.tasks.iter()).any(|t| t.slug == *slug && t.status == "done");
-    task.depends.iter().all(done).then_some(role)
+    let settled = |slug: &String| {
+        (board.tasks.iter()).any(|t| t.slug == *slug && crate::orchestration::settled(t))
+    };
+    task.depends.iter().all(settled).then_some(role)
 }
 
 /// The role a staffing pass would start on `task` ([`wanted`]), where nothing stops it: no

@@ -1,8 +1,15 @@
 //! How the board reads in a terminal.
 
+use crate::orchestration::unlanded;
 use crate::sys::local_minute;
 use crate::{Message, STATUSES, Task};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// The word `list` and `show` say `task`'s status by: its status, but `approved` for one done by an
+/// approve and still to land ([`unlanded`]).
+pub fn status_word(task: &Task) -> &str {
+    unlanded(task).map_or(task.status.as_str(), |_| "approved")
+}
 
 /// `role handle, …`: who holds a task.
 pub fn roles_text(task: &Task) -> String {

@@ -5,7 +5,7 @@
 
 use super::{Context, Stop};
 use crate::cli::shape;
-use crate::cli::text::{roles_text, tree_order};
+use crate::cli::text::{roles_text, status_word, tree_order};
 use crate::health::FINISHED;
 use crate::{Store, Task, orchestration};
 use serde_json::{Value, json};
@@ -60,7 +60,7 @@ pub(super) fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
 }
 
 /// `tasks` as the tree prints them, one line each, indented under its parent: its priority, status
-/// and slug, and its title, the titles lined up after the longest slug.
+/// ([`status_word`]) and slug, and its title, the titles lined up after the longest slug.
 fn tree_lines(tasks: &[Task]) -> Vec<String> {
     let ordered = tree_order(tasks);
     let width = ordered
@@ -82,7 +82,7 @@ fn tree_lines(tasks: &[Task]) -> Vec<String> {
                 "{}p{} {:<11} {:<pad$} {}{roles}",
                 "  ".repeat(depth),
                 t.priority,
-                t.status,
+                status_word(t),
                 t.slug,
                 t.title
             )
@@ -93,7 +93,8 @@ fn tree_lines(tasks: &[Task]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::tree_lines;
-    use crate::Task;
+    use crate::{Task, orchestration};
+    use serde_json::json;
 
     fn task(slug: &str, parent: Option<&str>, status: &str) -> Task {
         Task {
@@ -118,6 +119,9 @@ mod tests {
 
     #[test]
     fn titles_line_up_after_the_longest_slug_at_any_depth() {
+        let mut approved = task("b/y", None, "done");
+        let board = approved.fields.entry(crate::red::FIELDS.into());
+        (board.or_default()).insert(orchestration::UNLANDED.into(), json!(5.0));
         let tasks = [
             task("a/top", None, "ready"),
             task(
@@ -126,6 +130,8 @@ mod tests {
                 "in_progress",
             ),
             task("b/x", None, "review"),
+            approved,
+            task("b/z", None, "done"),
         ];
         assert_eq!(
             tree_lines(&tasks),
@@ -133,6 +139,8 @@ mod tests {
                 "p2 ready       a/top                                      T a/top",
                 "  p2 in_progress a/top/a-much-longer-subtask-slug-than-28 T a/top/a-much-longer-subtask-slug-than-28",
                 "p2 review      b/x                                        T b/x",
+                "p2 approved    b/y                                        T b/y",
+                "p2 done        b/z                                        T b/z",
             ]
         );
         let titles: Vec<usize> = tree_lines(&tasks)
