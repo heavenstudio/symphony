@@ -1559,11 +1559,14 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   two `[land] generators` share a name, keyed or not.
 - **One commit, landed in seconds, or discarded as stale.** What the generators change,
   inside their outputs alone, is one commit, `Regenerate NAMES for main at TIP`. When
-  main moved during the build, it is made on main's tip as it is then, with those
-  outputs replaced, only when what they are made of is the same there as at the tip it
-  built: no path outside the generators' outputs changed, or each one's key, read again
-  on main's tip, is the one it built on. Otherwise what it made is stale: discarded,
-  said in its log, never committed, and the newest tip is built next. The commit lands
+  main moved during the build, it is made on main's tip as it is then, with the outputs
+  replaced of each generator whose inputs are the same there as at the tip it built (no
+  path outside the generators' outputs changed, or its own key, read again on main's tip,
+  is the one it built on), and of each whose inputs moved but which built a newer commit
+  than main's copy was made of. An output older than what main holds is never committed:
+  it is discarded and said in the log. While any inputs moved, the newest tip is built
+  next. A `when_changed` generator lands with all before it, none of their inputs moved,
+  or none of them does. The commit lands
   under the land's lock: the fast-forward of the main checkout and the push, as a land
   makes them, its interrupt safety included. It needs no reviewer's approve: it changes
   the generators' outputs alone, made by them of what main holds. Nor does it run the
@@ -1584,7 +1587,7 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
   what the round made has landed, so it never holds back the generators' commit or a land.
   It is part of the round, under its lock, and never cut short because main moved: only
   its time limit or a signal ends it, and a signal ends the regenerator with it, nothing
-  judged. A round discarded as stale, or one that stopped, is not checked: the round after
+  judged. A round whose inputs moved, or one that stopped, is not checked: the round after
   it checks the newer tip. Nor is a commit the same check last passed on, which a round
   whose generated task waits for its pull request takes again at each start. A check that fails, runs past its time or cannot run files
   `tests/main-red-check` at p0, marked red, a task of its own beside the generators' reds,
@@ -1599,7 +1602,7 @@ build, its output appended to `symphony/tasks/land/regenerate.log` (set aside as
 `just tasks regenerate --status` says where it stands, from
 `symphony/tasks/land/regenerate.json`: current on main at SHA; making them of main at SHA
 since when, by which process, how far main is past it, and how far behind the outputs
-main holds are (the commit they were last found current at, and how many commits ago);
+main holds are (the commit they are all made of, and how many commits ago);
 behind, how far main is past what they were last made of; red; or stopped. Where the
 regenerator runs the check, the line ends with what it last came to, from
 `symphony/tasks/land/regenerate-check.json` (`the check CMD passed on main at SHA (HH:MM)`, or

@@ -279,7 +279,7 @@ fn a_key_that_fails_or_prints_nothing_makes_the_generator_run() {
 }
 
 #[test]
-fn an_input_main_gained_during_a_build_makes_it_stale_and_the_newest_tip_is_made_next() {
+fn an_input_main_gained_during_a_build_lands_what_it_made_and_the_newest_tip_is_made_next() {
     let r = Repo::new();
     // The first time it runs, the generator commits on main in the main checkout, outside its
     // outputs: main gains an input while the round makes the index of the tip before.
@@ -296,16 +296,19 @@ fn an_input_main_gained_during_a_build_makes_it_stale_and_the_newest_tip_is_made
     let tip = head(&r.root, "main");
     let (said, result) = regenerated(&r);
     let line = result.unwrap();
-    // The first build ran to its end and was discarded; one commit, of the newest tip's index.
-    let gained = head(&r.root, "main^");
+    // The first build ran to its end and landed, newer than main's copy; then the newest tip's.
+    let gained = head(&r.root, "main~2");
+    let first = head(&r.root, "main^");
     assert_eq!(subject(&r, &gained), "main moved");
-    assert_eq!(head(&r.root, "main^^"), tip);
+    assert_eq!(head(&r.root, "main~3"), tip);
+    assert_eq!(git(&r.root, &["show", "main^:gen/index"]), "world.gd");
     assert_eq!(made(&r), 2);
     assert_eq!(
         git(&r.root, &["log", "--format=%s", &format!("{tip}..main")]),
         format!(
-            "Regenerate the index for main at {}\nmain moved",
-            &gained[..7]
+            "Regenerate the index for main at {}\nRegenerate the index for main at {}\nmain moved",
+            &first[..7],
+            &tip[..7]
         )
     );
     assert_eq!(
@@ -314,11 +317,10 @@ fn an_input_main_gained_during_a_build_makes_it_stale_and_the_newest_tip_is_made
     );
     assert!(
         said.contains(&format!(
-            "regenerate: main moved to {} since {}, and changed sim/moved.gd, which the index may \
-             read (it has no key): what was made of {} is stale, discarded and not committed; the \
-             newest tip is made next\nregenerate: the default branch moved; going round",
+            "; main moved to {} since {}, and changed sim/moved.gd, which the index may read (it \
+             has no key): the newest tip is made next\nregenerate: the default branch moved; \
+             going round",
             &gained[..7],
-            &tip[..7],
             &tip[..7]
         )),
         "{said}"
@@ -328,7 +330,7 @@ fn an_input_main_gained_during_a_build_makes_it_stale_and_the_newest_tip_is_made
         format!(
             "Regenerate the index for main at {}: landed on main at {}; not pushed: no origin \
              remote",
-            &gained[..7],
+            &first[..7],
             &head(&r.root, "main")[..12]
         )
     );
@@ -377,22 +379,20 @@ fn a_key_says_whether_what_main_gained_during_a_build_is_one_of_its_inputs() {
         "gen/out.txt"
     );
     assert!(status(&r).1, "{}", status(&r).0);
-    // Main gains a source: the key there differs, what was made is stale, the newest tip is made.
+    // Main gains a source: the key there differs, so what was made lands and the newest is made.
     on_main(&r, "src/b.txt", "b\n");
     fs::write(&next, commit("src/c.txt")).unwrap();
     let tip = head(&r.root, "main");
     let (said, result) = regenerated(&r);
     result.unwrap();
     assert_eq!(made(&r), 3, "{said}");
-    let gained = head(&r.root, "main^");
+    let gained = head(&r.root, "main~2");
+    let first = head(&r.root, "main^");
     assert_eq!(subject(&r, &gained), "src/c.txt");
     assert!(
         said.contains(&format!(
-            "regenerate: main moved to {} since {}, and the bundle's key there is ",
+            "; main moved to {} since {}, and the bundle's key there is ",
             &gained[..7],
-            &tip[..7]
-        )) && said.contains(&format!(
-            ": what was made of {} is stale, discarded and not committed",
             &tip[..7]
         )),
         "{said}"
@@ -400,11 +400,203 @@ fn a_key_says_whether_what_main_gained_during_a_build_is_one_of_its_inputs() {
     assert_eq!(
         git(&r.root, &["log", "--format=%s", &format!("{tip}..main")]),
         format!(
-            "Regenerate the bundle for main at {}\nsrc/c.txt",
-            &gained[..7]
+            "Regenerate the bundle for main at {}\nRegenerate the bundle for main at {}\nsrc/c.txt",
+            &first[..7],
+            &tip[..7]
         )
     );
     assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a\nb\nx");
+}
+
+/// The project file with the generators `one` and `two`, `two` with `more`: each writes its
+/// sources (`src/NAME*`) to `gen/NAME.txt`, says its runs in `ran-NAME` beside the repository, and
+/// has those sources as its key. The last to run in a round runs the script `next` once, if there.
+fn one_and_two(r: &Repo, more: &str) {
+    let dir = r.dir.display();
+    let script = |name: &str, then: &str| {
+        format!(
+            "echo made >> '{dir}/ran-{name}'; mkdir -p gen && cat src/{name}* > gen/{name}.txt{then}"
+        )
+    };
+    let then = format!("; if [ -e '{dir}/next' ]; then sh '{dir}/next'; rm -f '{dir}/next'; fi");
+    manifest(
+        r,
+        &format!(
+            "\n[land]\ngenerators = [\n  {},\n  {}\n]\nkeys = {{ one = [\"sh\", \"-c\", \"cat \
+             src/one* | cksum\"], two = [\"sh\", \"-c\", \"cat src/two* | cksum\"] }}\n",
+            generator("one", "gen/one.txt", &script("one", ""), ""),
+            generator("two", "gen/two.txt", &script("two", &then), more),
+        ),
+    );
+    write(&r.root, "src/one", "1\n");
+    on_main(r, "src/two", "2\n");
+}
+
+/// Main gains `file` while the next round's last generator runs.
+fn gains(r: &Repo, file: &str) {
+    let root = r.root.display();
+    let script = format!(
+        "echo more > '{root}/{file}'; git -C '{root}' add -A; git -C '{root}' commit -qm '{file}'"
+    );
+    fs::write(r.dir.join("next"), script).unwrap();
+}
+
+/// How many times the generator `name` of [`one_and_two`] ran.
+fn ran(r: &Repo, name: &str) -> usize {
+    let runs = fs::read_to_string(r.dir.join(format!("ran-{name}"))).unwrap_or_default();
+    runs.lines().count()
+}
+
+#[test]
+fn what_was_made_newer_than_mains_copy_lands_though_its_key_moved_and_is_made_again() {
+    let r = Repo::new();
+    one_and_two(&r, "");
+    regenerated(&r).1.unwrap();
+    on_main(&r, "src/one-a", "a\n");
+    let tip = on_main(&r, "src/two-a", "a\n");
+    gains(&r, "src/one-b");
+    let (said, result) = regenerated(&r);
+    result.unwrap();
+    // Both landed on the main that gained an input of `one`, which alone was made again.
+    let gained = head(&r.root, "main~2");
+    let first = head(&r.root, "main^");
+    assert_eq!(
+        git(&r.root, &["log", "--format=%s", &format!("{tip}..main")]),
+        format!(
+            "Regenerate one for main at {}\nRegenerate one and two for main at {}\nsrc/one-b",
+            &first[..7],
+            &tip[..7]
+        ),
+        "{said}"
+    );
+    assert_eq!(git(&r.root, &["show", "main^:gen/one.txt"]), "1\na");
+    assert_eq!(git(&r.root, &["show", "main:gen/one.txt"]), "1\na\nmore");
+    assert_eq!((ran(&r, "one"), ran(&r, "two")), (3, 2), "{said}");
+    assert!(
+        said.contains(&format!(
+            "landed on main at {}; not pushed: no origin remote; main moved to {} since {}, and \
+             one's key there is ",
+            &first[..12],
+            &gained[..7],
+            &tip[..7]
+        )),
+        "{said}"
+    );
+    assert!(status(&r).1, "{}", status(&r).0);
+}
+
+#[test]
+fn what_was_made_older_than_mains_copy_never_lands_and_another_generators_still_does() {
+    let r = Repo::new();
+    one_and_two(&r, "");
+    let tip = head(&r.root, "main");
+    // While `two` is made, main gains an input of `one` and a copy of it made of that commit.
+    let root = r.root.display();
+    let next = |title: &str| {
+        format!(
+            "cd '{root}'; echo more > src/one-b; git add -A; git commit -qm src/one-b; mkdir -p \
+             gen; echo newer > gen/one.txt; git add -A; git commit -qm \"{title}\""
+        )
+    };
+    let titled = "Regenerate one for main at $(git rev-parse --short=7 HEAD)";
+    fs::write(r.dir.join("next"), next(titled)).unwrap();
+    let (said, result) = regenerated(&r);
+    result.unwrap();
+    let first = head(&r.root, "main^");
+    assert_eq!(
+        subject(&r, &first),
+        format!("Regenerate two for main at {}", &tip[..7]),
+        "{said}"
+    );
+    assert_eq!(git(&r.root, &["show", "main^:gen/one.txt"]), "newer");
+    assert_eq!(git(&r.root, &["show", "main:gen/one.txt"]), "1\nmore");
+    assert!(
+        said.contains(&format!(
+            ": what one made of {} is stale, discarded and not committed; the newest tip is made \
+             next",
+            &tip[..7]
+        )),
+        "{said}"
+    );
+    // A copy that came meanwhile and does not say what it was made of is taken as newer.
+    on_main(&r, "src/one-c", "c\n");
+    fs::write(
+        r.dir.join("next"),
+        next("one by hand").replace("one-b", "one-d"),
+    )
+    .unwrap();
+    on_main(&r, "src/two-c", "c\n");
+    let (said, result) = regenerated(&r);
+    result.unwrap();
+    assert_eq!(
+        git(&r.root, &["show", "main^:gen/one.txt"]),
+        "newer",
+        "{said}"
+    );
+    assert!(status(&r).1, "{}", status(&r).0);
+}
+
+#[test]
+fn the_status_counts_from_what_a_round_landed_behind_main_was_made_of() {
+    let r = Repo::new();
+    one_and_two(&r, "");
+    regenerated(&r).1.unwrap();
+    let tip = on_main(&r, "src/two-a", "a\n");
+    // The first build lands behind the source it gained; the second fails, so main keeps it.
+    let root = r.root.display();
+    fs::write(
+        r.dir.join("next"),
+        format!(
+            "cd '{root}'; rm src/one; mkdir src/one-dir; echo x > src/one-dir/x; git add -A; git \
+             commit -qm broken"
+        ),
+    )
+    .unwrap();
+    let (said, _) = regenerated(&r);
+    assert_eq!(
+        State::read(&lands(&r)).unwrap().current.as_deref(),
+        Some(tip.as_str()),
+        "{said}"
+    );
+    assert!(!status(&r).1);
+}
+
+#[test]
+fn a_generator_that_made_nothing_and_whose_key_moved_during_a_build_is_made_next() {
+    let r = Repo::new();
+    one_and_two(&r, "");
+    regenerated(&r).1.unwrap();
+    // `one` passed before on this tip, and main gains an input of it while `two` is made.
+    on_main(&r, "src/two-more", "more\n");
+    gains(&r, "src/one-more");
+    let (said, result) = regenerated(&r);
+    result.unwrap();
+    assert_eq!((ran(&r, "one"), ran(&r, "two")), (2, 2), "{said}");
+    assert_eq!(git(&r.root, &["show", "main:gen/one.txt"]), "1\nmore");
+    assert_eq!(git(&r.root, &["show", "main:gen/two.txt"]), "2\nmore");
+    assert!(status(&r).1, "{}", status(&r).0);
+}
+
+#[test]
+fn a_when_changed_generator_whose_key_moved_is_made_again_with_the_one_before_it() {
+    let r = Repo::new();
+    one_and_two(&r, ", when_changed = true");
+    gains(&r, "src/two-more");
+    let tip = head(&r.root, "main");
+    let (said, result) = regenerated(&r);
+    result.unwrap();
+    // Had `one` landed alone, the next round would have made nothing, and never `two`.
+    let gained = head(&r.root, "main^");
+    assert_eq!(
+        git(&r.root, &["log", "--format=%s", &format!("{tip}..main")]),
+        format!(
+            "Regenerate one and two for main at {}\nsrc/two-more",
+            &gained[..7]
+        ),
+        "{said}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/two.txt"]), "2\nmore");
+    assert!(status(&r).1, "{}", status(&r).0);
 }
 
 #[test]
@@ -1089,29 +1281,26 @@ fn three_lands_during_one_build_make_one_more_build_of_the_last_tip_and_signal_n
     assert!(symphony_board::sys::pid_alive(builder.pid));
     assert_eq!(State::read(&lands(&r)).unwrap().pid, builder.pid);
     release(&r);
-    let landed = format!("Regenerate the index for main at {}: landed", &last[..7]);
-    wait_for(|| logged(&r).lines().any(|l| l.starts_with(&landed)) && lock_free(&r));
+    wait_for(|| builds(&r).len() == 2 && lock_free(&r));
     let log = logged(&r);
-    // It finished the build it had, found it stale, and made the last tip alone: one more build.
-    assert_eq!(builds(&r), vec![first.clone(), last.clone()], "{log}");
+    // It finished the build it had and landed it on the last land, then made that tip alone: one
+    // more build.
+    let landed = head(&r.root, "main^");
+    assert_eq!(builds(&r), vec![first.clone(), landed.clone()], "{log}");
     assert!(!r.dir.join("signals").exists(), "{log}");
-    assert!(
-        log.contains(&format!(
-            "what was made of {} is stale, discarded and not committed",
-            &first[..7]
-        )),
-        "{log}"
-    );
     let subjects = git(&r.root, &["log", "--format=%s", &format!("{first}..main")]);
     assert_eq!(
         subjects
             .lines()
             .filter(|s| s.starts_with("Regenerate "))
             .collect::<Vec<_>>(),
-        vec![format!("Regenerate the index for main at {}", &last[..7])],
+        vec![
+            format!("Regenerate the index for main at {}", &landed[..7]),
+            format!("Regenerate the index for main at {}", &first[..7]),
+        ],
         "{subjects}"
     );
-    assert_eq!(head(&r.root, "main^"), last);
+    assert_eq!(head(&r.root, "main~2"), last);
     assert_eq!(
         git(&r.root, &["show", "main:gen/index"]),
         "a.gd\nb.gd\nc.gd\nworld.gd"
@@ -1640,10 +1829,10 @@ fn a_round_whose_generator_is_red_is_checked_on_its_tip_and_each_red_is_a_task_o
 }
 
 #[test]
-fn a_dropped_round_is_not_checked_and_the_round_after_it_checks_what_it_landed() {
+fn a_round_whose_inputs_moved_is_not_checked_and_the_round_after_it_is() {
     let r = Repo::new();
-    // The first build commits one of the bundle's sources on main while it runs: what it made is
-    // stale, found by reading the key again on main's new tip in its worktree.
+    // The first build commits one of the bundle's sources on main while it runs: what it made
+    // lands behind it, found by reading the key again on main's new tip in its worktree.
     let next = r.dir.join("next");
     let script = format!(
         "mkdir -p gen && cat src/*.txt > gen/out.txt; if [ -e '{next}' ]; then sh '{next}'; rm -f \
@@ -1667,24 +1856,15 @@ fn a_dropped_round_is_not_checked_and_the_round_after_it_checks_what_it_landed()
         ),
     )
     .unwrap();
-    let tip = head(&r.root, "main");
     let (said, result) = regenerated(&r);
     result.unwrap();
-    let gained = head(&r.root, "main^");
-    assert_eq!(subject(&r, &gained), "src/b.txt");
-    assert!(
-        said.contains(&format!(
-            "what was made of {} is stale, discarded and not committed",
-            &tip[..7]
-        )),
-        "{said}"
-    );
-    // Checked once: not what the dropped round made, which nothing holds, but the commit the
-    // round after it landed on the newest.
+    assert_eq!(subject(&r, "main~2"), "src/b.txt");
+    let first = head(&r.root, "main^");
+    // Checked once: not what the first round landed, but what the round after it did.
     let top = head(&r.root, "main");
     assert_eq!(
         checks(&r),
-        [Found::new(&regenerating("the bundle", &gained), &top, true)],
+        [Found::new(&regenerating("the bundle", &first), &top, true)],
         "{said}"
     );
     let checked = Checked::read(&lands(&r)).unwrap();
