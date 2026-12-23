@@ -71,6 +71,25 @@ power the person lacks is answered 403 with the power it needs, `Forbidden: ana 
 this board`, and nothing is written; a board that cannot be read answers 503. The server's log
 line for a refusal names the person's short name, never a sign-in or an email.
 
+## Behind an HTTPS proxy
+
+A proxy on this machine that ends TLS in front of the server (`tailscale serve`) sends it plain
+HTTP, while the browser's Origin is `https://`. Name each address the page is opened at in the
+machine folder's `origins.toml` ([where it is](#projects)):
+
+```toml
+https = ["https://mac.tailnet.ts.net", "https://mac.tailnet.ts.net:8765"]
+```
+
+Each is written whole, as a browser sends it: `https://`, a lowercase host and its port, `443` left
+out. A write, or the feed's socket, whose Origin is one of them and whose Host is that same
+origin's is then the server's own page. The Host must still be a name of this machine. The file is
+read as each such request arrives, so a change needs no restart; it must be this account's, not a
+link, and writable by no other account. Without it every `https://` page is another site's.
+
+Everyone who reaches the server through the proxy is the person at this machine, as the proxy
+connects from loopback: turn the proxy off before anyone else joins the tailnet.
+
 ## Hosted admission
 
 `symphony_server::hosted::router(shared, config, host)` is an explicit, additive admission
@@ -131,7 +150,7 @@ beside them (`projects.json`) holds each project's root, id and `symphony.toml`;
 profiles (`people.json`, with its lock `people.lock`, both mode 600: they hold sign-ins and
 contact details) are there, which `just tasks-people` writes; the sign-in service's key and the
 origin it signs for (`sign-in.toml`, [SIGNED_IN](../../docs/operations/SIGNED_IN.md)), when one
-stands in front; and the
+stands in front; the [HTTPS origins](#behind-an-https-proxy) of a proxy (`origins.toml`); and the
 releases installed on the machine are there too (`releases/NAME/`, with the `current` link); `symphony
 project add [DIR]` writes it, and every start runs it. The build and client stay in the
 starter's install folder (`--install`, `symphony/server/` in its git common dir), where a record
@@ -546,7 +565,8 @@ the machine folder's path) is told only to them: anyone else is told what failed
 stands, and the server's log keeps the cause.
 Writes require an allowed Host and, when supplied, the app's exact Origin. So does the feed's
 WebSocket upgrade, as a page of any site may open a WebSocket and read what it says: its Origin
-must be the server's own page (`src/api/feed_socket.rs`).
+must be the server's own page (`src/api/feed_socket.rs`). An `https://` page is its own only as
+[`origins.toml`](#behind-an-https-proxy) names it.
 One register lock covers read, edit, no-loss validation, write and tap
 deduplication across all worktrees. Asks share the existing `ASKS_DB` store.
 

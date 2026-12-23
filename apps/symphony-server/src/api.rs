@@ -570,7 +570,7 @@ async fn over_hub(shared: &Arc<Shared>, hub: Arc<Hub>, asked: Asked, request: Re
             let patch = path == symphony_api::TASK_DIFF_FILE_PATH;
             task_diff::answer(hub.clone(), checkout(), &request, patch).await
         }
-        "/api/feed" => feed(hub, scope, request).await,
+        "/api/feed" => feed(shared, hub, scope, request).await,
         symphony_api::TASK_ATTEMPTS_PATH => attempts(hub, &request).await,
         symphony_api::workflow::WORKFLOW_GUARDS_PATH => guards(hub, &request).await,
         symphony_api::workflow::WORKFLOW_PATH | symphony_api::workflow::WORKFLOW_ACTIONS_PATH => {
@@ -1561,9 +1561,16 @@ fn events_since(
 
 /// The feed from `?since=`: Server-Sent Events, or the same events on a WebSocket when the request
 /// asks to upgrade ([`feed_socket`]).
-pub(crate) async fn feed(hub: Arc<Hub>, scope: &str, request: Request) -> Response {
+pub(crate) async fn feed(
+    shared: &Arc<Shared>,
+    hub: Arc<Hub>,
+    scope: &str,
+    request: Request,
+) -> Response {
     use futures_util::StreamExt;
-    if let Some(refused) = feed_socket::refused(&request) {
+    if let Some(refused) = feed_socket::refused(&request)
+        && !feed_socket::proxied(shared, &request).await
+    {
         return refused;
     }
     let Some(since) = query(&request, "since").and_then(|v| v.parse::<u64>().ok()) else {

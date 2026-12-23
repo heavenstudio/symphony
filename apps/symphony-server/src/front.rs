@@ -222,6 +222,15 @@ impl Shared {
         self.gate.allows_host(host)
     }
 
+    /// Whether a browser's Origin header `origin` is this server's own page for a request whose
+    /// Host is `host` and whose signed word, if any, was made for `signed`: as [`own_origin`]
+    /// says, or, with no word, an HTTPS origin this machine names ([`Gate::names_page`]), whose
+    /// file is read here.
+    pub(crate) fn own_page(&self, origin: &str, host: &str, signed: Option<&str>) -> bool {
+        own_origin(origin, host, signed)
+            || (signed.is_none() && self.gate.names_page(origin, host))
+    }
+
     /// A canonical file path must stay out of repository metadata, including a common directory
     /// outside the served checkout and any nested checkout's `.git` file or directory.
     pub(crate) fn is_metadata(&self, path: &Path) -> bool {

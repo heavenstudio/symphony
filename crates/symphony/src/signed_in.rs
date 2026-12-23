@@ -316,7 +316,7 @@ fn verifying_key(text: &str) -> Result<VerifyingKey, String> {
 /// letters, digits, `.` and `-` or an IPv6 address in brackets, then a port or none, and nothing
 /// after it. It is as a browser sends it in an Origin and a Host: the scheme's own port is left out,
 /// as a browser never names it, so an origin naming it would refuse every request made for it.
-fn checked_origin(text: &str) -> Result<String, String> {
+pub(crate) fn checked_origin(text: &str) -> Result<String, String> {
     const RULE: &str = "the origin is not http:// or https:// and a lowercase host, with a port or \
                         none and nothing after it, as https://board.example.com, and names no \
                         scheme's own port";

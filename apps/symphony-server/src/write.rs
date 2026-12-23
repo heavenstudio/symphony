@@ -22,7 +22,8 @@ const JSON_BYTES: usize = 2 * 1024 * 1024;
 
 // Why a write was refused, as its log line says.
 const HOST_REFUSED: &str = "its Host is not this machine's";
-const ORIGIN_REFUSED: &str = "its Origin is not http:// and its Host";
+const ORIGIN_REFUSED: &str =
+    "its Origin is not http:// and its Host, nor one of origins.toml with that Host";
 const CHECK_FAILED: &str = "its Host check did not finish";
 
 /// Why a save hosted admission let in is refused here.
@@ -333,7 +334,7 @@ async fn json_body(body: Body) -> Result<Value, (StatusCode, String)> {
 }
 
 /// Whether a write names this app in its Host, and a browser's write also in its Origin, or, for a
-/// signed visitor, the origin their word was made for ([`crate::front::own_origin`]); when it does
+/// signed visitor, the origin their word was made for ([`Shared::own_page`]); when it does
 /// not, why, as its log line says. The headers are read before the check waits, so the request
 /// body is not held across it, and every write, an upload too, is checked before its body is read.
 fn allowed(
@@ -362,7 +363,7 @@ fn allowed(
             }
             if origin
                 .as_deref()
-                .is_some_and(|o| !crate::front::own_origin(o, &host, signed.as_deref()))
+                .is_some_and(|o| !check.own_page(o, &host, signed.as_deref()))
             {
                 return Err(ORIGIN_REFUSED);
             }
@@ -571,8 +572,8 @@ mod tests {
         let sent = headers(&[(header::ORIGIN, b"http://caf\xc3\xa9\".example")]);
         assert_eq!(
             refusal("/api/comment", ORIGIN_REFUSED, &sent),
-            "· refused a write to /api/comment: its Origin is not http:// and its Host; \
-             Host absent, Origin \"http://caf\\xc3\\xa9\\\".example\""
+            "· refused a write to /api/comment: its Origin is not http:// and its Host, nor one of \
+             origins.toml with that Host; Host absent, Origin \"http://caf\\xc3\\xa9\\\".example\""
         );
         assert_eq!(
             refusal("/api/ask", CHECK_FAILED, &HeaderMap::new()),

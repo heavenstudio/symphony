@@ -27,7 +27,7 @@ fn stalled(what: impl std::fmt::Display) -> String {
 }
 
 pub struct Fixture {
-    root: PathBuf,
+    pub root: PathBuf,
     address: SocketAddr,
     pub board: symphony_board::Store,
 }
@@ -734,7 +734,8 @@ impl Server {
             Gate::new(
                 Arc::new(|_| panic!("a loopback HTTP client needs no peer lookup")),
                 Arc::new(Instant::now),
-            ),
+            )
+            .with_machine(root.join("machine")),
         );
         let app = router(shared.clone()).into_make_service_with_connect_info::<SocketAddr>();
         let (stop, stopped) = tokio::sync::oneshot::channel();
