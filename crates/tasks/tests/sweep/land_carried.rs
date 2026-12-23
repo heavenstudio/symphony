@@ -1,8 +1,8 @@
-//! What stood at a commit standing at a tip reached from it by clean merges of the default branch
-//! alone (docs/workflow/TASKS.md, "Merges of the default branch"), in scratch repositories on a
-//! board of their own: a task approved, assessed, tested and pictured at A lands after two merges
-//! of main with nothing given again; a red run at the merge refuses it. What keeps the merges from
-//! carrying (a conflict settled by hand, a commit of the task's own, a merge of a commit main does
+//! What stood at a commit standing at a tip reached from it by merges of the default branch alone
+//! (docs/workflow/TASKS.md, "Merges of the default branch"), in scratch repositories on a board of
+//! their own: a task approved, assessed, tested and pictured at A lands after two merges of main
+//! with nothing given again, and after one settled by hand once a verdict names it; a red run at
+//! the merge refuses it. What keeps the merges from carrying (a commit of the task's own, a merge of a commit main does
 //! not hold, a merge that changes a path that did not conflict) is tried where it is decided, on
 //! [`covered`]'s answer and [`Needed::of`]'s over a repository, and once through the land.
 
@@ -13,6 +13,14 @@ use symphony_board::land::needs::Needed;
 use symphony_board::land::{Approval, Covered, covered};
 
 const CODE: &str = "sim/world.gd";
+
+/// How the refusal of an approve ends that a conflict settled by hand in `file` came after.
+fn settled(file: &str) -> String {
+    format!(
+        "settles by hand a conflict in {file}: its reviewer reads that settling alone, and nothing \
+         is run again"
+    )
+}
 
 /// A repository whose main holds [`CODE`], and `SLUG`'s branch changing it: the worktree and the
 /// tip, on no board.
@@ -173,8 +181,8 @@ fn the_tests_and_the_assessment_of_a_commit_stand_over_a_merge_of_main() {
 }
 
 /// Conflicts in documents alone, settled by hand in one merge of main after another: the refusal
-/// tells the executor to merge and land again, with no reviewer, and it lands on the approve of A
-/// once a test run is green at the tip, though its needs name none, and not before.
+/// tells the executor to merge and land again, and it lands on the approve, the assessment and the
+/// tests of A, with nothing read or run again.
 #[test]
 fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
     const DOC: &str = "docs/WORLD.md";
@@ -184,6 +192,9 @@ fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
     let wt = branch(&r, SLUG, DOC, "The world, in 2D.\n");
     let tip = head(&wt, "HEAD");
     let people = approved(&r, SLUG, &format!("{tip}: read it"));
+    let assessor = r.board.session("reviewer");
+    assess(&r, SLUG, &assessor, &["tests", "review"], &tip);
+    green(&r, SLUG, &tip);
     let moved = main_moves(&r, DOC, "The world, round.\n");
     let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
     assert_eq!(
@@ -191,11 +202,10 @@ fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
         (
             format!(
                 "land refused: {SLUG} conflicts with main at {}: {DOC}. Merge main into {SLUG}, \
-                 settling the conflict in those documents and changing nothing else, run its \
-                 tests at the new tip through the project's recorded recipes, and land it again: \
-                 its approve stands over that merge, so {SLUG} stays as it is and no reviewer \
-                 reads it again. A change beyond those conflicts, or a move back to review, asks \
-                 for a fresh approve of the new tip",
+                 settling the conflict in those documents and changing nothing else, and land it \
+                 again: its approve and its tests stand over that merge, so {SLUG} stays as it is \
+                 and nothing is read or run again. A change beyond those conflicts, or a move \
+                 back to review, asks for a fresh approve of the new tip",
                 &moved[..7]
             ),
             Some("@executor".into())
@@ -205,19 +215,6 @@ fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
     let first = merged(&wt, "main", &[(DOC, "The world, round, in 2D.\n")]);
     main_moves(&r, DOC, "The world, round and blue.\n");
     let second = merged(&wt, "main", &[(DOC, "The world, round and blue, in 2D.\n")]);
-    // The tests of A are of another tip here, as before a merge was settled by hand.
-    green(&r, SLUG, &tip);
-    let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
-    assert!(
-        refused.contains(&format!(
-            "tests (No build or test at {}: the last ran at {})",
-            &second[..7],
-            &tip[..7]
-        )),
-        "{refused}"
-    );
-    assert_eq!(r.board.store.get(SLUG).unwrap().status, "done");
-    green(&r, SLUG, &second);
     let (said, result) = landed_by(&r, SLUG, &people.orch);
     result.unwrap();
     assert!(
@@ -246,20 +243,24 @@ fn a_merge_that_settles_a_skill_by_hand_goes_back_to_its_reviewer() {
     main_moves(&r, SKILL, "Jump far.\n");
     merged(&wt, "main", &[(SKILL, "Jump high and far.\n")]);
     let refused = answer(&r, &wt, &tip).unwrap_err();
-    assert!(
-        refused.ends_with(&format!("settles by hand a conflict in {SKILL}")),
-        "{refused}"
-    );
+    assert!(refused.ends_with(&settled(SKILL)), "{refused}");
 }
 
-/// A conflict settled by hand is new work of the task's own: the land sends the merge to its
-/// reviewer, the path named, whatever clean merges of main came after it, and no other stamp given
-/// before it stands, the tests' among them.
+/// The owner's case: approved, assessed, tested and pictured at A, the executor then settled a
+/// conflict with main by hand. The land sends the merge to its reviewer, the path named, whatever
+/// clean merge of main came after it, and lands once a verdict names the merged tip, on the tests
+/// and the pictures of A, with no run recorded at any merge.
 #[test]
-fn a_merge_that_settles_a_conflict_by_hand_goes_back_to_its_reviewer() {
+fn a_conflict_settled_by_hand_lands_on_its_reviewers_verdict_alone() {
     let r = Repo::new();
     let (wt, tip) = branched(&r);
     let people = approved(&r, SLUG, &format!("{tip}: read it"));
+    let store = &r.board.store;
+    let assessor = r.board.session("reviewer");
+    assess(&r, SLUG, &assessor, &["tests", "review", "pictures"], &tip);
+    green(&r, SLUG, &tip);
+    let shot = format!("{tip}: artifacts/{SLUG}/wide.png");
+    store.say(SLUG, &people.exe, &shot, None).unwrap();
     main_moves(&r, CODE, "extends Object\n");
     let by_hand = merged(&wt, "main", &[(CODE, "extends Node2D # and Object\n")]);
     let moved = main_moves(&r, "sim/other.gd", "extends Object\n");
@@ -269,23 +270,88 @@ fn a_merge_that_settles_a_conflict_by_hand_goes_back_to_its_reviewer() {
         refused,
         format!(
             "{SLUG}'s tip {} is merges of the default branch over its approved commit, but its \
-             merge {} settles by hand a conflict in {CODE}",
+             merge {} {}",
             &top[..7],
-            &by_hand[..7]
+            &by_hand[..7],
+            settled(CODE)
         )
     );
     assert_eq!(head(&r.root, "main"), moved, "main stays where it was");
     assert_eq!(told(&r, SLUG).1.as_deref(), Some("@reviewer"));
-    let task = r.board.store.get(SLUG).unwrap();
-    assert_eq!(task.status, "review");
-    let needed = Needed::of(&task, &r.root, Some(&top)).unwrap();
-    assert_eq!(
-        needed.over,
-        [by_hand.as_str()],
-        "nothing given at the tip A"
-    );
+    assert_eq!(store.get(SLUG).unwrap().status, "review");
     // Approved itself, the merge stands under the clean one after it.
     assert!(matches!(answer(&r, &wt, &by_hand), Ok(Covered::Merged(_))));
+
+    let text = format!("{top}: read the settling");
+    store.verdict(SLUG, &people.rev, "approve", &text).unwrap();
+    let (said, result) = landed_by(&r, SLUG, &people.orch);
+    result.unwrap();
+    let since = "standing over 2 merges of the default branch";
+    for stands in ["tests: Green at", "pictures: Pictures at"] {
+        assert!(
+            said.contains(&format!("; {stands} {}", &tip[..7])) && said.contains(since),
+            "{stands}: {said}"
+        );
+    }
+    assert_eq!(head(&r.root, "main^2"), top);
+}
+
+/// A task its assessment asked no review of needs one of the settling, and its tests stand.
+#[test]
+fn a_conflict_settled_by_hand_needs_a_reviewer_where_none_was_needed() {
+    let r = Repo::new();
+    manifest(&r, "");
+    main_moves(&r, CODE, "extends Node\n");
+    let (staff, tip) = in_review(&r, SLUG, &[(CODE, "extends Node2D\n")]);
+    assess(&r, SLUG, &staff.assessor, &["tests"], &tip);
+    green(&r, SLUG, &tip);
+    main_moves(&r, CODE, "extends Object\n");
+    let wt = r.dir.join(SLUG.replace('/', "-"));
+    let top = merged(&wt, "main", &[(CODE, "extends Node2D # and Object\n")]);
+    let refused = landed_by(&r, SLUG, &staff.orch).1.unwrap_err();
+    assert!(!refused.contains("tests ("), "{refused}");
+    assert_eq!(told(&r, SLUG).1.as_deref(), Some("@orchestrator"));
+
+    let store = &r.board.store;
+    let rev = r.board.session("reviewer");
+    store.take_role(SLUG, &rev, "reviewer").unwrap();
+    let text = format!("{top}: read the settling");
+    store.verdict(SLUG, &rev, "approve", &text).unwrap();
+    landed_by(&r, SLUG, &staff.orch).1.unwrap();
+    assert_eq!(head(&r.root, "main^2"), top);
+}
+
+/// A commit of the task's own after a settled merge, or a path the merge changed that did not
+/// conflict, clears the tests: a verdict naming the tip does not stand for them.
+#[test]
+fn a_change_beyond_the_settling_needs_its_tests_again() {
+    let r = Repo::new();
+    let (wt, tip) = branched(&r);
+    let needed = |r: &Repo, wt: &Path| {
+        let approve = approved(r, SLUG, &format!("{}: read it", head(wt, "HEAD")));
+        assess(r, SLUG, &r.board.session("reviewer"), &["tests"], &tip);
+        green(r, SLUG, &tip);
+        landed_by(r, SLUG, &approve.orch).1.unwrap_err()
+    };
+    main_moves(&r, CODE, "extends Object\n");
+    let settling = [(CODE, "extends Node2D # and Object\n")];
+    let merge = merged(&wt, "main", &settling);
+    write(&wt, CODE, "extends Node3D\n");
+    git(&wt, &["commit", "-qam", "one more thing"]);
+    let refused = needed(&r, &wt);
+    assert!(refused.contains("tests (No build or test at"), "{refused}");
+
+    // The same settling with a path beside it changed by hand.
+    git(&wt, &["reset", "-q", "--hard", &format!("{merge}^1")]);
+    merged(
+        &wt,
+        "main",
+        &[settling[0], ("sim/hidden.gd", "extends Node3D\n")],
+    );
+    let tip = head(&wt, "HEAD");
+    let task = r.board.store.get(SLUG).unwrap();
+    let over = Needed::of(&task, &r.root, Some(&tip)).unwrap().over;
+    assert!(over.is_empty(), "{over:?}");
 }
 
 /// A conflict git leaves no marker for, a change that met a deletion, is settled by hand too,
@@ -299,10 +365,7 @@ fn a_merge_that_keeps_code_main_deleted_goes_back_to_its_reviewer() {
     git(&r.root, &["commit", "-qm", "main deleted the world"]);
     merged(&wt, "main", &[(CODE, "extends Node2D\n")]);
     let refused = answer(&r, &wt, &tip).unwrap_err();
-    assert!(
-        refused.ends_with(&format!("settles by hand a conflict in {CODE}")),
-        "{refused}"
-    );
+    assert!(refused.ends_with(&settled(CODE)), "{refused}");
 }
 
 /// A conflict in a generator's outputs is the land's to settle, by main's side, so a merge that
@@ -329,10 +392,7 @@ fn a_merge_whose_conflicts_are_all_in_generated_outputs_stands() {
     let files = [(MADE, "all\n"), (CODE, "extends Node2D # and Object\n")];
     merged(&wt, "main", &files);
     let refused = answer(&r, &wt, &tip).unwrap_err();
-    assert!(
-        refused.ends_with(&format!("settles by hand a conflict in {CODE}")),
-        "{refused}"
-    );
+    assert!(refused.ends_with(&settled(CODE)), "{refused}");
 }
 
 /// A commit beyond the merge, or between the approved commit and the merge, is the task's own:

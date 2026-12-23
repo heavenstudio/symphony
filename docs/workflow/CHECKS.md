@@ -1039,8 +1039,8 @@ full run's to find (below), not the branch's.
 
 **A branch never merges main unless its land refused** (RULES.md `workflow/never-chase-main`). It
 lands once its stamps stand on its tip and it merges without conflict: the land makes the merge.
-On a conflict the branch merges main and settles it, its closest targets run again at the new tip,
-and its reviewer reads the merge unless the conflicts were in documents alone
+On a conflict the branch merges main and settles it, no test run again, and its reviewer reads
+the settling unless it was in documents alone
 ([the default landing](TASKS.md#the-default-landing), "Merges of the default branch"). A reviewer
 does not send a branch back because main moved. A figure a guide quotes, such as a page's
 first-visit bytes or a binary's size, is measured once, at the review tip, and stays as measured

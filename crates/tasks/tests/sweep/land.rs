@@ -913,9 +913,11 @@ fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
     assert_eq!(
         told.text,
         format!(
-            "land refused: {line}. Merge main into {SLUG} and fix it there, then move it back to \
-             review (`just tasks move {SLUG} review`) and ask its reviewer to approve the new \
-             tip naming it"
+            "land refused: {line}. Merge main into {SLUG}, settling the conflict and changing \
+             nothing else, then move it back to review (`just tasks move {SLUG} review`) and ask \
+             its reviewer to approve the new tip naming it: its reviewer reads that settling \
+             alone, and nothing is run again. A change beyond the conflict needs its tests and \
+             its approve afresh"
         )
     );
     assert_eq!(told.recipient.as_deref(), Some("@executor"));

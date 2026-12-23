@@ -1461,9 +1461,8 @@ fn an_unnamed_runs_task_is_its_sessions_the_placed_sessions_its_branchs_then_its
     runs.record("a branch no task has is none", &unknown, &[], (None, None));
 }
 
-/// An approve leaves a task done, and its executor holds no done task: a land that conflicts sends
-/// it back to its branch, to merge main and run its tests at the merged tip, as the land's own
-/// conflict line says. What it runs there is the task's by its branch, with nothing named, and
+/// An approve leaves a task done, and its executor holds no done task: a land its branch conflicts
+/// with or whose check is red sends it back there, to merge main and mend it. What it runs there is the task's by its branch, with nothing named, and
 /// stands as the `tests` stamp at the merged tip by the reader the land and the task page read;
 /// what the same session runs in another worktree is not the task's.
 #[test]

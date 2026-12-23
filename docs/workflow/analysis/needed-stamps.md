@@ -37,9 +37,9 @@ Symphony has no reader for is refused where the file is read.
 
 ## The default catalogue
 
-Every stamp names the tip it was given at and stands there and over clean merges of the default
-branch ([TASKS](../TASKS.md#the-default-landing), "Merges of the default branch"): a later commit
-of the task's own, or a conflict settled by hand, needs it again. `tests` and `pictures` are the executor's to
+Every stamp names the tip it was given at and stands there and over merges of the default branch
+([TASKS](../TASKS.md#the-default-landing), "Merges of the default branch"): a later commit of the
+task's own needs it again, and a conflict settled by hand `review` alone. `tests` and `pictures` are the executor's to
 produce, `review` a fresh reviewer's, `owner` the owner's. The default, what a task nobody has
 assessed needs, is `review`, which is today's rule.
 
@@ -125,7 +125,7 @@ assessed needs, is `review`, which is today's rule.
 - **Met:** the owner's own approve naming the tip, given on the task's page, or said in chat to
   the task's orchestrator, who records it (`just tasks owner-ok`,
   [TASKS](../TASKS.md#needed-stamps)). Or that approve of an earlier tip of the task, carried to
-  the tip over clean merges of the default branch as every stamp is. Where one of them was
+  the tip over clean merges of the default branch. Where one of them was
   settled by hand, a fresh reviewer's approve of the tip carries it, and the task waits on
   that reviewer, never on the owner. A commit of its own after the approve
   asks the owner again ([the card](#owner-approve-outlasts-merge), A). That a task waiting on

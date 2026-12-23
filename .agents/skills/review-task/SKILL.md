@@ -2,15 +2,14 @@
 name: review-task
 description: "Review one task waiting on its review, independently of its author: read its diff against its recorded evidence, run only what that leaves open and record a verdict naming the tip read. A reviewer's whole prompt is `/review-task SLUG HANDLE` (Codex `$review-task SLUG HANDLE`), never /work. Trigger on /review-task SLUG or $review-task SLUG."
 ---
-<!-- symphony-stamp: cfa928d7906c3ae2 files=SKILL.md -->
+<!-- symphony-stamp: 97b0b1ddad499a34 files=SKILL.md -->
 
 # /review-task SLUG HANDLE
 
 Judge one task waiting on its review, independently of whoever wrote, executed or requested it.
 The project's review rules come first: its guide (`AGENTS.md`), the rules it names, the guide of
 each package the change touches, and `project.md` beside this file where the project has one, its
-standing instructions for a reviewer. This skill supplies the board's mechanics; it assumes no
-certificate or landing system.
+standing instructions for a reviewer.
 
 1. Reuse HANDLE from the prompt; with none, register with `just tasks register --kind reviewer`.
    Pass it on every board command as `just tasks … --as HANDLE`, the handle last. A session with
@@ -28,8 +27,9 @@ certificate or landing system.
    executor's word: a run the evidence names and nothing recorded is asked for in a changes, or
    rerun yourself in a project that records none. A scratch file you write is named by your
    handle.
+   Where only merges of the default branch came after a commit with green runs, those stand:
+   read what the merges settle by hand, and ask for no run.
    Read arguments and outcomes: refusals and empty selections supply no green, even at exit 0.
-   Evidence is the closest checks; never require the whole suite.
    Read each recorded decision setting a red aside: the named run and tip, actor, reason and
    baseline result, including where none was recorded. The red remains visible and supplies no
    green evidence; a new run or tip needs its own decision. Only its owner, independent reviewer
@@ -71,4 +71,4 @@ Refused as `stale_task`, read its actions again.
 
 An in-process reviewer reads `just tasks inbox --as HANDLE` between steps; an owner's `MOVE`
 ending `it moves no further: stop work on it` means stop. Post the verdict, never an
-acknowledgement, and say in one line what you judged and the verdict.
+acknowledgement, and say it in one line.
