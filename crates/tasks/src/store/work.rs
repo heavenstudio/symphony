@@ -497,7 +497,7 @@ impl Store {
     ///    call in the run's linked worktree, and the task it holds, else the branch's;
     /// 3. else, for the task, the checkout's branch when it is a task's slug, whatever its status:
     ///    an approved task's executor holds none, and what it runs on the branch after a land's
-    ///    conflict (main merged, its tests run at the merged tip) is the task's;
+    ///    conflict or red check (main merged and mended there) is the task's;
     /// 4. else, with no session placed there either, the live full session bound by the Claude Code
     ///    session the run is in, and the task it holds: a subagent shares its parent's id, so a task
     ///    found only through it never beats the branch's.

@@ -226,7 +226,7 @@ writes nothing.
 3. **Branch.** The checkout's branch, when it is the slug of a task, whatever its
    status. An executor's worktree is on its task's branch, and stays its task's once
    an approve left the task done: an executor holds no done task, so what it runs
-   there after a land's conflict (main merged, its tests run at the merged tip) is
+   there after a land's conflict or red check (main merged and mended there) is
    credited by the branch, with no task to name.
 4. **Claude Code session.** The live full session bound by the Claude Code session
    the command runs in (`CLAUDE_CODE_SESSION_ID`), and the task it holds. A subagent

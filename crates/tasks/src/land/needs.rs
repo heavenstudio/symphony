@@ -11,7 +11,8 @@
 //!    stamp by its reader. A missing one refuses, naming each and who gives it ([`refusal`]).
 //!
 //! What stands at a commit that merges of the default branch alone came after, the assessment
-//! among it, stands at the tip ([`Needed::over`], [`super::carried`]).
+//! among it, stands at the tip ([`Needed::over`], [`super::carried`]); where one of them settles by
+//! hand a conflict outside documents, `review` is needed whatever the assessment names.
 //!
 //! The task's gate decisions ([`crate::gates`]) are read with them: a waiver for the tip lifts its
 //! stamp there ([`Needed::of`]), one for another tip lifts nothing and the refusal names it, and
@@ -49,8 +50,11 @@ pub struct Needed {
     /// The waivers of a stamp it needs given for another tip, which lift nothing there.
     pub elsewhere: Vec<Decision>,
     /// The commits whose stamps stand at the tip over merges of the default branch, newest first
-    /// ([`carried::standing`]).
+    /// ([`carried::stood`]).
     pub over: Vec<String>,
+    /// Why `review` is needed though the assessment named none: the merge that settles a conflict
+    /// by hand, and the files ([`carried::stood`]).
+    pub settled: Option<String>,
 }
 
 impl Needed {
@@ -72,11 +76,18 @@ impl Needed {
         commit: &str,
         tip: Option<&str>,
     ) -> Result<Needed, String> {
-        let over = tip.map_or_else(Vec::new, |tip| {
+        let (over, unread) = tip.map_or_else(Default::default, |tip| {
             let base = carried::before(main, commit, tip);
-            carried::standing(main, &base, &base, tip)
+            carried::stood(main, &base, &base, tip)
         });
-        Needed::read(task, main, commit, tip, over)
+        let mut needed = Needed::read(task, main, commit, tip, over)?;
+        // Where the owner's approve is needed, its own reader asks the reviewer for it over such a
+        // merge, unless the owner approved the tip itself ([`read::Carry`]).
+        if unread.is_some() && !needed.review() && !needed.has(OWNER) {
+            needed.stamps.push(REVIEW.to_string());
+            needed.settled = unread;
+        }
+        Ok(needed)
     }
 
     /// [`Needed::of`] by what names `head` itself alone, over no merge: what a delivery by pull
@@ -112,6 +123,7 @@ impl Needed {
             waived,
             elsewhere,
             over,
+            settled: None,
         })
     }
 
@@ -122,14 +134,6 @@ impl Needed {
 
     fn has(&self, name: &str) -> bool {
         self.stamps.iter().any(|stamp| stamp == name)
-    }
-
-    /// The stamp `name` needed too, whatever the assessment and the catalogue name: the tests of
-    /// a tip whose approve stands over a document settled by hand ([`super::carried`]).
-    pub fn require(&mut self, name: &str) {
-        if !self.has(name) {
-            self.stamps.push(name.to_string());
-        }
     }
 
     /// What a line adds of a stamp that stands at the commit `read` of [`Needed::over`]: the

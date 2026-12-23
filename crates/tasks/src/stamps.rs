@@ -58,9 +58,10 @@ const OWN: [Own; 4] = [
         default: false,
         met: "the task's recorded runs at the tip, its own or work under it: each command's newest \
               qualifying run is green or has a recorded decision naming the red run, tip, actor \
-              and reason; at least one test actually ran green; the executor's to produce; or \
-              those at a commit that only clean merges of the default branch came after (git's \
-              own, no conflict settled by hand outside the generated outputs)",
+              and reason; at least one test actually ran green; the executor's to produce; or, \
+              unless a pull request delivers, those at a commit that only merges of the default \
+              branch came after (conflicts settled by hand among them, no other path changed by \
+              hand)",
         applies: "any change to code, scripts, recipes, build settings, or a file a test reads (a \
                   fixture, a shipped skill whose install is tested): the tests closest to a change \
                   are what proves it works; a change of the values the project file gives its \
@@ -74,10 +75,9 @@ const OWN: [Own; 4] = [
         name: "review",
         waivable: false,
         default: true,
-        met: "a fresh reviewer's approve naming the tip, or a commit that only clean merges of the \
-              default branch came after (as for tests), or merges that settle by hand conflicts in \
-              documents alone, the tests then green at the tip, from a session that never \
-              executed, orchestrated or filed the task",
+        met: "a fresh reviewer's approve naming the tip, or a commit that only merges of the default \
+              branch came after (as for tests) that settle by hand no conflict but in documents, \
+              from a session that never executed, orchestrated or filed the task",
         applies: "code whose mistake reaches past the task, into what every agent runs or every \
                   client reads (a store, a schema, a board command, the landing, a launcher, a \
                   hook, a recipe, a wire type, a route, a shared component); a change to a test, a \
@@ -106,7 +106,7 @@ const OWN: [Own; 4] = [
         name: "pictures",
         waivable: true,
         default: false,
-        met: "a post on the task's thread naming the tip, or a commit that only clean merges of the \
+        met: "a post on the task's thread naming the tip, or a commit that only merges of the \
               default branch came after (as for tests), and showing at least one picture (a file \
               under the task's artifacts folder, or an upload); the executor's to produce",
         applies: "a change to what the client draws or how it lays out (a view, a style sheet, a \
@@ -128,9 +128,9 @@ const OWN: [Own; 4] = [
         default: false,
         met: "the owner's own approve naming the tip, given on the task's page, or said in chat \
               to the task's orchestrator, who records it (tasks owner-ok); or that approve of an \
-              earlier tip of the task that only clean merges of the default branch came after (as \
-              for tests), or, where one was settled by hand, once a fresh reviewer's approve \
-              names the tip: a commit of the task's own after it, and the owner is asked again",
+              earlier tip of the task that only merges of the default branch came after, by \
+              itself where git made them and, where one was settled by hand, once a fresh \
+              reviewer's approve names the tip: a commit of the task's own after it, and the owner is asked again",
         applies: "a result the owner asked, in the brief or on the thread, to see before it lands: \
                   a new page or look, a behaviour they will use themselves",
         skips: "anything else: a fresh reviewer stands for the owner, and nothing waits on the \

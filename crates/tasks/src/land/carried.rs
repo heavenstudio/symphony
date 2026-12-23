@@ -1,19 +1,19 @@
 //! What stands at a tip reached by merges of the default branch alone
 //! ([TASKS](../../../../docs/workflow/TASKS.md#the-default-landing), "Merges of the default
-//! branch"): each stamp given at a commit A, the review and the assessment among them, stands at
-//! the tip T where every commit after A on T's first-parent line is a merge M of the default
-//! branch:
+//! branch"): the tests, the pictures and the assessment given at a commit A stand at the tip T
+//! where every commit after A on T's first-parent line is a merge M of the default branch
+//! ([`stood`]):
 //!
 //! 1. M has two parents and no more, the second a commit the default branch holds
 //!    ([`of_default`]).
-//! 2. M is git's own merge of the two (`git merge-tree`), no conflict in it and nothing changed by
-//!    hand, but for the outputs of `[land] generators`, of which the land keeps the default
-//!    branch's side whatever M holds ([`clean`]). A conflict settled by hand is new work of the
-//!    task's own, as a commit is.
+//! 2. M is git's own merge of the two (`git merge-tree`) but for the conflicts it settles by hand
+//!    and the outputs of `[land] generators`, of which the land keeps the default branch's side
+//!    whatever M holds ([`settling`]). Any other path changed by hand is new work of the task's
+//!    own, as a commit is.
 //!
-//! The approve alone stands too over merges whose conflicts settled by hand are all in documents
-//! ([`document`]), which no reviewer reads again ([`over`]); the tests are then read at T whatever
-//! the task's needs name ([`super::needs::TESTS`]).
+//! The approve stands over the same merges where every conflict they settle by hand is in a
+//! document ([`document`], [`over`]). Past one settled anywhere else the task needs a reviewer's
+//! approve of the settling, whatever its assessment named ([`super::needs`]), and no run.
 //!
 //! What the task wrote was judged at A, and what the default branch brought where it landed. How
 //! the two work together is the release run's to prove, never a land's.
@@ -146,8 +146,24 @@ pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String
     Some(line.into_iter().map(|merge| merge.ours).collect())
 }
 
-/// Those of [`below`] whose stamps stand at `tip` (the module's doc), newest first: none past a
-/// merge settled or changed by hand, or one git cannot read.
+/// The commits whose tests, pictures and assessment stand at `tip` (the module's doc), newest
+/// first, and what the newest merge over them that settles by hand a conflict no approve given
+/// before it stands over settled ([`Settling::said`]): none past a merge that changes by hand a path that did not conflict, or one git
+/// cannot read.
+pub fn stood(dir: &Path, base: &str, fork: &str, tip: &str) -> (Vec<String>, Option<String>) {
+    let (mut commits, mut unread) = (Vec::new(), None);
+    for merge in line(dir, base, fork, tip).unwrap_or_default() {
+        let Ok(settled) = settling(dir, &merge.id, &merge.ours, &merge.theirs) else {
+            break;
+        };
+        unread = unread.or_else(|| settled.said(&merge.id));
+        commits.push(merge.ours);
+    }
+    (commits, unread)
+}
+
+/// Those of [`below`] from which the owner's approve carries to `tip` by itself, newest first:
+/// none past a merge settled or changed by hand, or one git cannot read.
 pub fn standing(dir: &Path, base: &str, fork: &str, tip: &str) -> Vec<String> {
     (line(dir, base, fork, tip).unwrap_or_default().into_iter())
         .take_while(|merge| clean(dir, &merge.id, &merge.ours, &merge.theirs))
@@ -201,13 +217,41 @@ pub fn over(
 /// Whether the merge `id` of `theirs` into `ours` is clean: git's own, nothing in it by hand but
 /// in the generators' outputs.
 pub(crate) fn clean(dir: &Path, id: &str, ours: &str, theirs: &str) -> bool {
-    by_hand(dir, id, ours, theirs).is_ok_and(|documents| documents.is_empty())
+    settling(dir, id, ours, theirs).is_ok_and(|settled| settled.all.is_empty())
 }
 
-/// The documents ([`document`]) whose conflicts the merge `id` of `theirs` into `ours` settles by
-/// hand, where it is git's own merge of the two elsewhere, but for the outputs of the generators
-/// the checkout `dir` has committed ([`Settings::of`]); else why an approve does not stand over it.
+/// The conflicts a merge settles by hand, sorted.
+struct Settling {
+    all: Vec<String>,
+    /// Those in no document ([`document`]), which its reviewer reads.
+    unread: Vec<String>,
+}
+
+impl Settling {
+    /// What a reviewer reads of the merge `id`; none where it settles nothing but documents.
+    fn said(&self, id: &str) -> Option<String> {
+        (!self.unread.is_empty()).then(|| {
+            format!(
+                "its merge {} settles by hand a conflict in {}: its reviewer reads that settling \
+                 alone",
+                short(id),
+                listed(&self.unread)
+            )
+        })
+    }
+}
+
+/// The documents whose conflicts the merge `id` of `theirs` into `ours` settles by hand; else why
+/// an approve does not stand over it.
 fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>, String> {
+    let settled = settling(dir, id, ours, theirs)?;
+    settled.said(id).map_or(Ok(settled.all), Err)
+}
+
+/// What the merge `id` of `theirs` into `ours` settles by hand, where it is git's own merge of the
+/// two elsewhere, but for the outputs of the generators the checkout `dir` has committed
+/// ([`Settings::of`]); else why nothing given before it stands.
+fn settling(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Settling, String> {
     let cannot = |why: String| format!("its merge {} cannot be read ({why})", short(id));
     let generators = Settings::of(dir).map_err(cannot)?.generators;
     let written = |path: &String| !generators.iter().any(|made| owns(&made.outputs, path));
@@ -218,13 +262,6 @@ fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>
         .filter(|path| !document(path) || !regular.contains(path))
         .cloned()
         .collect();
-    if !unread.is_empty() {
-        return Err(format!(
-            "its merge {} settles by hand a conflict in {}",
-            short(id),
-            listed(&unread)
-        ));
-    }
     let args = ["diff", "--name-only", "--no-renames", "-z", &tree, id];
     let mut changed = git_z(dir, &args).map_err(cannot)?;
     changed.retain(|path| written(path) && !settled.contains(path));
@@ -235,7 +272,10 @@ fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>
             listed(&changed)
         ));
     }
-    Ok(settled)
+    Ok(Settling {
+        all: settled,
+        unread,
+    })
 }
 
 /// Whether `path` names a document whose conflict an executor settles unread: a Markdown file by

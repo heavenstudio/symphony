@@ -665,22 +665,26 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   each commit made before the verdict and before the task last went to review; the
   landing's line on the thread then says it judged by time. A commit after the named
   one, after the verdict, or during the review without a named tip refuses, naming it.
-- **Merges of the default branch.** What stood at a commit A (`review`, `tests`, `pictures`,
-  the owner's approve, the assessment) stands at a tip reached from A by clean merges of the
-  default branch alone, any number, and nothing is given or run again
-  (`crates/tasks/src/land/carried.rs`). A clean merge has two parents, the second a commit the
-  default branch holds, and is git's own merge of them (`git merge-tree`), with no conflict and
-  no change by hand but in the generators' outputs, of which the land keeps the default branch's
-  side. A conflict settled by hand anywhere else is new work of the task's own, so its reviewer
-  reads that merge and its tests are green there, as for any other commit: the refusal names it.
-  Where those conflicts are in documents alone (a Markdown file kept as a regular file, no skill,
-  `AGENTS.md`, `CLAUDE.md` or `RULES.md`) the approve still stands, with `tests` green at the tip
-  whatever the task's needs name.
+- **Merges of the default branch.** A land made here never asks a green test to be run
+  again. The `tests`,
+  the `pictures` and the assessment of a commit A stand at a tip reached from A by merges of the
+  default branch alone, any number (`crates/tasks/src/land/carried.rs`). Such a merge has two
+  parents, the second a commit the default branch holds, and is git's own merge of them
+  (`git merge-tree`) but for the conflicts settled by hand and the generators' outputs, of which
+  the land keeps the default branch's side. Any other path changed by hand is new work of the
+  task's own, as a commit is, and needs every stamp again. The approve of A stands too, unless a
+  merge settles by hand a conflict outside documents (a Markdown file kept as a regular file, no
+  skill, `AGENTS.md`, `CLAUDE.md` or `RULES.md`): the task then needs a reviewer's approve naming
+  that merge or a tip above it, though its assessment named no review, and its reviewer reads the
+  settling alone. The refusal names the merge.
   A red or unfinished run at a merge is newer word of the tests, and refuses. The land's lines
   say what each stamp stood over, `naming A, which stands over 2 merges of main (T, S)`. Two
-  changes that break each other are the release run's to find. A waiver is for its one tip still, and a [delivery by
-  pull request](#a-land-delivered-by-a-pull-request) and a land by a custom workflow's edges take an
-  approve naming the head.
+  changes that break each other, and a bad settling, are the release run's to find. A waiver is
+  for its one tip still, and a land by a custom workflow's edges takes an approve naming the head.
+  A [delivery by pull request](#a-land-delivered-by-a-pull-request) carries
+  nothing over a merge: it takes the assessment, the tests, the pictures and the approve at the head
+  alone, so after one they are given there again (`land/a-pull-request-carries-the-stamps` is the
+  task that carries them there too).
 - **No owner's answer left behind.** A worktree at a commit the land brings (on the branch,
   on another branch or detached at one of its commits) whose documents hold an owner's dated
   line under a card that no commit has (the owner's answer on a card only the branch holds,
@@ -703,10 +707,9 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   covering the tip) sends the task back to review, said to `@orchestrator` or
   `@reviewer`. A conflict in documents alone, under an approve that names a commit, is said to
   `@executor`, which merges the default branch into its branch, settles those documents and
-  nothing else, runs its tests and lands it again, the task done as it is. Any other conflict, or
-  a red check on the merge of the tip as approved, is said to
-  `@executor`, which merges the default branch into its branch and fixes it there, then moves
-  the task back to review itself (`just tasks move SLUG review`) for a fresh approve naming the
+  nothing else, and lands it again, the task done as it is. Any other conflict, or a red check on
+  the merge of the tip as approved, is said to `@executor`, which merges the default branch into
+  its branch, settles or fixes it there, then moves the task back to review itself (`just tasks move SLUG review`) for a fresh approve naming the
   new tip, and the land runs again. The one done task that may go
   back is an approved one no landing has closed whose tip the default branch does not
   hold (one landed or merged by hand stays done, and what it still needs is a new
