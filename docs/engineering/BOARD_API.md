@@ -328,25 +328,26 @@ again. It is the dispatch's own pass for HANDLE (`crates/tasks/src/cli/commands/
 `Store::collect_callbacks`), its lines printed rather than delivered, each text flushed before it is recorded
 as delivered (one that does not print is retried five seconds on, so a failure repeats a line and never loses
 one), so it says the same lines by the same diff and account, from the same callback state: the first read is the whole digest
-and any posts waiting, each later one only what changed. It looks when the board's marker moved, every two
-seconds at most, and at least every fifteen, since a child going quiet or a PULL falling due changes with time
-alone; with `--timeout` it gives up after S seconds with `WAIT nothing changed in S s` (`0` looks once). It
+and any posts waiting, each later one only what changed. A look reads the whole board, so between looks it polls
+every two seconds with one indexed read (`Store::news`), which asks for a look after a write HANDLE could hear of:
+a post to it, another's line, a status or a role on a task it holds a role on. For an orchestrator, a holder of an
+orchestrator role and one on a task with a reservation, that is any write but a heartbeat. These, and a parent of a
+session still here, look at least every fifteen seconds, since a child going quiet or a PULL falling due changes
+with time alone; any other session looks at least every five minutes. With `--timeout` it gives up after S seconds
+with `WAIT nothing changed in S s` (`0` looks once). It
 is refused while HANDLE has a channel, which takes those lines (`just tasks callback --off --as HANDLE` gives
 them to `wait`), and nothing else dispatches to a session without one, so between reads nothing is said and
-nothing lost. Waiting is the session's sign of life, as a monitor's is: it beats for HANDLE every twenty seconds
-or so, at a look, so an orchestrator waiting on its board is not called stale for it. Each look also watches
+nothing lost. Waiting is the session's sign of life, as a monitor's is: it beats for HANDLE every twenty
+seconds, so an orchestrator waiting on its board is not called stale for it. Each look also watches
 the panes HANDLE oversees, one hc sample a look, as the server's clock does for a channel, so a pane waiting on
 a prompt is said as `BLOCKED` by the second look that sees it, and hc failing at every look for 30 s as one
 `WATCH`; and while HANDLE holds the chat seat (the
 callback section of [TASKS](../workflow/TASKS.md#sessions)) the owner's chat events come with the rest.
-What waiting costs, measured on 2026-11-11: once HANDLE has its callback state and is on the chat seat's waiting
-list (its first look puts it there), a look at a board that stood still is nine reads and no write; a poll between
-looks is one read of the board's marker; a beat is one write. While the board stands still that is about 30
-marker reads, four looks and two beats a minute: some 66 reads and 2 writes. Every write to the board moves the
-marker, a session's heartbeat too, so on a board where other sessions beat a look comes at nearly every poll, up to
-30 a minute (about 300 reads). A look took 7 ms on a small board and 0.8 to 0.9 s as a command of its own on
-the 2.2k-task board of the perf suite (its process's start and connection included, a debug build at load 35 to
-80), and the first look there, which says the whole digest, 18 s.
+What waiting costs, measured on 2026-12-22 with 50 workers waiting on the perf suite's 2.2k-task board (10,000 of
+its messages, release build, machine at load 250): the board's PostgreSQL used 2.6 s of CPU a minute while nothing
+but heartbeats was written, and 6.4 s with a beat a second, a post every five seconds elsewhere and one to a waiter
+every ten; the waiter heard its post in 4 to 6 s. A poll is one read, a beat one write, and a look at a board that
+stood still nine reads and no write.
 
 A legacy native observer starts from the current board on upgrade rather than replaying its history.
 Its upgrade marker and message cursor are separate callback-state fields that older writers leave intact.

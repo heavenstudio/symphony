@@ -122,7 +122,7 @@ pub use store::{
     ASK_KINDS, Ask, AssessmentReceipt, AssessmentState, BEFORE_WORK, Beat, Binding, Board, CARRIED,
     CONCLUDED, COVERED, Callback, ChatSeat, ConcludedLine, CoveredLine, Database, Error,
     ExperimentRead, Filed, Given, HandOff, Held, KINDS, LANDS_FROM, LATE_SECONDS, Landed, Message,
-    NewAsk, NewLaunch, NewSession, NewTask, On, Opening, PIPELINE, PULLABLE, Pick, Presence,
+    NewAsk, NewLaunch, NewSession, NewTask, News, On, Opening, PIPELINE, PULLABLE, Pick, Presence,
     Program, ROLES, Raw, RawRows, ReportPlace, ReportRead, ReportTask, Role, STATUSES, SearchHit,
     SearchSource, Session, StageRecord, Standing, Store, THREAD_WINDOW_LIMIT, Task, TaskStamp,
     ThreadWindow, TopLevel, UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY,

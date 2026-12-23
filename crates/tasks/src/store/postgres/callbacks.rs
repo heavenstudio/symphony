@@ -43,7 +43,7 @@ fn due_line(of: &str) -> String {
     )
 }
 /// Whether a line of the outbox of the recipient `of` names is due ([`due_line`], [`chat`]).
-fn pending_of(of: &str) -> String {
+pub(super) fn pending_of(of: &str) -> String {
     format!(
         "EXISTS (SELECT 1 FROM callback_event e WHERE {} AND {})",
         due_line(of),
