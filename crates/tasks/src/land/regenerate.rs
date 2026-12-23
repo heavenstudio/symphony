@@ -17,13 +17,16 @@
 //! on before ([`Passed`], in `symphony/tasks/land/`) need nothing made. A round is never cut short
 //! or begun again because the default branch moved. What the generators change, inside their
 //! outputs alone, is one commit, `Regenerate NAMES for BRANCH at TIP`, landed in seconds under the
-//! land's lock: the default branch's tree as it is then with those outputs replaced, made only when
-//! what the generators are made of is the same there as at the tip (each one's key, else every path
-//! outside their outputs), else discarded as stale and said; then the fast-forward of the main
-//! checkout and the push, as a land makes them. It needs no reviewer's approve: it changes the
-//! generators' outputs alone, made by them of what the default branch holds. Once it lets go of its
-//! lock it reads the default branch once: on another tip than the one it finished with, it makes
-//! that tip, the newest, whatever lands came in between, else it ends.
+//! land's lock: the default branch's tree as it is then with the outputs replaced of each generator
+//! whose inputs are the same there as at the tip (its own key, else every path outside the
+//! generators' outputs) or whose copy there is of an older commit ([`newer`]): one older than what
+//! the branch holds is never committed, but discarded as stale and said. A `when_changed` one lands
+//! with those before it, all current, or none of them does ([`held_back`]). Then come the
+//! fast-forward of the main checkout and the push, as a land makes them. It needs no reviewer's
+//! approve: it changes the generators' outputs alone, made by them of what the default branch
+//! holds. Once it lets go of its lock it reads the default branch once: where an input moved
+//! during the build, or on another tip than the one it finished with, it makes the newest tip,
+//! whatever lands came in between, else it ends.
 //!
 //! Where the project delivers by pull request (`[land] delivery`, [`super::delivery`]) a round
 //! commits nothing to the default branch and pushes nothing. Its generators are made again at the
@@ -50,7 +53,7 @@
 //! the branch gained during the build, else the tip it took), once that commit has landed, so it
 //! never holds back the generators' commit or a land ([`Regenerator::check`]): part of the round,
 //! under its lock, never cut short because the branch moved, ended only by its time limit or a
-//! signal. A round discarded as stale, or stopped, is not checked: the one after it checks the
+//! signal. A round whose inputs moved, or stopped, is not checked: the one after it checks the
 //! newer tip. A red files [`RED_CHECK`] the same way, a task of its own beside the generators'
 //! (one open at a time, a line added while it stays red), its text saying what is known of a
 //! check that ran past its time or could not run; a later round that passes closes it. What it
@@ -252,8 +255,8 @@ pub struct State {
     /// The commit it landed, when it made one.
     #[serde(default)]
     pub landed: Option<String>,
-    /// The newest commit of the default branch whose committed outputs were found to be what the
-    /// generators make of it, by this round or one before: none before the first.
+    /// The newest commit of the default branch that all its committed outputs are known to be what
+    /// the generators make of, by this round or one before: none before the first.
     #[serde(default)]
     pub current: Option<String>,
     /// When it was written, in seconds since the epoch.
@@ -539,9 +542,15 @@ enum Round {
     /// What was made of the default branch waits for its pull request, on `tip`: nothing landed
     /// here, and nothing is made again while its inputs are the tip's.
     Pending { tip: String, line: String },
-    /// The default branch moved since `tip` and changed what the generators are made of: what was
-    /// made of it is stale and discarded, and the next round makes the newest tip.
-    Dropped { tip: String, line: String },
+    /// The default branch moved since `tip` and changed what a generator is made of: what was made
+    /// has landed where it is newer than what the branch held, and the next round makes the newest
+    /// tip.
+    Dropped {
+        tip: String,
+        /// `tip`, once every output the default branch holds is of it.
+        current: Option<String>,
+        line: String,
+    },
     /// A generator failed on `tip`.
     Red { tip: String, line: String },
     /// It could not get through, or took a signal.
@@ -666,7 +675,7 @@ pub fn run_with_clock(
             | Round::Red { tip, line }
             | Round::Pending { tip, line } => (tip.clone(), line, true),
             Round::Landed { commit, line, .. } => (commit.clone(), line, true),
-            Round::Dropped { tip, line } => (tip.clone(), line, false),
+            Round::Dropped { tip, line, .. } => (tip.clone(), line, false),
             Round::Stopped { line, .. } => return Err(line.clone()),
         };
         if last && now.as_deref() == Some(left.as_str()) {
@@ -757,7 +766,9 @@ impl Regenerator<'_, '_> {
                 line,
             ),
             Round::Pending { tip, line } => ("pending", tip, None, None, line),
-            Round::Dropped { line, .. } => ("dropped", &tip, None, None, line),
+            Round::Dropped { line, current, .. } => {
+                ("dropped", &tip, None, current.as_deref(), line)
+            }
             Round::Red { line, .. } => ("red", &tip, None, None, line),
             Round::Stopped { line, .. } => ("stopped", &tip, None, None, line),
         };
@@ -812,6 +823,8 @@ impl Regenerator<'_, '_> {
         let mut passed = Passed::read(&self.landing.folder);
         let mut wrote = false;
         let mut ran = Vec::new();
+        // Each generator run, or found to have passed before, in order, with its key on `tip`.
+        let mut judged: Vec<(Generator, Option<String>)> = Vec::new();
         for generator in &generators {
             if generator.when_changed && !wrote {
                 continue;
@@ -821,6 +834,7 @@ impl Regenerator<'_, '_> {
                 Ok(key) => key,
                 Err(line) => return stopped(line),
             };
+            judged.push((generator.clone(), key.clone()));
             if let Some(key) = &key {
                 let pair = Pair {
                     generator: generator.name.clone(),
@@ -889,11 +903,7 @@ impl Regenerator<'_, '_> {
             .iter()
             .filter(|g| made.iter().any(|name| owns(&g.outputs, name)))
             .collect();
-        let message = format!(
-            "Regenerate {} for {default} at {}",
-            and(&made_by.iter().map(|g| g.name.as_str()).collect::<Vec<_>>()),
-            short(tip)
-        );
+        let message = titled(made_by.iter().copied(), &default, tip);
         let built = if made.is_empty() {
             tip.to_string()
         } else {
@@ -932,20 +942,13 @@ impl Regenerator<'_, '_> {
                 ),
             };
         }
-        // Each generator whose outputs the commit holds, with the key it printed on `tip`.
-        let made_by: Vec<(Generator, Option<String>)> = made_by
-            .into_iter()
-            .map(|generator| {
-                let key = ran
-                    .iter()
-                    .find(|(ran, _)| ran.name == generator.name)
-                    .and_then(|(_, key)| key.clone());
-                (generator.clone(), key)
-            })
-            .collect();
         if self.landing.delivery.is_empty() {
-            self.land(tip, &built, &made_by, &path, &message)
+            self.land(tip, &built, &judged, &made_by, &path)
         } else {
+            // Each generator whose outputs the commit holds, with the key it printed on `tip`.
+            let made_by: Vec<(Generator, Option<String>)> = (judged.into_iter())
+                .filter(|(judged, _)| made_by.iter().any(|g| g.name == judged.name))
+                .collect();
             (self.propose(tip, &built, &made_by, &message)).unwrap_or_else(stopped)
         }
     }
@@ -1450,26 +1453,31 @@ impl Regenerator<'_, '_> {
     }
 
     /// Land `built`, made on `tip` in the regenerator's worktree at `path` by the generators
-    /// `made_by` (each with the key it printed on `tip`), as `message`: on the default branch's tip
-    /// as it is then, only when what they are made of there is what it was at `tip`
-    /// ([`Self::stale`]), else discarded as stale and said, nothing committed; the commit landed
-    /// under the land's lock ([`Self::land_on`]), then the push. A build is never cut short or
-    /// begun again because the default branch moved: this is where it learns that it did.
+    /// `made_by`, of those `judged` on it (each with the key it printed there): on the default
+    /// branch's tip as it is then, the outputs of each generator whose inputs there are what they
+    /// were at `tip` ([`Self::moved`]) or whose copy there is older ([`newer`]), but those
+    /// [`held_back`]; the others' are discarded as stale and said. The commit is landed under the
+    /// land's lock ([`Self::land_on`]), then the push. While an input of one judged moved the
+    /// round is [`Round::Dropped`], whatever landed, so the newest tip is made next. A build is
+    /// never cut short or begun again because the default branch moved: this is where it learns
+    /// that it did.
     fn land(
         &mut self,
         tip: &str,
         built: &str,
-        made_by: &[(Generator, Option<String>)],
+        judged: &[(Generator, Option<String>)],
+        made_by: &[&Generator],
         path: &Path,
-        message: &str,
     ) -> Round {
         let stopped = |line: String| Round::Stopped {
             tip: tip.into(),
             line,
         };
         let default = self.landing.settings.default_branch.clone();
-        let outputs: Vec<String> = made_by.iter().map(|(g, _)| g.outputs.clone()).collect();
-        let named = and(&outputs.iter().map(String::as_str).collect::<Vec<_>>());
+        let named = and(&made_by
+            .iter()
+            .map(|g| g.outputs.as_str())
+            .collect::<Vec<_>>());
         let not_landed = |line: String| {
             stopped(format!(
                 "{named} made on {default} at {} did not land: {line}",
@@ -1481,25 +1489,66 @@ impl Regenerator<'_, '_> {
                 Ok(base) => base,
                 Err(line) => return stopped(line),
             };
-            if base != tip {
-                match self.stale(tip, &base, made_by, path) {
-                    Ok(None) => {}
-                    Ok(Some(why)) => {
-                        return Round::Dropped {
-                            tip: tip.into(),
-                            line: format!(
-                                "{default} moved to {} since {}, and {why}: what was made of {} is \
-                                 stale, discarded and not committed; the newest tip is made next",
-                                short(&base),
-                                short(tip),
-                                short(tip)
-                            ),
-                        };
-                    }
+            let moved = if base == tip {
+                Vec::new()
+            } else {
+                match self.moved(tip, &base, judged, path) {
+                    Ok(moved) => moved,
                     Err(line) => return stopped(line),
                 }
+            };
+            let mut held = held_back(judged, &moved);
+            for generator in made_by {
+                let name = &generator.name;
+                if moved.iter().any(|(moved, _)| moved == name)
+                    && !held.contains(name)
+                    && !newer(&self.landing.main, tip, &base, &generator.outputs)
+                {
+                    held.push(name.clone());
+                }
             }
-            match self.land_on(tip, &base, built, &outputs, message) {
+            let (left, landing): (Vec<&Generator>, Vec<&Generator>) =
+                (made_by.iter().copied()).partition(|g| held.contains(&g.name));
+            let whys: Vec<&str> = moved.iter().map(|(_, why)| why.as_str()).collect();
+            let since = format!(
+                "{default} moved to {} since {}, and {}",
+                short(&base),
+                short(tip),
+                and(&whys)
+            );
+            if landing.is_empty() {
+                return Round::Dropped {
+                    tip: tip.into(),
+                    current: None,
+                    line: format!(
+                        "{since}: what was made of {} is stale, discarded and not committed; the \
+                         newest tip is made next",
+                        short(tip)
+                    ),
+                };
+            }
+            let outputs: Vec<String> = landing.iter().map(|g| g.outputs.clone()).collect();
+            let message = titled(landing.iter().copied(), &default, tip);
+            match self.land_on(tip, &base, built, &outputs, &message) {
+                Ok(Some(Round::Landed { line, .. } | Round::Current { line, .. }))
+                    if !moved.is_empty() =>
+                {
+                    let stale = if left.is_empty() {
+                        String::new()
+                    } else {
+                        let left: Vec<&str> = left.iter().map(|g| g.name.as_str()).collect();
+                        format!(
+                            "what {} made of {} is stale, discarded and not committed; ",
+                            and(&left),
+                            short(tip)
+                        )
+                    };
+                    return Round::Dropped {
+                        tip: tip.into(),
+                        current: left.is_empty().then(|| tip.to_string()),
+                        line: format!("{line}; {since}: {stale}the newest tip is made next"),
+                    };
+                }
                 Ok(Some(round)) => return round,
                 // The default branch moved again since it was judged: judged again.
                 Ok(None) => continue,
@@ -1509,11 +1558,8 @@ impl Regenerator<'_, '_> {
         not_landed(format!("{default} moved {TRIES} times while it landed"))
     }
 
-    /// Why what the generators `made_by` made of `tip` is not theirs to land on `base`, the
-    /// default branch's tip now: none when what they are made of is the same on both. A path
-    /// inside the generators' outputs is theirs to make; any other the default branch changed may
-    /// be one of their inputs, unless each one's key, read again on `base` in its worktree at
-    /// `path`, is the one it printed on `tip`. A generator with no key reads every such path.
+    /// Why what the generators `made_by` made of `tip` is stale on `base` as a whole, as the one
+    /// commit a pull request delivers is: the first of [`Self::moved`].
     fn stale(
         &mut self,
         tip: &str,
@@ -1521,6 +1567,22 @@ impl Regenerator<'_, '_> {
         made_by: &[(Generator, Option<String>)],
         path: &Path,
     ) -> Result<Option<String>, String> {
+        let moved = self.moved(tip, base, made_by, path)?;
+        Ok(moved.into_iter().next().map(|(_, why)| why))
+    }
+
+    /// Each of `judged` whose inputs on `base`, the default branch's tip now, are not what they
+    /// were on `tip`, by name, with why. A path inside the generators' outputs is theirs to make;
+    /// any other the default branch changed may be one of a generator's inputs, unless its key,
+    /// read again on `base` in the worktree at `path`, is the one it printed on `tip`. A generator
+    /// with no key reads every such path.
+    fn moved(
+        &mut self,
+        tip: &str,
+        base: &str,
+        judged: &[(Generator, Option<String>)],
+        path: &Path,
+    ) -> Result<Vec<(String, String)>, String> {
         let generators = self.landing.settings.generators.clone();
         let changed = run_git(
             &self.landing.main,
@@ -1530,37 +1592,31 @@ impl Regenerator<'_, '_> {
             .lines()
             .find(|name| !generators.iter().any(|g| owns(&g.outputs, name)))
         else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
+        let mut moved = Vec::new();
         let mut there = false;
-        for (generator, key) in made_by {
+        for (generator, key) in judged {
+            let name = &generator.name;
             let Some(key) = key else {
-                return Ok(Some(format!(
-                    "changed {first}, which {} may read (it has no key)",
-                    generator.name
-                )));
+                moved.push((
+                    name.clone(),
+                    format!("changed {first}, which {name} may read (it has no key)"),
+                ));
+                continue;
             };
             if !there {
                 self.checkout(path, base)?;
                 there = true;
             }
-            match self.key(generator, path, STALE)? {
-                Some(now) if now == *key => {}
-                Some(now) => {
-                    return Ok(Some(format!(
-                        "{}'s key there is {now}, not {key}",
-                        generator.name
-                    )));
-                }
-                None => {
-                    return Ok(Some(format!(
-                        "{}'s key could not be read there",
-                        generator.name
-                    )));
-                }
-            }
+            let why = match self.key(generator, path, STALE)? {
+                Some(now) if now == *key => continue,
+                Some(now) => format!("{name}'s key there is {now}, not {key}"),
+                None => format!("{name}'s key could not be read there"),
+            };
+            moved.push((name.clone(), why));
         }
-        Ok(None)
+        Ok(moved)
     }
 
     /// `built`, made on `tip`, landed on the default branch at `base` under the land's lock: as
@@ -1999,6 +2055,47 @@ pub fn assessed(
 /// outputs): its object, or `none`.
 fn outputs_at(dir: &Path, commit: &str, output: &str) -> String {
     rev(dir, &format!("{commit}:{}", output.trim_end_matches('/'))).unwrap_or_else(|| "none".into())
+}
+
+/// The names of those of `judged`, in the order they ran, that a `when_changed` one holds back
+/// while `moved` ([`Regenerator::moved`]) names it or any before it: it and all before it. It runs
+/// only after an earlier one changed something, so one landed behind its inputs, or left out,
+/// beside an earlier one that landed would not be made again.
+fn held_back(judged: &[(Generator, Option<String>)], moved: &[(String, String)]) -> Vec<String> {
+    let stale = |generator: &Generator| moved.iter().any(|(name, _)| *name == generator.name);
+    let together = judged
+        .iter()
+        .rposition(|(generator, _)| generator.when_changed)
+        .filter(|last| judged[..=*last].iter().any(|(g, _)| stale(g)));
+    (judged.iter().enumerate())
+        .filter(|(at, _)| together.is_some_and(|last| *at <= last))
+        .map(|(_, (g, _))| g.name.clone())
+        .collect()
+}
+
+/// Whether what a generator made of `tip` is as new as the copy of its `outputs` that `base` holds,
+/// of the repository at `main`: where the commit that last changed them there is in `tip`'s
+/// history, so is what they were made of; else that commit came during the round, and its subject
+/// ([`titled`]) says what it was made of. One that does not say is taken as newer.
+fn newer(main: &Path, tip: &str, base: &str, outputs: &str) -> bool {
+    let args = ["log", "-1", "--format=%H %s", base, "--", outputs];
+    let Ok(last) = run_git(main, &args) else {
+        return false;
+    };
+    let Some((commit, subject)) = last.trim().split_once(' ') else {
+        return true;
+    };
+    let made_of = || {
+        let (_, at) = subject.strip_prefix("Regenerate ")?.rsplit_once(" at ")?;
+        rev(main, at)
+    };
+    ancestor(main, commit, tip) || made_of().is_some_and(|of| ancestor(main, &of, tip))
+}
+
+/// The regenerator's commit of what `generators` made of `default` at `tip`, as its subject.
+fn titled<'a>(generators: impl Iterator<Item = &'a Generator>, default: &str, tip: &str) -> String {
+    let names: Vec<&str> = generators.map(|g| g.name.as_str()).collect();
+    format!("Regenerate {} for {default} at {}", and(&names), short(tip))
 }
 
 /// A commit on `base` of `main`'s repository, as `message`: `base`'s tree with each of `outputs`
