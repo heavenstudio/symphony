@@ -26,8 +26,8 @@ standing instructions for a reviewer.
    executor's word: a run the evidence names and nothing recorded is asked for in a changes, or
    rerun yourself in a project that records none. A scratch file you write is named by your
    handle.
-   Where only merges of the default branch came after a commit with green runs, those stand:
-   read what the merges settle by hand, and ask for no run.
+   Where only merges of the default branch follow a commit with green runs, read what they
+   settle by hand and ask for no run, unless a pull request delivers: it needs them at the tip.
    Read arguments and outcomes: refusals and empty selections supply no green, even at exit 0.
    Read each recorded decision setting a red aside: the named run and tip, actor, reason and
    baseline result, including where none was recorded. The red remains visible and supplies no

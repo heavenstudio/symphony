@@ -16,10 +16,7 @@ const CODE: &str = "sim/world.gd";
 
 /// How the refusal of an approve ends that a conflict settled by hand in `file` came after.
 fn settled(file: &str) -> String {
-    format!(
-        "settles by hand a conflict in {file}: its reviewer reads that settling alone, and nothing \
-         is run again"
-    )
+    format!("settles by hand a conflict in {file}: its reviewer reads that settling alone")
 }
 
 /// A repository whose main holds [`CODE`], and `SLUG`'s branch changing it: the worktree and the
@@ -309,7 +306,8 @@ fn a_conflict_settled_by_hand_needs_a_reviewer_where_none_was_needed() {
     let wt = r.dir.join(SLUG.replace('/', "-"));
     let top = merged(&wt, "main", &[(CODE, "extends Node2D # and Object\n")]);
     let refused = landed_by(&r, SLUG, &staff.orch).1.unwrap_err();
-    assert!(!refused.contains("tests ("), "{refused}");
+    let why = format!("; its merge {} {}", &top[..7], settled(CODE));
+    assert!(refused.ends_with(&why), "{refused}");
     assert_eq!(told(&r, SLUG).1.as_deref(), Some("@orchestrator"));
 
     let store = &r.board.store;

@@ -147,16 +147,16 @@ pub fn below(dir: &Path, base: &str, fork: &str, tip: &str) -> Option<Vec<String
 }
 
 /// The commits whose tests, pictures and assessment stand at `tip` (the module's doc), newest
-/// first, and whether a merge over them settles by hand a conflict no approve given before it
-/// stands over: none past a merge that changes by hand a path that did not conflict, or one git
+/// first, and what the newest merge over them that settles by hand a conflict no approve given
+/// before it stands over settled ([`Settling::said`]): none past a merge that changes by hand a path that did not conflict, or one git
 /// cannot read.
-pub fn stood(dir: &Path, base: &str, fork: &str, tip: &str) -> (Vec<String>, bool) {
-    let (mut commits, mut unread) = (Vec::new(), false);
+pub fn stood(dir: &Path, base: &str, fork: &str, tip: &str) -> (Vec<String>, Option<String>) {
+    let (mut commits, mut unread) = (Vec::new(), None);
     for merge in line(dir, base, fork, tip).unwrap_or_default() {
         let Ok(settled) = settling(dir, &merge.id, &merge.ours, &merge.theirs) else {
             break;
         };
-        unread |= !settled.unread.is_empty();
+        unread = unread.or_else(|| settled.said(&merge.id));
         commits.push(merge.ours);
     }
     (commits, unread)
@@ -227,19 +227,25 @@ struct Settling {
     unread: Vec<String>,
 }
 
+impl Settling {
+    /// What a reviewer reads of the merge `id`; none where it settles nothing but documents.
+    fn said(&self, id: &str) -> Option<String> {
+        (!self.unread.is_empty()).then(|| {
+            format!(
+                "its merge {} settles by hand a conflict in {}: its reviewer reads that settling \
+                 alone",
+                short(id),
+                listed(&self.unread)
+            )
+        })
+    }
+}
+
 /// The documents whose conflicts the merge `id` of `theirs` into `ours` settles by hand; else why
 /// an approve does not stand over it.
 fn by_hand(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Vec<String>, String> {
     let settled = settling(dir, id, ours, theirs)?;
-    if !settled.unread.is_empty() {
-        return Err(format!(
-            "its merge {} settles by hand a conflict in {}: its reviewer reads that settling \
-             alone, and nothing is run again",
-            short(id),
-            listed(&settled.unread)
-        ));
-    }
-    Ok(settled.all)
+    settled.said(id).map_or(Ok(settled.all), Err)
 }
 
 /// What the merge `id` of `theirs` into `ours` settles by hand, where it is git's own merge of the

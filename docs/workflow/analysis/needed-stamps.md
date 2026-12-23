@@ -39,7 +39,8 @@ Symphony has no reader for is refused where the file is read.
 
 Every stamp names the tip it was given at and stands there and over merges of the default branch
 ([TASKS](../TASKS.md#the-default-landing), "Merges of the default branch"): a later commit of the
-task's own needs it again, and a conflict settled by hand `review` alone. `tests` and `pictures` are the executor's to
+task's own needs it again, and a conflict settled by hand `review` alone; a delivery by pull
+request takes each at the head. `tests` and `pictures` are the executor's to
 produce, `review` a fresh reviewer's, `owner` the owner's. The default, what a task nobody has
 assessed needs, is `review`, which is today's rule.
 

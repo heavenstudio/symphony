@@ -665,7 +665,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   each commit made before the verdict and before the task last went to review; the
   landing's line on the thread then says it judged by time. A commit after the named
   one, after the verdict, or during the review without a named tip refuses, naming it.
-- **Merges of the default branch.** A land never asks a green test to be run again. The `tests`,
+- **Merges of the default branch.** A land made here never asks a green test to be run
+  again. The `tests`,
   the `pictures` and the assessment of a commit A stand at a tip reached from A by merges of the
   default branch alone, any number (`crates/tasks/src/land/carried.rs`). Such a merge has two
   parents, the second a commit the default branch holds, and is git's own merge of them
@@ -678,9 +679,12 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   settling alone. The refusal names the merge.
   A red or unfinished run at a merge is newer word of the tests, and refuses. The land's lines
   say what each stamp stood over, `naming A, which stands over 2 merges of main (T, S)`. Two
-  changes that break each other, and a bad settling, are the release run's to find. A waiver is for its one tip still, and a [delivery by
-  pull request](#a-land-delivered-by-a-pull-request) and a land by a custom workflow's edges take an
-  approve naming the head.
+  changes that break each other, and a bad settling, are the release run's to find. A waiver is
+  for its one tip still, and a land by a custom workflow's edges takes an approve naming the head.
+  A [delivery by pull request](#a-land-delivered-by-a-pull-request) carries
+  nothing over a merge: it takes the assessment, the tests, the pictures and the approve at the head
+  alone, so after one they are given there again (`land/a-pull-request-carries-the-stamps` is the
+  task that carries them there too).
 - **No owner's answer left behind.** A worktree at a commit the land brings (on the branch,
   on another branch or detached at one of its commits) whose documents hold an owner's dated
   line under a card that no commit has (the owner's answer on a card only the branch holds,

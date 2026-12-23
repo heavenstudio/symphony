@@ -52,6 +52,9 @@ pub struct Needed {
     /// The commits whose stamps stand at the tip over merges of the default branch, newest first
     /// ([`carried::stood`]).
     pub over: Vec<String>,
+    /// Why `review` is needed though the assessment named none: the merge that settles a conflict
+    /// by hand, and the files ([`carried::stood`]).
+    pub settled: Option<String>,
 }
 
 impl Needed {
@@ -80,8 +83,9 @@ impl Needed {
         let mut needed = Needed::read(task, main, commit, tip, over)?;
         // Where the owner's approve is needed, its own reader asks the reviewer for it over such a
         // merge, unless the owner approved the tip itself ([`read::Carry`]).
-        if unread && !needed.review() && !needed.has(OWNER) {
+        if unread.is_some() && !needed.review() && !needed.has(OWNER) {
             needed.stamps.push(REVIEW.to_string());
+            needed.settled = unread;
         }
         Ok(needed)
     }
@@ -119,6 +123,7 @@ impl Needed {
             waived,
             elsewhere,
             over,
+            settled: None,
         })
     }
 

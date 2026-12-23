@@ -2234,6 +2234,10 @@ impl Landing<'_> {
         // as before stamps; where it is not, in review or blocked, or done by an approve.
         let approved = if needed.review() {
             let approval = approval(&task, &thread).map_err(|line| {
+                let line = match &needed.settled {
+                    Some(settled) => format!("{line}; {settled}"),
+                    None => line,
+                };
                 let stale = branch_tip.and_then(|tip| needed.stale(tip));
                 self.refuse(match (&needed.needs, stale) {
                     (None, _) => Refusal::thread(line),

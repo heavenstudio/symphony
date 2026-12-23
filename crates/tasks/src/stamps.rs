@@ -58,9 +58,10 @@ const OWN: [Own; 4] = [
         default: false,
         met: "the task's recorded runs at the tip, its own or work under it: each command's newest \
               qualifying run is green or has a recorded decision naming the red run, tip, actor \
-              and reason; at least one test actually ran green; the executor's to produce; or \
-              those at a commit that only merges of the default branch came after (conflicts \
-              settled by hand among them, no other path changed by hand)",
+              and reason; at least one test actually ran green; the executor's to produce; or, \
+              unless a pull request delivers, those at a commit that only merges of the default \
+              branch came after (conflicts settled by hand among them, no other path changed by \
+              hand)",
         applies: "any change to code, scripts, recipes, build settings, or a file a test reads (a \
                   fixture, a shipped skill whose install is tested): the tests closest to a change \
                   are what proves it works; a change of the values the project file gives its \

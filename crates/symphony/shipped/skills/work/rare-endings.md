@@ -22,4 +22,5 @@ that and no more.
 - **Any other conflict, or a red check**: merge the default branch into the branch and settle or
   fix it there, post the new complete tip, then request review again
   (`just tasks move SLUG review --as HANDLE`) for a fresh approve. After a conflict settled with
-  nothing else changed, run nothing again; any other change brings its evidence.
+  nothing else changed, run nothing again, unless a pull request delivers (`[land] delivery`):
+  it takes the tests and pictures at the new tip. Any other change brings its evidence.
