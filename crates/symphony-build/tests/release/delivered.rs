@@ -293,7 +293,7 @@ fn a_candidates_red_on_a_line_delivered_by_pull_request_says_rebase_and_never_me
     }
     for unsaid in [
         "merge `release-candidate` again",
-        "the land keeps main's side of it",
+        "the regenerator makes main's after the land",
     ] {
         assert!(!body.contains(unsaid), "{unsaid}\n\n{body}");
     }

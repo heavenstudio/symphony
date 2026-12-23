@@ -577,6 +577,33 @@ fn a_generator_that_made_nothing_and_whose_key_moved_during_a_build_is_made_next
     assert!(status(&r).1, "{}", status(&r).0);
 }
 
+/// The branch's build of `one` is what `one` makes, so kept it would leave nothing to write, and
+/// `two` would never be made again: the land keeps main's side of both, and the round makes both.
+#[test]
+fn a_land_leaves_a_when_changed_generator_to_be_made_with_the_one_before_it() {
+    let r = Repo::new();
+    one_and_two(&r, ", when_changed = true");
+    regenerated(&r).1.unwrap();
+    let wt = branch(&r, SLUG, "src/one", "1, the branch's\n");
+    write(&wt, "src/two", "2, the branch's\n");
+    write(&wt, "gen/one.txt", "1, the branch's\n");
+    write(&wt, "gen/two.txt", "an older build\n");
+    git(&wt, &["add", "-A"]);
+    git(&wt, &["commit", "-qm", "its build"]);
+    let people = approved(&r, SLUG, "good");
+    let line = landed(&r, SLUG, &people.orch).1.unwrap();
+    assert!(
+        line.contains("its generated paths (gen/one.txt, gen/two.txt) taken from main"),
+        "{line}"
+    );
+    assert_eq!(git(&r.root, &["show", "main:gen/two.txt"]), "2");
+    regenerated(&r).1.unwrap();
+    for (file, made) in [("one", "1, the branch's"), ("two", "2, the branch's")] {
+        let shown = git(&r.root, &["show", &format!("main:gen/{file}.txt")]);
+        assert_eq!(shown, made);
+    }
+}
+
 #[test]
 fn a_when_changed_generator_whose_key_moved_is_made_again_with_the_one_before_it() {
     let r = Repo::new();
