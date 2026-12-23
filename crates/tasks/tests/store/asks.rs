@@ -500,7 +500,7 @@ fn a_copied_board_numbers_its_next_ask_after_the_copys() {
 #[test]
 fn an_ask_moves_the_boards_marker() {
     let f = board();
-    let marker = || f.store.board_mark().unwrap();
+    let marker = || f.store.marker().unwrap();
     let before = marker();
     let ask = f.store.open_ask(&verdict("why?")).unwrap();
     let opened = marker();

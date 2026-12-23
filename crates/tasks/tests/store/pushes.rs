@@ -258,7 +258,7 @@ fn a_waiting_session_looking_at_a_board_that_stood_still_writes_nothing() {
     let (_, first) = sent(&f, || assert!(!read(&f, &reader).is_empty()));
     assert!(first > 0, "{first}");
     // After it, a look while the board stands still only reads, the one after its beat too; and
-    // `wait`'s other requests are one read of the board's marker a poll and one write a beat.
+    // `wait`'s other requests are one read a poll (`news`'s tests) and one write a beat.
     let looks = 4;
     let began = std::time::Instant::now();
     let (requests, writes) = sent(&f, || {
@@ -270,10 +270,6 @@ fn a_waiting_session_looking_at_a_board_that_stood_still_writes_nothing() {
     eprintln!("a look at a board that stood still: {requests} requests, {took:?} each");
     assert_eq!(writes, 0, "{requests} requests");
     assert!(requests <= looks * LOOK_REQUESTS, "{requests} requests");
-    let poll = sent(&f, || {
-        f.store.board_mark().unwrap();
-    });
-    assert_eq!(poll, (1, 0));
     assert_eq!(sent(&f, || f.store.touch(&reader).unwrap()), (1, 1));
     let (requests, writes) = sent(&f, || assert!(read(&f, &reader).is_empty()));
     assert_eq!(writes, 0, "{requests} requests");

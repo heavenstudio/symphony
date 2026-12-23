@@ -32,6 +32,7 @@ pub(in crate::store) mod held;
 pub(in crate::store) mod history;
 pub(in crate::store) mod launches;
 pub(in crate::store) mod messages;
+pub(in crate::store) mod news;
 pub(in crate::store) mod opening;
 pub(in crate::store) mod ownership;
 pub(in crate::store) mod pane_watch;

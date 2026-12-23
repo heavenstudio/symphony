@@ -67,6 +67,7 @@ mod messages;
 mod mixed_dispatchers;
 mod move_from;
 mod needs;
+mod news;
 mod next;
 mod orchestrator_given;
 mod orchestrator_limit;

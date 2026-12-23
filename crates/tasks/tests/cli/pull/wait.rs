@@ -23,31 +23,36 @@ fn orchestrator(c: &Case) -> String {
     orch
 }
 
-/// A reader of the lines a pinned clock reads between looks: `act` runs at the first of them.
-struct Between<F: FnOnce()> {
-    act: Option<F>,
+/// A reader of the lines a pinned clock reads between polls: `act` runs at each of them.
+struct Between<F: FnMut()> {
+    act: F,
 }
 
-impl<F: FnOnce()> Read for Between<F> {
+impl<F: FnMut()> Read for Between<F> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        match self.act.take() {
-            Some(act) => {
-                act();
-                buf[0] = b'\n';
-                Ok(1)
-            }
-            None => Ok(0),
-        }
+        (self.act)();
+        buf[0] = b'\n';
+        Ok(1)
     }
 }
 
-/// `tasks wait ARGS` as `who`, `act` run at its first wait between looks.
+/// `tasks wait ARGS` as `who`, `act` run once, at its first wait between polls.
 fn wait_with(c: &Case, who: &str, args: &[&str], act: impl FnOnce()) -> Ran {
+    let mut act = Some(act);
+    wait_while(c, who, args, || {
+        if let Some(act) = act.take() {
+            act();
+        }
+    })
+}
+
+/// `tasks wait ARGS` as `who`, `act` run at each of its waits between polls.
+fn wait_while(c: &Case, who: &str, args: &[&str], act: impl FnMut()) -> Ran {
     let mut env = c.env.clone();
     env.vars.insert("TASKS_SESSION".into(), who.into());
     let args: Vec<String> = ["wait"].iter().chain(args).map(|a| a.to_string()).collect();
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let mut input = Between { act: Some(act) };
+    let mut input = Between { act };
     let code = symphony_board::cli::main(&args, &env, &mut input, &mut out, &mut err);
     Ran {
         code,
@@ -170,6 +175,49 @@ fn wait_blocks_until_something_changes() {
     assert_eq!(ran.err.matches("STEP ").count(), 1, "{}", ran.err);
 }
 
+/// While others write what a waiting worker cannot hear, each of its polls is one read, and it makes
+/// no look; a post to it is printed by the next poll.
+#[test]
+fn a_waiting_worker_reads_once_a_poll_until_something_is_for_it() {
+    let c = case("wait-worker");
+    let (me, other) = (c.register("worker"), c.register("worker"));
+    let store = c.store();
+    for (slug, who) in [("sim/mine", &me), ("sim/other", &other)] {
+        store.create(&NewTask::new(slug, "Work", "owner")).unwrap();
+        store.claim(slug, who).unwrap();
+    }
+    let log = store.database().queries();
+    let requests = || {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        log.report(now.unwrap().as_secs_f64()).0.count
+    };
+    // The first look has its lines to say, then nothing.
+    c.ok(&me, &["wait", "--timeout", "0"]);
+    let before = requests();
+    assert_eq!(c.ok(&me, &["wait", "--timeout", "0"]), nothing(0));
+    let once = requests() - before;
+    let mut others = 0;
+    let before = requests();
+    let ran = wait_while(&c, &me, &["--timeout", "18"], || {
+        let before = requests();
+        store.touch(&other).unwrap();
+        store.say("sim/other", &other, "a line", None).unwrap();
+        others += requests() - before;
+    });
+    assert_eq!((ran.code, ran.out), (0, nothing(18)), "{}", ran.err);
+    let polls = ran.err.matches("STEP ").count() as u64;
+    assert_eq!(polls, 9, "{}", ran.err);
+    assert_eq!(requests() - before - others, once + polls, "{}", ran.err);
+
+    let ran = wait_with(&c, &me, &["--timeout", "30"], || {
+        store
+            .say("sim/other", &other, "look at this", Some(&me))
+            .unwrap();
+    });
+    assert!(ran.out.ends_with(" — look at this\n"), "{}", ran.out);
+    assert_eq!(ran.err.matches("STEP ").count(), 1, "{}", ran.err);
+}
+
 #[test]
 fn wait_times_out_saying_nothing_changed() {
     let c = case("wait-timeout");
@@ -187,15 +235,15 @@ fn waiting_beats_for_the_session_as_a_monitor_does() {
     let orch = orchestrator(&c);
     let ran = wait_with(&c, &orch, &["--timeout", "40"], || {});
     assert_eq!((ran.code, ran.out), (0, nothing(40)), "{}", ran.err);
-    // It looked at 0 s, every 16 s while the board stood still (its marker read every 2 s), and
-    // beat at the first look and at the first 20 s or more after: at 32 s.
+    // It beat at its first poll and at each one 20 s or more after the last beat, whether or not
+    // that poll asked for a look: at 0, 20 and 40 s.
     let seen = c
         .store()
         .raw()
         .row("session", orch.as_str())
         .field("last_seen");
     let seen = seen.unwrap().as_f64();
-    assert_eq!(seen, Some(crate::common::NOW + 32.0));
+    assert_eq!(seen, Some(crate::common::NOW + 40.0));
 }
 
 #[test]

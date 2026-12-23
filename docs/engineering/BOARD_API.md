@@ -328,13 +328,17 @@ again. It is the dispatch's own pass for HANDLE (`crates/tasks/src/cli/commands/
 `Store::collect_callbacks`), its lines printed rather than delivered, each text flushed before it is recorded
 as delivered (one that does not print is retried five seconds on, so a failure repeats a line and never loses
 one), so it says the same lines by the same diff and account, from the same callback state: the first read is the whole digest
-and any posts waiting, each later one only what changed. It looks when the board's marker moved, every two
-seconds at most, and at least every fifteen, since a child going quiet or a PULL falling due changes with time
-alone; with `--timeout` it gives up after S seconds with `WAIT nothing changed in S s` (`0` looks once). It
+and any posts waiting, each later one only what changed. A look reads the whole board, so between looks it polls
+every two seconds with one indexed read (`Store::news`), which asks for a look after a write HANDLE could hear of:
+a post to it, another's line, a status or a role on a task it holds a role on. For an orchestrator, a holder of an
+orchestrator role, a parent of a session still here and one on a task with a reservation, that is any write but a
+heartbeat, and they look at least every fifteen seconds, since a child going quiet or a PULL falling due changes
+with time alone; any other session looks at least every five minutes. With `--timeout` it gives up after S seconds
+with `WAIT nothing changed in S s` (`0` looks once). It
 is refused while HANDLE has a channel, which takes those lines (`just tasks callback --off --as HANDLE` gives
 them to `wait`), and nothing else dispatches to a session without one, so between reads nothing is said and
-nothing lost. Waiting is the session's sign of life, as a monitor's is: it beats for HANDLE every twenty seconds
-or so, at a look, so an orchestrator waiting on its board is not called stale for it. Each look also watches
+nothing lost. Waiting is the session's sign of life, as a monitor's is: it beats for HANDLE every twenty
+seconds, so an orchestrator waiting on its board is not called stale for it. Each look also watches
 the panes HANDLE oversees, one hc sample a look, as the server's clock does for a channel, so a pane waiting on
 a prompt is said as `BLOCKED` by the second look that sees it, and hc failing at every look for 30 s as one
 `WATCH`; and while HANDLE holds the chat seat (the
