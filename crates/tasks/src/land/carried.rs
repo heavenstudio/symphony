@@ -7,7 +7,7 @@
 //! 1. M has two parents and no more, the second a commit the default branch holds
 //!    ([`of_default`]).
 //! 2. M is git's own merge of the two (`git merge-tree`) but for the conflicts it settles by hand
-//!    and the outputs of `[land] generators`, of which the land keeps the default branch's side
+//!    and the outputs of `[land] generators`, which the regenerator makes again after the land
 //!    whatever M holds ([`settling`]). Any other path changed by hand is new work of the task's
 //!    own, as a commit is.
 //!

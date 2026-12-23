@@ -176,10 +176,10 @@ fn a_red_run_holds_its_commit_until_its_reds_own_land_answers_it_and_the_rerun_r
         "{body}"
     );
     // A line whose land delivers nothing by pull request says the direct form: merge the
-    // candidate again, and the land keeps main's side of the client (`delivered` says the other).
+    // candidate again, and the regenerator makes main's client (`delivered` says the other).
     for said in [
         "merge `release-candidate` again before review",
-        "the land keeps main's side of it.",
+        "the regenerator makes main's after the land.",
     ] {
         assert!(body.contains(said), "{said}\n\n{body}");
     }

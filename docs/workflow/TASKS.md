@@ -670,8 +670,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   the `pictures` and the assessment of a commit A stand at a tip reached from A by merges of the
   default branch alone, any number (`crates/tasks/src/land/carried.rs`). Such a merge has two
   parents, the second a commit the default branch holds, and is git's own merge of them
-  (`git merge-tree`) but for the conflicts settled by hand and the generators' outputs, of which
-  the land keeps the default branch's side. Any other path changed by hand is new work of the
+  (`git merge-tree`) but for the conflicts settled by hand and the generators' outputs, which
+  the regenerator makes again after the land. Any other path changed by hand is new work of the
   task's own, as a commit is, and needs every stamp again. The approve of A stands too, unless a
   merge settles by hand a conflict outside documents (a Markdown file kept as a regular file, no
   skill, `AGENTS.md`, `CLAUDE.md` or `RULES.md`): the task then needs a reviewer's approve naming
@@ -759,11 +759,12 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   verification ([CHECKS](CHECKS.md#checks-with-no-reviewer)).
 - **Generated paths.** A generator's `outputs` are the paths it owns: the path itself
   and, for a folder, what is inside it (`gen/` and `gen` own `gen/a`, never `gen-x/a` or
-  `gen.txt`). What they hold is the regenerator's, made of main's own sources, so the
-  merge keeps main's side of every one of them the branch changed, in a conflict or
-  not, and commits, its second parent still the approved tip, so no new approve is
-  needed and no branch's own build of them (its client distribution) ever lands. The
-  thread's line before the move, the record and the landed line name those paths (`its
+  `gen.txt`). The regenerator makes them of main's own sources after every land and has the
+  last word. Until then the merge keeps what git merges of them, so a branch that made them
+  again leaves main's current; where it conflicts in one generator's outputs, main's side of
+  all that generator's outputs is kept, so no half of a build lands. It commits, its second
+  parent still the approved tip, so no new approve is needed. The thread's line before the
+  move, the record and the landed line name the paths kept from main (`its
   generated paths (PATHS) taken from main, for the regenerator to make`). A conflict
   anywhere else, alone or beside generated ones, refuses as any conflict does. What
   `origin` gained there is main's own (a regenerator's commit pushed from elsewhere),
@@ -1628,10 +1629,10 @@ same way ([its card](#pin-waits-for-current-client)): it moves only once `just t
 regenerate --status --wait`, run in the Symphony checkout, exits 0, and then to the
 commit it names. The pin is the project's own tooling, which runs it first; a pin to a
 release needs no wait, as no release is cut on a main whose client is behind. A branch
-commits no distribution of its own: the land keeps main's. The one that does is a release
+commits no distribution of its own. The one that does is a release
 candidate's fix that changes what the client is built from, since no regenerator builds the
 candidate: it commits the distribution its own sources make (`just client-update`), which the
-candidate's rerun checks, and the land keeps main's side of it all the same
+candidate's rerun checks, and the regenerator makes main's after the land all the same
 ([RELEASES](RELEASES.md#the-release-candidate)).
 
 - [r] **pin-waits-for-current-client** — A land now merges and pushes in seconds. The client the server embeds is rebuilt after it by one background run, which commits it to main a few minutes later: about 14 minutes when the land changed the client, none when it did not. In between, main's committed client is older than its sources. A release already waits for it: the nightly releases nothing while main's client is behind. May a project's pin be moved to a commit of main whose committed client is behind? A: no; the pin waits until `just tasks regenerate --status` says the client is current, as a release does. B: yes; the pin moves, and the project's server serves the older client until its next move. Recommended: A. Approve and say A or B in the note, or comment. [[TASKS#The regenerator]]

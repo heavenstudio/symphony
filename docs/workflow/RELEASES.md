@@ -975,9 +975,9 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   ([CHECKS](CHECKS.md#after-main-moves)) but for the one merge below that a fix of the client a
   pull request delivers makes. When the fix changes what the client is
   built from it commits the distribution its own sources make (`just client-update`), the one kind
-  of branch that commits it, since no regenerator builds the candidate; the land keeps main's side
-  of it ([TASKS](TASKS.md#the-default-landing)), and where a pull request delivers it, the merge
-  of main its branch delivers does (below). Its approve, where it needs review, names the
+  of branch that commits it, since no regenerator builds the candidate; the regenerator makes
+  main's after the land ([TASKS](TASKS.md#the-regenerator)), and where a pull request delivers it,
+  the merge of main its branch delivers keeps main's side of it (below). Its approve, where it needs review, names the
   full tip it read, and it lands by `just land`, as any task. A red fixed by another red's fix is closed as covered by that
   landing (`just tasks done SLUG NOTE --covered-by OTHER`), never landed. A fix made outside this
   repository (a consumer's), or a red the machine caused, answers its red by the task cancelled,

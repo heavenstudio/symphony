@@ -497,7 +497,7 @@ A generator, in `[land] generators` or `[verdicts] generators`, usually written 
 | Key | Default | What it sets |
 | --- | --- | --- |
 | `name` | (required) | its name, in its key and in what the regenerator says |
-| `outputs` | (required) | the path it writes, a folder ending in `/`; a land keeps the default branch's side of it |
+| `outputs` | (required) | the path it writes, a folder ending in `/`; a land that conflicts in it keeps the default branch's side of it |
 | `command` | (required) | what runs it, in the project's root; one with no word, or an empty first one, is refused |
 | `when_changed` | `false` | run only after an earlier generator changed something |
 

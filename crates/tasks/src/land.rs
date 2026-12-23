@@ -42,10 +42,10 @@
 //! 2. **Merged and checked.** In a worktree of its own (`land` in the project's `[agents]
 //!    worktrees`, else `symphony/tasks/land/worktree` in the git common dir), never the main
 //!    checkout: one `--no-ff` merge commit, "Merge branch 'SLUG'", of the tip into the default
-//!    branch, which keeps the default branch's side of every path inside the project's `[land]
-//!    generators`' outputs that the branch changed, in a conflict or not ([`Landing::take_ours`]):
-//!    what they make is the regenerator's, of the default branch's own sources, so no branch's
-//!    build of it lands. The tip merged stays the one approved. Any other conflict refuses. The
+//!    branch. Where it conflicts in the outputs of one of the project's `[land] generators`, it
+//!    keeps the default branch's side of them all ([`Landing::take_ours`]), and git's own merge of
+//!    them elsewhere: the regenerator, which makes them of the default branch's own sources after
+//!    every land, has the last word. The tip merged stays the one approved. Any other conflict refuses. The
 //!    merge is committed through the project's git hooks, those git runs on a merge concluded
 //!    after `--no-commit` ([`COMMIT_HOOKS`]): one that refuses is said as a red check is, naming
 //!    the hooks. Then `[verdicts] check`, unless `[land] check = false`, must pass on the merge;
@@ -185,7 +185,7 @@ pub(crate) use crate::sys::GIT_VARS;
 /// A command the regenerator ([`regenerate`]) runs on the default branch's newest tip after a land,
 /// whose changes inside `outputs` it commits and lands; a project names its own in `[land]
 /// generators`, as `[verdicts] generators`. A land runs none, and keeps the default branch's side
-/// of each path inside `outputs` a task's branch changed.
+/// of `outputs` where a task's branch conflicts in them.
 ///
 /// Consumers' code builds one by its fields (a project's test of its own manifest), and a release
 /// never changes that code (a consumer moves its pin by its own landing): a field added here breaks
@@ -2893,8 +2893,8 @@ impl Landing<'_> {
         }
     }
 
-    /// Merge `merging` into `base` in the land's worktree, keeping the default branch's side of the
-    /// generated paths a task's tip changed, and check, then move the default branch there when it
+    /// Merge `merging` into `base` in the land's worktree, keeping the default branch's side of a
+    /// generator's outputs it conflicts in, and check, then move the default branch there when it
     /// is still at `base`. `again` is a run after it moved. Its merge of a task's tip
     /// ([`Merging::Tip`]) is the one place a task's branch is merged: the seam a hosted
     /// pull-request merge would replace, the approval before it and the record, move, push and
@@ -2945,17 +2945,17 @@ impl Landing<'_> {
             let _ = git(&path, &["merge", "--abort"]);
             return Err(self.unmerged(merging, what, base, &files));
         }
-        // What the generators make is the regenerator's, from the default branch's own sources:
-        // the merge of a task's tip keeps the default branch's side of each generated path, in a
-        // conflict or not, so no branch's own build of them lands. What origin gained there is
-        // the default branch's own (a regenerator's commit pushed elsewhere), kept but where it
+        // Git's own merge of what the generators make stands until the regenerator, which has the
+        // last word. Where a task's tip conflicts in one's outputs, the default branch's side of
+        // them all is kept, so no half of a branch's build lands; what origin gained there is the
+        // default branch's own (a regenerator's commit pushed elsewhere), kept but where it
         // conflicts.
-        let tip = matches!(merging, Merging::Tip(_));
-        let mut taken = match if tip {
-            self.generated_changes(&path)
-        } else {
-            Ok(Vec::new())
-        } {
+        let conflicting: Vec<&Generator> = (self.settings.generators.iter())
+            .filter(|g| {
+                matches!(merging, Merging::Tip(_)) && files.iter().any(|f| owns(&g.outputs, f))
+            })
+            .collect();
+        let mut taken = match Self::generated_changes(&path, &conflicting) {
             Ok(taken) => taken,
             Err(why) => {
                 let _ = git(&path, &["merge", "--abort"]);
@@ -2971,13 +2971,6 @@ impl Landing<'_> {
         if !taken.is_empty() {
             if let Err(why) = self.take_ours(&path, &taken) {
                 let _ = git(&path, &["merge", "--abort"]);
-                if files.is_empty() {
-                    return Err(format!(
-                        "the generated paths {slug} changed could not be taken from {default}: \
-                         {why}"
-                    )
-                    .into());
-                }
                 self.say(&format!(
                     "land {slug}: the conflicts in generated paths could not be taken from \
                      {default}: {why}"
@@ -2989,7 +2982,6 @@ impl Landing<'_> {
                  regenerator to make",
                 match merging {
                     Merging::Origin(_) => format!("what {REMOTE}/{default} gained conflicts in"),
-                    Merging::Tip(_) if files.is_empty() => "it changed its".into(),
                     Merging::Tip(_) => "it conflicts in its".into(),
                 },
                 generated_named(&taken, &self.settings.generators)
@@ -3187,10 +3179,10 @@ impl Landing<'_> {
     }
 
     /// The generated paths the merge begun in `path` changes or leaves in conflict against the
-    /// default branch's side (the worktree's `HEAD`): every path inside a generator's outputs that
-    /// the index holds otherwise than `HEAD` does.
-    fn generated_changes(&self, path: &Path) -> Result<Vec<String>, String> {
-        if self.settings.generators.is_empty() {
+    /// default branch's side (the worktree's `HEAD`): every path inside the outputs of
+    /// `generators` that the index holds otherwise than `HEAD` does.
+    fn generated_changes(path: &Path, generators: &[&Generator]) -> Result<Vec<String>, String> {
+        if generators.is_empty() {
             return Ok(Vec::new());
         }
         let mut args = vec![
@@ -3203,14 +3195,9 @@ impl Landing<'_> {
             "HEAD",
             "--",
         ];
-        args.extend(self.settings.generators.iter().map(|g| g.outputs.as_str()));
+        args.extend(generators.iter().map(|g| g.outputs.as_str()));
         let mut changed = git_z(path, &args)?;
-        changed.retain(|file| {
-            self.settings
-                .generators
-                .iter()
-                .any(|g| owns(&g.outputs, file))
-        });
+        changed.retain(|file| generators.iter().any(|g| owns(&g.outputs, file)));
         changed.dedup();
         Ok(changed)
     }

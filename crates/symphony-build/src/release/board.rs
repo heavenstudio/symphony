@@ -548,7 +548,7 @@ fn held(tip: &str, delivered: bool) -> String {
                 "merge `{branch}` again before review, as it moves when another red's fix lands; \
                  and never merge main before its land."
             ),
-            ", and the land keeps main's side of it.",
+            ", and the regenerator makes main's after the land.",
         )
     };
     format!(
@@ -2044,11 +2044,11 @@ mod tests {
             "start this task's branch, named for its slug, at `release-candidate`, never at main; \
              merge `release-candidate` again before review, as it moves when another red's fix \
              lands; and never merge main before its land.",
-            // The client sentence whole, to its last clause: the land keeps main's side.
+            // The client sentence whole, to its last clause: the regenerator makes main's.
             "When the fix changes what the client is built from, commit the distribution its own \
              sources make (`just client-update`): the one kind of branch that commits it, as no \
-             regenerator builds the candidate, and the land keeps main's side of it. Its approve, \
-             where it needs review, names the full tip it read.",
+             regenerator builds the candidate, and the regenerator makes main's after the land. \
+             Its approve, where it needs review, names the full tip it read.",
             "A land that conflicts comes back to its executor: merge main then and ask for a fresh \
              approve, and the candidate takes the commit approved before that merge; a fix that \
              needed no review has none, and drops it.",
@@ -2165,7 +2165,7 @@ mod tests {
         }
         for unsaid in [
             "merge `release-candidate` again",
-            "the land keeps main's side of it",
+            "the regenerator makes main's after the land",
             "and never merge main before its land.",
         ] {
             assert!(!filed.contains(unsaid), "{unsaid}\n\n{filed}");

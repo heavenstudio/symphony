@@ -1,6 +1,6 @@
-//! What the project's generators make is the regenerator's, of main's own sources: a land keeps
-//! main's side of every path inside their outputs that a branch changed, in a conflict or not, so
-//! no branch's own build of them lands. The tip it lands stays the one approved. A conflict
+//! What the project's generators make is the regenerator's, of main's own sources, which has the
+//! last word: a land keeps git's own merge of their outputs, and where a branch conflicts in one
+//! generator's, main's side of them all, so no half of a build lands. The tip it lands stays the one approved. A conflict
 //! anywhere else, a path merely named like the outputs included, refuses. What origin gained there
 //! is main's own, kept but where it conflicts.
 
@@ -87,50 +87,43 @@ fn a_branch_with_its_own_stale_bundle_lands_with_mains_on_its_approved_tip() {
 }
 
 #[test]
-fn a_branchs_own_bundle_never_lands_even_with_no_conflict() {
+fn a_branchs_bundle_that_merges_clean_with_mains_lands_merged() {
     let r = Repo::new();
     bundled(&r, "gen/");
-    // It rebuilt the bundle, and added a file main has none of.
+    committed(&r.root, &[("gen/out.txt", "a\n1\n2\n3\n4\n")], "longer");
+    // It rebuilt the bundle, and added a file main has none of; main's own moved elsewhere in it.
     let wt = branch(&r, SLUG, "src/b.txt", "b\n");
     committed(
         &wt,
-        &[("gen/out.txt", "a\nb\n"), ("gen/extra.txt", "x\n")],
+        &[
+            ("gen/out.txt", "a\n1\n2\n3\n4\nb\n"),
+            ("gen/extra.txt", "x\n"),
+        ],
         "its bundle",
     );
     let tip = head(&wt, "HEAD");
     let people = approved(&r, SLUG, "good");
+    committed(
+        &r.root,
+        &[("gen/out.txt", "c\na\n1\n2\n3\n4\n")],
+        "c on main",
+    );
     let base = head(&r.root, "main");
     let (said, result) = landed(&r, SLUG, &people.orch);
-    let merge = head(&r.root, "main");
-    assert_eq!(
-        result.unwrap(),
-        format!(
-            "landed {SLUG} on main at {}, its generated paths (gen/extra.txt, gen/out.txt) taken \
-             from main, for the regenerator to make; not pushed: no origin remote",
-            &merge[..12]
-        )
-    );
+    let line = result.unwrap();
+    assert!(!line.contains("generated paths"), "{line}");
+    assert!(!said.contains("generated paths"), "{said}");
     assert_eq!(head(&r.root, "main^1"), base);
     assert_eq!(head(&r.root, "main^2"), tip);
-    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a");
-    assert!(!r.root.join("gen/extra.txt").exists(), "main had none");
     assert_eq!(
-        git(
-            &r.root,
-            &["ls-tree", "-r", "--name-only", "main", "--", "gen"]
-        ),
-        "gen/out.txt"
+        git(&r.root, &["show", "main:gen/out.txt"]),
+        "c\na\n1\n2\n3\n4\nb"
     );
-    assert_eq!(git(&r.root, &["show", "main:src/b.txt"]), "b");
-    assert!(
-        said.contains(&format!(
-            "land {SLUG}: it changed its generated paths (gen/extra.txt, gen/out.txt): taking \
-             main's side there, for the regenerator to make\n"
-        )),
-        "{said}"
-    );
+    assert_eq!(git(&r.root, &["show", "main:gen/extra.txt"]), "x");
 }
 
+/// One conflict in a generator's outputs, and none of the branch's build of them lands; another
+/// generator's, which merged clean, does.
 #[test]
 fn many_generated_paths_are_named_by_their_generators_outputs() {
     let r = Repo::new();
@@ -139,15 +132,19 @@ fn many_generated_paths_are_named_by_their_generators_outputs() {
     committed(
         &wt,
         &[
+            ("gen/out.txt", "a\nb\n"),
             ("gen/1.txt", "1\n"),
             ("gen/2.txt", "2\n"),
             ("gen/3.txt", "3\n"),
-            ("gen/4.txt", "4\n"),
+            ("stamp/s.txt", "s\n"),
         ],
         "its bundle",
     );
     let people = approved(&r, SLUG, "good");
+    committed(&r.root, &[("gen/out.txt", "a\nc\n")], "c on main");
     let line = landed(&r, SLUG, &people.orch).1.unwrap();
+    assert_eq!(git(&r.root, &["show", "main:gen/out.txt"]), "a\nc");
+    assert_eq!(git(&r.root, &["show", "main:stamp/s.txt"]), "s");
     assert!(
         line.contains(", its generated paths (gen/) taken from main, for the regenerator to make;"),
         "{line}"
