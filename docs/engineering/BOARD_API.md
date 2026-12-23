@@ -331,8 +331,8 @@ one), so it says the same lines by the same diff and account, from the same call
 and any posts waiting, each later one only what changed. A look reads the whole board, so between looks it polls
 every two seconds with one indexed read (`Store::news`), which asks for a look after a write HANDLE could hear of:
 a post to it, another's line, a status or a role on a task it holds a role on. For an orchestrator, a holder of an
-orchestrator role, a parent of a session still here and one on a task with a reservation, that is any write but a
-heartbeat, and they look at least every fifteen seconds, since a child going quiet or a PULL falling due changes
+orchestrator role and one on a task with a reservation, that is any write but a heartbeat. These, and a parent of a
+session still here, look at least every fifteen seconds, since a child going quiet or a PULL falling due changes
 with time alone; any other session looks at least every five minutes. With `--timeout` it gives up after S seconds
 with `WAIT nothing changed in S s` (`0` looks once). It
 is refused while HANDLE has a channel, which takes those lines (`just tasks callback --off --as HANDLE` gives

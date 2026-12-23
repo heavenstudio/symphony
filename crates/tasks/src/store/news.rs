@@ -39,8 +39,8 @@ impl News {
             || (self.watches() && self.mark != before.mark)
     }
 
-    /// Whether the session hears of more than its own tasks and posts, or of what time alone
-    /// changes: any write is news to it, and it looks at a steady pace besides.
+    /// Whether the session hears of more than its own tasks and posts: any write is news to it, and
+    /// it looks at a steady pace besides, as some of that changes with time alone.
     pub fn watches(&self) -> bool {
         self.heard.as_ref().is_none_or(|heard| heard.watches)
     }

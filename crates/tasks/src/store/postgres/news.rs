@@ -13,9 +13,8 @@ const MARK: &str = "(SELECT coalesce(sum(last), 0) FROM counter WHERE id ->> 0 =
 /// where the mark is not `v -> 'mark'`, what it could hear, each part through an index on the
 /// session, its tasks or its posts:
 ///
-/// - `watches`: it hears of more than its own tasks and posts, or of what time alone changes: an
-///   orchestrator, a holder of an orchestrator role, a parent of a session still here, or one on a
-///   task with a reservation, which lapses;
+/// - `watches`: it hears of more than its own tasks and posts: an orchestrator, a holder of an
+///   orchestrator role, or one on a task with a reservation, which lapses with time;
 /// - `tasks`: each task it holds a role on, with its status and everyone's roles on it;
 /// - `said`: the newest line to it, or of another's on one of those tasks. A line reaches a
 ///   session that orchestrates nothing in no other way (`Store::inbox_read`).
@@ -32,7 +31,6 @@ SELECT jsonb_build_object('mark', at.mark, 'here', EXISTS (SELECT 1 FROM me),
         SELECT jsonb_build_object(
             'watches', EXISTS (SELECT 1 FROM me WHERE kind = 'orchestrator')
                 OR EXISTS (SELECT 1 FROM role WHERE handle = v ->> 'handle' AND role = 'orchestrator')
-                OR EXISTS (SELECT 1 FROM session WHERE parent = v ->> 'handle' AND left_at IS NULL)
                 OR EXISTS (SELECT 1 FROM mine JOIN role r ON r.slug = mine.slug WHERE r.expires IS NOT NULL),
             'tasks', coalesce((SELECT jsonb_agg(jsonb_build_array(t.slug, t.status,
                     (SELECT jsonb_agg(jsonb_build_array(r.handle, r.role) ORDER BY r.handle, r.role)

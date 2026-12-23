@@ -3,7 +3,7 @@
 //! and runs it again when it exits. A look reads the whole board, so it is made only when a poll,
 //! one indexed read ([`Store::news`]), finds a change the session could hear of; and at least every
 //! [`LOOK_SECONDS`] by a session that hears of what changes with time alone (a child going quiet, a
-//! PULL falling due: [`News::watches`]), every [`IDLE_LOOK_SECONDS`] by any other. Waiting is the
+//! PULL falling due), every [`IDLE_LOOK_SECONDS`] by any other. Waiting is the
 //! session's sign of life, as a monitor's is: it beats for it every [`BEAT_SECONDS`], so an
 //! orchestrator waiting on its board is not called stale for it. Each look gives the open tasks no
 //! orchestrator holds, once the waiting orchestrator has been live past the first live line
@@ -15,8 +15,7 @@ use crate::store::News;
 
 /// How long it waits between polls.
 const POLL_SECONDS: f64 = 2.0;
-/// The longest a session that hears of what time changes goes without a look, and any session whose
-/// last look another dispatcher's lease kept from it.
+/// The longest a session that time alone may bring something goes without a look.
 const LOOK_SECONDS: f64 = 15.0;
 /// The longest any other session goes without a look, should a poll miss what it could hear.
 const IDLE_LOOK_SECONDS: f64 = 300.0;
@@ -24,17 +23,17 @@ const IDLE_LOOK_SECONDS: f64 = 300.0;
 const BEAT_SECONDS: f64 = 20.0;
 
 /// The last look: when it was made, the poll it answered or, since, the newest that found nothing,
-/// and whether it reached the session.
+/// and whether time alone may give the next one something.
 struct Look {
     at: f64,
     news: News,
-    reached: bool,
+    timed: bool,
 }
 
 impl Look {
     /// Whether `news`, a poll at `now`, asks for another.
     fn over(&self, news: &News, now: f64) -> bool {
-        let longest = match news.watches() || !self.reached {
+        let longest = match news.watches() || self.timed {
             true => LOOK_SECONDS,
             false => IDLE_LOOK_SECONDS,
         };
@@ -67,12 +66,12 @@ pub(super) fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
                 // Each text printed whole and flushed before the look records it delivered.
                 let out = &mut *c.out;
                 let mut print = |text: &str| writeln!(out, "{text}").and_then(|()| out.flush());
-                let (printed, reached) = store.collect_callbacks(&me, c.env, &mut print)?;
+                let (printed, timed) = store.collect_callbacks(&me, c.env, &mut print)?;
                 if printed > 0 {
                     return Ok(());
                 }
                 let at = store.now();
-                last = Some(Look { at, news, reached });
+                last = Some(Look { at, news, timed });
             }
         }
         let waited = store.now() - started;

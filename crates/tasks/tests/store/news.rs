@@ -141,15 +141,10 @@ fn a_session_that_watches_the_board_hears_every_write_but_a_heartbeat() {
     f.store
         .take_role("sim/held", &holder, "orchestrator")
         .unwrap();
-    let parent = f.session("worker");
-    f.session_with(NewSession {
-        parent: Some(parent.clone()),
-        ..NewSession::new("worker")
-    });
     let booked = f.session("worker");
     f.task("sim/booked");
     f.store.reserve("sim/booked", &booked, 3600.0).unwrap();
-    for (n, who) in [orchestrator, holder, parent, booked].iter().enumerate() {
+    for (n, who) in [orchestrator, holder, booked].iter().enumerate() {
         assert!(f.store.news(who, None).unwrap().watches(), "watcher {n}");
         assert!(
             tells(&f, who, |s| {
@@ -162,14 +157,48 @@ fn a_session_that_watches_the_board_hears_every_write_but_a_heartbeat() {
     }
 }
 
+/// One look of `tasks wait` for `handle`: the texts printed, and whether time alone may give the
+/// next one something.
+fn look(
+    f: &Fixture,
+    handle: &str,
+    print: &mut dyn FnMut(&str) -> std::io::Result<()>,
+) -> (usize, bool) {
+    f.store
+        .collect_callbacks(handle, &Env::of_process(), print)
+        .unwrap()
+}
+
+/// A child going quiet is no write: its parent's look says to look again at a steady pace, as does
+/// one that another dispatcher's lease kept from its session.
+#[test]
+fn a_look_says_when_time_alone_may_give_the_next_one_something() {
+    let (f, me, other) = board();
+    let mut hush = |_: &str| Ok(());
+    look(&f, &me, &mut hush);
+    assert_eq!(look(&f, &me, &mut hush), (0, false));
+    let child = f.session_with(NewSession {
+        parent: Some(me.clone()),
+        ..NewSession::new("worker")
+    });
+    assert!(look(&f, &me, &mut hush).1, "a child");
+    f.store.leave(&child).unwrap();
+    look(&f, &me, &mut hush);
+    assert_eq!(look(&f, &me, &mut hush), (0, false), "the child left");
+    f.store
+        .say("sim/other", &other, "to you", Some(&me))
+        .unwrap();
+    let lease = f.store.raw();
+    (lease.row("callback_lease", me.as_str()))
+        .set(serde_json::json!({"until": f.now() + 60.0}))
+        .unwrap();
+    assert_eq!(look(&f, &me, &mut hush), (0, true), "its lease is held");
+}
+
 #[test]
 fn a_line_a_look_could_not_print_is_news_once_its_retry_is_due() {
     let (f, me, other) = board();
-    let look = |print: &mut dyn FnMut(&str) -> std::io::Result<()>| {
-        f.store
-            .collect_callbacks(&me, &Env::of_process(), print)
-            .unwrap()
-    };
+    let look = |print: &mut dyn FnMut(&str) -> std::io::Result<()>| look(&f, &me, print);
     look(&mut |_| Ok(()));
     f.store
         .say("sim/other", &other, "to you", Some(&me))

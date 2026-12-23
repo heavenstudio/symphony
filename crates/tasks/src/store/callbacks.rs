@@ -772,10 +772,11 @@ impl Store {
     /// One look for `handle`, a session with no channel (`tasks wait`): what a dispatch would queue
     /// and deliver to it, each text printed by `print` instead and, once printed whole, recorded as
     /// delivered, so the next look says only what changed since; how many texts it printed, and
-    /// whether it reached the session, whose lease no other dispatcher held. It is the dispatch's
-    /// own pass ([`Pass::Collect`]), so it says what a channel would carry, by the same diff and the
-    /// same account, from the same state. Refused while a channel is registered, which takes those,
-    /// and for a session not here.
+    /// whether time alone may give the next one something: another dispatcher held the session's
+    /// lease from this one, or it has a child, whose going quiet it is told. It is the dispatch's own
+    /// pass ([`Pass::Collect`]), so it says what a channel would carry, by the same diff and the same
+    /// account, from the same state. Refused while a channel is registered, which takes those, and
+    /// for a session not here.
     pub fn collect_callbacks(
         &self,
         handle: &str,
@@ -863,7 +864,9 @@ impl Store {
         self.watch_pane(&board, &callback, &open, &panes, &visit)?;
         let (reached, _) =
             self.dispatch_one(handle, &callback, &mut board, &mut sequence, &visit, None)?;
-        Ok((visit.printed(), reached))
+        let parent = (board.sessions.iter())
+            .any(|s| s.row.left_at.is_none() && s.row.parent.as_deref() == Some(handle));
+        Ok((visit.printed(), !reached || parent))
     }
 
     /// The app calls this after a successful owner save. The event and any undelivered record stay
