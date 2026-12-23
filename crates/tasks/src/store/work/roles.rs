@@ -155,10 +155,9 @@ impl Store {
         self.ruling(slug, handle, !reviewing, |view| {
             view.actor(handle)?;
             let task = view.task(slug)?;
-            // A finished task takes no role, but an approved one no landing has closed its
-            // orchestrator's: its land is still somebody's to make.
-            let lands = !reviewing
-                && crate::orchestration::marked_unlanded(&task.status, &task.fields).is_some();
+            // A finished task takes no role, but an approved one no landing has closed takes both:
+            // its land is still somebody's to make, and a new tip of it a reviewer's to read.
+            let lands = crate::orchestration::marked_unlanded(&task.status, &task.fields).is_some();
             if (task.status == "done" || task.status == "cancelled") && !lands {
                 return Err(refused(format!("{slug} is {}", task.status)));
             }

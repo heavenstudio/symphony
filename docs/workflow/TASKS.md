@@ -361,9 +361,11 @@ resumed, with no subtask ([Subtasks](#subtasks)). An instruction subtask (`--ins
 question, an errand) puts nothing on the task's branch, so its executor is not counted: one
 that claimed an instruction under `SLUG` may still give `SLUG` its verdict, unless it executed
 `SLUG` or a work subtask of it too.
-Work on the branch is a slice, filed without `--instruction`. `done` is left only by an approved task no landing has closed and whose tip the
-default branch does not hold, back to `review` by its executor, reviewer or orchestrator,
-for a fresh approve of a tip the approve does not cover
+Work on the branch is a slice, filed without `--instruction`. An approved task no landing has
+closed takes a verdict where it stands, naming a tip its approve does not: an approve leaves it
+`done`, and a changes sends it to its executor by `review`. `done` is left only by such a task,
+whose tip the default branch does not hold, back to `review` by its executor, reviewer or
+orchestrator, for a fresh approve of a tip the approve does not cover
 ([below](#the-default-landing)); the move itself tells `@executor` and `@reviewer` on the thread, as
 a finished task's status is followed no more, so a reopen edited into the board by hand tells
 nobody. A move of a done task the board refuses names that move
@@ -709,9 +711,10 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   `@executor`, which merges the default branch into its branch, settles those documents and
   nothing else, and lands it again, the task done as it is. Any other conflict, or a red check on
   the merge of the tip as approved, is said to `@executor`, which merges the default branch into
-  its branch, settles or fixes it there, then moves the task back to review itself (`just tasks move SLUG review`) for a fresh approve naming the
-  new tip, and the land runs again. The one done task that may go
-  back is an approved one no landing has closed whose tip the default branch does not
+  its branch, settles or fixes it there. A settling alone is read where the task stands: its
+  reviewer approves the new tip on the task as it is, done or in review. After a fix, the
+  executor moves the task back to review itself (`just tasks move SLUG review`) for a fresh
+  approve. The land then runs again. The one done task that may go back is an approved one no landing has closed whose tip the default branch does not
   hold (one landed or merged by hand stays done, and what it still needs is a new
   task), moved by its executor, reviewer or orchestrator; the command line and the API
   read the repository for that, and refuse from outside one. The board then says so to
@@ -952,9 +955,8 @@ holds](#the-limit-on-the-tasks-an-orchestrator-holds)):
   `unlanded`, when it was approved), and the landing's line, or a move back to review, lifts the
   mark. While it carries the mark the board keeps an orchestrator on it as on open work: a leaver's
   or a lost holder's is given on by the rules above, it waits marked with none that stays, and any
-  orchestrator takes the role on it or hands it over, though no other role is taken on a done
-  task. It takes no place under the limit and no slot. Ten minutes after its approve, its
-  orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
+  orchestrator takes the role on it or hands it over, and a reviewer joins it to read a new tip.
+  It takes no place under the limit and no slot. Ten minutes after its approve, its orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
   assessor still writes what it needs ([Needed stamps](#needed-stamps)). A task done by a landing, by a close
   as covered by another's landing or as concluded, or by a subtask's `done` never carries the mark.
 
@@ -1205,7 +1207,7 @@ exits 0 and posts nothing on the thread.
 - **A head moved under an approve.** A delivery takes an approve naming the head alone, so a task
   approved and not landed whose branch is at a commit its approve does not name (a merge of the
   default branch that settles a conflict, a fix, or an approve that named no commit) waits on a
-  fresh one, which only a task in review is given. The dispatch that finds it, a write's or the
+  fresh one. The dispatch that finds it, a write's or the
   watcher's round, moves it back to review itself, by the board's own move from done ([Tasks and
   roles](#tasks-and-roles)) made as its orchestrator, whoever's write started the dispatch (an
   assessor's holds no role that may make it), and says so once to `@orchestrator`, naming the head

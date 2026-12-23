@@ -389,16 +389,87 @@ fn a_verdict_must_be_approve_or_changes() {
     );
 }
 
-#[test]
-fn a_finished_task_takes_no_more_verdicts() {
+/// The commit `sim/jump` is approved at, and the tip its branch moves to since.
+const APPROVED: &str = "3e0c66192471a5d0c1b2e3f4a5b6c7d8e9f0a1b2";
+const NEW: &str = "4b5e7b0192471a5d0c1b2e3f4a5b6c7d8e9f0a1b";
+
+/// `sim/jump` approved at [`APPROVED`] by `brisk-finch`, and not landed.
+fn approved_there() -> Fixture {
     let f = in_review();
     f.store
-        .verdict("sim/jump", "brisk-finch", "approve", "")
+        .verdict("sim/jump", "brisk-finch", "approve", APPROVED)
         .unwrap();
+    f
+}
+
+#[test]
+fn an_approved_task_takes_an_approve_of_a_new_tip_where_it_stands_until_it_lands() {
+    let f = approved_there();
+    // One that names no commit, or the one approved, says nothing new.
+    for text in ["", "good", APPROVED, &APPROVED[..7]] {
+        assert_eq!(
+            refused(f.store.verdict("sim/jump", "brisk-finch", "approve", text)),
+            "sim/jump is approved and waits for its land: an approve there names a tip the \
+             standing one does not",
+            "{text}"
+        );
+    }
+    let before = f.said("sim/jump").len();
+    f.advance(5.0);
+    let text = format!("{NEW}: read the settling over {APPROVED}");
+    let task = f
+        .store
+        .verdict("sim/jump", "brisk-finch", "approve", &text)
+        .unwrap();
+    assert_eq!(task.status, "done");
+    let unlanded = symphony_board::orchestration::unlanded(&task);
+    assert_eq!(unlanded, Some(f.now()), "the approve that stands dates it");
     assert_eq!(
-        refused(f.store.verdict("sim/jump", "brisk-finch", "approve", "")),
+        f.said("sim/jump")[before..],
+        [format!("approve: {text}")],
+        "no move on its thread"
+    );
+    let line = "landed sim/jump on main at 5c6f8c1a2b3d";
+    f.store
+        .landed("sim/jump", "brisk-finch", line, false, &["done"])
+        .unwrap();
+    for verdict in ["approve", "changes"] {
+        assert_eq!(
+            refused(
+                f.store
+                    .verdict("sim/jump", "brisk-finch", verdict, "6d7a9d2b3c4e")
+            ),
+            "sim/jump is done, not in review"
+        );
+    }
+}
+
+#[test]
+fn a_changes_on_a_new_tip_of_an_approved_task_goes_back_to_its_executor_by_review() {
+    let f = approved_there();
+    assert_eq!(
+        refused(f.store.verdict("sim/jump", "brisk-finch", "changes", "no")),
         "sim/jump is done, not in review"
     );
+    let text = format!("{NEW}: the settling drops a line");
+    let task = f
+        .store
+        .verdict("sim/jump", "brisk-finch", "changes", &text)
+        .unwrap();
+    assert_eq!(task.status, "in_progress");
+    assert_eq!(symphony_board::orchestration::unlanded(&task), None);
+    let moved = "brisk-finch moved it done → review".to_string();
+    assert!(f.said("sim/jump").contains(&moved));
+}
+
+#[test]
+fn a_fresh_reviewer_joins_an_approved_task_whose_reviewer_left() {
+    let f = approved_there();
+    f.store.leave("brisk-finch").unwrap();
+    let fresh = f.session("reviewer");
+    f.store.take_role("sim/jump", &fresh, "reviewer").unwrap();
+    let task = f.store.verdict("sim/jump", &fresh, "approve", NEW).unwrap();
+    assert_eq!(task.status, "done");
 }
 
 #[test]

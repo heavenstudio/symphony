@@ -30,7 +30,8 @@
 //!    default branch alone came after, nothing but documents settled by hand ([`carried`]). A
 //!    commit it does not cover refuses, naming it. An approve that does not do sends the task back
 //!    to review for a fresh one; a conflict or a red on the tip as approved is said to its
-//!    executor, which fixes it on the branch and sends the task back to review itself, and so is a
+//!    executor, which settles the one on the branch, its reviewer approving that tip on the task
+//!    as it stands, or fixes the other there and sends the task back to review itself, and so is a
 //!    worktree at a commit the land brings (on the branch, on another or detached) that holds an owner's answer no commit has
 //!    ([`Landing::owner_lines`]): the owner's answer on a card the branch posted, which a land of
 //!    its commits would leave behind. A worktree git cannot read for that refuses the land, said to
@@ -2136,8 +2137,8 @@ impl Landing<'_> {
                     said.push_str(&self.verifying(&task));
                 }
                 Err(error) => said.push_str(&format!(
-                    "; it stays done, the land could not send it back to review ({error}): \
-                     `just tasks move {slug} review` does"
+                    "; it stays done, where a verdict naming its tip is taken too (the land could \
+                     not send it back to review: {error})"
                 )),
             }
         }
@@ -3574,8 +3575,8 @@ impl Landing<'_> {
         let (slug, default) = (self.slug, &self.settings.default_branch);
         format!(
             "Merge {default} into {slug}, settling the conflict and changing nothing else, then \
-             move it back to review (`just tasks move {slug} review`) and ask its reviewer to \
-             approve the new tip naming it: its reviewer reads that settling alone, and nothing \
+             ask its reviewer to approve the new tip naming it, on the task as it stands: its \
+             reviewer reads that settling alone, and nothing \
              is run again. A change beyond the conflict needs its tests and its approve afresh"
         )
     }

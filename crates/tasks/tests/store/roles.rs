@@ -224,6 +224,10 @@ fn take_role_is_not_a_back_door_to_claim_or_reserve() {
 fn a_finished_task_takes_no_new_roles_verdicts_or_reservations() {
     let (f, orch, _, rev) = in_review();
     f.store.verdict("sim/jump", &rev, "approve", "").unwrap();
+    let line = "landed sim/jump on main at 3e0c66192471";
+    (f.store)
+        .landed("sim/jump", &orch, line, true, &["done"])
+        .unwrap();
     assert_eq!(
         refused(f.store.take_role("sim/jump", &orch, "reviewer")),
         "sim/jump is done"

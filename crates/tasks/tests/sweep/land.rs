@@ -891,8 +891,8 @@ fn a_main_checkout_on_another_branch_is_refused() {
 }
 
 /// A conflict is refused naming its files, and the way out of that refused land: its executor
-/// merges main into the branch and resolves it there, sends the task back to review, its reviewer
-/// approves the new tip naming it, and it lands.
+/// merges main into the branch and resolves it there, its reviewer approves the new tip naming it,
+/// the task done as it stands, and it lands.
 #[test]
 fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
     let r = Repo::new();
@@ -914,9 +914,8 @@ fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
         told.text,
         format!(
             "land refused: {line}. Merge main into {SLUG}, settling the conflict and changing \
-             nothing else, then move it back to review (`just tasks move {SLUG} review`) and ask \
-             its reviewer to approve the new tip naming it: its reviewer reads that settling \
-             alone, and nothing is run again. A change beyond the conflict needs its tests and \
+             nothing else, then ask its reviewer to approve the new tip naming it, on the task \
+             as it stands: its reviewer reads that settling alone, and nothing is run again. A change beyond the conflict needs its tests and \
              its approve afresh"
         )
     );
@@ -935,10 +934,6 @@ fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
     write(&wt, "sim/world.gd", "extends Node # and Object\n");
     git(&wt, &["commit", "-qam", "merge main, resolved"]);
     let fixed = head(&wt, "HEAD");
-    store.move_to(SLUG, "review", &people.exe).unwrap();
-    // The old approve no longer stands: no land until a fresh one.
-    let line = landed(&r, SLUG, &people.orch).1.unwrap_err();
-    assert_eq!(line, unapproved(SLUG, "review"));
     store
         .verdict(
             SLUG,
@@ -947,6 +942,8 @@ fn a_conflict_fixed_on_the_branch_and_approved_again_lands() {
             &format!("{fixed}: the merge reads right"),
         )
         .unwrap();
+    let moved = |m: &symphony_board::Message| m.text.ends_with("done → review");
+    assert!(!store.thread(SLUG).unwrap().iter().any(moved));
     let (said, result) = landed(&r, SLUG, &people.orch);
     let line = result.unwrap();
     assert!(
