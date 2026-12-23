@@ -1106,7 +1106,7 @@ struct Snapshot {
     /// that never activated one).
     #[serde(default)]
     workflow_generation: Option<u64>,
-    /// What the tasks read wait on that is not done (`Which::Slug`, `Which::Pullable`).
+    /// What the tasks read wait on that is not settled (`Which::Slug`, `Which::Pullable`).
     open_deps: Vec<LinkRow>,
     /// The tasks the session asking holds a role on (`Which::Pullable`).
     mine: Vec<String>,

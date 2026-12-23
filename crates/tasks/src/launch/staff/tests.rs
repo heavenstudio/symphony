@@ -662,6 +662,21 @@ fn a_held_task_wants_the_role_its_open_claim_edges_give_never_its_projected_stat
         wants(legacy("sim/a", "review"), Vec::new()),
         Some("reviewer")
     );
+    // A dependency the board's writers keep is met once it landed, never by its approve alone.
+    let after = || {
+        let mut task = legacy("sim/a", "ready");
+        task.depends = vec!["sim/b".into()];
+        task
+    };
+    let landed = legacy("sim/b", "done");
+    let mut approved = landed.clone();
+    (approved
+        .fields
+        .entry(crate::red::FIELDS.into())
+        .or_default())
+    .insert(crate::orchestration::UNLANDED.into(), 5.0.into());
+    assert_eq!(wants(after(), vec![approved]), None);
+    assert_eq!(wants(after(), vec![landed]), Some("executor"));
     // Work lost at a position no claim leaves is its recovery's, never a new executor's.
     let lost = holding(
         held("sim/a", "build", "working"),

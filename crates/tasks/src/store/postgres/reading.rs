@@ -96,12 +96,15 @@ fn listed(which: &Which, sessions: Sessions, beside: Beside) -> Listed {
     };
     let one = matches!(which, Which::Slug(_) | Which::Starting(_));
     let open_deps = if one || matches!(which, Which::Pullable(_)) {
-        "coalesce((SELECT jsonb_agg(to_jsonb(l) - 'id' \
+        format!(
+            "coalesce((SELECT jsonb_agg(to_jsonb(l) - 'id' \
             ORDER BY l.target, l.slug) \
         FROM link l JOIN task t ON t.slug = l.target \
-        WHERE l.slug IN (SELECT slug FROM picked) AND l.kind = 'dep' AND t.status <> 'done'), '[]')"
+        WHERE l.slug IN (SELECT slug FROM picked) AND l.kind = 'dep' AND NOT {}), '[]')",
+            super::work::SETTLED
+        )
     } else {
-        "'[]'::jsonb"
+        "'[]'::jsonb".to_string()
     };
     let (mine, asker) = match which {
         Which::Pullable(_) => (
@@ -276,7 +279,7 @@ mod tests {
                 Which::Slug(_) | Which::Starting(_) | Which::Pullable(_)
             );
             assert_eq!(
-                rest.contains("l.kind = 'dep' AND t.status <> 'done'"),
+                rest.contains("l.kind = 'dep' AND NOT (t.status = 'done'"),
                 one,
                 "{at}"
             );

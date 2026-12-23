@@ -608,7 +608,8 @@ pub struct Task {
     /// None means the summary is unavailable (including older servers), not zero reviews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review_rounds: Option<u32>,
-    /// What an open task waits on; none for a closed one, or from a server before it.
+    /// What an open task waits on, or one approved and not landed; none for a closed one, or from a
+    /// server before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waits_on: Option<WaitsOn>,
     /// The status a task the board holds blocked was blocked from, where it is known. A block that

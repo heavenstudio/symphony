@@ -4,7 +4,9 @@
 use super::agents::{describe, table};
 use super::args::Parsed;
 use super::attach::{Watch, watch};
-use super::text::{SNAPSHOT_TITLE, columns, event, export_markdown, message_line, roles_text};
+use super::text::{
+    SNAPSHOT_TITLE, columns, event, export_markdown, message_line, roles_text, status_word,
+};
 use super::{Clock, Env, probes, shape};
 use crate::health::RESERVE_SECONDS;
 use crate::stages;
@@ -778,10 +780,10 @@ fn create(store: &Store, c: &mut Context) -> Result<(), Stop> {
         Some(file) => file_or_stdin(c, file, "body", "--body-file")?,
         None => c.arg("body"),
     };
-    // Asked once, and only for a dependency not done; outside a repository git lists none.
+    // Asked once, and only for a dependency not settled; outside a repository git lists none.
     let mut listed: Option<Vec<Listed>> = None;
     for dep in p.all("depends") {
-        if store.get(dep)?.status == "done" {
+        if crate::orchestration::settled(&store.get(dep)?) {
             continue;
         }
         let listed =
@@ -952,14 +954,15 @@ fn blocking<'a>(
 /// What `task` waits on ([`crate::waits_on::line`]), read over the tasks it needs, so `show` reads
 /// no whole board: `children`, the tasks right under it that `show` lists (the board's listings
 /// read every depth), and in one read its dependencies and a task its block names; its landing's
-/// record taken at the tip it judged, as the listings take it. None for a finished task.
+/// record taken at the tip it judged, as the listings take it. None for a finished task, but one
+/// approved and not landed.
 fn waits_on(
     store: &Store,
     task: &Task,
     children: &[Task],
 ) -> Result<Option<crate::waits_on::Line>, Stop> {
     use crate::waits_on::{Blocked, Landing, Look, Thing, line};
-    if crate::health::FINISHED.contains(&task.status.as_str()) {
+    if !crate::orchestration::owed(task) {
         return Ok(None);
     }
     let mut near = task.depends.clone();
@@ -1024,7 +1027,10 @@ fn show(store: &Store, c: &mut Context) -> Result<(), Stop> {
     }
     c.say(&format!(
         "{} — {}  [{}, p{}]",
-        task.slug, task.title, task.status, task.priority
+        task.slug,
+        task.title,
+        status_word(&task),
+        task.priority
     ));
     for r in &task.roles {
         c.say(&format!(

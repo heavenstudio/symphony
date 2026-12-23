@@ -1278,7 +1278,8 @@ export type Task = {
    */
   review_rounds?: number | null;
   /**
-   * What an open task waits on; none for a closed one, or from a server before it.
+   * What an open task waits on, or one approved and not landed; none for a closed one, or from a
+   * server before it.
    */
   waits_on?: WaitsOn | null;
   /**

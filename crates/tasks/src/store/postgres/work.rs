@@ -79,6 +79,10 @@ pub(in crate::store) fn field_set(path: &str, value: &str) -> String {
 /// given, or nothing, which lifts it, where the change's `unlanded` is null.
 pub(in crate::store) const UNLANDED: &str = "nullif(v -> 'unlanded', 'null'::jsonb)";
 
+/// Whether what depends on the task `t` may go on ([`crate::orchestration::settled`]).
+pub(in crate::store) const SETTLED: &str =
+    "(t.status = 'done' AND t.fields #> '{_board,unlanded}' IS NULL)";
+
 /// A filing as the board's own, refused (`unplaced`) while a custom workflow is active: it is
 /// filed again at the workflow's initial pair (`super::workflow::PLACED`).
 const UNPLACED: &str = "IF EXISTS (SELECT 1 FROM workflow WHERE id = '[\"active\"]'::jsonb) THEN \

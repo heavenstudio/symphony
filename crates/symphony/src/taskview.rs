@@ -318,6 +318,11 @@ pub fn page(
 ) -> Result<symphony_api::TaskPage, String> {
     let (blocks, brief_next) = brief_part(&Render::new(root), &record.body, 0, BRIEF_LIMIT);
     let mut task = task(record);
+    // Done and approved, it says it waits for its land, as the listings and the feed do.
+    if symphony_board::orchestration::unlanded(record).is_some() {
+        let look = symphony_board::waits_on::Look::new(std::slice::from_ref(record), &[]);
+        waiting::fill(&mut task, record, &look, &Stood::default());
+    }
     task.body = record.body.get(..brief_next).unwrap_or_default().to_owned();
     Ok(symphony_api::TaskPage {
         machine_work: symphony_api::MachineWork::default(),

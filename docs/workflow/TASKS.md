@@ -201,8 +201,10 @@ the Symphony's own callers name theirs: the default landing's hold is `check:own
 approve of the tip ([below](#the-default-landing)), which the line reads as his decision. A cancellation's block is read from the
 task's links instead, its cancelled dependencies.
 
-An explicit `task:SLUG` block clears automatically once that task and every dependency are
-`done`, using the same completion rule as `claim` and PULL, including approval before landing.
+A dependency holds until its task has landed or closed with nothing to land: one approved and not
+landed ([below](#tasks-and-roles)) reads `done` and still holds what depends on it, for `claim`,
+`next`, PULL and staffing alike. An explicit `task:SLUG` block clears automatically by the same
+rule, once that task and every dependency are done so.
 The task returns to its recorded stage; work from `in_progress` without an executor returns to
 `ready`. A block without a recorded stage returns to `ready`, or `in_progress` with an executor.
 Resuming work respects the slot cap and retries on dispatch when a slot frees. The move is
@@ -250,8 +252,8 @@ its status (`crates/tasks/src/waits_on.rs`), KIND one of:
   the cards it posted, or `sign-off` where a project's owner gate holds it with none). What waits
   on the owner is a decision, never a check: a block on `check:owner`, or a landing lacking the
   owner's stamp alone, waits on `decision`, named by his approve of the tip and never by him;
-- `queued`: nothing missing and nobody to blame, as a ready task waiting to be staffed or one in
-  review that waits only to land;
+- `queued`: nothing missing and nobody to blame, as a ready task waiting to be staffed, one in
+  review that waits only to land, or one `approved, not landed`, the one finished task with a line;
 - `nobody`: what the board can name no one for, a lost or left executor (`executor X lost`), a
   review no reviewer holds, a dependency cancelled, or a block with no record (`no reason
   recorded`).
@@ -259,7 +261,7 @@ its status (`crates/tasks/src/waits_on.rs`), KIND one of:
 `just tasks show SLUG` prints it, `Waits: on KIND[: WHO] · WHY · AGE`. The listings send it as
 each task's `waits_on`, a blocked task's `from` the status it was blocked from, and the board's
 `orchestrators` (each session holding the orchestrator role on an open task, with its health) and
-`unstarted` (the ready tasks no executor that is there holds, every dependency done): the wire
+`unstarted` (the ready tasks no executor that is there holds, no dependency holding): the wire
 types `WaitsOn`, `Orchestrator`, `Tasks` and `TaskListing` (`crates/symphony/src/taskview/waiting.rs`).
 When each task took its status is its thread's replay, read for tasks in one round trip
 and kept, so only a task whose status or write moved is read again. Open and finished rows also
@@ -956,7 +958,8 @@ holds](#the-limit-on-the-tasks-an-orchestrator-holds)):
   mark. While it carries the mark the board keeps an orchestrator on it as on open work: a leaver's
   or a lost holder's is given on by the rules above, it waits marked with none that stays, and any
   orchestrator takes the role on it or hands it over, and a reviewer joins it to read a new tip.
-  It takes no place under the limit and no slot. Ten minutes after its approve, its orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
+  What depends on it waits, and `list` and `show` say `approved` for its status. It takes no
+  place under the limit and no slot. Ten minutes after its approve, its orchestrator's PULL lists it as `approved_unlanded` until it lands ([Sessions](#sessions)). Its
   assessor still writes what it needs ([Needed stamps](#needed-stamps)). A task done by a landing, by a close
   as covered by another's landing or as concluded, or by a subtask's `done` never carries the mark.
 
@@ -2333,8 +2336,8 @@ orchestrator_tasks (line 2) is "sixteen"; not a whole number`).
   roles](#tasks-and-roles), **Filed**), and the board's give at a leave, a reopen and every read
   of the whole board takes the next that stays and is under it, else marks the task waiting. Where
   the places left are fewer than the tasks with no orchestrator, a pass gives first the tasks that
-  wait on nothing, each dependency the board holds being done, and then the ones that still wait on
-  another, which nobody can start whoever orchestrates them, each group in the board's order
+  wait on nothing, each dependency the board holds being done and landed, and then the ones that
+  still wait on another, which nobody can start whoever orchestrates them, each group in the board's order
   (`crates/tasks/src/orchestration.rs`). The owner's hand-over, and a move that keeps moved work
   with the orchestrator it had, are held to no limit, as the owner's moves and hand-overs are not
   to the cap.
@@ -3072,7 +3075,7 @@ restore on the task thread. With no recorded conversation it only flags the work
 it never starts a fresh conversation on its own. A failed automatic attempt stays
 flagged for manual action. `reap --dry-run` starts no recovery.
 
-Only ready tasks with dependencies done and no executor or reservation qualify;
+Only ready tasks with dependencies done and landed and no executor or reservation qualify;
 review tasks with no reviewer get one, on the task itself. A land-request task's opening
 `Review` line records the branch under review;
 an explicit `Branch:` or `Worktree ..., branch ...` line does too. Otherwise reviews

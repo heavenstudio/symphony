@@ -17,7 +17,7 @@
 //!
 //! A task is **staffed** when it, or any unfinished task under it, has an executor whose session is live
 //! or stale (so an agent working a subtask `X/do` staffs `X`). A ready task also needs its dependencies
-//! done to be offered at all; cancelled prerequisites are listed as `dependency_blocked` with a
+//! settled ([`crate::orchestration::settled`]) to be offered at all; cancelled prerequisites are listed as `dependency_blocked` with a
 //! reason instead. A red task ([`crate::red`]) nobody executes [`UNSTAFFED_SECONDS`] after it was
 //! filed, whatever its status short of review, is `red_unstaffed`, named first and nowhere else, a
 //! cancelled dependency of its in its note, and counted in the header only then, as

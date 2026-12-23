@@ -9,9 +9,10 @@ pub(in crate::store) fn candidates() -> Pg<'static> {
 }
 
 pub(in crate::store) fn prerequisites() -> Pg<'static> {
-    Pg::read(
-        "coalesce((SELECT jsonb_agg(jsonb_build_object('slug', slug, 'status', status, 'version', version) ORDER BY slug) FROM task WHERE slug IN (SELECT jsonb_array_elements_text(v -> 'required'))), '[]')",
-    )
+    Pg::read(format!(
+        "coalesce((SELECT jsonb_agg(jsonb_build_object('slug', t.slug, 'settled', {}, 'version', t.version) ORDER BY t.slug) FROM task t WHERE t.slug IN (SELECT jsonb_array_elements_text(v -> 'required'))), '[]')",
+        work::SETTLED,
+    ))
 }
 
 pub(in crate::store) fn resume() -> Pg<'static> {
