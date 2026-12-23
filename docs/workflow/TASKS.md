@@ -670,8 +670,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   the `pictures` and the assessment of a commit A stand at a tip reached from A by merges of the
   default branch alone, any number (`crates/tasks/src/land/carried.rs`). Such a merge has two
   parents, the second a commit the default branch holds, and is git's own merge of them
-  (`git merge-tree`) but for the conflicts settled by hand and the generators' outputs, which
-  the regenerator makes again after the land. Any other path changed by hand is new work of the
+  (`git merge-tree`) but for the conflicts settled by hand and the generators' outputs, of
+  which the land then keeps main's side ("Generated paths"). Any other path changed by hand is new work of the
   task's own, as a commit is, and needs every stamp again. The approve of A stands too, unless a
   merge settles by hand a conflict outside documents (a Markdown file kept as a regular file, no
   skill, `AGENTS.md`, `CLAUDE.md` or `RULES.md`): the task then needs a reviewer's approve naming
@@ -761,8 +761,11 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   and, for a folder, what is inside it (`gen/` and `gen` own `gen/a`, never `gen-x/a` or
   `gen.txt`). The regenerator makes them of main's own sources after every land and has the
   last word. Until then the merge keeps what git merges of them, so a branch that made them
-  again leaves main's current; where it conflicts in one generator's outputs, main's side of
-  all that generator's outputs is kept, so no half of a build lands. It commits, its second
+  again leaves main's current. Main's side of all one generator's outputs is kept instead
+  where the branch conflicts in them, so no half of a build lands; where a merge of main at
+  the branch's tip changed them by hand, which its approve stands over unread; and for each
+  generator up to the last `when_changed` one, which runs only after one before it wrote
+  something. It commits, its second
   parent still the approved tip, so no new approve is needed. The thread's line before the
   move, the record and the landed line name the paths kept from main (`its
   generated paths (PATHS) taken from main, for the regenerator to make`). A conflict

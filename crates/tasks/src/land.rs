@@ -2946,16 +2946,30 @@ impl Landing<'_> {
             return Err(self.unmerged(merging, what, base, &files));
         }
         // Git's own merge of what the generators make stands until the regenerator, which has the
-        // last word. Where a task's tip conflicts in one's outputs, the default branch's side of
-        // them all is kept, so no half of a branch's build lands; what origin gained there is the
-        // default branch's own (a regenerator's commit pushed elsewhere), kept but where it
-        // conflicts.
-        let conflicting: Vec<&Generator> = (self.settings.generators.iter())
-            .filter(|g| {
-                matches!(merging, Merging::Tip(_)) && files.iter().any(|f| owns(&g.outputs, f))
-            })
-            .collect();
-        let mut taken = match Self::generated_changes(&path, &conflicting) {
+        // last word. Of a task's tip, the default branch's side of all one generator's outputs is
+        // kept where it conflicts in them, so no half of a branch's build lands; where a merge of
+        // the default branch changed them by hand, which an approve stands over unread
+        // ([`carried`]); and up to the last `when_changed` one, which runs only where one before
+        // it finds something to write. What origin gained there is the default branch's own (a
+        // regenerator's commit pushed elsewhere), kept but where it conflicts.
+        let changed = match merging {
+            Merging::Tip(tip) => {
+                let generators = &self.settings.generators;
+                let waiting = generators.iter().rposition(|g| g.when_changed);
+                carried::generated_by_hand(&self.main, base, tip, generators).and_then(|by_hand| {
+                    let dropped: Vec<&Generator> = (generators.iter().enumerate())
+                        .filter(|(at, g)| {
+                            waiting.is_some_and(|last| *at <= last)
+                                || files.iter().chain(&by_hand).any(|f| owns(&g.outputs, f))
+                        })
+                        .map(|(_, g)| g)
+                        .collect();
+                    Self::generated_changes(&path, &dropped)
+                })
+            }
+            Merging::Origin(_) => Ok(Vec::new()),
+        };
+        let mut taken = match changed {
             Ok(taken) => taken,
             Err(why) => {
                 let _ = git(&path, &["merge", "--abort"]);
@@ -2971,6 +2985,13 @@ impl Landing<'_> {
         if !taken.is_empty() {
             if let Err(why) = self.take_ours(&path, &taken) {
                 let _ = git(&path, &["merge", "--abort"]);
+                if files.is_empty() {
+                    return Err(format!(
+                        "the generated paths {slug} changed could not be taken from {default}: \
+                         {why}"
+                    )
+                    .into());
+                }
                 self.say(&format!(
                     "land {slug}: the conflicts in generated paths could not be taken from \
                      {default}: {why}"
@@ -2982,6 +3003,7 @@ impl Landing<'_> {
                  regenerator to make",
                 match merging {
                     Merging::Origin(_) => format!("what {REMOTE}/{default} gained conflicts in"),
+                    Merging::Tip(_) if files.is_empty() => "it changed its".into(),
                     Merging::Tip(_) => "it conflicts in its".into(),
                 },
                 generated_named(&taken, &self.settings.generators)

@@ -366,6 +366,40 @@ fn a_merge_that_keeps_code_main_deleted_goes_back_to_its_reviewer() {
     assert!(refused.ends_with(&settled(CODE)), "{refused}");
 }
 
+/// What a merge of main holds by hand in a generator's outputs, settling a conflict or beside
+/// none, never lands under the approve that stands over it: main's side does.
+#[test]
+fn what_a_merge_holds_by_hand_in_generated_outputs_never_lands() {
+    const MADE: &str = "gen/out.txt";
+    for (theirs, by_hand) in [("main's, again\n", MADE), ("main's\n", "gen/hand.txt")] {
+        let r = Repo::new();
+        let generator = "{ name = \"the bundle\", outputs = \"gen/\", command = [\"true\"] }";
+        manifest(&r, &format!("\n[land]\ngenerators = [{generator}]\n"));
+        main_moves(&r, MADE, "main's\n");
+        let wt = branch(&r, SLUG, MADE, "the branch's\n");
+        let tip = head(&wt, "HEAD");
+        let people = approved(&r, SLUG, &format!("{tip}: good"));
+        main_moves(&r, CODE, "extends Node\n");
+        if theirs != "main's\n" {
+            main_moves(&r, MADE, theirs);
+        }
+        let merge = merged(&wt, "main", &[(by_hand, "by hand\n")]);
+        landed(&r, SLUG, &people.orch).1.unwrap();
+        assert_eq!(head(&r.root, "main^2"), merge);
+        assert_eq!(
+            git(&r.root, &["show", "main:gen/out.txt"]),
+            theirs.trim_end()
+        );
+        assert_eq!(
+            git(
+                &r.root,
+                &["ls-tree", "-r", "--name-only", "main", "--", "gen"]
+            ),
+            MADE
+        );
+    }
+}
+
 /// A conflict in a generator's outputs is the land's to settle, by main's side, so a merge that
 /// settled one there stands; one in a source beside it is by hand all the same.
 #[test]

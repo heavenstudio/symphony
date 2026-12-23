@@ -14,7 +14,7 @@ fn bundled(r: &Repo, outputs: &str) {
     let more = format!(
         "\n[land]\ngenerators = [\n  {{ name = \"the stamp\", outputs = \"stamp/\", command = \
          [\"true\"] }},\n  {{ name = \"the bundle\", outputs = \"{outputs}\", command = [\"sh\", \
-         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt\"], when_changed = true }},\n]\n"
+         \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt\"] }},\n]\n"
     );
     checked_with(r, &check, &more);
     write(&r.root, "src/a.txt", "a\n");
