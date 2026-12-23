@@ -1331,7 +1331,8 @@ options:
 Record a round of a task's review as its reviewer, by one of the board's own
 review edges: approve, which completes the task and is the stamp its landing
 goes by, the text naming the whole tip read and why, or changes, which returns
-it to its executor's work, the text naming what and where. A task a custom
+it to its executor's work, the text naming what and where. A task approved
+and not landed takes either too, naming a tip its approve does not. A task a custom
 workflow holds takes its review edges with `just tasks workflow apply`: a
 verdict refuses it as explicit_action_required.
 

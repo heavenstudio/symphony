@@ -321,15 +321,16 @@ fn with_no_orchestrator_that_stays_it_waits_listed_for_every_orchestrator_until_
     made.f.advance(UNLANDED_SECONDS);
     let dune = made.f.session("orchestrator");
     assert_eq!(made.listed(&dune), [SLUG]);
-    // Any orchestrator takes it, and hands it over, though it reads done; no other role is
-    // taken on it. Landed, the waiting mark is lifted at the next read.
+    // Any orchestrator takes it, and hands it over, though it reads done, and is no reviewer of a
+    // new tip of it for that. Landed, the waiting mark is lifted at the next read.
     let teal = made.f.session("orchestrator");
     made.f.store.take_role(SLUG, &teal, "orchestrator").unwrap();
     made.f.store.hand_over(SLUG, &teal, &dune).unwrap();
     assert_eq!(made.orchestrators(), [dune.as_str()]);
-    assert_eq!(
-        refused(made.f.store.take_role(SLUG, &teal, "reviewer")),
-        "tools/approved is done"
+    let own = refused(made.f.store.take_role(SLUG, &teal, "reviewer"));
+    assert!(
+        own.starts_with(&format!("{teal} orchestrated {SLUG} and cannot review it")),
+        "{own}"
     );
     made.land(&dune);
     assert_eq!(

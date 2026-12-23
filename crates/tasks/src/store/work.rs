@@ -210,6 +210,15 @@ pub fn approved(thread: &[Message]) -> Option<&Message> {
     stages::verdict_is(&last.text, "approve").then_some(last)
 }
 
+/// Whether a verdict's `text` names a commit the approve standing on `thread` ([`approved`]) does
+/// not, by the words that may name one ([`crate::land::named`]), a short name being its whole's.
+pub(super) fn names_new(thread: &[Message], text: &str) -> bool {
+    let standing = approved(thread).map_or_else(Vec::new, |m| crate::land::named(&m.text));
+    let known =
+        |word: &&str| (standing.iter()).any(|sha| sha.starts_with(*word) || word.starts_with(sha));
+    !crate::land::named(text).iter().all(known)
+}
+
 /// Who sends an approved task no landing has closed back to review ([`Store::move_to`]).
 const REOPENERS: [&str; 3] = ["executor", "reviewer", "orchestrator"];
 

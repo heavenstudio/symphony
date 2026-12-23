@@ -622,6 +622,10 @@ impl Store {
     /// role it holds now, though the instruction subtask it claimed to review the task is not such
     /// work ([`Store::ever_held`]); nor one that orchestrates it or did, or filed it, though it holds
     /// the reviewer's role.
+    ///
+    /// An approved task no landing has closed takes one too, naming a tip its approve does not
+    /// ([`work::names_new`]), as a settled conflict makes: an approve leaves it done where it
+    /// stands, and a changes goes by review, where [`Store::move_to`] sends it first.
     pub fn verdict(
         &self,
         slug: &str,
@@ -650,11 +654,30 @@ impl Store {
         let said = format!("{verdict}: {}", text.trim())
             .trim_end_matches([':', ' '])
             .to_string();
+        let approve = verdict == "approve";
+        if !approve {
+            let task = self.get(slug)?;
+            if crate::orchestration::unlanded(&task).is_some()
+                && task.holders("reviewer").contains(&handle)
+                && work::names_new(&self.thread(slug)?, text)
+            {
+                self.move_to(slug, "review", handle)?;
+            }
+        }
         let task = self.rule(slug, handle, |view| {
             view.actor(handle)?;
             let task = view.task(slug)?;
-            if task.status != "review" {
+            let landing =
+                crate::orchestration::marked_unlanded(&task.status, &task.fields).is_some();
+            if task.status != "review" && !(approve && landing) {
                 return Err(refused(format!("{slug} is {}, not in review", task.status)));
+            }
+            // Read after the task, whose version the write holds, as a move back to review is.
+            if landing && !work::names_new(&self.thread(slug)?, text) {
+                return Err(refused(format!(
+                    "{slug} is approved and waits for its land: an approve there names a tip the \
+                     standing one does not"
+                )));
             }
             let orchestrates = view.holds(handle, "orchestrator");
             // One that executed it was refused above; one that requested it is told it gives no
@@ -670,9 +693,8 @@ impl Store {
                      {slug} reviewer"
                 )));
             }
-            let approve = verdict == "approve";
             Ok(Change {
-                status: Some(if approve { "done" } else { "in_progress" }.into()),
+                status: (!landing).then(|| if approve { "done" } else { "in_progress" }.into()),
                 say: Some(Say {
                     kind: "verdict",
                     text: said.clone(),
