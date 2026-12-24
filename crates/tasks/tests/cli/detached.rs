@@ -413,6 +413,12 @@ fn an_api_changes_verdict_brings_the_orchestrators_callback_the_verdict_and_the_
     let ran = api(&later, Path::new(env!("CARGO_BIN_EXE_tasks")), &call);
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.out.contains("\"in_progress\""), "{}", ran.out);
+    // The notice asks nothing by itself on work in progress: a question brings it, whether or not
+    // the verdict went out before it was written.
+    let ask = json!({"method": "say", "args": {"slug": "tools/unread-verdict",
+        "sender": reviewer, "text": "who takes it?", "to": "@orchestrator"}});
+    let ran = api(&later, Path::new(env!("CARGO_BIN_EXE_tasks")), &ask);
+    assert_eq!(ran.code, 0, "{}", ran.err);
     let lines = listener.until("reaches no live executor", Duration::from_secs(60));
     assert!(
         lines.iter().any(|line| line.starts_with("VERDICT #")

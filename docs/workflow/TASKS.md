@@ -2941,7 +2941,9 @@ slack it may start late within (240 + 30 s) of awake time have passed: the sleep
 that still answers, so a quiet child whose listener answers is not said lost again at every wake,
 while one the round finds gone is said lost once (`apps/symphony-server/src/live/presence.rs`).
 Per-recipient leases prevent concurrent writers
-from sending the same queued event. A successful native send acknowledges the
+from sending the same queued event. An orchestrator's channel, or its `just tasks wait`, is woken
+only by a line that asks something ([Callback](../engineering/BOARD_API.md#what-a-callback-pushes)
+says which wait for one). A successful native send acknowledges the
 inbox; failure retries three times, is recorded on the task thread, and retains
 the event in the inbox. As with any external queue, a process crash after the
 native send but before acknowledgement can repeat delivery; messages carry

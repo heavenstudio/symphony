@@ -91,11 +91,16 @@ fn pull_lists_idle_no_child_it_is_told_went_quiet_as_the_dispatch_does() {
     // Both workers go stale with no terminal, which the agents view calls idle.
     let later = crate::common::NOW + symphony_board::health::LIVE_SECONDS + 1.0;
     c.env.vars.insert("TASKS_NOW".into(), later.to_string());
+    // Neither asks anything of it: new work brings both.
+    c.ok(&orch, &["create", "sim/new", "New"]);
     let waited = c.ok(&orch, &["wait", "--timeout", "0"]);
     let pulled = c.ok(&orch, &["pull"]);
     // The child is said STALE, not listed idle; the stranger, of whom it is not told, is idle.
     assert!(waited.contains(&format!("STALE {child}")), "{waited}");
-    assert!(waited.contains("PULL idle=1 (was 0)\n"), "{waited}");
+    assert!(
+        waited.contains("PULL ready_unstaffed=1 (was 0) idle=1 (was 0)\n"),
+        "{waited}"
+    );
     let header = pulled.lines().next().unwrap();
     assert!(header.ends_with(" idle=1"), "{pulled}");
     for said in [&waited, &pulled] {

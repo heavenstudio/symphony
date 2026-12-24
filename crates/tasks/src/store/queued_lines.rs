@@ -106,7 +106,7 @@ impl<'board> Hearing<'board> {
     }
 }
 
-const CLAIMABLE: &str = " — its work is claimable: ";
+pub(super) const CLAIMABLE: &str = " — its work is claimable: ";
 
 impl Queued {
     pub(super) fn is_pull(&self) -> bool {
