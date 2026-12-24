@@ -306,6 +306,7 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
     let label = "just test-rs -p q";
     let log = "logs/1970-01-01/a.log";
     let mut red = finished(3, Some(SLUG), label, &tip, 101);
+    red.host = symphony_board::sys::hostname();
     red.run = Some(Run {
         pipeline: "test-rs".into(),
         step: None,
@@ -352,6 +353,14 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
         lines[first + expected.len()].starts_with("TESTS not met"),
         "{out}"
     );
+    // Another machine's, whose log is there.
+    red.operation_id = format!("{:032x}", 4);
+    red.started_at = Some(4000.0);
+    red.host = "elsewhere".into();
+    c.store().keep_run(&red).unwrap();
+    let out = c.ok("", &["runs", SLUG]);
+    let there = format!("{} on elsewhere\n", folder.join(log).display());
+    assert!(out.contains(&there), "{out}");
 }
 
 #[test]
