@@ -58,7 +58,7 @@ fn a_run_reads_as_its_recorder_last_said_it_and_never_goes_back_from_its_end() {
     let f = Fixture::new(Seed::default());
     let going = run(1, "p/a", TIP, None);
     f.store.keep_run(&going).unwrap();
-    assert_eq!(of(&f.store, &["p/a"], &[]), [going.clone()]);
+    assert_eq!(of(&f.store, &["p/a"], &[]), std::slice::from_ref(&going));
     // Finished by a sweep, which cannot say how its command ended; then by its own recorder.
     let mut swept = run(1, "p/a", TIP, Some(0));
     swept.exit_code = None;
@@ -72,7 +72,7 @@ fn a_run_reads_as_its_recorder_last_said_it_and_never_goes_back_from_its_end() {
         (&run(1, "p/a", TIP, Some(0)), &ended),
     ] {
         f.store.keep_run(said).unwrap();
-        assert_eq!(of(&f.store, &["p/a"], &[]), [stands.clone()]);
+        assert_eq!(of(&f.store, &["p/a"], &[]), std::slice::from_ref(stands));
     }
 }
 
@@ -85,9 +85,9 @@ fn runs_are_read_by_task_by_commit_and_by_the_commit_of_main_an_aside_names() {
     for run in [&a, &b, &main] {
         f.store.keep_run(run).unwrap();
     }
-    assert_eq!(of(&f.store, &["p/a"], &[]), [a.clone()]);
+    assert_eq!(of(&f.store, &["p/a"], &[]), std::slice::from_ref(&a));
     assert_eq!(of(&f.store, &["p/a"], &[TIP]), [a.clone(), b]);
-    assert_eq!(of(&f.store, &[], &[MAIN]), [main.clone()]);
+    assert_eq!(of(&f.store, &[], &[MAIN]), std::slice::from_ref(&main));
     f.store
         .raw()
         .row("task", "p/a")
@@ -107,7 +107,7 @@ fn a_run_goes_on_only_while_it_was_said_within_the_hour_and_an_old_row_goes() {
     }
     assert_eq!(
         of(&f.store, &["p/a"], &[]),
-        [done.clone()],
+        std::slice::from_ref(&done),
         "its end stands"
     );
     f.store.keep_run(&going).unwrap();
