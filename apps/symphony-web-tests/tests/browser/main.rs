@@ -171,6 +171,20 @@ fn at_page_width(script: &str) -> String {
     format!("({script})({PAGE_WIDTH})")
 }
 
+/// Draw every scrollbar of the pages opened next 15 px wide, whichever kind the machine draws
+/// ([`PAGE_WIDTH`]): a bar a page styles takes its room under both. A case whose numbers are of a
+/// layout at a known page width calls it before `open`, so the page is 15 px less than the window.
+fn scrollbars_take_room(browser: &mut Chrome) {
+    browser.call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({"source": "(() => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync('::-webkit-scrollbar { width: 15px; height: 15px }');
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        })();"}),
+    );
+}
+
 /// Hold, from the page's first script on, every timer of the asks' retry the page sets
 /// ([`symphony_web_tests::RETRY_MS`]: a failed read of a document's questions or of the chat's
 /// thread asked again), none of them ever run, so a case says whether a read that answered left
