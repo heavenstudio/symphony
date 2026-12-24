@@ -224,10 +224,9 @@ pub fn landed(store: &crate::Store, env: &crate::cli::Env, slug: &str, tip: &str
     if decisions.is_empty() {
         return String::new();
     }
-    let runs = recorded::folder(env)
-        .map(|folder| recorded::runs(&folder))
-        .unwrap_or_default();
     let family = super::family(store, slug);
+    let board = store.runs_of(&family, &[]).unwrap_or_default();
+    let runs = recorded::everywhere(recorded::folder(env).as_deref(), board);
     let ours = |task: &str| family.iter().any(|slug| slug == task);
     let asides = applied(&decisions, &runs, tip, &ours);
     details(&asides, &runs, tip, &ours)

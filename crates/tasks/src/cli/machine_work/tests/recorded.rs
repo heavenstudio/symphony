@@ -1034,3 +1034,41 @@ fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
     assert_eq!(record.refused(), Some("old refusal"));
     assert_eq!(record.no_tests(), Some("old empty"));
 }
+
+#[test]
+fn the_board_adds_what_a_folder_does_not_hold_or_know_the_end_of() {
+    let elsewhere = |id: &str, state| Record {
+        host: "elsewhere".into(),
+        ..record(id, state)
+    };
+    let lost = |id: &str| Record {
+        exit_code: None,
+        ..record(id, Step::Finished)
+    };
+    let here = vec![
+        record(ONE, Step::Finished),
+        lost(TWO),
+        record(FIVE, Step::Running),
+    ];
+    // This process records FOUR in another folder of this machine; no process is THREE's recorder.
+    let ours = |id: &str, pid| Record {
+        pid,
+        ..record(id, Step::Running)
+    };
+    let gone = u32::try_from(i32::MAX).unwrap();
+    let board = vec![
+        elsewhere(ONE, Step::Running),
+        elsewhere(TWO, Step::Finished),
+        ours(THREE, gone),
+        ours(FOUR, std::process::id()),
+        elsewhere(FIVE, Step::Running),
+    ];
+    let more = recorded::beside(&here, board.clone());
+    assert_eq!(more, [board[1].clone(), board[3].clone()]);
+    let runs = recorded::with_board(here.clone(), board.clone());
+    let all = [&here[0], &here[2], &board[1], &board[3]].map(Clone::clone);
+    assert_eq!(runs, all);
+    let going = recorded::going_everywhere(None, board);
+    let ids: Vec<&str> = going.iter().map(|run| run.operation_id.as_str()).collect();
+    assert_eq!(ids, [ONE, FOUR, FIVE]);
+}

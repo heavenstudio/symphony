@@ -50,9 +50,9 @@ pub(super) fn aside_run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         aside.main =
             Some(main_commit(&main, &settings.default_branch, &claim).map_err(Stop::Refused)?);
     }
-    let runs = recorded::folder(c.env)
-        .map(|folder| recorded::runs(&folder))
-        .unwrap_or_default();
+    let commits: Vec<&str> = aside.main.as_deref().into_iter().collect();
+    let board = store.runs_of(&crate::stamps::family(store, &slug), &commits)?;
+    let runs = recorded::everywhere(recorded::folder(c.env).as_deref(), board);
     store.set_run_aside(&aside, &actor, &runs)?;
     c.say(&format!(
         "{slug}: run {} set aside at {} by {actor}: {}",

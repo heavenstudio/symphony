@@ -734,6 +734,27 @@ impl Kept {
         self.inputs.runs(root)
     }
 
+    /// [`Kept::runs`], and beside them those the board of `store` keeps of the tasks `ours`, and at
+    /// the tip of `branch` whoever ran them, that say more ([`recorded::beside`]): another
+    /// machine's. Asks the board once.
+    pub fn runs_of(
+        &self,
+        store: &symphony_board::Store,
+        root: &Path,
+        ours: &[String],
+        branch: &str,
+    ) -> Arc<Vec<Record>> {
+        let here = self.runs(root);
+        let tip = tip(root, branch);
+        let commits: Vec<&str> = tip.as_deref().into_iter().collect();
+        let board = store.runs_of(ours, &commits).unwrap_or_default();
+        let more = recorded::beside(&here, board);
+        if more.is_empty() {
+            return here;
+        }
+        Arc::new(recorded::with_board((*here).clone(), more))
+    }
+
     /// How many answers have come back so far, by any call, an error among them: a reader of what
     /// is kept ([`Kept::kept`], [`kept_theirs`]) that counted before it read reads again once the
     /// count moved, as an answer it found missing may be there now. An answer is counted before any
@@ -1112,7 +1133,7 @@ pub fn work_folder_in(mut env: symphony_board::cli::Env, root: &Path) -> Option<
 /// The gates of the task `slug` in the project at `root`: the Symphony's own, `pending` the cards
 /// waiting on the owner, and its plugins' answers through `kept`. The task, its thread and the
 /// recorder's runs are as `kept` holds them while nothing moved ([`inputs`]), so a read with
-/// nothing new asks the board once, for the task's stamp. The board's refusal or failure is the
+/// nothing new asks the board for the task's stamp, and for its runs where its gates read them. The board's refusal or failure is the
 /// answer's.
 pub fn answer(
     store: &symphony_board::Store,
@@ -1127,7 +1148,7 @@ pub fn answer(
     let runs = if Project::of(root).verdicts.check.is_empty() && !stamps::stamped(&task.record) {
         Arc::default()
     } else {
-        kept.runs(root)
+        kept.runs_of(store, root, task.ours(store), &task.branch)
     };
     let read = Read {
         record: &task.record,

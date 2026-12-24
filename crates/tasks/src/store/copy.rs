@@ -497,7 +497,7 @@ fn copied_tables(dump: &Dump) -> Vec<(&'static str, Vec<Value>)> {
 /// The tables a copy of the board's dump leaves, each with why nothing of the board is lost with
 /// it.
 #[cfg(test)]
-const LEFT: [(&str, &str); 6] = [
+const LEFT: [(&str, &str); 7] = [
     (
         "recovery",
         "the copy gives the new board a generation of its own",
@@ -515,6 +515,10 @@ const LEFT: [(&str, &str); 6] = [
     (
         "session_revision",
         "a session's part of the marker, which a copied board keeps of its own",
+    ),
+    (
+        "run",
+        "each run stays in the history of the machine that recorded it",
     ),
 ];
 

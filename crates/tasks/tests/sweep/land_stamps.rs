@@ -939,6 +939,35 @@ fn a_running_check_holds_a_native_land_even_without_a_tests_stamp() {
     finish_other_task();
 }
 
+/// Another machine's runs, which the board alone keeps: its green gives the stamp its tests, and one
+/// it still runs holds the land, whether or not the task needs the stamp.
+#[test]
+fn a_run_another_machine_recorded_counts_as_one_recorded_here() {
+    for needs in [&["tests"][..], &[]] {
+        let r = Repo::new();
+        manifest(&r, "");
+        let (staff, tip) = in_review(&r, SLUG, &[("sim/jump.gd", "extends Node\n")]);
+        assess(&r, SLUG, &staff.assessor, needs, &tip);
+        let before = head(&r.root, "main");
+        let label = "cargo test -p sim";
+        let done = run(&r, SLUG, &tip, label, Phase::Test);
+        let mut going = done.clone();
+        going.state = Step::Running;
+        (going.ended_at, going.exit_code) = (None, None);
+        r.board.store.keep_run(&going).unwrap();
+        let (_, result) = landed_by(&r, SLUG, &staff.orch);
+        let line = format!(
+            "recorded work at {}: `{label}` (run {}) is still running, started by amber",
+            &tip[..7],
+            going.operation_id
+        );
+        assert_refused(&r, &result, &line, &before);
+        r.board.store.keep_run(&done).unwrap();
+        let (_, result) = landed_by(&r, SLUG, &staff.orch);
+        assert_landed(&r, SLUG, &tip, result);
+    }
+}
+
 /// A command its runner refused at the tip (Cargo's usage error for test names typed without
 /// `--`, exit 1, as `tools/board-pg-lifecycle` met at 22fc65d3 on 2026-11-18) refuses no land
 /// whose other runs there are green. A failing test, a compile error and a timeout beside it each

@@ -5,7 +5,11 @@
 //! `history.jsonl`, every finished operation, one a line, oldest first, each appended in one
 //! write, until it reaches [`ROTATE_BYTES`] and becomes `history.1.jsonl` in place of the one
 //! before. The Symphony reads the operations as native evidence ([`read`],
-//! [`Inventory::recorded`]) beside a project's own reader; none of it is on the board.
+//! [`Inventory::recorded`]) beside a project's own reader.
+//!
+//! Each run is also on the board (`store/runs.rs`), where the other machines that work it read it
+//! beside their own folder's ([`with_board`]). An end waits in `unsent/ID.json` until the board
+//! took it ([`unsent`], [`send`]).
 //!
 //! An operation is kept in the history before its record says it finished. An unfinished
 //! operation whose lease nobody holds lost its recorder: a reader counts it as uncertainty, never
@@ -38,6 +42,8 @@ pub const FOLDER: &str = "work";
 pub const FOLDER_VAR: &str = "TASKS_WORK";
 /// The operations' folder in the work folder.
 pub const OPERATIONS: &str = "operations";
+/// The folder of the ends the board has not taken yet, in the work folder.
+pub const UNSENT: &str = "unsent";
 /// Finished operations, oldest first, one a line.
 pub const HISTORY: &str = "history.jsonl";
 /// The history before the current one, replaced at each rotation.
@@ -469,6 +475,11 @@ fn copied(record: &Record) -> bool {
     })
 }
 
+/// Whether another machine recorded `record`, whose log is there.
+pub fn elsewhere(record: &Record) -> bool {
+    copied(record)
+}
+
 /// Whether the lease at `path` is held: by a live recorder, since a lock ends with its process.
 /// None when the lease cannot be asked.
 fn held(path: &Path) -> Option<bool> {
@@ -859,6 +870,76 @@ pub fn going(folder: &Path) -> Vec<Record> {
     };
     going.retain(|run| run.state != Step::Finished);
     going
+}
+
+/// Those of `board`, the runs the board keeps, that say more than `here`, a work folder's: each it
+/// does not hold, and each it does not know the end of and the board does. An unfinished one of
+/// this machine whose recorder is no process now is none: its folder's next sweep ends it.
+pub fn beside(here: &[Record], board: Vec<Record>) -> Vec<Record> {
+    let mut more = board;
+    more.retain(|run| {
+        match here
+            .iter()
+            .find(|kept| kept.operation_id == run.operation_id)
+        {
+            Some(kept) => run.told() && !kept.told(),
+            None => run.state == Step::Finished || copied(run) || running(run.pid),
+        }
+    });
+    more
+}
+
+/// `here`, a work folder's runs, and those of `board` that say more ([`beside`]), each run once.
+pub fn with_board(mut here: Vec<Record>, board: Vec<Record>) -> Vec<Record> {
+    let more = beside(&here, board);
+    here.retain(|kept| more.iter().all(|run| run.operation_id != kept.operation_id));
+    here.extend(more);
+    here
+}
+
+/// Every run of the work folder `folder`, where there is one, and of `board` ([`with_board`]).
+pub fn everywhere(folder: Option<&Path>, board: Vec<Record>) -> Vec<Record> {
+    with_board(folder.map(runs).unwrap_or_default(), board)
+}
+
+/// Those of [`everywhere`] that have not finished, without the history's cost while the board
+/// keeps none going.
+pub fn going_everywhere(folder: Option<&Path>, mut board: Vec<Record>) -> Vec<Record> {
+    board.retain(|run| run.state != Step::Finished);
+    if board.is_empty() {
+        return folder.map(going).unwrap_or_default();
+    }
+    let mut found = everywhere(folder, board);
+    found.retain(|run| run.state != Step::Finished);
+    found
+}
+
+/// `finished` left in the work folder `folder` for the board to be sent ([`send`]).
+pub fn unsent(folder: &Path, finished: &Record) -> io::Result<()> {
+    let waiting = folder.join(UNSENT);
+    fs::create_dir_all(&waiting)?;
+    let name = format!("{}.json", finished.operation_id);
+    write(&waiting.join(name), finished)
+}
+
+/// The ends waiting in the work folder `folder` sent to `store`'s board, each gone from there once
+/// the board took it: up to the first it does not take, which waits for the next recorder or board
+/// command. One the board has not taken for as long as it keeps a run ([`crate::store::KEEP_RUNS`])
+/// goes too.
+pub fn send(store: &crate::Store, folder: &Path) {
+    for path in names(&folder.join(UNSENT)).unwrap_or_default() {
+        let taken = match record(&path) {
+            Reading::Record(finished, _) => store.keep_run(&finished).is_ok(),
+            Reading::NotOne => true,
+            Reading::Failed => continue,
+        };
+        let late = |at| crate::store::now() - at > crate::store::KEEP_RUNS;
+        if taken || changed(&path).is_some_and(late) {
+            let _ = fs::remove_file(&path);
+        } else {
+            return;
+        }
+    }
 }
 
 /// Keep `finished` in the history of `folder`: one line appended in one write, which waits for

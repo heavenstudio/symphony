@@ -424,3 +424,39 @@ fn a_page_whose_board_nothing_serves_says_the_board_cannot_be_reached() {
         "{said}"
     );
 }
+
+/// A run another machine recorded, which the board alone keeps, is on the page's timeline and among
+/// the runs its gates read; this machine's own folder, which knows how it ended, is not gone back on.
+#[test]
+fn a_page_reads_the_runs_another_machine_recorded_beside_its_own_folders() {
+    use symphony_board::cli::machine_work::recorded::{self, Record};
+    let f = Fixture::new(Seed::default().task_row(brief_row(1, "fixture/runs", "A brief.", None)));
+    let tree = Tree::new();
+    std::fs::create_dir(tree.root.join(".git")).unwrap();
+    let run = |id: &str, ended: Option<f64>| -> Record {
+        serde_json::from_value(serde_json::json!({
+            "version": 1, "operation_id": id.repeat(32), "phase": "test", "label": "just test",
+            "state": if ended.is_some() { "finished" } else { "running" },
+            "task": "fixture/runs", "checkout": "/checkout", "host": "elsewhere", "pid": 10,
+            "queued_at": NOW - 60.0, "started_at": NOW - 60.0, "ended_at": ended,
+            "beat_at": NOW - 30.0, "exit_code": ended.map(|_| 0), "reason": "",
+        }))
+        .unwrap()
+    };
+    let (theirs, ours) = (run("1", Some(NOW - 10.0)), run("2", Some(NOW - 20.0)));
+    f.store.keep_run(&theirs).unwrap();
+    f.store.keep_run(&run("2", None)).unwrap();
+    let folder = crate::gates::work_folder(&tree.root).unwrap();
+    recorded::keep(&folder, &ours).unwrap();
+    let kept = crate::gates::Kept::default();
+    let family = ["fixture/runs".to_string()];
+    let runs = kept.runs_of(&f.store, &tree.root, &family, "fixture/runs");
+    assert_eq!(*runs, [ours, theirs]);
+    let record = f.store.get("fixture/runs").unwrap();
+    let pending = symphony_api::Pending {
+        items: Vec::new(),
+        docs: Vec::new(),
+    };
+    let shown = crate::timeline::answer(&f.store, &record, &tree.root, &pending, &kept).unwrap();
+    assert_eq!(shown.runs.len(), 2);
+}
