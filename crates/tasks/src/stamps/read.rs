@@ -12,9 +12,10 @@
 //! They read and decide nothing themselves: the task page's gates (`symphony::gates`) draw them, and
 //! the land goes by them ([`crate::land::needs`]), the same readers; [`reds`] names a red run for
 //! the land's refusal, and [`at_tip`] and [`newest_of`] what `just tasks runs` prints of the runs
-//! [`tests`] reads. A run its runner refused ([`refused`]) is no run of its command to any of them:
-//! it built and ran nothing, so it is neither a red nor a green at its commit, and what the command
-//! showed there before it still stands.
+//! [`tests`] reads. A run its runner refused ([`refused`]), or one somebody stopped ([`stopped`]),
+//! is no run of its command to any of them: it built and ran nothing, or was not let finish, so it
+//! is neither a red nor a green at its commit, and what the command showed there before it still
+//! stands.
 
 use super::posted::{self, Approval, Posted};
 use super::{Catalogue, Needs, short};
@@ -126,16 +127,33 @@ pub fn began(run: &Record) -> f64 {
 
 /// Why the finished `run` is red, `None` when it is green.
 pub fn red(run: &Record) -> Option<String> {
-    match (run.exit_code, run.signal) {
-        (Some(0), _) => None,
-        (Some(code), _) => Some(format!("exit {code}")),
-        (None, Some(signal)) => Some(format!("ended by signal {signal}")),
-        (None, None) => Some("ended without a status".into()),
-    }
+    let why = match (run.exit_code, run.signal) {
+        (Some(0), _) => return None,
+        (Some(code), _) => format!("exit {code}"),
+        (None, Some(signal)) => format!("ended by signal {signal}"),
+        (None, None) => "ended without a status".into(),
+    };
+    Some(match failed_by_stop(run) {
+        Some(line) => format!("{why}, stopped after a failure: {line}"),
+        None => why,
+    })
 }
 
-/// Why a finished attempt supplies no build or test evidence: a command that never started,
-/// the runner's refusal ([`crate::runs::refused`]), or a successful empty test selection.
+/// The first failure, of a test or a compile, before somebody stopped `run`, as its log said it.
+fn failed_by_stop(run: &Record) -> Option<&str> {
+    run.stopped()?.failed.as_deref()
+}
+
+/// Whether somebody stopped the finished `run` before it ended by itself
+/// ([`crate::runs::stopped::by`]: Ctrl-C, a `kill`), with no failure by then that its log told of:
+/// with one it is a red, or a stop would clear a failure.
+pub fn stopped(run: &Record) -> bool {
+    crate::runs::stopped::by(run.exit_code, run.signal) && failed_by_stop(run).is_none()
+}
+
+/// Why a finished attempt supplies no build or test evidence: a command that never started, one
+/// that was stopped ([`stopped`]), the runner's refusal ([`crate::runs::refused`]), or a
+/// successful empty test selection.
 /// The process's exit remains its own; an empty-test reason never hides a failure.
 pub fn refused(run: &Record) -> Option<&str> {
     if run.state != Step::Finished {
@@ -143,6 +161,9 @@ pub fn refused(run: &Record) -> Option<&str> {
     }
     if run.started_at.is_none() && run.reason.starts_with("its command did not start") {
         return Some(&run.reason);
+    }
+    if stopped(run) {
+        return Some("stopped before it ended");
     }
     run.refused().or_else(|| {
         (run.phase == Phase::Test && run.exit_code == Some(0) && run.signal.is_none())

@@ -212,10 +212,10 @@ fn tests_are_missing_while_a_command_is_red_still_going_or_no_test_ran() {
     );
     let mut signalled = run(1, SLUG, "just test-rs", Test, TIP, Finished, 0);
     signalled.exit_code = None;
-    signalled.signal = Some(9);
+    signalled.signal = Some(11);
     assert_eq!(
         tests(&[signalled.clone()], TIP, ours).detail,
-        "`just test-rs` red at 4be91c2: ended by signal 9"
+        "`just test-rs` red at 4be91c2: ended by signal 11"
     );
     signalled.signal = None;
     assert_eq!(
@@ -308,11 +308,14 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
         tests(&plain, TIP, ours).detail,
         format!("`{typed}` red at 4be91c2: exit 1")
     );
-    // A failing test, a compile error, a timeout and a kill are reds beside it, whatever it says.
+    // A failing test, a compile error, a timeout, a crash and a SIGKILL are reds beside it, whatever
+    // it says.
     for (exit, signal, why) in [
         (Some(101), None, "exit 101"),
         (Some(124), None, "exit 124"),
+        (Some(137), None, "exit 137"),
         (None, Some(9), "ended by signal 9"),
+        (None, Some(11), "ended by signal 11"),
     ] {
         let mut failed = run(4, SLUG, "just test-rs -p board", Test, TIP, Finished, 0);
         (failed.exit_code, failed.signal) = (exit, signal);
@@ -419,6 +422,80 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
     let found = at_tip(&elsewhere, TIP, ours);
     assert_eq!(numbered(&found), (vec![], vec![1, 2]));
     assert!(found.refused.is_empty());
+}
+
+/// A run somebody stopped, by its signal or as a shell reports one, is no run of its command at the
+/// tip: it holds nothing, supplies no green and hides no red before it.
+#[test]
+fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
+    let label = "just test-rs -p board";
+    for (exit, signal) in [(Some(143), None), (None, Some(15)), (Some(130), None)] {
+        let mut halted = run(3, SLUG, label, Test, TIP, Finished, 0);
+        (halted.exit_code, halted.signal) = (exit, signal);
+        // Another command's green stands beside it.
+        let beside = [
+            run(1, SLUG, "just test-rs", Test, TIP, Finished, 0),
+            halted.clone(),
+        ];
+        let reading = tests(&beside, TIP, ours);
+        assert!(reading.met, "{reading:?}");
+        assert_eq!(reading.detail, "Green at 4be91c2: `just test-rs`");
+        assert_eq!(reds(&beside, TIP, ours), []);
+        assert_eq!(at_tip(&beside, TIP, ours).refused, [&beside[1]]);
+        // The run of the same command before it still stands, a red as a green.
+        let after = |exit| {
+            [
+                run(1, SLUG, label, Test, TIP, Finished, exit),
+                halted.clone(),
+            ]
+        };
+        assert!(tests(&after(0), TIP, ours).met);
+        assert_eq!(
+            tests(&after(101), TIP, ours).detail,
+            format!("`{label}` red at 4be91c2: exit 101")
+        );
+        assert_eq!(
+            reds(&after(101), TIP, ours),
+            [(label.to_string(), "exit 101".to_string())]
+        );
+        // Alone it is no test run there.
+        let reading = tests(&[halted], TIP, ours);
+        assert!(!reading.met);
+        assert_eq!(
+            reading.detail,
+            format!(
+                "No build or test evidence at 4be91c2: `{label}` did not qualify (stopped before \
+                 it ended)"
+            )
+        );
+    }
+}
+
+/// A stop once something had failed clears no failure: the run is a red, over a green before it too,
+/// and the same run whose log told of none is passed over.
+#[test]
+fn a_run_stopped_after_a_failure_is_a_red_naming_it() {
+    use crate::cli::machine_work::recorded::{Invocation, Stopped};
+    let label = "just test-rs -p board";
+    let before = run(1, SLUG, label, Test, TIP, Finished, 0);
+    let halted = |failed: Option<&str>| {
+        let mut halted = run(2, SLUG, label, Test, TIP, Finished, 143);
+        halted.invocation = Some(Invocation {
+            stopped: Some(Stopped {
+                failed: failed.map(str::to_string),
+            }),
+            ..Invocation::default()
+        });
+        [before.clone(), halted]
+    };
+    let why = "exit 143, stopped after a failure: test a ... FAILED";
+    let failed = halted(Some("test a ... FAILED"));
+    assert!(!tests(&failed, TIP, ours).met);
+    assert_eq!(
+        reds(&failed, TIP, ours),
+        [(label.to_string(), why.to_string())]
+    );
+    assert!(tests(&halted(None), TIP, ours).met);
 }
 
 /// What [`at_tip`] holds, by operation number: each command's newest and the runs before it, then

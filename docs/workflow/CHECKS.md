@@ -1018,8 +1018,8 @@ red one with no valid recorded decision setting it aside.
 
 **The `tests` stamp reads the same record.** It is met by the newest recorded run of each build
 and test command the task ran at the tip: every qualifying command green or its red explicitly
-set aside by an authorized decision, with at least one real green test run. Refused commands
-and successful empty selections supply no evidence
+set aside by an authorized decision, with at least one real green test run. Refused commands,
+stopped runs and successful empty selections supply no evidence
 ([needed stamps](TASKS.md#needed-stamps)). So a reviewer's second run of a command proves
 nothing the stamp did not read, and where it is recorded for the task it becomes that command's
 newest run: red under load, it takes away a stamp that stood. The stamp says the runs are green,

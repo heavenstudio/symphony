@@ -299,7 +299,8 @@ pub use recorded::runs;
 
 /// The check gate: the newest run of the command `label` at `tip`, whoever ran it, as
 /// [`read::newest_of`] reads it, green (met), red or still going (missing), or none there
-/// (unknown); the earlier finished runs of it on `branch` or at `tip`, its past.
+/// (unknown); the earlier finished runs of it on `branch` or at `tip`, its past, one somebody
+/// stopped neither green nor red there (unknown).
 pub fn check(label: &str, branch: &str, tip: Option<&str>, runs: &[Record]) -> Gate {
     let short = |commit: &str| commit.chars().take(7).collect::<String>();
     let ours = |run: &&Record| {
@@ -312,6 +313,9 @@ pub fn check(label: &str, branch: &str, tip: Option<&str>, runs: &[Record]) -> G
     let current = tip.and_then(|tip| read::newest_of(runs, tip, label));
     let finished = |run: &Record| -> (GateState, String) {
         let at = short(run.commit.as_deref().unwrap_or_default());
+        if read::stopped(run) {
+            return (GateState::Unknown, format!("`{label}` stopped at {at}"));
+        }
         match (run.exit_code, run.signal) {
             (Some(0), _) => (GateState::Met, format!("`{label}` green at {at}")),
             (Some(code), _) => (

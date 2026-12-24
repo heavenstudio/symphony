@@ -19,6 +19,7 @@ use symphony_api::{End, FailedTest, RUN_SCHEMA, RunLine, run_day};
 pub mod empty;
 pub mod refused;
 pub mod rollup;
+pub mod stopped;
 pub mod suites;
 
 /// The day files' folder in the git common dir: in the one folder of Symphony's there

@@ -494,11 +494,22 @@ fn a_check_with_no_run_at_the_tip_or_no_tip_is_unknown_and_a_run_ended_without_a
             None
         )
     );
+    // A crash is a red; one somebody stopped is no run at the tip, and says so in the past.
     let mut killed = run(2, label, "tools/x", TIP, Step::Finished, None);
-    killed.signal = Some(15);
+    killed.signal = Some(11);
     assert_eq!(
         check(label, "tools/x", Some(TIP), std::slice::from_ref(&killed)).detail,
-        "`just verify` red at 4be91c2: ended by signal 15"
+        "`just verify` red at 4be91c2: ended by signal 11"
+    );
+    killed.signal = Some(15);
+    let stopped = check(label, "tools/x", Some(TIP), std::slice::from_ref(&killed));
+    assert_eq!(
+        (stopped.state, stopped.detail.as_str()),
+        (GateState::Unknown, "`just verify` has not run at 4be91c2")
+    );
+    assert_eq!(
+        (stopped.past[0].state, stopped.past[0].detail.as_str()),
+        (GateState::Unknown, "`just verify` stopped at 4be91c2")
     );
     killed.signal = None;
     assert_eq!(

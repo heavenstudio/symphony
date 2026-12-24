@@ -1366,6 +1366,10 @@ impl Recording {
         let report = crate::runs::empty::report(&self.folder, &record.operation_id);
         let log = self.log.as_ref().map(|name| self.logs.join(name));
         let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
+        let stopped = log
+            .as_ref()
+            .filter(|_| crate::runs::stopped::by(exit_code, signal))
+            .and_then(|path| crate::runs::stopped::read(path));
         let refused = log
             .as_ref()
             .filter(|_| red && signal.is_none())
@@ -1389,6 +1393,7 @@ impl Recording {
         if let Some(invocation) = &mut record.invocation {
             invocation.refused = refused.clone();
             invocation.no_tests = no_tests.clone();
+            invocation.stopped = stopped;
         }
         if let Some(run) = &mut record.run {
             run.cpu_s = cpu.and_then(|cpu| cpu_seconds(cpu.seconds));

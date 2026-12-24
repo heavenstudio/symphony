@@ -127,7 +127,7 @@ fn each_command_at_the_tip_is_its_newest_run_and_the_check_with_no_run_is_said()
 fn a_red_command_says_why_and_work_under_the_task_says_whose_it_is() {
     let mut signalled = red(2, "just test-rs -p board", TIP, 0);
     signalled.exit_code = None;
-    signalled.signal = Some(9);
+    signalled.signal = Some(11);
     let runs = [
         red(1, "just lint-rs", TIP, 101),
         signalled,
@@ -151,7 +151,7 @@ fn a_red_command_says_why_and_work_under_the_task_says_whose_it_is() {
                 at(1060.0)
             ),
             format!(
-                "  red      test   just test-rs -p board  {}  60 s  agent-2  ended by signal 9",
+                "  red      test   just test-rs -p board  {}  60 s  agent-2  ended by signal 11",
                 at(2060.0)
             ),
             format!(
@@ -489,6 +489,42 @@ fn a_red_runs_log_is_followed_by_the_first_tests_it_failed_then_how_many_more() 
     assert!(
         lines[first + under.len()].starts_with("TESTS"),
         "{lines:#?}"
+    );
+}
+
+/// A run somebody stopped is `stopped`, never `red`, with the log it kept, or that it was not read
+/// for a failure, and the green of its command before it stands.
+#[test]
+fn a_stopped_run_is_listed_as_stopped_and_says_when_its_log_was_not_read() {
+    let board = "just test-rs -p board";
+    let mut told = kept(red(2, board, TIP, 143), "logs/2026-01-01/a.log", None);
+    told.invocation = Some(recorded::Invocation {
+        stopped: Some(recorded::Stopped { failed: None }),
+        ..recorded::Invocation::default()
+    });
+    let runs = [green(1, board, TIP), told, red(3, board, TIP, 143)];
+    let lines = printed(&runs, Ok(""));
+    assert_eq!(
+        lines[1..],
+        [
+            "RUNS at 4be91c2, each command's newest run there:".to_string(),
+            format!("  green  test  {board}  {}  60 s  agent-1", at(1060.0)),
+            "NOT RUN at 4be91c2: no build or test evidence from these attempts".into(),
+            format!(
+                "  stopped  test  {board}  {}  agent-2  exit 143",
+                at(2060.0)
+            ),
+            format!(
+                "  stopped  test  {board}  {}  agent-3  exit 143; its log was not read for a \
+                 failure (it kept none, or was recorded before stops were judged)",
+                at(3060.0)
+            ),
+            format!(
+                "  LOG of the stopped `{board}` at {}, what it said by then: /board/runs/logs/2026-01-01/a.log",
+                at(2060.0)
+            ),
+            format!("TESTS met: Green at 4be91c2: `{board}`"),
+        ]
     );
 }
 

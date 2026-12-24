@@ -146,12 +146,25 @@ pub struct Invocation {
     pub no_tests: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub selects_checks: bool,
+    /// What the log of a run somebody stopped said by then ([`crate::runs::stopped`]); none for
+    /// any other run, and for a stopped one no log was read of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Stopped>,
+}
+
+/// What a stopped run's log said had failed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// The line of the first failure, of a test or a compile, if there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<String>,
 }
 
 impl Invocation {
     fn valid(&self) -> bool {
+        let failed = self.stopped.as_ref().map(|stopped| &stopped.failed);
         self.argv.iter().map(String::len).sum::<usize>() <= MAX_TEXT
-            && [&self.refused, &self.no_tests]
+            && [&self.refused, &self.no_tests, failed.unwrap_or(&None)]
                 .iter()
                 .all(|text| text.as_ref().is_none_or(|text| text.len() <= MAX_TEXT))
     }
@@ -364,6 +377,11 @@ impl Record {
             .as_ref()
             .and_then(|invocation| invocation.no_tests.as_deref())
             .or_else(|| self.run.as_ref().and_then(|run| run.no_tests.as_deref()))
+    }
+
+    /// What its log said by the time somebody stopped it, where one was read.
+    pub fn stopped(&self) -> Option<&Stopped> {
+        self.invocation.as_ref()?.stopped.as_ref()
     }
 
     /// The operation a reader shows for it on `machine_id`: its command's phase, queued or running,

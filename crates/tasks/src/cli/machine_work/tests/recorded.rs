@@ -914,6 +914,9 @@ fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
         refused: Some("runner refused the arguments".into()),
         no_tests: Some("no tests ran".into()),
         selects_checks: false,
+        stopped: Some(recorded::Stopped {
+            failed: Some("test a ... FAILED".into()),
+        }),
     });
     assert!(record.run.is_none());
     assert!(record.valid(ONE));
@@ -922,13 +925,18 @@ fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
     assert_eq!(record.no_tests(), Some("no tests ran"));
     let json = serde_json::to_value(&record).unwrap();
     assert_eq!(serde_json::from_value::<Record>(json).unwrap(), record);
-    for field in ["argv", "refused", "no_tests"] {
+    for field in ["argv", "refused", "no_tests", "stopped"] {
         let mut too_large = record.clone();
         let invocation = too_large.invocation.as_mut().unwrap();
         let large = "x".repeat(recorded::MAX_TEXT + 1);
         match field {
             "argv" => invocation.argv = vec![large],
             "refused" => invocation.refused = Some(large),
+            "stopped" => {
+                invocation.stopped = Some(recorded::Stopped {
+                    failed: Some(large),
+                });
+            }
             _ => invocation.no_tests = Some(large),
         }
         assert!(!too_large.valid(ONE), "{field}");
