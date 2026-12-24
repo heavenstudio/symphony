@@ -274,7 +274,20 @@ fn a_running_check_delays_closing_a_merge_the_host_made_on_published_green() {
     assert_eq!(head(&wt, "HEAD"), tip);
     assert!(!host.verbs().contains(&"landed".to_string()));
 
+    // So does one another machine still runs, which the board alone keeps.
+    let done = crate::land::stamps::run(&r, SLUG, &tip, "just lint", Phase::Build);
+    let mut going = done.clone();
+    going.state = Step::Running;
+    (going.ended_at, going.exit_code) = (None, None);
+    r.board.store.keep_run(&going).unwrap();
     finish();
+    let (said, _, _) = watched(&r, &host, dispatch::seconds(), 2, &[]);
+    assert!(
+        said.contains(&format!("run {}) is still running", going.operation_id)),
+        "{said}"
+    );
+    assert_eq!(status(&r, SLUG), "review");
+    r.board.store.keep_run(&done).unwrap();
     let (_, line, _) = watched(&r, &host, dispatch::seconds(), 2, &[]);
     assert_eq!(line, "nothing is armed at the host: the watcher ends");
     assert_eq!(head(&r.root, "main"), squash);

@@ -39,7 +39,8 @@
 //! `session` by `handle` (`session_handle`), where a session is read by its handle rather than by
 //! its id. The third marks a person's line ([`PERSON_LINES`]), the fourth keeps a board's people
 //! ([`PEOPLE`]), the fifth which group a thing belongs to ([`OWNERSHIP`]), the sixth the words
-//! held for people ([`HELD`]) and the seventh the board's experiments ([`EXPERIMENTS`]).
+//! held for people ([`HELD`]), the seventh the board's experiments ([`EXPERIMENTS`]) and the
+//! eighth the builds and tests its machines recorded ([`RUNS`]).
 //!
 //! `writer` holds a program that opens the board to write, the schema it was built at and when it
 //! was last seen (`store/writers.rs`), from schema 18: builds of other schemas write it, and a line
@@ -132,6 +133,7 @@ pub const ADDED: &[Addition] = &[
     OWNERSHIP,
     HELD,
     EXPERIMENTS,
+    RUNS,
 ];
 
 /// The step that marks a person's line ([`crate::rows::MessageRow::person`]): the nullable column
@@ -206,6 +208,23 @@ pub const EXPERIMENTS: Addition = Addition {
           (crate::experiment): a build without it never reads or writes the table, so it opens \
           and reads none and files every task on no arm but the one --arm names, as every build \
           before it did, and no rule on a table there before reads it",
+};
+
+/// The step that keeps the builds and tests the board's machines recorded
+/// ([`crate::cli::machine_work::recorded`]): the table `run`, a row an operation keyed by its id,
+/// its `doc` the operation's `record` as its recorder wrote it and `at`, when the database took it,
+/// with an index by the record's task, by its commit and by that time.
+pub const RUNS: Addition = Addition {
+    postgres: "CREATE TABLE IF NOT EXISTS run (id jsonb PRIMARY KEY, \
+               doc jsonb NOT NULL CHECK (jsonb_typeof(doc) = 'object'));\n\
+               CREATE INDEX IF NOT EXISTS run_task ON run ((doc #>> '{record,task}'));\n\
+               CREATE INDEX IF NOT EXISTS run_commit ON run ((doc #>> '{record,commit}'));\n\
+               CREATE INDEX IF NOT EXISTS run_at ON run (((doc ->> 'at')::double precision));",
+    tables: &["run"],
+    why: "the table run, the builds and tests recorded on each machine that works the board \
+          (store/runs.rs): a build without it never reads or writes the table, so it reads the \
+          runs of its own machine's work folder alone, as every build before it did, and no rule \
+          on a table there before reads it",
 };
 
 /// The number of [`PEOPLE`] among [`ADDED`], counted from 1: 0 once a breaking step made its tables

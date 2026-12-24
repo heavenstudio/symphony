@@ -90,7 +90,7 @@ fn kept(
     recorded::keep(&work(r), &record).unwrap();
 }
 
-fn run(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase) -> Record {
+pub(crate) fn run(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase) -> Record {
     let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let started = 1000.0 + f64::from(n);
     Record {
@@ -937,6 +937,51 @@ fn a_running_check_holds_a_native_land_even_without_a_tests_stamp() {
     assert_landed(&r, SLUG, &tip, result);
     finish_other_head();
     finish_other_task();
+}
+
+/// Another machine's runs, which the board alone keeps: its green gives the stamp its tests, and one
+/// it still runs holds the land, whether or not the task needs the stamp.
+#[test]
+fn a_run_another_machine_recorded_counts_as_one_recorded_here() {
+    for needs in [&["tests"][..], &[]] {
+        let r = Repo::new();
+        manifest(&r, "");
+        let (staff, tip) = in_review(&r, SLUG, &[("sim/jump.gd", "extends Node\n")]);
+        assess(&r, SLUG, &staff.assessor, needs, &tip);
+        let before = head(&r.root, "main");
+        let label = "cargo test -p sim";
+        let done = run(&r, SLUG, &tip, label, Phase::Test);
+        let mut going = done.clone();
+        going.state = Step::Running;
+        (going.ended_at, going.exit_code) = (None, None);
+        r.board.store.keep_run(&going).unwrap();
+        let (_, result) = landed_by(&r, SLUG, &staff.orch);
+        let line = format!(
+            "recorded work at {}: `{label}` (run {}) is still running, started by amber",
+            &tip[..7],
+            going.operation_id
+        );
+        assert_refused(&r, &result, &line, &before);
+        r.board.store.keep_run(&done).unwrap();
+        // A red of its, set aside, is said with the landing.
+        let mut red = run(&r, SLUG, &tip, "just check", Phase::Build);
+        red.exit_code = Some(1);
+        r.board.store.keep_run(&red).unwrap();
+        let aside = symphony_board::stamps::run_asides::Aside {
+            task: SLUG.into(),
+            run: red.operation_id.clone(),
+            tip: tip.clone(),
+            by: staff.orch.clone(),
+            why: "the machine there has no such tool".into(),
+            main: None,
+        };
+        (r.board.store)
+            .set_run_aside(&aside, &staff.orch, &[done, red])
+            .unwrap();
+        let (_, result) = landed_by(&r, SLUG, &staff.orch);
+        assert!(result.as_ref().unwrap().contains(&aside.why), "{result:?}");
+        assert_landed(&r, SLUG, &tip, result);
+    }
 }
 
 /// A command its runner refused at the tip (Cargo's usage error for test names typed without

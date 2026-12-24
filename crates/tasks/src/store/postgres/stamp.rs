@@ -8,7 +8,8 @@ use super::{Pg, row};
 /// them, the board's people (`people`) and the lines of its map of places (`map`, its maps and
 /// unmaps: a hand-over of the task changes its row), from which a reader of the task's `owner`
 /// stamp says who decides it: one request, a block that names the people's and the map's tables
-/// only where the board has them.
+/// only where the board has them. Where `v` names tasks, their runs too, as `runs`
+/// ([`super::runs::BESIDE`]).
 pub(in crate::store) fn read() -> Pg<'static> {
     Pg::script(format!(
         "board_answer := jsonb_build_object( \
@@ -30,9 +31,10 @@ END IF;
 IF to_regclass('ownership') IS NOT NULL THEN
     board_answer := board_answer || jsonb_build_object('map', coalesce((SELECT jsonb_agg(doc \
         ORDER BY id) FROM ownership WHERE doc ->> 'did' <> 'hand'), '[]'::jsonb));
-END IF;",
+END IF;{runs}",
         row("t"),
         held = people_held!(),
         people = people_object!(),
+        runs = super::runs::BESIDE,
     ))
 }

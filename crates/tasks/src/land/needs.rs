@@ -287,7 +287,8 @@ pub struct Evidence<'a> {
 
 impl<'a> Evidence<'a> {
     /// The evidence of the task `slug`, its `thread` read, for the stamps `needed`: the runs of the
-    /// work folder the recorder keeps for `env`'s board ([`recorded::folder`]) and the tasks whose
+    /// work folder the recorder keeps for `env`'s board ([`recorded::folder`]) and those the board
+    /// keeps of every machine ([`Store::runs_of`]), and the tasks whose
     /// runs are the task's; the artifacts folder the main checkout `main` names; the task's
     /// deciders, read only when `owner` is needed.
     pub fn of(
@@ -298,15 +299,14 @@ impl<'a> Evidence<'a> {
         thread: &'a [Message],
         needed: &Needed,
     ) -> Evidence<'a> {
-        let runs: Vec<Record> = recorded::folder(env)
-            .map(|folder| {
-                if needed.has(TESTS) {
-                    recorded::runs(&folder)
-                } else {
-                    recorded::going(&folder)
-                }
-            })
-            .unwrap_or_default();
+        let ours = family(store, slug);
+        let board = store.runs_of(&ours, &[]).unwrap_or_default();
+        let folder = recorded::folder(env);
+        let runs = if needed.has(TESTS) {
+            recorded::everywhere(folder.as_deref(), board)
+        } else {
+            recorded::going_everywhere(folder.as_deref(), board)
+        };
         let artifacts = crate::project::artifacts(main).unwrap_or_else(|| "artifacts".into());
         // The person at the machine decides on every board, under the name they gave themselves
         // as under `owner`, which no row says.
@@ -322,11 +322,6 @@ impl<'a> Evidence<'a> {
             )
         } else {
             (Vec::new(), None, None)
-        };
-        let ours = if runs.is_empty() {
-            vec![slug.to_string()]
-        } else {
-            family(store, slug)
         };
         Evidence {
             thread,
@@ -357,7 +352,8 @@ impl<'a> Evidence<'a> {
 
 /// Read only live work, not stamps or history, when the host already made the merge.
 pub(super) fn live_at(store: &Store, env: &Env, slug: &str, tip: &str) -> Option<String> {
-    let runs: Vec<_> = recorded::going(&recorded::folder(env)?)
+    let board = store.runs_of(&[], &[tip]).unwrap_or_default();
+    let runs: Vec<_> = recorded::going_everywhere(recorded::folder(env).as_deref(), board)
         .into_iter()
         .filter(|run| run.commit.as_deref() == Some(tip))
         .collect();

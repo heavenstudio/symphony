@@ -793,7 +793,7 @@ async fn board_read(
             }),
             // A plugin that errs or is slow is an unknown gate, never a failed answer: only the
             // board's own reads fail it. A read with nothing new asks the board for the task's
-            // stamp alone (`symphony::gates::inputs`).
+            // stamp and its runs alone, in one request (`symphony::gates::inputs`).
             symphony_api::TASK_GATES_PATH => {
                 let pending = hub.pending();
                 symphony::gates::answer(&store, &slug, &root, &pending, &hub.gates)

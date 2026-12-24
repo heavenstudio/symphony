@@ -13,7 +13,8 @@
 //! was not read to tell; one stopped after a failure is a red.
 //! The tip is the task's branch's in the main checkout, else the commit `--tip` names there.
 //!
-//! It reads what the land and the task page read: the recorder's runs (`recorded::runs`), the task
+//! It reads what the land and the task page read: the runs this machine recorded and those of every
+//! other machine that works the board (`recorded::everywhere`), the task
 //! and the work under it (`stamps::family`), through the `tests` stamp's own reader
 //! (`stamps::read`), and the check from the main checkout's committed settings
 //! (`land::Settings`). It stores nothing.
@@ -67,9 +68,9 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
             (tip, Tip::Branch(branch.into()))
         }
     };
-    let runs = recorded::folder(c.env)
-        .map(|folder| recorded::runs(&folder))
-        .unwrap_or_default();
+    let ours = family(store, &slug);
+    let board = store.runs_of(&ours, &[&tip])?;
+    let runs = recorded::everywhere(recorded::folder(c.env).as_deref(), board);
     let asides = crate::stamps::run_asides::of(&task.fields, &slug);
     let check = Settings::of(&main).map(|settings| {
         let check = if settings.check.is_empty() {
@@ -84,7 +85,7 @@ pub(super) fn runs(store: &Store, c: &mut Context) -> Result<(), Stop> {
         tip: &tip,
         from: &from,
         runs: &runs,
-        ours: &family(store, &slug),
+        ours: &ours,
         check: check.as_deref().map_err(String::as_str),
         failed: &crate::runs::failed,
         asides: &asides,
@@ -260,12 +261,18 @@ fn failed_lines(failed: &[FailedTest]) -> Vec<String> {
     lines
 }
 
-/// Where `run`'s log is: the file its recorder kept its command's output in, by its whole path;
+/// Where `run`'s log is: the file its recorder kept its command's output in, by its whole path, and
+/// the machine it is on when that is another;
 /// none for a run recorded without one.
 fn log_of(run: &Record) -> Option<String> {
     let kept = run.run.as_ref()?;
     let (runs, log) = (kept.runs.as_deref()?, kept.log.as_deref()?);
-    Some(std::path::Path::new(runs).join(log).display().to_string())
+    let path = std::path::Path::new(runs).join(log).display().to_string();
+    Some(if recorded::elsewhere(run) {
+        format!("{path} on {}", run.host)
+    } else {
+        path
+    })
 }
 
 /// When `run` last moved: ended, else began.

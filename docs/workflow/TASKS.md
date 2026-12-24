@@ -1778,11 +1778,12 @@ The server keeps what its own gates are read from, each part by what tells it ha
   [people](#people) too, so who holds decide for its `owner` stamp is read with it;
 - the recorder's runs, by their files: the history and each operation's record are read again
   once the file is another, by its length, when it changed and its inode, and an unfinished
-  operation's lease is asked on every read;
+  operation's lease is asked on every read; those the board keeps of other machines, in the
+  stamp's own request every time;
 - the stamps catalogue, by the commit the main checkout's head is at;
 - whether the tip holds work of its own, by that tip and the default branch's.
 
-So a read with nothing new asks the board once, for the stamp, resolves the three refs, and reads
+So a read with nothing new asks the board once, for the stamp and its runs, resolves the three refs, and reads
 nothing else again; a post, a role, a recorded run, a new tip, a commit on the default branch or
 a change of the board's people shows at the next read. One thing shows later: a task moved under one of the task's subtasks
 joins the runs its `tests` stamp counts at the task's next post, role, status or subtask. The

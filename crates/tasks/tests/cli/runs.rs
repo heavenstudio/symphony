@@ -5,7 +5,8 @@
 //! commit; a red run's log named with the tests its end line in the day files says it failed; and
 //! its refusals.
 
-use crate::recorder::git_says;
+use crate::children::Child as _;
+use crate::recorder::{SCALE, SCALE_VAR, UNREACHED, git_says, patience};
 use crate::slots::in_project;
 use crate::{Case, git, scratch};
 use std::fs;
@@ -13,7 +14,7 @@ use std::path::Path;
 use symphony_api::FailedTest;
 use symphony_board::cli::machine_work::recorded::{self, FOLDER_VAR, Phase, Record, Run, Step};
 use symphony_board::runs::{self, LOCK_WAIT};
-use symphony_board::sys::local_minute;
+use symphony_board::sys::{Command, Stdio, local_minute};
 
 const SLUG: &str = "tools/query";
 /// A project whose `[verdicts] check` the regenerator runs on main, as this repository's does.
@@ -166,6 +167,29 @@ fn aside_run_checks_the_main_claim_and_records_the_callers_authority_at_the_curr
     );
 }
 
+/// Another machine's runs, the red and the one on main a reason names, which the board alone keeps.
+#[test]
+fn aside_run_sets_aside_a_red_another_machine_recorded_by_the_run_on_main_it_recorded() {
+    let (c, root, _) = project("aside-run-elsewhere");
+    let main = git_says(&root, &["rev-parse", "main"]);
+    let tip = commit(&root, "src/query.rs");
+    let store = c.store();
+    let orch = store.get(SLUG).unwrap().holders("orchestrator")[0].to_string();
+    let run = |n, task, commit: &str, exit| {
+        let run = finished(n, Some(task), "just check", commit, exit);
+        store.keep_run(&run).unwrap();
+        run.operation_id
+    };
+    let red = run(2, SLUG, &tip, 1);
+    run(1, "release/main", &main, 0);
+    let why = format!("fails on main at `{}`", &main[..8]);
+    let args = ["aside-run", SLUG, &red, "--tip", &tip, "--why", &why];
+    let green = c.run_as(&orch, &args, "");
+    assert!(green.err.contains("not a finished red"), "{}", green.err);
+    run(3, "release/main", &main, 1);
+    assert!(c.ok(&orch, &args).contains("set aside at"));
+}
+
 #[test]
 fn aside_run_refuses_missing_records_no_repository_and_unknown_commits() {
     let (c, root, _) = project("aside-run-refusals");
@@ -305,6 +329,7 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
     let label = "just test-rs -p q";
     let log = "logs/1970-01-01/a.log";
     let mut red = finished(3, Some(SLUG), label, &tip, 101);
+    red.host = symphony_board::sys::hostname();
     red.run = Some(Run {
         pipeline: "test-rs".into(),
         step: None,
@@ -351,6 +376,14 @@ fn a_red_run_that_kept_a_log_names_it_and_the_tests_its_end_line_says_it_failed(
         lines[first + expected.len()].starts_with("TESTS not met"),
         "{out}"
     );
+    // Another machine's, whose log is there.
+    red.operation_id = format!("{:032x}", 4);
+    red.started_at = Some(4000.0);
+    red.host = "elsewhere".into();
+    c.store().keep_run(&red).unwrap();
+    let out = c.ok("", &["runs", SLUG]);
+    let there = format!("{} on elsewhere\n", folder.join(log).display());
+    assert!(out.contains(&there), "{out}");
 }
 
 #[test]
@@ -406,4 +439,82 @@ fn runs_is_refused_with_no_task_no_tip_to_read_or_no_repository() {
         "✖ tasks runs runs in a checkout of the task's repository: the tip it reads runs at is a \
          commit there\n"
     );
+}
+
+/// `tasks run` of `command` for [`SLUG`] at `tip` on `c`'s board, or where `vars` say, recording in
+/// the work folder `work`: another machine's, as far as a reader in `c`'s can tell.
+fn recorder(c: &Case, work: &Path, tip: &str, vars: &[(&str, &str)], command: &[&str]) -> Command {
+    let mut run = Command::of(env!("CARGO_BIN_EXE_tasks"));
+    run.args(["run", "--phase", "test", "--label", "just test"])
+        .args(["--task", SLUG, "--branch", SLUG, "--commit", tip, "--"])
+        .args(command)
+        .envs(&c.env.vars)
+        .envs(vars.iter().copied())
+        .env(SCALE_VAR, SCALE)
+        .env(FOLDER_VAR, work)
+        .env("SYMPHONY_MACHINE_DIR", work.join("machine"))
+        .env_remove(recorded::PARENT_VAR)
+        .env_remove(recorded::PIPELINE_VAR)
+        .current_dir(work)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    run
+}
+
+/// Once `tasks runs SLUG` as `c` prints a row of `just test` in `state`.
+#[track_caller]
+fn until_reads(c: &Case, state: &str) {
+    let mut last = String::new();
+    let read = test_time::until(format!("`just test` {state}"), patience(), || {
+        last = c.ok("", &["runs", SLUG]);
+        (last.lines())
+            .any(|line| line.trim_start().starts_with(state) && line.contains("just test"))
+            .then_some(())
+    });
+    assert!(read.is_ok(), "never {state}: {last}");
+}
+
+#[test]
+fn a_run_recorded_in_another_work_folder_reads_the_same_while_it_goes_on_and_once_it_ended() {
+    let (c, root, _) = project("runs-elsewhere");
+    let tip = commit(&root, "src/query.rs");
+    let there = scratch("runs-elsewhere-there");
+    let release = there.join("release");
+    let wait = "while [ ! -e \"$0\" ]; do sleep 0.02; done";
+    let command = ["sh", "-c", wait, release.to_str().unwrap()];
+    let mut child = recorder(&c, &there, &tip, &[], &command).spawn().unwrap();
+    until_reads(&c, "running");
+    fs::write(&release, "").unwrap();
+    assert!(child.wait().unwrap().success());
+    until_reads(&c, "green");
+    assert!(c.ok("", &["runs", SLUG]).contains("TESTS met"));
+}
+
+#[test]
+fn an_end_the_board_could_not_be_told_is_sent_by_the_next_command_that_reaches_it() {
+    let (mut c, root, here) = project("runs-unsent");
+    let tip = commit(&root, "src/query.rs");
+    let there = scratch("runs-unsent-there");
+    let mut child = (recorder(&c, &there, &tip, &UNREACHED, &["true"]).spawn()).unwrap();
+    assert!(child.wait().unwrap().success());
+    let waiting = || {
+        let kept = fs::read_dir(there.join(recorded::UNSENT));
+        kept.map_or(0, |files| files.count())
+    };
+    let left = test_time::until("its end left to send", patience(), || {
+        (waiting() == 1).then_some(())
+    });
+    left.unwrap();
+    assert!(!c.ok("", &["runs", SLUG]).contains("just test"), "not told");
+    // Any command of the machine that recorded it.
+    let folder = |c: &mut Case, work: &Path| {
+        let work = work.to_string_lossy().into_owned();
+        c.env.vars.insert(FOLDER_VAR.into(), work);
+    };
+    folder(&mut c, &there);
+    c.ok("", &["show", SLUG]);
+    assert_eq!(waiting(), 0);
+    folder(&mut c, &here);
+    until_reads(&c, "green");
 }

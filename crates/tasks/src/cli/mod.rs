@@ -303,6 +303,10 @@ fn run(
             return 2;
         }
     };
+    // The ends of runs a recorder here could not send.
+    if let Some(folder) = machine_work::recorded::folder(env) {
+        machine_work::recorded::send(&store, &folder);
+    }
     let mut context = commands::Context {
         parsed: &parsed,
         env,

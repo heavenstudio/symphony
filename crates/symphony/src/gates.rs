@@ -734,6 +734,17 @@ impl Kept {
         self.inputs.runs(root)
     }
 
+    /// [`Kept::runs`], and beside them those of `board`, the runs the board keeps ([`board_runs`]),
+    /// that say more ([`recorded::beside`]): another machine's.
+    pub fn runs_with(&self, root: &Path, board: Vec<Record>) -> Arc<Vec<Record>> {
+        let here = self.runs(root);
+        let more = recorded::beside(&here, board);
+        if more.is_empty() {
+            return here;
+        }
+        Arc::new(recorded::with_board((*here).clone(), more))
+    }
+
     /// How many answers have come back so far, by any call, an error among them: a reader of what
     /// is kept ([`Kept::kept`], [`kept_theirs`]) that counted before it read reads again once the
     /// count moved, as an answer it found missing may be there now. An answer is counted before any
@@ -1068,6 +1079,19 @@ fn commits<const N: usize>(root: &Path, specs: [&str; N]) -> [Option<String>; N]
     })
 }
 
+/// The runs the board of `store` keeps of the tasks `ours`, and at the tip of `branch` in the
+/// repository at `root` whoever ran them: none where it cannot say.
+pub fn board_runs(
+    store: &symphony_board::Store,
+    root: &Path,
+    ours: &[String],
+    branch: &str,
+) -> Vec<Record> {
+    let tip = tip(root, branch);
+    let commits: Vec<&str> = tip.as_deref().into_iter().collect();
+    store.runs_of(ours, &commits).unwrap_or_default()
+}
+
 /// Whether the commit `tip` in the repository at `root` holds work of its own: it is not on the
 /// branch `default` (the project's default branch), as a branch made there and not yet committed
 /// to is, or one already landed. A tip with no default branch to compare, or no merge base with
@@ -1112,7 +1136,7 @@ pub fn work_folder_in(mut env: symphony_board::cli::Env, root: &Path) -> Option<
 /// The gates of the task `slug` in the project at `root`: the Symphony's own, `pending` the cards
 /// waiting on the owner, and its plugins' answers through `kept`. The task, its thread and the
 /// recorder's runs are as `kept` holds them while nothing moved ([`inputs`]), so a read with
-/// nothing new asks the board once, for the task's stamp. The board's refusal or failure is the
+/// nothing new asks the board once, for the task's stamp and its runs. The board's refusal or failure is the
 /// answer's.
 pub fn answer(
     store: &symphony_board::Store,
@@ -1121,13 +1145,15 @@ pub fn answer(
     pending: &Pending,
     kept: &Kept,
 ) -> Result<TaskGates, symphony_board::Error> {
-    let task = kept.inputs.task(store, root, slug)?;
+    let (task, board) = kept.inputs.task(store, root, slug)?;
     // The recorder's history is read only for a task whose gates read its runs: the project's
     // check, or the stamps' tests.
     let runs = if Project::of(root).verdicts.check.is_empty() && !stamps::stamped(&task.record) {
         Arc::default()
     } else {
-        kept.runs(root)
+        let board =
+            board.unwrap_or_else(|| board_runs(store, root, task.ours(store), &task.branch));
+        kept.runs_with(root, board)
     };
     let read = Read {
         record: &task.record,

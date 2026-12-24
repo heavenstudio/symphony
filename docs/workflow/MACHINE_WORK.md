@@ -190,7 +190,7 @@ finds it in flight, and one started while COMMAND runs sees that it still runs
 Its times are stamped as they happen: queued when `tasks run` was called, started
 when COMMAND did (on macOS, when the recorder told it to exec), ended when its end
 came, each seen by a thread of the recorder's own while the board is asked which task
-it is for; the record is written once that is known. The board's schema is unchanged.
+it is for; the record is written once that is known.
 
 | Field | Meaning |
 | --- | --- |
@@ -263,14 +263,14 @@ call, so nothing beats for it. While COMMAND runs, its recorder tells the board 
 20 s that the session its record names (`handle`) was seen, the write a monitor's
 heartbeat makes, and once more when COMMAND ended, so the session reads live for as
 long as the run goes on and ages from its end as from any last sign of life
-([Health](TASKS.md#sessions)). It is the one write a recorder makes on the board:
-tried once each time, each of its answers waited for 1 s at most, without starting the
+([Health](TASKS.md#sessions)). It is tried
+once each time, each of its answers waited for 1 s at most, without starting the
 board's server, and a board that does not answer, does not know the session or knows
 it left is told nothing. The session said is the one the record names, however the
 run was attributed as it began (above): it is never looked up by the folder the run
 works in again while the run goes on, never matched by a directory prefix, and never
 one of two agents placed in one checkout, so each of those is kept by its own runs
-alone. A recorder inside a recorded command says nothing, as the one around it does,
+alone. A recorder inside a recorded command says nothing of the session, as the one around it does,
 and one that died says nothing more: its session ages from the last time it was said.
 
 ### Selecting checks
@@ -369,14 +369,27 @@ writes its end line in the day files its record's `run` names, where its start l
 went, whatever folder the sweeping recorder's own lines go to. One sweep or rotation
 runs at a time (`history.lock`); none waits for another.
 
-**Copied from another machine.** Machines that work one board may copy each other's records
-into their work folders. No lock reaches across machines, so an unfinished record no lease here
-is held for, of another `host` (unless its `machine_id` is this machine's, renamed since), is
-judged by what it says: the runs, the land and the task page read it as going, and the machine
-panel leaves it out. No sweep here finishes it. Its copy reads as nothing once unchanged for an
-hour, and the next sweep drops it. Where the history holds an operation twice, or its record
-is still in `operations/`, the one that says how its command ended counts. Two machines of one
-host name are not told apart.
+**On every machine.** A run recorded on one machine reads the same from every machine that works
+the board: `just tasks runs`, the land, `aside-run` and the task page read the board's table `run`
+(schema 28's additive step `RUNS`) beside their own work folder. The recorder writes its record
+there at its first beat, every 20 s while COMMAND runs, and once it ended; nothing else writes a
+run, and a post is none. An end is first left in the work folder (`unsent/<id>.json`), so one the
+board did not take is sent by the next recorder there to finish, or the next `just tasks` command.
+
+- **Each run counts once.** The record that says how its command ended counts, and the folder's own
+  where neither or both do.
+- **Still going.** An unfinished run of another machine reads as going until an hour has passed, by
+  the database's clock, since its recorder last said so. The machine panel shows its own machine's
+  work alone.
+- **What stays behind.** A log is on the machine that ran the command, which `just tasks runs`
+  names beside its path. A run leaves the board 30 days after it was last written, and a copy of
+  the board starts with none.
+- **A board without the step** keeps none, and each machine reads its own folder alone.
+
+A record copied by hand from another machine's folder reads the same way: no lock reaches across
+machines, so an unfinished one of another `host` (unless its `machine_id` is this machine's, renamed
+since) is judged by what it says, no sweep here finishes it, and it goes once unchanged for an hour.
+Two machines of one host name are not told apart.
 
 **As the Symphony reads it.** A queued or running operation counts while its
 recorder holds the lease; a finished one retires it. Each beat changes what the
