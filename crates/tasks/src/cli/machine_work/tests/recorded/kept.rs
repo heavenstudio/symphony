@@ -107,6 +107,37 @@ fn a_recorder_that_ended_takes_its_run_away_with_no_file_changed() {
 }
 
 #[test]
+fn a_run_copied_from_another_machine_is_given_until_its_end_is_kept_or_its_copy_is_an_hour_old() {
+    let dir = folder("kept-copied");
+    let going = copy(&dir, ONE, Step::Running);
+    copy(&dir, TWO, Step::Running);
+    // This machine's own comes before them, as a read of everything gives them.
+    let _held = running(&dir, &record(THREE, Step::Running));
+    let mut kept = Kept::default();
+    let (runs, _) = read(&mut kept, &dir);
+    assert_eq!(
+        ids_of(&runs),
+        [
+            (THREE, Step::Running),
+            (ONE, Step::Running),
+            (TWO, Step::Running)
+        ]
+    );
+    let mut done = going;
+    done.state = Step::Finished;
+    done.ended_at = Some(1031.0);
+    done.exit_code = Some(0);
+    recorded::keep(&dir, &done).unwrap();
+    aged(&path(&dir, TWO), RETAIN as u64 + 1);
+    let (runs, _) = read(&mut kept, &dir);
+    assert_eq!(
+        ids_of(&runs),
+        [(ONE, Step::Finished), (THREE, Step::Running)]
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_record_over_the_historys_gives_way_to_it_once_its_file_goes() {
     let dir = folder("kept-over-history");
     let kept_first = record(ONE, Step::Finished);

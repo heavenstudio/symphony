@@ -303,7 +303,7 @@ impl<'a> Evidence<'a> {
                 if needed.has(TESTS) {
                     recorded::runs(&folder)
                 } else {
-                    live(&folder).collect()
+                    recorded::going(&folder)
                 }
             })
             .unwrap_or_default();
@@ -355,17 +355,10 @@ impl<'a> Evidence<'a> {
     }
 }
 
-fn live(folder: &Path) -> impl Iterator<Item = Record> {
-    recorded::read(folder)
-        .records
-        .into_iter()
-        .map(|(run, _)| run)
-        .filter(|run| run.state != recorded::Step::Finished)
-}
-
 /// Read only live work, not stamps or history, when the host already made the merge.
 pub(super) fn live_at(store: &Store, env: &Env, slug: &str, tip: &str) -> Option<String> {
-    let runs: Vec<_> = live(&recorded::folder(env)?)
+    let runs: Vec<_> = recorded::going(&recorded::folder(env)?)
+        .into_iter()
         .filter(|run| run.commit.as_deref() == Some(tip))
         .collect();
     if runs.is_empty() {

@@ -6,7 +6,9 @@
 //! ended wrote nothing. What a read gives is what [`runs`](super::runs) gives of the same folder.
 
 use super::super::native::MAX_ROWS;
-use super::{HISTORY, OPERATIONS, ROTATED, Reading, Record, Step, held, history, names, record};
+use super::{
+    HISTORY, OPERATIONS, ROTATED, Reading, Record, Step, copied, held, history, names, old, record,
+};
 use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
@@ -113,9 +115,9 @@ impl Kept {
     /// it is another than the one read before.
     fn live(&mut self, folder: &Path) -> Vec<Record> {
         let paths = names(&folder.join(OPERATIONS)).unwrap_or_default();
-        let mut found = Vec::new();
+        let (mut found, mut elsewhere) = (Vec::new(), Vec::new());
         for path in &paths {
-            if found.len() >= MAX_ROWS {
+            if found.len() + elsewhere.len() >= MAX_ROWS {
                 break;
             }
             let Some(first) = self.operation(path) else {
@@ -127,6 +129,11 @@ impl Kept {
             }
             match held(&path.with_extension("lease")) {
                 Some(true) => found.push(first),
+                Some(false) if copied(&first) => {
+                    if !old(path, crate::store::now()) {
+                        elsewhere.push(first);
+                    }
+                }
                 // A recorder that finished between the two reads left its lease with its record
                 // done, another file now; one that ended without saying so left the file it was.
                 Some(false) => {
@@ -140,6 +147,7 @@ impl Kept {
             }
         }
         self.operations.retain(|path, _| paths.contains(path));
+        found.append(&mut elsewhere);
         found
     }
 
@@ -167,8 +175,9 @@ impl Kept {
     }
 
     /// The runs from the history kept and `live`: each live operation over the history's record of
-    /// it, else after the history, in the folder's order. A history read `again` is copied whole;
-    /// else only the records that differ are, unless a reader still holds the list given before.
+    /// it, unless that alone says how it ended, else after the history, in the folder's order. A
+    /// history read `again` is copied whole; else only the records that differ are, unless a reader
+    /// still holds the list given before.
     fn put_together(&mut self, live: Vec<Record>, again: bool) {
         let (records, at): (&[Record], _) = match &self.history {
             Some(history) => (&history.records, Some(&history.at)),
@@ -187,6 +196,7 @@ impl Kept {
         }
         for run in &live {
             match at.and_then(|at| at.get(&run.operation_id)) {
+                Some(&index) if records[index].told() && !run.told() => {}
                 Some(&index) => {
                     runs[index].clone_from(run);
                     self.over.push(index);
