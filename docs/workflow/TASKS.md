@@ -1849,8 +1849,9 @@ landing](#the-default-landing)).
   `TIP`, its branch and that branch's tip in the main checkout (none before the branch is made,
   when an assessment reads the brief alone); `GATES`, the task's gate decisions that stand
   ([below](#gate-decisions)); and `CHECK PATHS`, the paths the branch changes since it left the
-  default branch that `[land] check_paths` names, which the `review` guideline asks for, so an
-  assessor need not find the tests in a diff.
+  default branch (`origin`'s as last fetched, where the checkout's is behind it) that
+  `[land] check_paths` names, which the `review` guideline asks for, so an assessor need not
+  find the tests in a diff.
 - **`just tasks runs SLUG [--tip SHA]`** prints what the recorder kept of the task at its
   branch's tip in the main checkout, or at the commit `--tip` names there, read as the `tests`
   stamp reads it (`crates/tasks/src/cli/commands/runs.rs`): `TIP`; `RUNS`, a row for each build
