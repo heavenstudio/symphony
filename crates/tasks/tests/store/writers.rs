@@ -321,3 +321,33 @@ fn an_opening_whose_line_is_refused_still_opens_its_board() {
     );
     assert_eq!(store.get("old/one").unwrap().title, "Made at this version");
 }
+
+#[test]
+fn a_release_older_than_the_newest_seen_in_the_last_day_is_told_in_the_openings_one_read() {
+    let client = database();
+    let release = |name: &str| {
+        let path = format!("/home/ana/symphony/releases/{name}/bin/tasks");
+        Opening::write().by(Program::named("tasks", &path))
+    };
+    let (old, new) = (release("release-2026-12-22"), release("release-2026-12-24"));
+    let told = |how: &Opening| opened(&client, how, HOST).unwrap().older_release();
+    assert_eq!(told(&old), None, "alone on the board");
+    opened(&client, &new, "studio").unwrap();
+    let store = opened(&client, &old, HOST).unwrap();
+    assert_eq!(store.database().requests(), 1, "its one read");
+    let said = store.older_release().unwrap();
+    assert!(
+        said.contains("release-2026-12-22") && said.contains("release-2026-12-24"),
+        "{said}"
+    );
+    assert_eq!(told(&new), None, "the newest");
+    assert_eq!(told(&Opening::write().by(gate())), None, "no release's");
+    // Gone back from, it is the newest no more a day after it last ran.
+    age(&client, "tasks", "studio", DAY + HOUR);
+    Raw::of(&client)
+        .table("writer")
+        .matching(json!({"host": HOST, "path": new.program.path}))
+        .delete()
+        .unwrap();
+    assert_eq!(told(&old), None);
+}

@@ -12,6 +12,11 @@
 //! ahead of its build writes nothing, refused before any write. The table is schemaless and its line
 //! is written without the schema guard, as builds of other schemas write it; it has no event, so a
 //! line written moves no board marker. Its times are this machine's clock ([`seen_now`]).
+//!
+//! A program an installed release holds is named by its path (`releases/NAME/bin/PROGRAM`,
+//! [`release_of`]), so the lines say which releases work the board, from any machine: a command of
+//! an older one says so ([`Store::older_release`]), its newer read in the opening's one read, and a
+//! release's refresh names the hosts still behind it ([`hosts_behind`]).
 
 use super::statement::Statement;
 use super::{Failure, Store};
@@ -19,6 +24,7 @@ use crate::board_health::ago;
 use crate::schema::{Access, Schema};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -32,6 +38,10 @@ pub const EVERY: f64 = 3600.0;
 
 /// How recently a writer was seen, in seconds, for `tasks migrate` to count it: a week.
 pub const RECENT: f64 = 7.0 * 24.0 * 3600.0;
+
+/// How recently a release was seen, in seconds, for it to count as one that works the board: a day,
+/// so one gone back from stops being the newest a day after its last command.
+const WORKS: f64 = 24.0 * 3600.0;
 
 /// The time a line is seen at and a migrate reads lines by: this machine's clock, never a store's
 /// own ([`super::Clock`], which a test or `TASKS_NOW` pins), since a line says when a program on
@@ -108,9 +118,83 @@ pub(super) struct Kept {
     seen: f64,
 }
 
-/// The opening's read's variables, for `program` on `host`.
+/// The release whose folder holds the program at `path`, `…/releases/NAME/bin/PROGRAM`: none for
+/// any other build.
+pub fn release_of(path: &str) -> Option<&str> {
+    let mut parts = path.rsplit('/').skip(1);
+    let (bin, name, releases) = (parts.next()?, parts.next()?, parts.next()?);
+    (bin == "bin" && releases == "releases" && cut(name).is_some()).then_some(name)
+}
+
+/// When the release `name` was cut, `release-DAY` or `release-DAY.N`: its day, then its number that
+/// day.
+fn cut(name: &str) -> Option<(&str, u32)> {
+    let rest = name.strip_prefix("release-")?;
+    let (day, number) = rest.split_once('.').unwrap_or((rest, "1"));
+    let dated = day.len() == 10
+        && (day.bytes().enumerate()).all(|(at, byte)| {
+            if at == 4 || at == 7 {
+                byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        });
+    Some((day, number.parse().ok()?)).filter(|_| dated)
+}
+
+/// The writers of `lines` on hosts other than `host` that a release older than `release` last ran
+/// on, seen in the day before `now`: each host's last line of a release, by host.
+pub fn hosts_behind(lines: Vec<Writer>, release: &str, host: &str, now: f64) -> Vec<Writer> {
+    let mut last: BTreeMap<String, Writer> = BTreeMap::new();
+    for line in lines {
+        if line.host == host || now - line.seen > WORKS || release_of(&line.path).is_none() {
+            continue;
+        }
+        if last
+            .get(&line.host)
+            .is_none_or(|kept| kept.seen < line.seen)
+        {
+            last.insert(line.host.clone(), line);
+        }
+    }
+    last.into_values()
+        .filter(|line| release_of(&line.path).and_then(cut) < cut(release))
+        .collect()
+}
+
+/// The opening's read's variables, for `program` on `host`: with `since`, from when the releases
+/// that work the board are read, for a release's own program alone.
 pub(super) fn opening_vars(program: &Program, host: &str) -> Value {
-    json!({"host": host, "path": program.path})
+    let mut vars = json!({"host": host, "path": program.path});
+    if release_of(&program.path).is_some() {
+        vars["since"] = json!(seen_now() - WORKS);
+    }
+    vars
+}
+
+/// The newest release that works the board, as the same read answered, where it is newer than the
+/// one `program` is of.
+pub(super) fn newer(answer: &[Value], program: &Program) -> Option<String> {
+    let own = cut(release_of(&program.path)?)?;
+    let paths = answer.last()?.get(3)?.as_array()?;
+    (paths.iter())
+        .filter_map(|path| release_of(path.as_str()?))
+        .filter(|name| cut(name) > Some(own))
+        .max_by_key(|name| cut(name))
+        .map(str::to_string)
+}
+
+/// What a command of the release at `path` says where `newer` works the board: both, and how its
+/// machine takes the newer.
+fn older(path: &str, newer: &str) -> Option<String> {
+    let own = release_of(path)?;
+    let (machine, _) = path.rsplit_once("/releases/")?;
+    Some(format!(
+        "this command is {own}'s, older than {newer}, which works this board too: install {newer} \
+         in {machine}/releases and point {machine}/current at it ({}, docs/workflow/RELEASES.md, \
+         \"Another machine that works a board\")",
+        env!("CARGO_PKG_REPOSITORY")
+    ))
 }
 
 /// The board's version, the line and the board's additive steps `postgres::writers::OPENING`
@@ -189,6 +273,12 @@ pub(super) fn left_behind(board: &str, target: i64, behind: &[Writer], now: f64)
 }
 
 impl Store {
+    /// The one line a command says as this store's program is of a release older than the newest
+    /// that works the board: none for the newest, or for a build that is no release's.
+    pub fn older_release(&self) -> Option<String> {
+        older(&self.program, self.newer.as_deref()?)
+    }
+
     /// Every writer's line on this board, none where the table, or the board's database itself, is
     /// not there: one read.
     pub fn writers(&self) -> Result<Vec<Writer>, super::Error> {

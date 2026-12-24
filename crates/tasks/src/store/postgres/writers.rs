@@ -9,7 +9,8 @@ use std::borrow::Cow;
 
 /// The opening's one read: the board's schema version, or null before its tables are made, the
 /// line of the writer `[host, path]`, or null, or `false` where the table is not there, and how
-/// many additive steps on its contract the board has.
+/// many additive steps on its contract the board has; given `since`, then the paths of the installed
+/// releases' programs seen from that time on.
 pub(in crate::store) const OPENING: Pg<'static> = Pg::Script(
     Cow::Borrowed(
         "board_answer := jsonb_build_array(NULL::jsonb, false, 0);
@@ -23,6 +24,12 @@ IF to_regclass('writer') IS NOT NULL THEN
     board_answer := jsonb_set(board_answer, '{1}', coalesce(
         (SELECT jsonb_strip_nulls(jsonb_build_object('schema', doc -> 'schema', 'seen', doc -> 'seen'))
             FROM writer WHERE id = jsonb_build_array(v -> 'host', v -> 'path')), 'null'::jsonb));
+    IF v ? 'since' THEN
+        board_answer := jsonb_set(board_answer, '{3}', coalesce(
+            (SELECT jsonb_agg(DISTINCT doc -> 'path') FROM writer
+                WHERE doc -> 'seen' >= v -> 'since'
+                AND doc ->> 'path' LIKE '%/releases/release-%'), '[]'::jsonb));
+    END IF;
 END IF;",
     ),
     None,

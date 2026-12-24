@@ -123,6 +123,10 @@ pub struct Standing {
 /// line in its writers.
 type Mover = fn(&Store, &Opening, Found, bool, &Line) -> Result<(), Failure>;
 
+/// What the opening's one read answers: the board's version, whether its database is defined, the
+/// opener's line in its writers, its additive steps, and the newer release that works it.
+type OpeningRead = (Option<i64>, bool, Line, i64, Option<String>);
+
 /// What an opening found of the board's schema: its version (none: not made yet) and how many
 /// additive steps on that contract it has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,8 +289,8 @@ impl Store {
         }
         let mut store = Store::unchecked_board(db, clock, pid_alive, host, how);
         let own = how.schema.version();
-        store.retrying(|| {
-            let (found, defined, line, additions) = store.board_opening(&how.program)?;
+        let newer = store.retrying(|| {
+            let (found, defined, line, additions, newer) = store.board_opening(&how.program)?;
             if let Some(live) = &how.live {
                 went_back(live, found)?;
             }
@@ -309,7 +313,7 @@ impl Store {
             if let (Some(live), Some(found)) = (&how.live, found.version) {
                 live::seen::record(live, found, store.now());
             }
-            match (decided, mover) {
+            let opened = match (decided, mover) {
                 (Opened::Current, _) => {
                     store.record_writer(&how.program, &how.schema, how.access, &line);
                     Ok(())
@@ -323,8 +327,10 @@ impl Store {
                     "{}{NO_MOVER}",
                     schema::Named::of(how.project.as_deref()).board
                 )))),
-            }
+            };
+            opened.map(|()| newer)
         })?;
+        store.newer = newer;
         // Opened to read, by the rule: the one opening whose writes take a board one schema ahead
         // that lets an older Symphony write it ([`schema::COMPATIBLE`]). The rule refuses a reader
         // every board but one at its schema or one ahead, so no reader got here by a migration.
@@ -529,21 +535,30 @@ impl Store {
             named_server: false,
             authority: None,
             reader: false,
+            program: how.program.path.clone(),
+            newer: None,
             person: None,
             machine: false,
         }
     }
 
     /// As [`Store::board_schema`], with `program`'s line in the board's writers on this host and the
-    /// board's count of additive steps, in the same one read ([`postgres::writers::OPENING`]).
-    fn board_opening(&self, program: &Program) -> Result<(Option<i64>, bool, Line, i64), Failure> {
+    /// board's count of additive steps and the newer release that works it, in the same one read
+    /// ([`postgres::writers::OPENING`]).
+    fn board_opening(&self, program: &Program) -> Result<OpeningRead, Failure> {
         let vars = writers::opening_vars(program, &self.host);
         let answer = self.request(Statement::from(postgres::writers::OPENING), vars);
         let opened = answer.map(|answer| {
             let (found, line, additions) = writers::opened(&answer);
-            (found, true, line, additions)
+            (
+                found,
+                true,
+                line,
+                additions,
+                writers::newer(&answer, program),
+            )
         });
-        self.absent_board(opened, (None, false, Line::NoTable, 0))
+        self.absent_board(opened, (None, false, Line::NoTable, 0, None))
     }
 
     /// The additive steps on its contract this store may use on its board now: the fewer of its own

@@ -152,3 +152,92 @@ fn a_program_is_named_by_its_file_name_and_this_process_by_its_executable() {
     );
     assert_eq!(Program::this(), this, "the same each time");
 }
+
+/// The path of `release`'s `tasks` on some machine.
+fn installed(release: &str) -> String {
+    format!("/home/ana/.local/share/symphony/releases/{release}/bin/tasks")
+}
+
+#[test]
+fn a_program_is_a_releases_by_the_folder_it_is_installed_in_and_no_other_build_is() {
+    for release in ["release-2026-12-24", "release-2026-12-24.12"] {
+        assert_eq!(release_of(&installed(release)), Some(release));
+    }
+    for other in [
+        "/work/alpha/.target/debug/tasks",
+        "/work/releases/release-2026-12-24/tasks",
+        "/work/releases/release-2026-12-24/lib/tasks",
+        "/work/kept/release-2026-12-24/bin/tasks",
+        "/work/releases/nightly/bin/tasks",
+        "/work/releases/release-2026-12/bin/tasks",
+        "/work/releases/release-2026-12x24/bin/tasks",
+        "/work/releases/release-2026-12-2x/bin/tasks",
+        "/work/releases/release-2026-12-24.x/bin/tasks",
+        "tasks",
+    ] {
+        assert_eq!(release_of(other), None, "{other}");
+    }
+}
+
+#[test]
+fn a_release_reads_the_newest_that_works_the_board_only_where_it_is_newer() {
+    let read = |own: &str, seen: &[&str]| {
+        let paths: Vec<String> = seen.iter().map(|release| installed(release)).collect();
+        newer(
+            &[Value::Null, json!([28, null, 7, paths])],
+            &Program::named("tasks", own),
+        )
+    };
+    let own = installed("release-2026-12-22.9");
+    let all = [
+        "release-2026-12-22.9",
+        "release-2026-12-22.10",
+        "release-2026-12-22",
+        "release-2026-12-21.11",
+    ];
+    // By number, not by letter.
+    assert_eq!(read(&own, &all).as_deref(), Some("release-2026-12-22.10"));
+    assert_eq!(
+        read(&own, &["release-2027-01-01", "release-2026-12-22.10"]).as_deref(),
+        Some("release-2027-01-01")
+    );
+    assert_eq!(read(&own, &[all[0], all[2], all[3]]), None, "the newest");
+    assert_eq!(read(&own, &[]), None);
+    assert_eq!(read("/work/.target/debug/tasks", &all), None, "no release");
+    // A board without the writer record answers no paths.
+    let program = Program::named("tasks", &own);
+    assert_eq!(newer(&[json!([17, false, 0])], &program), None);
+    // Only a release's own program asks for them.
+    assert!(opening_vars(&program, "mini").get("since").is_some());
+    let build = Program::named("tasks", "/work/.target/debug/tasks");
+    assert!(opening_vars(&build, "mini").get("since").is_none());
+}
+
+#[test]
+fn a_host_is_behind_by_the_release_it_last_ran_in_the_last_day_and_this_one_never_is() {
+    let on = |host: &str, release: &str, ago: f64| Writer {
+        path: installed(release),
+        ..line("tasks", host, 28, NOW - ago)
+    };
+    let (old, new) = ("release-2026-12-22", "release-2026-12-24");
+    let lines = vec![
+        on("this-host", old, 0.0),
+        on("behind", old, 60.0),
+        on("updated", old, 60.0),
+        on("updated", new, 30.0),
+        on("gone-back", new, 60.0),
+        on("gone-back", old, 30.0),
+        on("a-day-ago", old, DAY),
+        on("quiet", old, DAY + 1.0),
+        on("newer", "release-2026-12-24.2", 0.0),
+        line("tasks", "a-build", 28, NOW),
+    ];
+    let behind = hosts_behind(lines, new, "this-host", NOW);
+    let hosts: Vec<&str> = behind.iter().map(|line| line.host.as_str()).collect();
+    assert_eq!(hosts, ["a-day-ago", "behind", "gone-back"]);
+    assert!(
+        behind
+            .iter()
+            .all(|line| release_of(&line.path) == Some(old))
+    );
+}

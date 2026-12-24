@@ -547,7 +547,19 @@ fn a_refresh_installs_moves_the_boards_its_writers_allow_points_current_and_wait
         "{status}"
     );
 
-    // A release that keeps the schema current names moves nothing.
+    // A release that keeps the schema current names moves nothing, and names each other host whose
+    // last command on a board was an older release's.
+    let there = "/home/ana/.local/share/symphony/releases/release-2026-11-01/bin/tasks";
+    let seen = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    Raw::of(&alpha_db)
+        .row("writer", json!(["studio", there]))
+        .put(json!({
+            "program": "tasks", "path": there, "host": "studio", "schema": 19, "seen": seen,
+        }))
+        .unwrap();
     fixture.land("crates/core/notes.txt", Some("b\n"), "a landing after it");
     let (code, out, err) = fixture.release_with(NOW + DAY, &["--check", CHECK], &extra);
     assert_eq!(code, 0, "{out}{err}");
@@ -562,6 +574,18 @@ fn a_refresh_installs_moves_the_boards_its_writers_allow_points_current_and_wait
         "names {NEXT} (it named {RELEASE}, which stays installed)"
     )));
     assert!(!out.contains("refresh-alpha"), "no board is judged: {out}");
+    assert!(
+        out.contains(&format!(
+            "release: refresh: alpha: studio still runs release-2026-11-01 on its board, behind \
+             {NEXT} (last seen "
+        )),
+        "{out}"
+    );
+    assert_eq!(
+        out.matches(" still runs ").count(),
+        1,
+        "not this host: {out}"
+    );
     assert_eq!(migrated(&fixture).lines().count(), 2, "no migrate ran");
     assert_eq!(current(&fixture).as_deref(), Some(NEXT));
 }

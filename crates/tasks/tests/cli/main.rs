@@ -48,6 +48,7 @@ mod launch_rollback;
 mod limits;
 mod main_only;
 mod monitor;
+mod older_release;
 mod output;
 mod owner_ok;
 mod people;

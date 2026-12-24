@@ -38,6 +38,9 @@
 //!   release, or says it has not yet, with what its reload said in its log since `current` moved
 //!   ([`server`], [`reload_said`]). A project's build serving takes the release by a stop and a
 //!   start, the owner's word, never the refresh's.
+//! - **The hosts still behind.** Each other host whose last command on a registered project's board
+//!   was an older release's, in the last day, is named ([`behind`]): `current` reaches this machine
+//!   alone.
 //!
 //! Each project whose board is judged is one step, `refresh-ID`, ending in one of three: green
 //! (moved, or nothing to move); **the project's to finish** (writers to rebuild, a board below the
@@ -176,6 +179,10 @@ pub(crate) fn release(
         let line = server(machine, before, logged, against, &boards);
         server_line = Some(line.clone());
         say(&mut refresh, out, line);
+        let host = symphony_board::sys::hostname();
+        for line in behind(&registry, against.tag, &host, seen_now()) {
+            say(&mut refresh, out, line);
+        }
     }
     let look = super::updates::Look {
         against,
@@ -251,6 +258,33 @@ fn told(refresh: Refresh, out: &mut dyn Write) -> Refresh {
         );
     }
     refresh
+}
+
+/// Each host other than `host` that works a registered project's board and last ran a release older
+/// than `tag` there, in the day before `now`, by project: what `current` here does not reach. A
+/// board that cannot be read names none.
+fn behind(registry: &Registry, tag: &str, host: &str, now: f64) -> Vec<String> {
+    let mut said = Vec::new();
+    for entry in &registry.projects {
+        let lines = symphony_board::git::checkout_common_dir(&entry.root)
+            .and_then(|common| {
+                Home::in_common(&common)
+                    .writers(symphony_board::DATABASE)
+                    .ok()
+            })
+            .unwrap_or_default();
+        for line in symphony_board::hosts_behind(lines, tag, host, now) {
+            said.push(format!(
+                "{}: {} still runs {} on its board, behind {tag} (last seen {} ago): {tag} is \
+                 installed there by whoever may act there",
+                entry.id,
+                line.host,
+                symphony_board::release_of(&line.path).unwrap_or_default(),
+                symphony_board::board_health::ago(now - line.seen)
+            ));
+        }
+    }
+    said
 }
 
 /// How a project's board ended in a refresh, for its update ([`super::updates`]).
