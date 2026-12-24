@@ -127,7 +127,7 @@ fn each_command_at_the_tip_is_its_newest_run_and_the_check_with_no_run_is_said()
 fn a_red_command_says_why_and_work_under_the_task_says_whose_it_is() {
     let mut signalled = red(2, "just test-rs -p board", TIP, 0);
     signalled.exit_code = None;
-    signalled.signal = Some(9);
+    signalled.signal = Some(11);
     let runs = [
         red(1, "just lint-rs", TIP, 101),
         signalled,
@@ -151,7 +151,7 @@ fn a_red_command_says_why_and_work_under_the_task_says_whose_it_is() {
                 at(1060.0)
             ),
             format!(
-                "  red      test   just test-rs -p board  {}  60 s  agent-2  ended by signal 9",
+                "  red      test   just test-rs -p board  {}  60 s  agent-2  ended by signal 11",
                 at(2060.0)
             ),
             format!(
@@ -489,6 +489,36 @@ fn a_red_runs_log_is_followed_by_the_first_tests_it_failed_then_how_many_more() 
     assert!(
         lines[first + under.len()].starts_with("TESTS"),
         "{lines:#?}"
+    );
+}
+
+/// A run somebody stopped is `stopped`, never `red`, with the log it kept and the tests it had
+/// failed by then, and the green of its command before it stands.
+#[test]
+fn a_stopped_run_is_listed_as_stopped_with_the_tests_it_had_failed() {
+    let board = "just test-rs -p board";
+    let runs = [
+        green(1, board, TIP),
+        kept(red(2, board, TIP, 143), "logs/2026-01-01/a.log", None),
+    ];
+    let lines = printed_failing(&runs, Ok(""), &|_| Some(failing(1, None)));
+    assert_eq!(
+        lines[1..],
+        [
+            "RUNS at 4be91c2, each command's newest run there:".to_string(),
+            format!("  green  test  {board}  {}  60 s  agent-1", at(1060.0)),
+            "NOT RUN at 4be91c2: no build or test evidence from these attempts".into(),
+            format!(
+                "  stopped  test  {board}  {}  agent-2  exit 143",
+                at(2060.0)
+            ),
+            format!(
+                "  LOG of the stopped `{board}` at {}, what it said by then: /board/runs/logs/2026-01-01/a.log",
+                at(2060.0)
+            ),
+            "    failed t0".into(),
+            format!("TESTS met: Green at 4be91c2: `{board}`"),
+        ]
     );
 }
 

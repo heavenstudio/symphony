@@ -12,9 +12,10 @@
 //! They read and decide nothing themselves: the task page's gates (`symphony::gates`) draw them, and
 //! the land goes by them ([`crate::land::needs`]), the same readers; [`reds`] names a red run for
 //! the land's refusal, and [`at_tip`] and [`newest_of`] what `just tasks runs` prints of the runs
-//! [`tests`] reads. A run its runner refused ([`refused`]) is no run of its command to any of them:
-//! it built and ran nothing, so it is neither a red nor a green at its commit, and what the command
-//! showed there before it still stands.
+//! [`tests`] reads. A run its runner refused ([`refused`]), or one somebody stopped ([`stopped`]),
+//! is no run of its command to any of them: it built and ran nothing, or was not let finish, so it
+//! is neither a red nor a green at its commit, and what the command showed there before it still
+//! stands.
 
 use super::posted::{self, Approval, Posted};
 use super::{Catalogue, Needs, short};
@@ -22,6 +23,7 @@ use crate::Message;
 use crate::cli::machine_work::recorded::{Phase, Record, Step};
 use crate::people::MachinePerson;
 use std::path::Path;
+use symphony_api::End;
 
 /// The route the owner's uploads are served under, `<sha256>.<ext>` after it, whatever the
 /// project's artifacts folder is called: the Symphony's `uploads::ROUTE`.
@@ -134,8 +136,15 @@ pub fn red(run: &Record) -> Option<String> {
     }
 }
 
-/// Why a finished attempt supplies no build or test evidence: a command that never started,
-/// the runner's refusal ([`crate::runs::refused`]), or a successful empty test selection.
+/// Whether the finished `run` was stopped from outside before it ended by itself (Ctrl-C, a
+/// hang-up, a `kill`), as its line in the day files says it ([`End::Interrupted`]).
+pub fn stopped(run: &Record) -> bool {
+    End::of(true, run.exit_code, run.signal) == End::Interrupted
+}
+
+/// Why a finished attempt supplies no build or test evidence: a command that never started, one
+/// that was stopped ([`stopped`]), the runner's refusal ([`crate::runs::refused`]), or a
+/// successful empty test selection.
 /// The process's exit remains its own; an empty-test reason never hides a failure.
 pub fn refused(run: &Record) -> Option<&str> {
     if run.state != Step::Finished {
@@ -143,6 +152,9 @@ pub fn refused(run: &Record) -> Option<&str> {
     }
     if run.started_at.is_none() && run.reason.starts_with("its command did not start") {
         return Some(&run.reason);
+    }
+    if stopped(run) {
+        return Some("stopped before it ended");
     }
     run.refused().or_else(|| {
         (run.phase == Phase::Test && run.exit_code == Some(0) && run.signal.is_none())

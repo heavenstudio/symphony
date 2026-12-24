@@ -337,6 +337,29 @@ fn a_stray_red_run_is_named_with_what_clears_it_and_a_green_rerun_of_it_does() {
     assert_eq!(met[0].0, "tests");
 }
 
+/// A run somebody stopped holds no land, and a red of its command before it still does.
+#[test]
+fn a_stopped_run_holds_no_land_and_hides_no_red_before_it() {
+    let tests = needed(&["tests"], Some(TIP));
+    let other = run(1, "cargo test -p x", Phase::Test, 0);
+    let halted = run(3, "cargo test -p y", Phase::Test, 143);
+    let (met, missing) = standing(
+        &tests,
+        TIP,
+        &evidence(&[], vec![other.clone(), halted.clone()]),
+    );
+    assert!(missing.is_empty(), "{missing:?}");
+    assert_eq!(met[0].0, "tests");
+    let red = run(2, "cargo test -p y", Phase::Test, 101);
+    let (_, missing) = standing(&tests, TIP, &evidence(&[], vec![other, red, halted]));
+    assert!(
+        missing[0]
+            .detail
+            .starts_with("red at 4be91c2: `cargo test -p y` (exit 101); "),
+        "{missing:?}"
+    );
+}
+
 #[test]
 fn a_refusal_names_each_missing_stamp_and_who_gives_it() {
     let missing = |names: &[&str]| -> Vec<Missing> {

@@ -8,7 +8,8 @@
 //! runner, and under it the first few tests it failed, then how many more, where its end line in
 //! the day files names them (`crate::runs::failed`).
 //! A command its runner refused there before building or running anything is named apart, with the
-//! refusal's line: no run of the command, so no red and no green (`stamps::read::refused`).
+//! refusal's line: no run of the command, so no red and no green (`stamps::read::refused`). So is
+//! a run somebody stopped, with how it ended, its log and the tests it had failed by then.
 //! The tip is the task's branch's in the main checkout, else the commit `--tip` names there.
 //!
 //! It reads what the land and the task page read: the recorder's runs (`recorded::runs`), the task
@@ -138,9 +139,9 @@ pub(super) struct Shown<'a> {
 /// run there that kept a log, oldest first within its command, each followed by the tests it
 /// failed as the recorder kept them ([`failed_lines`]), `TESTS`, the `tests` stamp as its
 /// reader reads it (after `NOT RUN`, attempts with no qualifying evidence, each with its
-/// reason, when there are any), `CHECK`, the `[verdicts] check` at the tip as its gate reads it (none when the
-/// project names none), and `ELSEWHERE`, the task's runs at other commits (none when there are
-/// none).
+/// reason and a stopped one's `LOG` line, when there are any), `CHECK`, the `[verdicts] check` at
+/// the tip as its gate reads it (none when the project names none), and `ELSEWHERE`, the task's
+/// runs at other commits (none when there are none).
 pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
     let (tip, at) = (shown.tip, short(shown.tip));
     let ours = |task: &str| shown.ours.iter().any(|ours| ours == task);
@@ -163,17 +164,9 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
             .flat_map(|command| command.before.iter().copied().chain([command.newest]));
         for run in each {
             lines.extend(argv_line(run));
-            let red = run.state == Step::Finished && read::red(run).is_some();
-            let Some(log) = log_of(run).filter(|_| red) else {
-                continue;
-            };
-            lines.push(format!(
-                "  LOG of the red `{}` at {}, what failed is at its end: {log}",
-                run.label,
-                local_minute(when(run))
-            ));
-            let failed = (shown.failed)(run).unwrap_or_default();
-            lines.extend(failed_lines(&failed));
+            if run.state == Step::Finished && read::red(run).is_some() {
+                lines.extend(log_lines(shown, run, "red", "what failed is at its end"));
+            }
         }
     }
     if !found.refused.is_empty() {
@@ -186,6 +179,9 @@ pub(super) fn lines(shown: &Shown<'_>) -> Vec<String> {
         lines.extend(columns(&rows).into_iter().map(|row| format!("  {row}")));
         for run in &found.refused {
             lines.extend(argv_line(run));
+            if read::stopped(run) {
+                lines.extend(log_lines(shown, run, "stopped", "what it said by then"));
+            }
         }
     }
     let tests = read::tests_with_asides(shown.runs, tip, ours, shown.asides);
@@ -228,10 +224,26 @@ fn argv_line(run: &Record) -> Option<String> {
     })
 }
 
-/// How many of a red run's failed tests are named under its `LOG` line; the rest are counted.
+/// The `LOG` line of `run`, called `word`, whose log holds `what`, then the tests it failed
+/// ([`failed_lines`]); none for a run that kept no log.
+fn log_lines(shown: &Shown<'_>, run: &Record, word: &str, what: &str) -> Vec<String> {
+    let Some(log) = log_of(run) else {
+        return Vec::new();
+    };
+    let mut lines = vec![format!(
+        "  LOG of the {word} `{}` at {}, {what}: {log}",
+        run.label,
+        local_minute(when(run))
+    )];
+    let failed = (shown.failed)(run).unwrap_or_default();
+    lines.extend(failed_lines(&failed));
+    lines
+}
+
+/// How many of a run's failed tests are named under its `LOG` line; the rest are counted.
 pub(super) const FAILED_NAMED: usize = 5;
 
-/// The lines under a red run's `LOG` line naming the tests it failed: the first [`FAILED_NAMED`],
+/// The lines under a run's `LOG` line naming the tests it failed: the first [`FAILED_NAMED`],
 /// each with its binary when known, then how many more; none for none.
 fn failed_lines(failed: &[FailedTest]) -> Vec<String> {
     let mut lines: Vec<String> = (failed.iter().take(FAILED_NAMED))
@@ -307,15 +319,20 @@ fn row(slug: &str, command: &read::Command<'_>) -> Vec<String> {
     ]
 }
 
-/// The row of `run`, which its runner refused: its phase, command, when, who and the refusal's
-/// line, and whose it is when work under the task `slug` ran it.
+/// The row of `run`, which its runner refused or somebody stopped: its phase, command, when, who
+/// and the refusal's line or how it ended, and whose it is when work under the task `slug` ran it.
 fn refused_row(slug: &str, run: &Record) -> Vec<String> {
-    let mut notes = vec![read::refused(run).unwrap_or_default().to_string()];
+    let (state, why) = if read::stopped(run) {
+        ("stopped", read::red(run))
+    } else {
+        ("not run", read::refused(run).map(str::to_string))
+    };
+    let mut notes = vec![why.unwrap_or_default()];
     if let Some(task) = run.task.as_deref().filter(|task| *task != slug) {
         notes.push(format!("for {task}"));
     }
     vec![
-        "not run".into(),
+        state.into(),
         phase(run).into(),
         run.label.clone(),
         local_minute(when(run)),
