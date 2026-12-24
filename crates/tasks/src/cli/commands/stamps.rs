@@ -6,10 +6,10 @@
 //! `needs` writes its assessment ([`crate::Store::set_needs`]).
 
 use super::{Context, Stop};
-use crate::land::{Settings, check_paths};
+use crate::land::{REMOTE, Settings, check_paths};
 use crate::on_review::{evidence_branch, published_tip};
 use crate::stamps::{Catalogue, Needs, said, short};
-use crate::sweep::git::rev;
+use crate::sweep::git::{ancestor, rev};
 use crate::sweep::trigger::main_checkout;
 use crate::{Store, Task};
 use std::path::{Path, PathBuf};
@@ -75,7 +75,7 @@ fn catalogue_lines(catalogue: &Catalogue, main: Option<&Path>) -> Vec<String> {
 /// What `stamps SLUG` adds for `task`: its needs as they stand (its assessment, else the
 /// catalogue's defaults), its gate decisions that stand ([`crate::gates`]), its branch's tip in
 /// the main checkout `main`, and what of `[land] check_paths` the branch changes from where it left
-/// the default branch.
+/// the default branch: the remote's as last fetched, where the checkout's own is behind it.
 fn task_lines(
     store: &Store,
     task: &Task,
@@ -121,7 +121,14 @@ fn task_lines(
     };
     lines.push(format!("TIP {branch} {tip}"));
     let touched = Settings::of(main).and_then(|settings| {
-        let base = format!("refs/heads/{}", settings.default_branch);
+        let branch = &settings.default_branch;
+        let mut base = format!("refs/heads/{branch}");
+        // A checkout nobody pulled lags the main a task forked from, and what main changed in
+        // between would read as the task's.
+        let fetched = format!("refs/remotes/{REMOTE}/{branch}");
+        if ancestor(main, &base, &fetched) {
+            base = fetched;
+        }
         check_paths::touched(main, &base, &tip, &settings.check_paths)
     });
     match touched {

@@ -334,3 +334,36 @@ fn needs_is_refused_to_the_tasks_own_sessions_and_on_what_it_cannot_take() {
         )
     );
 }
+
+/// Two checks main took since: neither is the branch's, whether the checkout's main is past the
+/// commit the branch forked from or behind it.
+#[test]
+fn check_paths_are_the_branchs_own_with_main_ahead_of_its_base_or_behind_it() {
+    let (c, root) = in_project("stamps-stale", "[project]\nname = \"p\"\n");
+    worked(&c);
+    let old = git_says(&root, &["rev-parse", "main"]);
+    let main_takes = |check: &str| {
+        let tip = branch(
+            &root,
+            &format!("land/{check}"),
+            &[&format!("tests/{check}.rs")],
+        );
+        git(&root, &["merge", "-q", "--ff-only", &tip]);
+        tip
+    };
+    main_takes("before");
+    let tip = branch(&root, "tools/query", &["tests/query.rs"]);
+    let own = format!(
+        "CHECK PATHS {} changes what [land] check_paths names:\n  tests/query.rs\n",
+        &tip[..7]
+    );
+    let says_its_own = |main: &str| {
+        let out = c.ok("", &["stamps", "tools/query"]);
+        assert!(out.ends_with(&own), "main {main}: {out}");
+    };
+    let new = main_takes("after");
+    says_its_own("ahead");
+    git(&root, &["update-ref", "refs/remotes/origin/main", &new]);
+    git(&root, &["reset", "-q", "--hard", &old]);
+    says_its_own("behind");
+}
