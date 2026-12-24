@@ -227,8 +227,7 @@ impl Shared {
     /// says, or, with no word, an HTTPS origin this machine names ([`Gate::names_page`]), whose
     /// file is read here.
     pub(crate) fn own_page(&self, origin: &str, host: &str, signed: Option<&str>) -> bool {
-        own_origin(origin, host, signed)
-            || (signed.is_none() && self.gate.names_page(origin, host))
+        own_origin(origin, host, signed) || (signed.is_none() && self.gate.names_page(origin, host))
     }
 
     /// A canonical file path must stay out of repository metadata, including a common directory
