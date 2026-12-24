@@ -203,12 +203,33 @@ impl Postgres {
     /// that it is ready, or that it ended. One that says neither by then is left running, never
     /// signalled, and the caller told so: it is replaying its log, or stuck. A scratch board's
     /// ends with this process ([`Postgres::owned`]); any other's outlives it. Refused while the
-    /// board is held. Under the starters' lock.
+    /// board is held. Under the starters' lock, which a server already up is found without
+    /// ([`Postgres::found`]).
     pub fn ensure(&self) -> Result<Serving, ServerError> {
+        if let Some(serving) = self.found() {
+            return Ok(serving);
+        }
         let _starters = self.home.lock(Doing::Starting)?;
         self.home.allow_postgresql()?;
         self.home.unheld()?;
         self.serve()
+    }
+
+    /// Its server when it is up and stays up, looked for without the starters' lock, so a board's
+    /// commands do not queue for it. None wherever a start has something to do, to wait for or to
+    /// refuse, which it does under the lock: no engine named yet, a board held or moving, a server
+    /// not ready or on its way out, or a holder of the lock that is about to stop it.
+    fn found(&self) -> Option<Serving> {
+        self.home.allow_postgresql().ok()?;
+        self.home.identity().ok()??;
+        if self.home.held().is_some() || self.home.another_than_a_start() {
+            return None;
+        }
+        let record = self.recorded()?;
+        if self.starter_ended(&record).is_some() {
+            return None;
+        }
+        self.serving(Some(record), &self.version().ok()?).ok()?
     }
 
     /// [`Postgres::ensure`] under the caller's starters' lock, also while that caller holds the

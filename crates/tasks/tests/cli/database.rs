@@ -268,7 +268,7 @@ fn a_held_board_refuses_every_command_naming_the_hold_until_its_release() {
 
 /// The Symphony's read of a board whose starters' lock another holds (a start, a snapshot, a
 /// restore) is refused once its bound passes, naming the holder, rather than hold the thread that
-/// serves its pages; it starts no server. A holder that writes no note is said as one.
+/// serves its pages; it starts no server. A holder with no note is said to have none, no older build.
 #[test]
 fn the_symphonys_read_waits_on_anothers_start_at_most_its_bound() {
     let alpha = Alpha::new("database-read-wait");
@@ -304,9 +304,8 @@ fn the_symphonys_read_waits_on_anothers_start_at_most_its_bound() {
     assert_eq!(
         refused,
         format!(
-            "the board's starters' lock ({}) is held by a starter that says nothing of what it \
-             does (a build without the lock's note); this read waits at most 5 s for it, and the \
-             next one tries again",
+            "the board's starters' lock ({}) is held by another command, with no note now of \
+             what it does; this read waits at most 5 s for it, and the next one tries again",
             dir.join("lock").display()
         )
     );
