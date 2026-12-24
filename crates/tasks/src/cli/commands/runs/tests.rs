@@ -492,16 +492,18 @@ fn a_red_runs_log_is_followed_by_the_first_tests_it_failed_then_how_many_more() 
     );
 }
 
-/// A run somebody stopped is `stopped`, never `red`, with the log it kept and the tests it had
-/// failed by then, and the green of its command before it stands.
+/// A run somebody stopped is `stopped`, never `red`, with the log it kept, or that none was kept to
+/// tell whether a test had failed, and the green of its command before it stands.
 #[test]
-fn a_stopped_run_is_listed_as_stopped_with_the_tests_it_had_failed() {
+fn a_stopped_run_is_listed_as_stopped_and_says_when_no_log_tells_of_its_tests() {
     let board = "just test-rs -p board";
-    let runs = [
-        green(1, board, TIP),
-        kept(red(2, board, TIP, 143), "logs/2026-01-01/a.log", None),
-    ];
-    let lines = printed_failing(&runs, Ok(""), &|_| Some(failing(1, None)));
+    let mut told = kept(red(2, board, TIP, 143), "logs/2026-01-01/a.log", None);
+    told.invocation = Some(recorded::Invocation {
+        stopped: Some(recorded::Stopped { failed: None }),
+        ..recorded::Invocation::default()
+    });
+    let runs = [green(1, board, TIP), told, red(3, board, TIP, 143)];
+    let lines = printed(&runs, Ok(""));
     assert_eq!(
         lines[1..],
         [
@@ -513,10 +515,14 @@ fn a_stopped_run_is_listed_as_stopped_with_the_tests_it_had_failed() {
                 at(2060.0)
             ),
             format!(
+                "  stopped  test  {board}  {}  agent-3  exit 143; no log was kept to tell whether \
+                 a test had failed",
+                at(3060.0)
+            ),
+            format!(
                 "  LOG of the stopped `{board}` at {}, what it said by then: /board/runs/logs/2026-01-01/a.log",
                 at(2060.0)
             ),
-            "    failed t0".into(),
             format!("TESTS met: Green at 4be91c2: `{board}`"),
         ]
     );

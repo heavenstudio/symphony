@@ -468,6 +468,33 @@ fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
     }
 }
 
+/// A stop once a test had failed clears no failure: the run is a red, over a green before it too,
+/// and the same run whose log told of none is passed over.
+#[test]
+fn a_run_stopped_after_a_test_had_failed_is_a_red_naming_it() {
+    use crate::cli::machine_work::recorded::{Invocation, Stopped};
+    let label = "just test-rs -p board";
+    let before = run(1, SLUG, label, Test, TIP, Finished, 0);
+    let halted = |failed: Option<&str>| {
+        let mut halted = run(2, SLUG, label, Test, TIP, Finished, 143);
+        halted.invocation = Some(Invocation {
+            stopped: Some(Stopped {
+                failed: failed.map(str::to_string),
+            }),
+            ..Invocation::default()
+        });
+        [before.clone(), halted]
+    };
+    let why = "exit 143, stopped after a test failed: test a ... FAILED";
+    let failed = halted(Some("test a ... FAILED"));
+    assert!(!tests(&failed, TIP, ours).met);
+    assert_eq!(
+        reds(&failed, TIP, ours),
+        [(label.to_string(), why.to_string())]
+    );
+    assert!(tests(&halted(None), TIP, ours).met);
+}
+
 /// What [`at_tip`] holds, by operation number: each command's newest and the runs before it, then
 /// the runs elsewhere.
 fn numbered(found: &AtTip<'_>) -> (Vec<(u8, Vec<u8>)>, Vec<u8>) {

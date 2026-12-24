@@ -3309,6 +3309,36 @@ fn a_quiet_selector_needs_a_completed_check_and_keeps_its_actual_arguments() {
     }
 }
 
+/// A run stopped once a test had failed is a red, one stopped before any had is no run of its
+/// command, and an operation with no pipeline says it too, though its log goes as it ends.
+#[test]
+fn a_stopped_run_keeps_whether_a_test_had_failed_by_then() {
+    let case = Case::new();
+    for (n, (said, failed)) in [
+        ("test a ... ok", None),
+        ("test a ... FAILED", Some("test a ... FAILED")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let folders = Folders::new(&format!("recorder-stopped-{n}"));
+        let repo = repository(&folders.dir.join("repo"));
+        let script = format!("echo '{said}'; kill -TERM $$");
+        let args = ["run", "--phase", "test", "--", "sh", "-c", &script];
+        let done = output(
+            tasks(&case, &folders, None, &args)
+                .current_dir(&repo)
+                .stdin(Stdio::null()),
+        )
+        .unwrap();
+        assert_eq!(done.status.signal(), Some(libc::SIGTERM), "{done:?}");
+        let record = folders.once(Step::Finished);
+        let stopped = record.stopped().expect("its log was read");
+        assert_eq!(stopped.failed.as_deref(), failed);
+        assert_eq!(read::refused(&record).is_none(), failed.is_some());
+    }
+}
+
 #[test]
 fn ordinary_operations_keep_different_argv_under_the_same_label_red_without_a_pipeline() {
     let case = Case::new();

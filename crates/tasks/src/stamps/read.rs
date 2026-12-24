@@ -128,18 +128,28 @@ pub fn began(run: &Record) -> f64 {
 
 /// Why the finished `run` is red, `None` when it is green.
 pub fn red(run: &Record) -> Option<String> {
-    match (run.exit_code, run.signal) {
-        (Some(0), _) => None,
-        (Some(code), _) => Some(format!("exit {code}")),
-        (None, Some(signal)) => Some(format!("ended by signal {signal}")),
-        (None, None) => Some("ended without a status".into()),
-    }
+    let why = match (run.exit_code, run.signal) {
+        (Some(0), _) => return None,
+        (Some(code), _) => format!("exit {code}"),
+        (None, Some(signal)) => format!("ended by signal {signal}"),
+        (None, None) => "ended without a status".into(),
+    };
+    Some(match failed_by_stop(run) {
+        Some(line) => format!("{why}, stopped after a test failed: {line}"),
+        None => why,
+    })
+}
+
+/// The first test that had failed when somebody stopped `run`, as its log said it.
+fn failed_by_stop(run: &Record) -> Option<&str> {
+    run.stopped()?.failed.as_deref()
 }
 
 /// Whether the finished `run` was stopped from outside before it ended by itself (Ctrl-C, a
-/// hang-up, a `kill`), as its line in the day files says it ([`End::Interrupted`]).
+/// hang-up, a `kill`), as its line in the day files says it ([`End::Interrupted`]), with no test
+/// failed by then that its log told of: with one it is a red, or a stop would clear a failure.
 pub fn stopped(run: &Record) -> bool {
-    End::of(true, run.exit_code, run.signal) == End::Interrupted
+    End::of(true, run.exit_code, run.signal) == End::Interrupted && failed_by_stop(run).is_none()
 }
 
 /// Why a finished attempt supplies no build or test evidence: a command that never started, one
