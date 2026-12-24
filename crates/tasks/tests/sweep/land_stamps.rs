@@ -368,6 +368,11 @@ fn a_task_needing_review_lands_on_its_approve_once_its_other_stamps_stand_at_its
         // Given at the tip, it lands on that approve.
         green(&r, slug, &tip);
         if stamps.contains(&"pictures") {
+            // What a refusal says of the form a picture takes is no picture itself.
+            for _ in 0..2 {
+                let line = landed_by(&r, slug, &staff.orch).1.unwrap_err();
+                assert!(line.contains("pictures (No picture posted at"), "{line}");
+            }
             let shot = format!("{tip}: before and after, artifacts/{slug}/wide.png");
             store.say(slug, &staff.exe, &shot, None).unwrap();
         }

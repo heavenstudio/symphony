@@ -880,7 +880,8 @@ hand a land whose record was lost: push the default branch once a check passed o
 say the landing on the thread (`landed SLUG on main at MERGE`, the merge that brought
 the tip named) and sweep.
 
-Each refusal is one line, on the land's stderr and on the task's thread, and leaves
+Each refusal is one line, on the land's stderr every time and on the task's thread once
+at the branch's tip, however often the land is tried again there, and leaves
 the default branch where it was: no approval standing, one that is not a fresh
 reviewer's, a commit it does not cover, a main checkout with edits or another branch
 checked out, a conflict outside the generators' outputs (never resolved), a git hook
