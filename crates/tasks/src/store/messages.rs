@@ -34,6 +34,8 @@ pub const DELIVERED: [&str; 2] = ["msg", "verdict"];
 /// The sender of the board's own addressed posts: no session's, so no recipient takes one for its
 /// own and leaves it out of its inbox.
 pub const BOARD: &str = "board";
+/// What the board says of a post no executor is known to read ([`Store::tell_if_unread`]).
+pub(super) const UNREAD: &str = " reaches no live executor";
 
 /// Whom a post's write is authorized as: the owner, or a person a board named
 /// ([`Store::is_person`]), whose write checks no session; the board, for
@@ -396,11 +398,11 @@ impl Store {
         if gone.is_empty() {
             gone.push("no session holds the role".into());
         }
-        let text = format!("{what} reaches no live executor: {}", gone.join("; "));
+        let text = format!("{what}{UNREAD}: {}", gone.join("; "));
         let body = || Statement::from(pg::unread(key.is_some())).posting();
         let vars = json!({
             "slug": slug, "sender": BOARD, "text": text, "to": "@orchestrator", "key": key,
-            "said": format!("{what} reaches no live executor"), "now": (self.clock)(),
+            "said": format!("{what}{UNREAD}"), "now": (self.clock)(),
         });
         self.retrying(|| self.transact::<Value>(body(), vars.clone()))
             .map(|_| ())

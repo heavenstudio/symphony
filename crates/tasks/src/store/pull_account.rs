@@ -44,8 +44,8 @@ fn tells(line: &Queued) -> Entries {
 }
 
 /// What becomes of the PULLs `queued` for a recipient that hears the entries `heard` of the
-/// digest now, and acknowledged PULLs telling it `acknowledged`: none before its first PULL, which
-/// is due even when empty.
+/// digest now that ask something of it, and acknowledged PULLs telling it `acknowledged`: none
+/// before its first PULL, which is due even when empty.
 pub(super) fn pull_plan(
     queued: &[Queued],
     heard: &Entries,
@@ -128,15 +128,22 @@ pub(super) fn baseline<'s>(state: &'s State, heard: &Entries) -> Option<&'s Said
 
 impl Account {
     /// The account of the recipient in `state`, with `queued` waiting for it, that hears `heard`
-    /// of the whole digest's `entries`, told of them as [`told`] says.
-    pub(super) fn of(state: &State, queued: &[Queued], entries: &Entries, heard: &Entries) -> Self {
+    /// of the whole digest's `entries`, told of them as [`told`] says. Only an entry of `asking`,
+    /// those it hears that ask something of it, makes a PULL due; the others come with it.
+    pub(super) fn of(
+        state: &State,
+        queued: &[Queued],
+        entries: &Entries,
+        heard: &Entries,
+        asking: &Entries,
+    ) -> Self {
         let acknowledged = told(state, entries);
         let none = Entries::new();
         let told = acknowledged.as_ref().unwrap_or(&none);
         let unheard = entries - heard;
         let recorded = (state.pull_entries.as_ref()).map(|_| &(told & entries) | &unheard);
         let withheld = &unheard - told;
-        let plan = pull_plan(queued, heard, acknowledged.as_ref());
+        let plan = pull_plan(queued, asking, acknowledged.as_ref());
         let waits = matches!(plan, PullPlan::Kept(_) | PullPlan::Queued);
         let awaiting = waits.then(|| Awaiting {
             entries: entries.clone(),
@@ -288,7 +295,7 @@ mod tests {
                 Entries::new()
             };
             let all = &peer | &heard;
-            let account = Account::of(&state, &[], &all, &heard);
+            let account = Account::of(&state, &[], &all, &heard, &heard);
             assert_eq!(account.untold, heard);
             assert_eq!(account.recorded, Some(peer.clone()));
             let acknowledged = if fresh_low {
@@ -310,7 +317,7 @@ mod tests {
                     ..State::default()
                 };
                 assert_eq!(
-                    Account::of(&persisted, &[pending], &all, &heard).plan,
+                    Account::of(&persisted, &[pending], &all, &heard, &heard).plan,
                     PullPlan::Kept("pull-coherent".into())
                 );
                 State {
@@ -332,7 +339,7 @@ mod tests {
             };
             assert_eq!(acknowledged.acknowledged(), Some(heard.clone()));
             assert_eq!(
-                Account::of(&acknowledged, &[], &all, &heard).plan,
+                Account::of(&acknowledged, &[], &all, &heard, &heard).plan,
                 PullPlan::Unchanged
             );
             // A later real return queues once after a clear; a real clear forgets the old receipt.
@@ -341,7 +348,7 @@ mod tests {
             } else {
                 low.clone()
             };
-            let changed = Account::of(&acknowledged, &[], &(&peer | &later), &later);
+            let changed = Account::of(&acknowledged, &[], &(&peer | &later), &later, &later);
             assert_eq!(
                 changed.plan,
                 if fresh_low {
@@ -385,7 +392,7 @@ mod tests {
             ..Queued::default()
         };
         assert_eq!(
-            Account::of(&state, &[pending], &all, &heard).plan,
+            Account::of(&state, &[pending], &all, &heard, &heard).plan,
             PullPlan::Kept("pull-1".into())
         );
     }
@@ -514,7 +521,7 @@ mod tests {
         };
         let all = entries(&["t/a", "t/b", "t/c"]);
         let heard = entries(&["t/a", "t/b"]);
-        let account = Account::of(&state, &[], &all, &heard);
+        let account = Account::of(&state, &[], &all, &heard, &heard);
         let awaiting = Awaiting {
             entries: all.clone(),
             withheld: entries(&["t/c"]),
@@ -546,7 +553,7 @@ mod tests {
             pull_withheld: Some(entries(&["t/c"])),
             ..Queued::default()
         };
-        let again = Account::of(&state, &[pull()], &all, &heard);
+        let again = Account::of(&state, &[pull()], &all, &heard, &heard);
         assert_eq!(again.plan, PullPlan::Kept("pull-2".into()));
         assert_eq!(again.recorded, expected.recorded);
         assert_eq!(again.withheld, expected.withheld);
@@ -562,7 +569,7 @@ mod tests {
             pull_entries: Some(all.clone()),
             ..state
         };
-        let after = Account::of(&acknowledged, &[older], &all, &heard);
+        let after = Account::of(&acknowledged, &[older], &all, &heard, &heard);
         assert_eq!(after.plan, PullPlan::Dropped);
         assert_eq!(after.recorded, Some(all.clone()));
         // An upgrade counts what it hears as told, and leaves what is queued.
@@ -577,7 +584,7 @@ mod tests {
         // Before any acknowledgement nothing is recorded as told, and t/c is withheld.
         let all = entries(&["t/a", "t/b", "t/c"]);
         let heard = entries(&["t/a", "t/b"]);
-        let first = Account::of(&State::default(), &[], &all, &heard);
+        let first = Account::of(&State::default(), &[], &all, &heard, &heard);
         assert_eq!(first.plan, PullPlan::Queued);
         assert_eq!(first.recorded, None);
         assert_eq!(first.withheld, entries(&["t/c"]));
@@ -592,7 +599,7 @@ mod tests {
             ..State::default()
         };
         assert_eq!(acknowledged.acknowledged(), Some(heard));
-        let after = Account::of(&acknowledged, &[], &all, &all);
+        let after = Account::of(&acknowledged, &[], &all, &all, &all);
         assert_eq!(after.plan, PullPlan::Queued);
         assert_eq!(after.untold, entries(&["t/c"]));
     }

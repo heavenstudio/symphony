@@ -233,6 +233,93 @@ fn read(f: &Fixture, handle: &str) -> Vec<String> {
     said
 }
 
+/// Every one of `live` shows a sign after `seconds`.
+fn later(f: &Fixture, seconds: f64, live: &[&String]) {
+    f.advance(seconds);
+    for handle in live {
+        f.store.touch(handle).unwrap();
+    }
+}
+
+#[test]
+fn the_boards_own_lines_wait_for_one_that_asks_something_and_come_with_it() {
+    let f = Fixture::new(crate::common::Seed::default());
+    let orch = f.session("orchestrator");
+    let (kid, peer) = (child(&f, &orch), f.session("reviewer"));
+    for slug in ["tools/empty", "tools/held"] {
+        f.task(slug);
+        f.store.take_role(slug, &orch, "orchestrator").unwrap();
+    }
+    f.store.claim("tools/held", &kid).unwrap();
+    assert!(read(&f, &orch)[0].starts_with("PULL "));
+    // A post for an executor not staffed yet, then a child gone quiet: neither is said alone.
+    let post = (f
+        .store
+        .say("tools/empty", &peer, "start", Some("@executor")))
+    .unwrap();
+    assert_eq!(read(&f, &orch), [""; 0]);
+    later(&f, LIVE_SECONDS + 1.0, &[&orch, &peer]);
+    assert_eq!(read(&f, &orch), [""; 0]);
+    assert_eq!(read(&f, &orch), [""; 0], "nor at a later look");
+    let unread = format!(
+        "#{} from {peer} to @executor reaches no live executor: no session holds the role",
+        post.id
+    );
+    let inbox = f.store.inbox(&orch).unwrap();
+    assert!(inbox.iter().any(|m| m.text == unread), "{inbox:?}");
+    // A question brings both with it, before it, and once.
+    f.store
+        .say("tools/held", &peer, "which one?", Some(&orch))
+        .unwrap();
+    let said = read(&f, &orch);
+    assert_eq!(said.len(), 3, "{said:?}");
+    assert!(said[0].ends_with(&unread), "{said:?}");
+    assert_eq!(said[1], format!("STALE {kid} — no sign of it for 90 s"));
+    assert!(said[2].ends_with("which one?"), "{said:?}");
+    assert_eq!(read(&f, &orch), [""; 0]);
+    // Lost, its work is with nobody: the PULL that says so wakes, and brings the LOST.
+    later(&f, LIVE_SECONDS + STALE_SECONDS, &[&orch, &peer]);
+    let said = read(&f, &orch);
+    let lost = format!("LOST {kid} — its work is claimable: tools/held");
+    assert!(said.contains(&lost), "{said:?}");
+    assert!(
+        (said.iter()).any(|line| line.starts_with("in_progress_orphaned p2 tools/held ")),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_quiet_session_is_said_alone_where_no_pull_says_its_work() {
+    // A design's executor lost: no PULL lists a design nobody has.
+    let f = Fixture::new(crate::common::Seed::default());
+    let orch = f.session("orchestrator");
+    let kid = child(&f, &orch);
+    f.task_with(NewTask {
+        status: "design".into(),
+        ..NewTask::new("docs/drawn", "Drawn", "owner")
+    });
+    (f.store.take_role("docs/drawn", &orch, "orchestrator")).unwrap();
+    f.store.claim("docs/drawn", &kid).unwrap();
+    read(&f, &orch);
+    later(&f, LIVE_SECONDS + 1.0, &[&orch]);
+    assert_eq!(read(&f, &orch), [""; 0], "STALE");
+    later(&f, STALE_SECONDS, &[&orch]);
+    let stale = format!("STALE {kid} — no sign of it for 90 s");
+    let lost = format!("LOST {kid} — its work is claimable: docs/drawn");
+    assert_eq!(read(&f, &orch), [stale, lost]);
+    // A session that is no orchestrator has no PULL: it hears its child go quiet at once.
+    let parent = f.session("worker");
+    let sub = child(&f, &parent);
+    f.task("tools/sub");
+    f.store.claim("tools/sub", &sub).unwrap();
+    read(&f, &parent);
+    later(&f, LIVE_SECONDS + 1.0, &[&parent]);
+    assert_eq!(
+        read(&f, &parent),
+        [format!("STALE {sub} — no sign of it for 90 s")]
+    );
+}
+
 /// The requests and, of them, the writes `f`'s board was sent while `act` ran.
 pub(super) fn sent(f: &Fixture, act: impl FnOnce()) -> (u64, u64) {
     let log = f.store.database().queries();

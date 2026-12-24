@@ -16,9 +16,10 @@
 use super::callback_peer::{self as peer, Owner};
 use super::callback_state::{State, stored_seen};
 use super::launches::held;
+use super::messages::{BOARD, UNREAD};
 use super::postgres::callbacks as pg;
 use super::pull_account::{Account, PullPlan};
-use super::queued_lines::{Hearing, Queued, Rescoped};
+use super::queued_lines::{CLAIMABLE, Hearing, Queued, Rescoped};
 use super::statement::Statement;
 use super::transaction::unshaped;
 use super::{Error, Store, refused};
@@ -94,11 +95,15 @@ struct Event {
     /// What a PULL says, which its acknowledgement records as the next one's baseline.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pull_said: Option<pull::Said>,
+    /// The board's own word that asks nothing of the orchestrator it is for ([`asks_nothing`],
+    /// [`UNREAD`]): it waits in the outbox for a line that does, and is sent with it.
+    #[serde(default)]
+    quiet: bool,
 }
 
 impl Event {
     /// A line for `handle` under `key`, about the task `slug` or the post `message` if it names
-    /// one: never attempted, and no PULL.
+    /// one: never attempted, no PULL, and one that asks something.
     fn line(
         key: String,
         handle: &str,
@@ -117,6 +122,7 @@ impl Event {
             pull_entries: None,
             pull_withheld: None,
             pull_said: None,
+            quiet: false,
         }
     }
 }
@@ -1588,7 +1594,9 @@ impl Store {
                 );
                 let key = format!("message-{}", message.id);
                 let slug = Some(message.slug);
-                events.push(Event::line(key, handle, text, slug, Some(message.id)));
+                let quiet = message.sender == BOARD && message.text.contains(UNREAD);
+                let line = Event::line(key, handle, text, slug, Some(message.id));
+                events.push(Event { quiet, ..line });
             }
         }
         if callback.chat {
@@ -1671,9 +1679,19 @@ impl Store {
             idle: idle_told,
             ..digest.said_after(baseline)
         };
+        // An idle session holding nothing another could take asks nothing of the recipient.
+        let works = |handle: &str| {
+            board.tasks.iter().any(|task| {
+                (task.roles.iter()).any(|role| {
+                    role.handle == handle && crate::health::claimable(&role.role, &task.status)
+                })
+            })
+        };
+        let mut asking = heard.clone();
+        asking.retain(|(name, entry)| name != "idle" || works(entry));
         let account = match legacy_upgrade {
             true => Account::upgrade(state, &entries, &heard),
-            false => Account::of(state, queued, &entries, &heard),
+            false => Account::of(state, queued, &entries, &heard, &asking),
         };
         Ok(Pulled {
             text,
@@ -1985,12 +2003,32 @@ fn line_events(
     lines: Vec<String>,
     revision: u64,
 ) -> Vec<Event> {
+    let orchestrator =
+        (board.sessions.iter()).any(|s| s.row.handle == handle && s.row.kind == "orchestrator");
     (lines.into_iter().enumerate())
         .map(|(i, text)| {
             let key = format!("event-{revision}-{i}");
-            Event::line(key, handle, text, session_task(board, handle), None)
+            let quiet = orchestrator && asks_nothing(board, &text);
+            Event {
+                quiet,
+                ..Event::line(key, handle, text, session_task(board, handle), None)
+            }
         })
         .collect()
+}
+
+/// Whether `line` says a session went quiet and asks nothing by it: the work it leaves with nobody
+/// is its orchestrator's PULL's to say, but a concept's or a design's, which no PULL lists.
+fn asks_nothing(board: &super::Board, line: &str) -> bool {
+    let unlisted = |slug: &str| {
+        (board.tasks.iter())
+            .any(|task| task.slug == slug && ["concept", "design"].contains(&task.status.as_str()))
+    };
+    line.starts_with("STALE ")
+        || (line.starts_with("LOST ")
+            && line
+                .split_once(CLAIMABLE)
+                .is_some_and(|(_, held)| !held.split(", ").any(unlisted)))
 }
 
 fn event_line(text: &str) -> String {

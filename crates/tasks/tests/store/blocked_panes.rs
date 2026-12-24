@@ -515,6 +515,53 @@ fn a_quiet_child_at_its_prompt_whose_listener_answers_is_said_idle_once_across_w
     drop(w);
 }
 
+#[test]
+fn an_idle_session_holding_nothing_is_said_with_the_next_pull_that_asks_something() {
+    if !in_child_with_hc(
+        "blocked_panes::an_idle_session_holding_nothing_is_said_with_the_next_pull_that_asks_something",
+    ) {
+        return;
+    }
+    let f = Fixture::new(crate::common::Seed::default());
+    let orch = f.session("orchestrator");
+    let mut child = symphony_board::NewSession::new("worker");
+    child.parent = Some(orch.clone());
+    let worker = f.session_with(child);
+    f.task("tests/over");
+    (f.store.take_role("tests/over", &orch, "orchestrator")).unwrap();
+    f.store.claim("tests/over", &worker).unwrap();
+    launch(&f, "tests/over", &worker, "t2");
+    let terminal = |status: &str| {
+        let mut terminal = pane("t2", status);
+        terminal["name"] = json!(worker);
+        terminal
+    };
+    panes(Some(json!([terminal("working")])));
+    let o = listen(&f, &orch);
+    assert!(o.text().starts_with("PULL "));
+    let sender = f.session("worker");
+    f.store.move_to("tests/over", "cancelled", &worker).unwrap();
+    tick(&f);
+    o.drain(&f, &sender, &orch);
+    // Its work over, it rests at its prompt: nothing is asked of the orchestrator.
+    panes(Some(json!([terminal("idle")])));
+    f.advance(symphony_board::health::LIVE_SECONDS / 2.0);
+    tick(&f);
+    assert_eq!(o.drain(&f, &sender, &orch), Vec::<String>::new());
+    f.task("tests/new");
+    tick(&f);
+    let said = o.drain(&f, &sender, &orch);
+    assert_eq!(
+        said,
+        [
+            "NEW tests/new ready — Jump departure".to_string(),
+            "PULL executing=0 (was 1) ready_unstaffed=1 (was 0) idle=1 (was 0)".to_string(),
+            "ready_unstaffed p2 tests/new — Jump departure".to_string(),
+            format!("idle {worker}"),
+        ]
+    );
+}
+
 /// An orchestrator and a worker it oversees that holds `tests/quiet` with no terminal, its tool
 /// calls beating through `agent-quiet`: their handles and both listeners, the orchestrator's past
 /// its first PULL.

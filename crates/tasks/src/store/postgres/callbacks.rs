@@ -42,10 +42,11 @@ fn due_line(of: &str) -> String {
         "e.doc ->> 'handle' = {of} ->> 'handle' AND e.doc -> 'delivered' IS DISTINCT FROM 'true'::jsonb AND (e.doc ->> 'attempts')::bigint < 3 AND (NOT e.doc ? 'retry_at' OR (e.doc ->> 'retry_at')::double precision <= (v ->> 'now')::double precision)"
     )
 }
-/// Whether a line of the outbox of the recipient `of` names is due ([`due_line`], [`chat`]).
+/// Whether a line of the outbox of the recipient `of` names is due ([`due_line`], [`chat`]) that
+/// asks something of it (`quiet`, the store's `Event`).
 pub(super) fn pending_of(of: &str) -> String {
     format!(
-        "EXISTS (SELECT 1 FROM callback_event e WHERE {} AND {})",
+        "EXISTS (SELECT 1 FROM callback_event e WHERE {} AND e.doc -> 'quiet' IS DISTINCT FROM 'true'::jsonb AND {})",
         due_line(of),
         chat(of)
     )
@@ -231,13 +232,14 @@ pub(in crate::store) fn unqueued_chat() -> Pg<'static> {
 pub(in crate::store) fn pending() -> Pg<'static> {
     Pg::read(each_recipient(&format!("'pending', {}", pending_of("r"))))
 }
+/// Every line due for one recipient, once one of them asks something of it ([`pending_of`]).
 pub(in crate::store) fn due() -> Pg<'static> {
-    let (order, due, chat) = (order(), due_line("v"), chat("v"));
+    let (order, due, chat, asks) = (order(), due_line("v"), chat("v"), pending_of("v"));
     Pg::script(format!("IF (SELECT doc -> 'revision' FROM callback_lease WHERE id = v -> 'handle') = v -> 'revision' THEN
 UPDATE callback_lease SET doc = doc || jsonb_build_object('until', (v ->> 'now')::double precision + (v ->> 'lease_seconds')::double precision) WHERE id = v -> 'handle';
 UPDATE callback_event e SET doc = doc || '{{\"delivered\":true}}' WHERE doc -> 'handle' = v -> 'handle' AND doc -> 'delivered' IS DISTINCT FROM 'true'::jsonb AND doc ? 'message' AND EXISTS (SELECT 1 FROM delivery d WHERE d.id = jsonb_build_array(e.doc -> 'message', v -> 'handle'));
 DELETE FROM callback_event WHERE doc -> 'handle' = v -> 'handle' AND doc -> 'delivered' = 'true';
-SELECT coalesce(jsonb_agg(e.doc ORDER BY {order}), '[]') INTO board_answer FROM callback_event e WHERE {due} AND {chat};
+SELECT coalesce(jsonb_agg(e.doc ORDER BY {order}), '[]') INTO board_answer FROM callback_event e WHERE {due} AND {chat} AND {asks};
 END IF;"))
 }
 pub(in crate::store) fn yield_chat_seat() -> Pg<'static> {
