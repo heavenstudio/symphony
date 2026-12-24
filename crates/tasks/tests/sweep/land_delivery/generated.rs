@@ -82,10 +82,12 @@ fn regenerating(r: &Repo, vars: &[(&str, &str)]) -> Env {
     landing(r, &all)
 }
 
-/// The test its generator recorded at the head gone from the work folder, as from a machine that
-/// lost it: the regenerator's task waits on its tests again, and what follows is a test's to read.
+/// The test its generator recorded at the head gone from the work folder and from the board, as if
+/// never recorded: the regenerator's task waits on its tests again, and what follows is a test's to
+/// read.
 fn unrecorded(r: &Repo) {
     fs::remove_dir_all(work(r)).unwrap();
+    r.board.store.raw().table("run").delete().unwrap();
 }
 
 fn pending(r: &Repo) -> Option<Pending> {

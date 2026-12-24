@@ -32,7 +32,7 @@ fn run(id: u8, task: &str, label: &str, commit: &str, state: Step, exit: i32) ->
         branch: Some(SLUG.into()),
         commit: Some(commit.into()),
         machine_id: None,
-        host: "host".into(),
+        host: crate::sys::hostname(),
         pid: 10,
         child_pid: (state != Step::Queued).then_some(11),
         queued_at: started - 5.0,
