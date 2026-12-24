@@ -324,6 +324,70 @@ fn a_scratch_boards_postgresql_starts_serves_one_connection_on_its_socket_and_st
 }
 
 #[test]
+fn a_server_already_up_is_found_without_the_starters_lock_unless_a_start_has_more_to_do() {
+    let board = Board::new("found");
+    let serving = board.pg.ensure().unwrap();
+    let home = board.dir.join("board");
+    let lock = (std::fs::OpenOptions::new().append(true))
+        .open(home.join("lock"))
+        .unwrap();
+    let held = sys::FileLock::hold(lock).unwrap();
+    // A caller that comes to the lock is refused at its first look at it.
+    let pg = (board.home().waiting_at_most(Duration::ZERO)).postgresql(&programs());
+    let note = |doing: &str| {
+        let pid = std::process::id();
+        format!(r#"{{"pid":{pid},"doing":"{doing}","at":0.0}}"#)
+    };
+    assert_eq!(pg.ensure().unwrap(), serving, "a holder with no note");
+    std::fs::write(home.join("lock.json"), note("starting")).unwrap();
+    assert_eq!(pg.ensure().unwrap(), serving, "another start");
+    std::fs::remove_file(home.join("lock.json")).unwrap();
+
+    let mut ended = command("true").spawn().unwrap();
+    let starter = ended.id();
+    ended.wait().unwrap();
+    let record = std::fs::read_to_string(home.join("postgresql/postmaster.pid")).unwrap();
+    assert!(record.contains("ready"), "{record}");
+    for (why, file, text) in [
+        ("a stop under way", "lock.json", Some(note("stopping"))),
+        (
+            "a hold",
+            "hold",
+            Some(r#"{"by":"a","why":"b","at":0,"pid":1}"#.into()),
+        ),
+        ("a move under way", "move.json", Some("{}".into())),
+        ("no engine named", "backend.json", None),
+        (
+            "a starter that ended",
+            "postgresql.starter",
+            Some(format!("{} {starter}\n", serving.pid)),
+        ),
+        (
+            "a server stopping",
+            "postgresql/postmaster.pid",
+            Some(record.replace("ready", "stopping")),
+        ),
+    ] {
+        let path = home.join(file);
+        let before = std::fs::read(&path).ok();
+        match text {
+            Some(text) => std::fs::write(&path, text).unwrap(),
+            None => std::fs::remove_file(&path).unwrap(),
+        }
+        let refused = pg.ensure().map_err(|why| why.to_string());
+        match before {
+            Some(before) => std::fs::write(&path, before).unwrap(),
+            None => std::fs::remove_file(&path).unwrap(),
+        }
+        assert!(
+            (refused.as_ref()).is_err_and(|said| said.contains("starters' lock")),
+            "{why}: {refused:?}"
+        );
+    }
+    drop(held);
+}
+
+#[test]
 fn a_second_start_takes_the_data_the_first_made() {
     let board = Board::new("again");
     let first = board.pg.ensure().unwrap();

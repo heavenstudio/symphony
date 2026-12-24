@@ -222,7 +222,8 @@ common dir, served by the machine's PostgreSQL on a Unix socket alone: its ident
 and its socket are [POSTGRESQL](POSTGRESQL.md)'s. Whatever needs the board starts its server when
 it is not running, and the server outlives its starter; a scratch board's ends with the process
 that started it. Every start, stop, hold, release, snapshot, restore and reclaim takes the
-starters' lock (`symphony/tasks/lock`), one at a time. A command that waits on another's says on
+starters' lock (`symphony/tasks/lock`), one at a time; a command that finds the server up, with no
+hold and nobody stopping it, takes no lock. A command that waits on another's says on
 stderr, after a second and then every 30 s, what it waits on: the holder's pid, since when, and
 what it does (`symphony/tasks/lock.json`, while it holds the lock). The Symphony's reads wait at
 most 5 s, then fail naming the same.

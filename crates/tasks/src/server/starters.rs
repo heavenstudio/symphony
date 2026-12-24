@@ -8,8 +8,9 @@
 //! server, a stop, the hold's stop, a release, a reclaim, a snapshot, a restore), then again every
 //! [`AGAIN`] while it waits. A caller with a bound ([`Home::waiting_at_most`]: the Symphony's
 //! reads, whose thread serves its pages too) says nothing and is refused once the bound passes,
-//! the refusal naming the same. A holder whose note is missing, or names a process that has ended,
-//! is a build that writes none, and is said as one.
+//! the refusal naming the same. A holder has no note just before it writes it and just after it
+//! removes it, so one whose note is missing, or names a process that has ended, is said to have
+//! none, and nothing more.
 
 use super::{Home, LOCK, ServerError, io};
 use crate::sys::{FileLock, local_minute, pid_alive};
@@ -177,15 +178,18 @@ impl Home {
         pid_alive(note.pid).then_some(note)
     }
 
-    /// What holds the starters' lock, said: as its holder's note says, or a holder that writes none.
+    /// What holds the starters' lock, said: as its holder's note says, or a holder with none now.
     fn starter(&self) -> String {
         self.note().map_or_else(
-            || {
-                "a starter that says nothing of what it does (a build without the lock's note)"
-                    .to_string()
-            },
+            || "another command, with no note now of what it does".to_string(),
             |note| self.said(&note),
         )
+    }
+
+    /// Whether the starters' lock's holder says it does anything but start the board's server.
+    pub(super) fn another_than_a_start(&self) -> bool {
+        self.note()
+            .is_some_and(|note| note.doing != Doing::Starting)
     }
 
     /// What the starters' lock's holder is doing, while one does.
