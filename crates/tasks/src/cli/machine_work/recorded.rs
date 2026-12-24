@@ -152,10 +152,10 @@ pub struct Invocation {
     pub stopped: Option<Stopped>,
 }
 
-/// What a stopped run's log said of its tests.
+/// What a stopped run's log said had failed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Stopped {
-    /// The line of the first test that had failed, if one had.
+    /// The line of the first failure, of a test or a compile, if there was one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failed: Option<String>,
 }

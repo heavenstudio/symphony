@@ -23,7 +23,6 @@ use crate::Message;
 use crate::cli::machine_work::recorded::{Phase, Record, Step};
 use crate::people::MachinePerson;
 use std::path::Path;
-use symphony_api::End;
 
 /// The route the owner's uploads are served under, `<sha256>.<ext>` after it, whatever the
 /// project's artifacts folder is called: the Symphony's `uploads::ROUTE`.
@@ -135,21 +134,21 @@ pub fn red(run: &Record) -> Option<String> {
         (None, None) => "ended without a status".into(),
     };
     Some(match failed_by_stop(run) {
-        Some(line) => format!("{why}, stopped after a test failed: {line}"),
+        Some(line) => format!("{why}, stopped after a failure: {line}"),
         None => why,
     })
 }
 
-/// The first test that had failed when somebody stopped `run`, as its log said it.
+/// The first failure, of a test or a compile, before somebody stopped `run`, as its log said it.
 fn failed_by_stop(run: &Record) -> Option<&str> {
     run.stopped()?.failed.as_deref()
 }
 
-/// Whether the finished `run` was stopped from outside before it ended by itself (Ctrl-C, a
-/// hang-up, a `kill`), as its line in the day files says it ([`End::Interrupted`]), with no test
-/// failed by then that its log told of: with one it is a red, or a stop would clear a failure.
+/// Whether somebody stopped the finished `run` before it ended by itself
+/// ([`crate::runs::stopped::by`]: Ctrl-C, a `kill`), with no failure by then that its log told of:
+/// with one it is a red, or a stop would clear a failure.
 pub fn stopped(run: &Record) -> bool {
-    End::of(true, run.exit_code, run.signal) == End::Interrupted && failed_by_stop(run).is_none()
+    crate::runs::stopped::by(run.exit_code, run.signal) && failed_by_stop(run).is_none()
 }
 
 /// Why a finished attempt supplies no build or test evidence: a command that never started, one

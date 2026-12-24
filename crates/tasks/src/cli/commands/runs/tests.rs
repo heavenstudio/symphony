@@ -492,10 +492,10 @@ fn a_red_runs_log_is_followed_by_the_first_tests_it_failed_then_how_many_more() 
     );
 }
 
-/// A run somebody stopped is `stopped`, never `red`, with the log it kept, or that none was kept to
-/// tell whether a test had failed, and the green of its command before it stands.
+/// A run somebody stopped is `stopped`, never `red`, with the log it kept, or that it was not read
+/// for a failure, and the green of its command before it stands.
 #[test]
-fn a_stopped_run_is_listed_as_stopped_and_says_when_no_log_tells_of_its_tests() {
+fn a_stopped_run_is_listed_as_stopped_and_says_when_its_log_was_not_read() {
     let board = "just test-rs -p board";
     let mut told = kept(red(2, board, TIP, 143), "logs/2026-01-01/a.log", None);
     told.invocation = Some(recorded::Invocation {
@@ -515,8 +515,8 @@ fn a_stopped_run_is_listed_as_stopped_and_says_when_no_log_tells_of_its_tests() 
                 at(2060.0)
             ),
             format!(
-                "  stopped  test  {board}  {}  agent-3  exit 143; no log was kept to tell whether \
-                 a test had failed",
+                "  stopped  test  {board}  {}  agent-3  exit 143; its log was not read for a \
+                 failure (it kept none, or was recorded before stops were judged)",
                 at(3060.0)
             ),
             format!(

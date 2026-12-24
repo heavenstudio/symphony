@@ -1365,11 +1365,10 @@ impl Recording {
         let phase = record.phase;
         let report = crate::runs::empty::report(&self.folder, &record.operation_id);
         let log = self.log.as_ref().map(|name| self.logs.join(name));
-        let end = symphony_api::End::of(true, exit_code, signal);
-        let red = end == symphony_api::End::Red;
+        let red = symphony_api::End::of(true, exit_code, signal) == symphony_api::End::Red;
         let stopped = log
             .as_ref()
-            .filter(|_| end == symphony_api::End::Interrupted)
+            .filter(|_| crate::runs::stopped::by(exit_code, signal))
             .and_then(|path| crate::runs::stopped::read(path));
         let refused = log
             .as_ref()

@@ -308,10 +308,13 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
         tests(&plain, TIP, ours).detail,
         format!("`{typed}` red at 4be91c2: exit 1")
     );
-    // A failing test, a compile error, a timeout and a crash are reds beside it, whatever it says.
+    // A failing test, a compile error, a timeout, a crash and a SIGKILL are reds beside it, whatever
+    // it says.
     for (exit, signal, why) in [
         (Some(101), None, "exit 101"),
         (Some(124), None, "exit 124"),
+        (Some(137), None, "exit 137"),
+        (None, Some(9), "ended by signal 9"),
         (None, Some(11), "ended by signal 11"),
     ] {
         let mut failed = run(4, SLUG, "just test-rs -p board", Test, TIP, Finished, 0);
@@ -426,7 +429,7 @@ fn a_run_its_runner_refused_is_neither_a_red_nor_a_green_at_the_tip() {
 #[test]
 fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
     let label = "just test-rs -p board";
-    for (exit, signal) in [(Some(143), None), (None, Some(15)), (None, Some(9))] {
+    for (exit, signal) in [(Some(143), None), (None, Some(15)), (Some(130), None)] {
         let mut halted = run(3, SLUG, label, Test, TIP, Finished, 0);
         (halted.exit_code, halted.signal) = (exit, signal);
         // Another command's green stands beside it.
@@ -468,10 +471,10 @@ fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
     }
 }
 
-/// A stop once a test had failed clears no failure: the run is a red, over a green before it too,
+/// A stop once something had failed clears no failure: the run is a red, over a green before it too,
 /// and the same run whose log told of none is passed over.
 #[test]
-fn a_run_stopped_after_a_test_had_failed_is_a_red_naming_it() {
+fn a_run_stopped_after_a_failure_is_a_red_naming_it() {
     use crate::cli::machine_work::recorded::{Invocation, Stopped};
     let label = "just test-rs -p board";
     let before = run(1, SLUG, label, Test, TIP, Finished, 0);
@@ -485,7 +488,7 @@ fn a_run_stopped_after_a_test_had_failed_is_a_red_naming_it() {
         });
         [before.clone(), halted]
     };
-    let why = "exit 143, stopped after a test failed: test a ... FAILED";
+    let why = "exit 143, stopped after a failure: test a ... FAILED";
     let failed = halted(Some("test a ... FAILED"));
     assert!(!tests(&failed, TIP, ours).met);
     assert_eq!(

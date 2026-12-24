@@ -9,8 +9,8 @@
 //! the day files names them (`crate::runs::failed`).
 //! A command its runner refused there before building or running anything is named apart, with the
 //! refusal's line: no run of the command, so no red and no green (`stamps::read::refused`). So is
-//! a run somebody stopped before any test had failed, with how it ended, its log, and whether
-//! none was read to tell; one stopped after a failure is a red.
+//! a run somebody stopped before anything had failed, with how it ended, its log, and whether that
+//! was not read to tell; one stopped after a failure is a red.
 //! The tip is the task's branch's in the main checkout, else the commit `--tip` names there.
 //!
 //! It reads what the land and the task page read: the recorder's runs (`recorded::runs`), the task
@@ -330,7 +330,11 @@ fn refused_row(slug: &str, run: &Record) -> Vec<String> {
     };
     let mut notes = vec![why.unwrap_or_default()];
     if read::stopped(run) && run.stopped().is_none() {
-        notes.push("no log was kept to tell whether a test had failed".into());
+        notes.push(
+            "its log was not read for a failure (it kept none, or was recorded before stops were \
+             judged)"
+                .into(),
+        );
     }
     if let Some(task) = run.task.as_deref().filter(|task| *task != slug) {
         notes.push(format!("for {task}"));

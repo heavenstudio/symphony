@@ -3309,6 +3309,33 @@ fn a_quiet_selector_needs_a_completed_check_and_keeps_its_actual_arguments() {
     }
 }
 
+/// Only a stop has its log read for a failure before it: a run that ended red by itself, or by a
+/// SIGKILL, keeps no word of a stop, whatever it said.
+#[test]
+fn a_run_nobody_stopped_keeps_no_word_of_a_stop() {
+    let case = Case::new();
+    for (n, end) in ["exit 101", "exit 137", "kill -KILL $$"]
+        .into_iter()
+        .enumerate()
+    {
+        let folders = Folders::new(&format!("recorder-not-stopped-{n}"));
+        let repo = repository(&folders.dir.join("repo"));
+        let script = format!("echo 'test a ... FAILED'; {end}");
+        let args = ["run", "--phase", "test", "--", "sh", "-c", &script];
+        output(
+            tasks(&case, &folders, None, &args)
+                .current_dir(&repo)
+                .stdin(Stdio::null()),
+        )
+        .unwrap();
+        let record = folders.once(Step::Finished);
+        assert_eq!(record.stopped(), None, "{end}");
+        assert_eq!(read::refused(&record), None, "{end}");
+        let why = read::red(&record).expect("a red");
+        assert!(!why.contains("stopped"), "{end}: {why}");
+    }
+}
+
 /// A run stopped once a test had failed is a red, one stopped before any had is no run of its
 /// command, and an operation with no pipeline says it too, though its log goes as it ends.
 #[test]
