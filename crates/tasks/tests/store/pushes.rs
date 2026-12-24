@@ -267,15 +267,16 @@ fn the_boards_own_lines_wait_for_one_that_asks_something_and_come_with_it() {
     );
     let inbox = f.store.inbox(&orch).unwrap();
     assert!(inbox.iter().any(|m| m.text == unread), "{inbox:?}");
-    // A question brings both with it, before it, and once.
+    // A session's question brings both with it, before it, and once, though it quotes the board.
+    let asked = "it reaches no live executor: whom do I ask?";
     f.store
-        .say("tools/held", &peer, "which one?", Some(&orch))
+        .say("tools/held", &peer, asked, Some(&orch))
         .unwrap();
     let said = read(&f, &orch);
     assert_eq!(said.len(), 3, "{said:?}");
     assert!(said[0].ends_with(&unread), "{said:?}");
     assert_eq!(said[1], format!("STALE {kid} — no sign of it for 90 s"));
-    assert!(said[2].ends_with("which one?"), "{said:?}");
+    assert!(said[2].ends_with(asked), "{said:?}");
     assert_eq!(read(&f, &orch), [""; 0]);
     // Lost, its work is with nobody: the PULL that says so wakes, and brings the LOST.
     later(&f, LIVE_SECONDS + STALE_SECONDS, &[&orch, &peer]);
@@ -317,25 +318,31 @@ fn a_reviewer_lost_beside_a_live_one_waits_as_its_work_is_not_left_with_nobody()
 }
 
 #[test]
-fn a_quiet_session_is_said_alone_where_no_pull_says_its_work() {
-    // A design's executor lost: no PULL lists a design nobody has.
+fn the_lost_of_a_concept_or_a_design_is_said_alone_as_no_pull_lists_one() {
+    for status in ["concept", "design"] {
+        let f = Fixture::new(crate::common::Seed::default());
+        let orch = f.session("orchestrator");
+        let kid = child(&f, &orch);
+        f.task_with(NewTask {
+            status: status.into(),
+            ..NewTask::new("docs/drawn", "Drawn", "owner")
+        });
+        (f.store.take_role("docs/drawn", &orch, "orchestrator")).unwrap();
+        f.store.claim("docs/drawn", &kid).unwrap();
+        read(&f, &orch);
+        later(&f, LIVE_SECONDS + 1.0, &[&orch]);
+        assert_eq!(read(&f, &orch), [""; 0], "STALE, {status}");
+        later(&f, STALE_SECONDS, &[&orch]);
+        let stale = format!("STALE {kid} — no sign of it for 90 s");
+        let lost = format!("LOST {kid} — its work is claimable: docs/drawn");
+        assert_eq!(read(&f, &orch), [stale, lost], "{status}");
+    }
+}
+
+/// It has no PULL: it hears its child go quiet at once.
+#[test]
+fn a_session_that_is_no_orchestrator_hears_its_quiet_child_at_once() {
     let f = Fixture::new(crate::common::Seed::default());
-    let orch = f.session("orchestrator");
-    let kid = child(&f, &orch);
-    f.task_with(NewTask {
-        status: "design".into(),
-        ..NewTask::new("docs/drawn", "Drawn", "owner")
-    });
-    (f.store.take_role("docs/drawn", &orch, "orchestrator")).unwrap();
-    f.store.claim("docs/drawn", &kid).unwrap();
-    read(&f, &orch);
-    later(&f, LIVE_SECONDS + 1.0, &[&orch]);
-    assert_eq!(read(&f, &orch), [""; 0], "STALE");
-    later(&f, STALE_SECONDS, &[&orch]);
-    let stale = format!("STALE {kid} — no sign of it for 90 s");
-    let lost = format!("LOST {kid} — its work is claimable: docs/drawn");
-    assert_eq!(read(&f, &orch), [stale, lost]);
-    // A session that is no orchestrator has no PULL: it hears its child go quiet at once.
     let parent = f.session("worker");
     let sub = child(&f, &parent);
     f.task("tools/sub");

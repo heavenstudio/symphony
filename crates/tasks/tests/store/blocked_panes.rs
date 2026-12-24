@@ -545,7 +545,11 @@ fn an_idle_session_holding_nothing_is_said_with_the_next_pull_that_asks_somethin
     o.drain(&f, &sender, &orch);
     // Its work over, it rests at its prompt: nothing is asked of the orchestrator.
     panes(Some(json!([terminal("idle")])));
-    f.advance(symphony_board::health::LIVE_SECONDS / 2.0);
+    // Past the ten minutes an unchanged board's digest is looked at again after.
+    f.advance(601.0);
+    for handle in [&orch, &worker, &sender] {
+        f.store.touch(handle).unwrap();
+    }
     tick(&f);
     assert_eq!(o.drain(&f, &sender, &orch), Vec::<String>::new());
     f.task("tests/new");
