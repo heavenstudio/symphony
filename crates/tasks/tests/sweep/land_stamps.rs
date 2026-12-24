@@ -90,7 +90,7 @@ fn kept(
     recorded::keep(&work(r), &record).unwrap();
 }
 
-fn run(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase) -> Record {
+pub(crate) fn run(r: &Repo, slug: &str, commit: &str, label: &str, phase: Phase) -> Record {
     let n = RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let started = 1000.0 + f64::from(n);
     Record {
@@ -963,7 +963,23 @@ fn a_run_another_machine_recorded_counts_as_one_recorded_here() {
         );
         assert_refused(&r, &result, &line, &before);
         r.board.store.keep_run(&done).unwrap();
+        // A red of its, set aside, is said with the landing.
+        let mut red = run(&r, SLUG, &tip, "just check", Phase::Build);
+        red.exit_code = Some(1);
+        r.board.store.keep_run(&red).unwrap();
+        let aside = symphony_board::stamps::run_asides::Aside {
+            task: SLUG.into(),
+            run: red.operation_id.clone(),
+            tip: tip.clone(),
+            by: staff.orch.clone(),
+            why: "the machine there has no such tool".into(),
+            main: None,
+        };
+        (r.board.store)
+            .set_run_aside(&aside, &staff.orch, &[done, red])
+            .unwrap();
         let (_, result) = landed_by(&r, SLUG, &staff.orch);
+        assert!(result.as_ref().unwrap().contains(&aside.why), "{result:?}");
         assert_landed(&r, SLUG, &tip, result);
     }
 }

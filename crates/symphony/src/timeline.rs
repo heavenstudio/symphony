@@ -388,7 +388,7 @@ fn changes(from: f64, to: f64, offset_at: impl Fn(f64) -> i64) -> Vec<Offset> {
 /// The timeline of `record` in the project at `root`: its thread, the runs the board's recorder
 /// kept for it and its gates, `pending` the cards waiting on the owner and `kept` the plugins'
 /// answers. The thread and the recorder's runs are read once, for the timeline and its gates
-/// both, the runs as `kept` holds them, with the board's ([`crate::gates::Kept::runs_of`]). Gates that cannot be read
+/// both, the runs as `kept` holds them, with the board's ([`crate::gates::Kept::runs_with`]). Gates that cannot be read
 /// leave their lanes out, never the timeline.
 pub fn answer(
     store: &symphony_board::Store,
@@ -401,7 +401,10 @@ pub fn answer(
     let folder = crate::gates::work_folder(root);
     let family = crate::gates::stamps::family(store, &record.slug);
     let branch = crate::taskview::approval_branch(store, record).map_err(|e| e.to_string())?;
-    let all = kept.runs_of(store, root, &family, &branch);
+    let all = kept.runs_with(
+        root,
+        crate::gates::board_runs(store, root, &family, &branch),
+    );
     let mut gates = crate::gates::answer_from(store, record, root, pending, kept, &thread, &all)
         .map(|answer| answer.gates)
         .unwrap_or_default();

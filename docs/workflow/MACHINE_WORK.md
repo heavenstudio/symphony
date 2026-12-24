@@ -270,7 +270,7 @@ it left is told nothing. The session said is the one the record names, however t
 run was attributed as it began (above): it is never looked up by the folder the run
 works in again while the run goes on, never matched by a directory prefix, and never
 one of two agents placed in one checkout, so each of those is kept by its own runs
-alone. A recorder inside a recorded command says nothing, as the one around it does,
+alone. A recorder inside a recorded command says nothing of the session, as the one around it does,
 and one that died says nothing more: its session ages from the last time it was said.
 
 ### Selecting checks

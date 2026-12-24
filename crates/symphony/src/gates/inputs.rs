@@ -6,6 +6,7 @@
 //!   (`Store::task_stamp`): one small read of the board a gates read, in place of the task, its
 //!   thread and its sessions;
 //! - the recorder's runs, by its files (`recorded::Kept`): a file is read again once it is another;
+//!   those the board keeps of other machines are read with the stamp, every time;
 //! - the stamps catalogue, by the commit the main checkout's head is at: `Catalogue::of` asks two
 //!   `git` processes, once a commit;
 //! - whether a tip holds work of its own ([`super::own_commits`]), by that tip and the default
@@ -162,14 +163,33 @@ impl Inputs {
     /// the one it was read at, else read now, with its thread and its branch. The stamp is read
     /// first, so a change that lands while the task is read is found by the next read. A slug no
     /// task has is refused as `Store::get` refuses it, and nothing is kept of it.
-    pub fn task(&self, store: &Store, root: &Path, slug: &str) -> Result<Arc<OfBoard>, Error> {
-        let stamp = store.task_stamp(slug)?;
+    ///
+    /// Beside it the runs the board keeps ([`super::board_runs`]), where a read before found its
+    /// gates read runs and its stamp still stands: they come in the stamp's own request, so a read
+    /// with nothing new asks the board once. None otherwise, for a caller that needs them to read.
+    pub fn task(
+        &self,
+        store: &Store,
+        root: &Path,
+        slug: &str,
+    ) -> Result<(Arc<OfBoard>, Option<Vec<Record>>), Error> {
         let key = (root.to_path_buf(), slug.to_string());
+        let kept = self.tasks.lock().recover().get(&key).cloned();
+        let ours = kept.as_ref().and_then(|kept| kept.ours.get());
+        let (stamp, runs) = match (&kept, ours) {
+            (Some(kept), Some(ours)) => {
+                let tip = super::tip(root, &kept.branch);
+                let commits: Vec<&str> = tip.as_deref().into_iter().collect();
+                let (stamp, runs) = store.task_stamp_and_runs(slug, ours, &commits)?;
+                (stamp, Some(runs))
+            }
+            _ => (store.task_stamp(slug)?, None),
+        };
         if stamp.is_some()
-            && let Some(kept) = self.tasks.lock().recover().get(&key)
+            && let Some(kept) = kept
             && kept.stamp == stamp
         {
-            return Ok(Arc::clone(kept));
+            return Ok((kept, runs));
         }
         self.read_tasks.fetch_add(1, Ordering::SeqCst);
         let record = store.get(slug)?;
@@ -186,7 +206,7 @@ impl Inputs {
         if read.stamp.is_some() {
             self.tasks.lock().recover().insert(key, Arc::clone(&read));
         }
-        Ok(read)
+        Ok((read, None))
     }
 
     /// Every run the recorder holds for the repository at `root` ([`super::runs`]), each file read

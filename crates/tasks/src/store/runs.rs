@@ -38,14 +38,24 @@ impl Store {
     /// unfinished one only while its recorder said it goes on within [`recorded::RETAIN`]. A
     /// row this build cannot read as a run is passed over. None on a board without the step.
     pub fn runs_of(&self, tasks: &[String], commits: &[&str]) -> Result<Vec<Record>, Error> {
-        let vars = json!({"tasks": tasks, "commits": commits, "going": recorded::RETAIN});
+        let vars = reading(tasks, commits);
         let rows: Vec<Value> = self.retrying(|| {
-            let read = Statement::from(pg::read()).reading_where_present(&pg::TABLES);
+            let read = Statement::from(Pg::script(pg::READ)).reading_where_present(&pg::TABLES);
             self.read(read, vars.clone())
         })?;
-        Ok((rows.iter())
-            .filter_map(|row| crate::objects::read::<Record>(row).ok())
-            .filter(|run| run.valid(&run.operation_id))
-            .collect())
+        Ok(records(&rows))
     }
+}
+
+/// The variables of a read of the runs of `tasks` and those at `commits`.
+pub(super) fn reading(tasks: &[String], commits: &[&str]) -> Value {
+    json!({"tasks": tasks, "commits": commits, "going": recorded::RETAIN})
+}
+
+/// The runs `rows` hold, one this build cannot read as a run passed over.
+pub(super) fn records(rows: &[Value]) -> Vec<Record> {
+    (rows.iter())
+        .filter_map(|row| crate::objects::read::<Record>(row).ok())
+        .filter(|run| run.valid(&run.operation_id))
+        .collect()
 }

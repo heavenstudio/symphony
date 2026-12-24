@@ -450,7 +450,8 @@ fn a_page_reads_the_runs_another_machine_recorded_beside_its_own_folders() {
     recorded::keep(&folder, &ours).unwrap();
     let kept = crate::gates::Kept::default();
     let family = ["fixture/runs".to_string()];
-    let runs = kept.runs_of(&f.store, &tree.root, &family, "fixture/runs");
+    let board = crate::gates::board_runs(&f.store, &tree.root, &family, "fixture/runs");
+    let runs = kept.runs_with(&tree.root, board);
     assert_eq!(*runs, [ours, theirs]);
     let record = f.store.get("fixture/runs").unwrap();
     let pending = symphony_api::Pending {

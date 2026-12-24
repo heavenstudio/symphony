@@ -6,6 +6,7 @@
 use super::postgres::stamp as pg;
 use super::statement::Statement;
 use super::{Error, Store};
+use crate::cli::machine_work::recorded::Record;
 use serde_json::{Value, json};
 
 /// A task as one read found it ([`Store::task_stamp`]): equal to another while nothing
@@ -26,10 +27,34 @@ impl Store {
     /// A reservation lapses by the clock, with no row written, so a stamp does not tell a task
     /// whose reservation lapsed from the one before.
     pub fn task_stamp(&self, slug: &str) -> Result<Option<TaskStamp>, Error> {
-        let read: Value =
-            self.retrying(|| self.read(Statement::from(pg::read()), json!({"slug": slug})))?;
+        Ok(self.stamp_beside(json!({"slug": slug}))?.0)
+    }
+
+    /// [`Store::task_stamp`], and in the same request what [`Store::runs_of`] reads of `tasks` and
+    /// `commits`.
+    pub fn task_stamp_and_runs(
+        &self,
+        slug: &str,
+        tasks: &[String],
+        commits: &[&str],
+    ) -> Result<(Option<TaskStamp>, Vec<Record>), Error> {
+        let mut vars = super::runs::reading(tasks, commits);
+        vars["slug"] = json!(slug);
+        let (stamp, runs) = self.stamp_beside(vars)?;
+        Ok((stamp, super::runs::records(&runs)))
+    }
+
+    /// The stamp of the task `vars` names, and the rows of the runs it asks for.
+    fn stamp_beside(&self, vars: Value) -> Result<(Option<TaskStamp>, Vec<Value>), Error> {
+        let mut read: Value =
+            self.retrying(|| self.read(Statement::from(pg::read()), vars.clone()))?;
+        let runs = (read.as_object_mut()).and_then(|read| read.remove("runs"));
         let known = read.get("task").is_some_and(|task| !task.is_null());
-        Ok(known.then_some(TaskStamp(read)))
+        let runs = match runs {
+            Some(Value::Array(runs)) => runs,
+            _ => Vec::new(),
+        };
+        Ok((known.then_some(TaskStamp(read)), runs))
     }
 }
 

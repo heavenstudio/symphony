@@ -167,6 +167,29 @@ fn aside_run_checks_the_main_claim_and_records_the_callers_authority_at_the_curr
     );
 }
 
+/// Another machine's runs, the red and the one on main a reason names, which the board alone keeps.
+#[test]
+fn aside_run_sets_aside_a_red_another_machine_recorded_by_the_run_on_main_it_recorded() {
+    let (c, root, _) = project("aside-run-elsewhere");
+    let main = git_says(&root, &["rev-parse", "main"]);
+    let tip = commit(&root, "src/query.rs");
+    let store = c.store();
+    let orch = store.get(SLUG).unwrap().holders("orchestrator")[0].to_string();
+    let run = |n, task, commit: &str, exit| {
+        let run = finished(n, Some(task), "just check", commit, exit);
+        store.keep_run(&run).unwrap();
+        run.operation_id
+    };
+    let red = run(2, SLUG, &tip, 1);
+    run(1, "release/main", &main, 0);
+    let why = format!("fails on main at `{}`", &main[..8]);
+    let args = ["aside-run", SLUG, &red, "--tip", &tip, "--why", &why];
+    let green = c.run_as(&orch, &args, "");
+    assert!(green.err.contains("not a finished red"), "{}", green.err);
+    run(3, "release/main", &main, 1);
+    assert!(c.ok(&orch, &args).contains("set aside at"));
+}
+
 #[test]
 fn aside_run_refuses_missing_records_no_repository_and_unknown_commits() {
     let (c, root, _) = project("aside-run-refusals");

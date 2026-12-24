@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
 use symphony_api::{GateState, TaskGates};
+use symphony_board::cli::machine_work::recorded::{self, Record};
 use symphony_board::rows::MessageRow;
 
 /// `seed` with a verdict `text` by `by` on `slug`'s thread, the `id`th line, at `NOW + id`.
@@ -807,12 +808,17 @@ fn a_task_whose_posted_card_the_owner_approved_reads_its_owner_stamp_met_and_off
     shared.stop();
 }
 
-/// The recorder's finished run `id` of `label`, for `task` at `commit`, its exit `code`, kept in
-/// `root`'s common dir.
-fn keep_run(root: &Path, id: u32, task: &str, label: &str, (commit, code): (&str, i32)) {
-    use symphony_board::cli::machine_work::recorded::{self, Phase, Record, Step};
+/// The recorder's finished run `id` of `label`, for `task` at `commit`, its exit `code`.
+fn finished_run(
+    root: &Path,
+    id: u32,
+    task: &str,
+    label: &str,
+    (commit, code): (&str, i32),
+) -> Record {
+    use symphony_board::cli::machine_work::recorded::{Phase, Step};
     let at = NOW + f64::from(id) * 60.0;
-    let run = Record {
+    Record {
         version: 1,
         operation_id: format!("{id:032x}"),
         parent_id: None,
@@ -838,7 +844,12 @@ fn keep_run(root: &Path, id: u32, task: &str, label: &str, (commit, code): (&str
         run: None,
         reading: None,
         invocation: None,
-    };
+    }
+}
+
+/// [`finished_run`], kept in `root`'s common dir.
+fn keep_run(root: &Path, id: u32, task: &str, label: &str, ended: (&str, i32)) {
+    let run = finished_run(root, id, task, label, ended);
     recorded::keep(&root.join(".git/symphony/tasks/work"), &run).unwrap();
 }
 
@@ -1344,6 +1355,16 @@ fn a_gates_read_with_nothing_new_asks_the_board_once_and_reads_nothing_again() {
         ..after_post
     };
     assert_eq!(counted, after_run);
+
+    // One another machine recorded, for the work under it: the board's, read with the stamp.
+    let theirs = finished_run(&root, 2, "tools/kept/work", "just lint", (&tip, 1));
+    f.store.keep_run(&theirs).unwrap();
+    let (red, sent, counted) = read();
+    assert_ne!(state(&red, "tests"), GateState::Met, "{red}");
+    assert_eq!((sent, counted), (1, after_run));
+    let theirs = finished_run(&root, 3, "tools/kept/work", "just lint", (&tip, 0));
+    f.store.keep_run(&theirs).unwrap();
+    assert_eq!(state(&read().0, "tests"), GateState::Met);
 
     // A new tip: what stood on the old one stands no more, and only the merge base is read again,
     // with the cards, at the tip the thread's approve no longer names.
