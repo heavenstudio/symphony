@@ -2948,25 +2948,22 @@ impl Landing<'_> {
         }
         // Git's own merge of what the generators make stands until the regenerator, which has the
         // last word. Of a task's tip, the default branch's side of all one generator's outputs is
-        // kept where it conflicts in them, so no half of a branch's build lands; where a merge of
-        // the default branch changed them by hand, which an approve stands over unread
-        // ([`carried`]); and up to the last `when_changed` one, which runs only where one before
-        // it finds something to write. What origin gained there is the default branch's own (a
-        // regenerator's commit pushed elsewhere), kept but where it conflicts.
+        // kept where it conflicts in them, so no half of a branch's build lands, and up to the last
+        // `when_changed` one, which runs only where one before it finds something to write. What
+        // origin gained there is the default branch's own (a regenerator's commit pushed
+        // elsewhere), kept but where it conflicts.
         let changed = match merging {
-            Merging::Tip(tip) => {
+            Merging::Tip(_) => {
                 let generators = &self.settings.generators;
                 let waiting = generators.iter().rposition(|g| g.when_changed);
-                carried::generated_by_hand(&self.main, base, tip, generators).and_then(|by_hand| {
-                    let dropped: Vec<&Generator> = (generators.iter().enumerate())
-                        .filter(|(at, g)| {
-                            waiting.is_some_and(|last| *at <= last)
-                                || files.iter().chain(&by_hand).any(|f| owns(&g.outputs, f))
-                        })
-                        .map(|(_, g)| g)
-                        .collect();
-                    Self::generated_changes(&path, &dropped)
-                })
+                let dropped: Vec<&Generator> = (generators.iter().enumerate())
+                    .filter(|(at, g)| {
+                        waiting.is_some_and(|last| *at <= last)
+                            || files.iter().any(|f| owns(&g.outputs, f))
+                    })
+                    .map(|(_, g)| g)
+                    .collect();
+                Self::generated_changes(&path, &dropped)
             }
             Merging::Origin(_) => Ok(Vec::new()),
         };
