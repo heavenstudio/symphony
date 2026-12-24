@@ -50,7 +50,7 @@ fn record(id: &str, state: Step) -> Record {
         branch: Some("tools/x".into()),
         commit: None,
         machine_id: None,
-        host: "this-host".into(),
+        host: crate::sys::hostname(),
         pid: 123,
         child_pid: (state != Step::Queued).then_some(124),
         queued_at: 1000.0,
@@ -515,6 +515,87 @@ fn a_sweep_finishes_lost_work_without_an_exit_keeps_it_once_and_drops_what_is_an
     recorded::sweep(&dir, now + RETAIN + 1.0).unwrap();
     assert_eq!(ids(&recorded::read(&dir)), [(ONE, Step::Running)]);
     assert_eq!(recorded::history(&dir).unwrap().len(), 1);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A record of a run on another machine, copied here with the lease its recorder holds there.
+fn copy(dir: &Path, id: &str, state: Step) -> Record {
+    let mut copied = record(id, state);
+    copied.host = "another-machine".into();
+    gone(running(dir, &copied));
+    copied
+}
+
+#[test]
+fn a_run_copied_from_another_machine_is_going_until_its_own_end_comes_and_no_sweep_ends_it() {
+    let dir = folder("copied");
+    let going = copy(&dir, ONE, Step::Running);
+    // One whose machine has an identity, which is not this one's.
+    let mut named = copy(&dir, TWO, Step::Queued);
+    named.machine_id = Some("a".repeat(32));
+    recorded::write(&path(&dir, TWO), &named).unwrap();
+    assert!(recorded::sweep(&dir, now()).unwrap().is_empty());
+    assert!(recorded::history(&dir).unwrap().is_empty());
+    let found = recorded::read(&dir);
+    assert!(found.records.is_empty(), "no work of this machine's");
+    assert!(!found.uncertain, "nor doubt about it");
+    assert_eq!(recorded::runs(&dir), [going.clone(), named.clone()]);
+    assert_eq!(recorded::going(&dir), [going.clone(), named.clone()]);
+    // Its end is copied, first to the history: the record still in the folder does not hide it.
+    let mut done = going.clone();
+    done.state = Step::Finished;
+    done.ended_at = Some(1031.0);
+    done.exit_code = Some(0);
+    recorded::keep(&dir, &done).unwrap();
+    assert_eq!(recorded::runs(&dir), [done.clone(), named.clone()]);
+    assert_eq!(recorded::going(&dir), std::slice::from_ref(&named));
+    recorded::write(&path(&dir, ONE), &done).unwrap();
+    assert_eq!(recorded::runs(&dir), [done.clone(), named.clone()]);
+    // A copy nobody renews for an hour is no run going on, and a sweep drops it, keeping nothing.
+    aged(&path(&dir, TWO), RETAIN as u64 + 1);
+    assert_eq!(recorded::runs(&dir), [done]);
+    assert!(recorded::sweep(&dir, now()).unwrap().is_empty());
+    assert!(!path(&dir, TWO).exists());
+    assert!(!path(&dir, TWO).with_extension("lease").exists());
+    assert_eq!(recorded::history(&dir).unwrap().len(), 1);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_machine_is_told_by_its_host_name_and_one_renamed_since_by_its_identity() {
+    let mut run = record(ONE, Step::Running);
+    run.host = "one".into();
+    let id = |id: &str| Some(id.to_string());
+    assert!(!run.of_another("one", || None));
+    assert!(run.of_another("two", || None), "neither has an identity");
+    assert!(run.of_another("two", || id("a")));
+    run.machine_id = id("a");
+    assert!(!run.of_another("two", || id("a")), "renamed");
+    assert!(run.of_another("two", || id("b")));
+    assert!(run.of_another("two", || None));
+}
+
+#[test]
+fn an_end_without_a_status_gives_way_to_one_that_has_it_and_never_the_other_way() {
+    let dir = folder("told");
+    let mut lost = record(ONE, Step::Finished);
+    lost.exit_code = None;
+    lost.reason = "its recorder ended before saying how its command did".into();
+    let mut stopped = lost.clone();
+    stopped.signal = Some(15);
+    let green = record(TWO, Step::Finished);
+    let mut lost_after = lost.clone();
+    lost_after.operation_id = TWO.into();
+    for line in [&lost, &green, &stopped, &lost_after] {
+        recorded::keep(&dir, line).unwrap();
+    }
+    assert_eq!(
+        recorded::history(&dir).unwrap(),
+        [stopped.clone(), green.clone()]
+    );
+    // Nor does the record a sweep wrote over it, still in the folder, hide it.
+    recorded::write(&path(&dir, TWO), &lost_after).unwrap();
+    assert_eq!(recorded::runs(&dir), [stopped, green]);
     fs::remove_dir_all(&dir).unwrap();
 }
 

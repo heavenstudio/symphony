@@ -369,6 +369,15 @@ writes its end line in the day files its record's `run` names, where its start l
 went, whatever folder the sweeping recorder's own lines go to. One sweep or rotation
 runs at a time (`history.lock`); none waits for another.
 
+**Copied from another machine.** Machines that work one board may copy each other's records
+into their work folders. No lock reaches across machines, so an unfinished record no lease here
+is held for, of another `host` (unless its `machine_id` is this machine's, renamed since), is
+judged by what it says: the runs, the land and the task page read it as going, and the machine
+panel leaves it out. No sweep here finishes it. Its copy reads as nothing once unchanged for an
+hour, and the next sweep drops it. Where the history holds an operation twice, or its record
+is still in `operations/`, the one that says how its command ended counts. Two machines of one
+host name are not told apart.
+
 **As the Symphony reads it.** A queued or running operation counts while its
 recorder holds the lease; a finished one retires it. Each beat changes what the
 operation says (how long after it started its recorder last said it runs), so long

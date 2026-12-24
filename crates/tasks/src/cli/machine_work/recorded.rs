@@ -11,6 +11,7 @@
 //! operation whose lease nobody holds lost its recorder: a reader counts it as uncertainty, never
 //! as work or as done, until the next recorder's [`sweep`] keeps it and finishes it without an
 //! exit. Finished operations stay [`RETAIN`] seconds for a reader to see them finish, then go.
+//! One copied here from another machine's folder reads as its record says ([`copied`]).
 //!
 //! A reader that asks often keeps what it read ([`Kept`]) and reads again only the files that are
 //! not the ones it read.
@@ -20,7 +21,7 @@ use super::{Kind, Operation, State};
 use crate::cli::Env;
 use crate::sys::FileLock;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -349,6 +350,16 @@ impl Record {
             && steps
     }
 
+    /// Whether it says how its command ended, as one a [`sweep`] finished does not.
+    fn told(&self) -> bool {
+        self.exit_code.is_some() || self.signal.is_some()
+    }
+
+    /// Whether a machine other than the one named `host`, whose identity is `id`, recorded it.
+    pub(super) fn of_another(&self, host: &str, id: impl FnOnce() -> Option<String>) -> bool {
+        self.host != host && (self.machine_id.is_none() || self.machine_id != id())
+    }
+
     /// How long its command ran, once it finished.
     pub fn duration(&self) -> Option<f64> {
         Some(self.ended_at? - self.started_at?)
@@ -443,6 +454,19 @@ pub fn folder(env: &Env) -> Option<PathBuf> {
 /// that names no other board.
 pub fn in_common(common: &Path) -> PathBuf {
     common.join(crate::server::FOLDER).join(FOLDER)
+}
+
+/// Whether `record`, whose lease nobody holds here, was copied from another machine: no lock
+/// reaches across machines, so its lease says nothing of its recorder. A machine is told by its
+/// host name, and one renamed since by its identity.
+fn copied(record: &Record) -> bool {
+    record.of_another(&crate::sys::hostname(), || {
+        let folder = crate::project::machine_folder(
+            |name| std::env::var_os(name),
+            cfg!(target_os = "macos"),
+        );
+        crate::project::machine_id(&folder.ok()?).ok()
+    })
 }
 
 /// Whether the lease at `path` is held: by a live recorder, since a lock ends with its process.
@@ -632,7 +656,8 @@ fn names(operations: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// One read of a work folder's operations: each running or queued one whose recorder holds its
 /// lease, each finished one, with the bytes it was read as; uncertain when any could not be read,
-/// lost its recorder, or more were there than a read takes.
+/// lost its recorder, or more were there than a read takes. What another machine still runs
+/// ([`copied`]) is not among them: no work of this machine's, nor uncertainty about it.
 #[derive(Debug, Default, Clone)]
 pub struct Found {
     pub records: Vec<(Record, Vec<u8>)>,
@@ -649,13 +674,18 @@ impl Found {
 /// The operations in the work folder `folder`, read and never changed. A folder not made yet holds
 /// none: the recorder makes it before its first record.
 pub fn read(folder: &Path) -> Found {
-    let mut found = Found::default();
+    look(folder).0
+}
+
+/// What [`read`] finds, and beside it what another machine still runs.
+fn look(folder: &Path) -> (Found, Vec<Record>) {
+    let (mut found, mut elsewhere) = (Found::default(), Vec::new());
     let Ok(paths) = names(&folder.join(OPERATIONS)) else {
         found.uncertain = true;
-        return found;
+        return (found, elsewhere);
     };
     for path in paths {
-        if found.records.len() >= MAX_ROWS {
+        if found.records.len() + elsewhere.len() >= MAX_ROWS {
             found.uncertain = true;
             break;
         }
@@ -669,6 +699,11 @@ pub fn read(folder: &Path) -> Found {
         }
         match held(&path.with_extension("lease")) {
             Some(true) => found.records.push((*first, bytes)),
+            Some(false) if copied(&first) => {
+                if !old(&path, crate::store::now()) {
+                    elsewhere.push(*first);
+                }
+            }
             // A recorder that finished between the two reads left its lease with its record done.
             Some(false) => match record(&path) {
                 Reading::Record(again, bytes) if again.state == Step::Finished => {
@@ -679,7 +714,7 @@ pub fn read(folder: &Path) -> Found {
             None => found.uncertain = true,
         }
     }
-    found
+    (found, elsewhere)
 }
 
 impl Inventory {
@@ -764,10 +799,11 @@ fn try_locked(folder: &Path) -> io::Result<Option<FileLock>> {
 }
 
 /// Every operation the history of `folder` keeps, oldest first, each once: [`ROTATED`], then
-/// [`HISTORY`]. A line that is not a record (one a write was cut short in) is passed over.
+/// [`HISTORY`]. Of an operation kept twice the first line counts, unless only a later one says how
+/// its command ended. A line that is not a record (one a write was cut short in) is passed over.
 pub fn history(folder: &Path) -> io::Result<Vec<Record>> {
-    let mut seen = BTreeSet::new();
-    let mut kept = Vec::new();
+    let mut seen = BTreeMap::new();
+    let mut kept: Vec<Record> = Vec::new();
     for name in [ROTATED, HISTORY] {
         let bytes = match fs::read(folder.join(name)) {
             Ok(bytes) => bytes,
@@ -775,10 +811,16 @@ pub fn history(folder: &Path) -> io::Result<Vec<Record>> {
             Err(error) => return Err(error),
         };
         for line in bytes.split(|byte| *byte == b'\n') {
-            if let Some(record) = crate::objects::parse::<Record>(line)
-                && seen.insert(record.operation_id.clone())
-            {
-                kept.push(record);
+            let Some(record) = crate::objects::parse::<Record>(line) else {
+                continue;
+            };
+            match seen.get(&record.operation_id) {
+                None => {
+                    seen.insert(record.operation_id.clone(), kept.len());
+                    kept.push(record);
+                }
+                Some(&at) if record.told() && !kept[at].told() => kept[at] = record,
+                Some(_) => {}
             }
         }
     }
@@ -786,20 +828,37 @@ pub fn history(folder: &Path) -> io::Result<Vec<Record>> {
 }
 
 /// Every run the work folder `folder` holds, each once: the history's, and the operations still in
-/// the folder ([`read`]), which say more of one the history keeps too. A folder not there holds
-/// none. What the `tests` stamp is read from, by the task page and the land alike.
+/// the folder ([`read`]), another machine's included, which say more of one the history keeps too
+/// unless it alone says how that one ended. A folder not there holds none. What the `tests` stamp
+/// is read from, by the task page and the land alike.
 pub fn runs(folder: &Path) -> Vec<Record> {
     let mut found: Vec<Record> = history(folder).unwrap_or_default();
-    for (live, _) in read(folder).records {
+    let (here, elsewhere) = look(folder);
+    let here = here.records.into_iter().map(|(live, _)| live);
+    for live in here.chain(elsewhere) {
         match found
             .iter_mut()
             .find(|run| run.operation_id == live.operation_id)
         {
+            Some(kept) if kept.told() && !live.told() => {}
             Some(kept) => *kept = live,
             None => found.push(live),
         }
     }
     found
+}
+
+/// The operations of [`runs`] that have not finished, without the history's cost where no other
+/// machine's is among them.
+pub fn going(folder: &Path) -> Vec<Record> {
+    let (here, elsewhere) = look(folder);
+    let mut going: Vec<Record> = if elsewhere.is_empty() {
+        here.records.into_iter().map(|(run, _)| run).collect()
+    } else {
+        runs(folder)
+    };
+    going.retain(|run| run.state != Step::Finished);
+    going
 }
 
 /// Keep `finished` in the history of `folder`: one line appended in one write, which waits for
@@ -846,6 +905,11 @@ fn changed(path: &Path) -> Option<f64> {
     )
 }
 
+/// Whether `path` last changed more than [`RETAIN`] before `now`.
+fn old(path: &Path, now: f64) -> bool {
+    changed(path).is_some_and(|at| now - at > RETAIN)
+}
+
 /// The visible files in `folder` and the hidden ones a write of its own left there.
 fn entries(folder: &Path) -> io::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let (mut visible, mut hidden) = (Vec::new(), Vec::new());
@@ -873,7 +937,9 @@ fn entries(folder: &Path) -> io::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
 /// operation changed more than [`RETAIN`] ago goes, as does anything else
 /// there older than that which no live recorder holds: a write's own file left by a writer that
 /// ended, a lease with no record. A lost run or step also gets its end line, as it is kept, in the
-/// day files its record names, where its start line went. What this sweep finished.
+/// day files its record names, where its start line went. Another machine's unfinished operation
+/// ([`copied`]) is never finished here: its copy goes once unchanged for [`RETAIN`]. What this
+/// sweep finished.
 pub fn sweep(folder: &Path, now: f64) -> io::Result<Vec<Record>> {
     let operations = folder.join(OPERATIONS);
     if !operations.is_dir() {
@@ -882,7 +948,7 @@ pub fn sweep(folder: &Path, now: f64) -> io::Result<Vec<Record>> {
     let Some(_held) = try_locked(folder)? else {
         return Ok(Vec::new());
     };
-    let old = |path: &Path| changed(path).is_some_and(|at| now - at > RETAIN);
+    let old = |path: &Path| old(path, now);
     for place in [folder, operations.as_path()] {
         for partial in entries(place)?.1 {
             if old(&partial) {
@@ -931,6 +997,13 @@ pub fn sweep(folder: &Path, now: f64) -> io::Result<Vec<Record>> {
             // It ended between saying so and letting its lease go.
             Step::Finished => {
                 let _ = fs::remove_file(&lease);
+            }
+            // Its recorder's to finish, on its own machine.
+            Step::Queued | Step::Running if copied(&found) => {
+                if old(&path) {
+                    let _ = fs::remove_file(&path);
+                    let _ = fs::remove_file(&lease);
+                }
             }
             Step::Queued | Step::Running => {
                 found.state = Step::Finished;

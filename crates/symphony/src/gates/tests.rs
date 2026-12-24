@@ -547,7 +547,8 @@ fn runs_are_the_historys_and_the_operations_still_in_the_folder_each_once() {
         &again,
     )
     .unwrap();
-    let going = run(2, label, "tools/x", TIP, Step::Running, None);
+    let mut going = run(2, label, "tools/x", TIP, Step::Running, None);
+    going.host = symphony_board::sys::hostname();
     let path = operations.join(format!("{}.json", going.operation_id));
     recorded::write(&path, &going).unwrap();
     // A run going on counts while its recorder holds its lease.
