@@ -289,6 +289,34 @@ fn the_boards_own_lines_wait_for_one_that_asks_something_and_come_with_it() {
 }
 
 #[test]
+fn a_reviewer_lost_beside_a_live_one_waits_as_its_work_is_not_left_with_nobody() {
+    let f = Fixture::new(crate::common::Seed::default());
+    let orch = f.session("orchestrator");
+    let (kid, gone, live) = (child(&f, &orch), child(&f, &orch), f.session("reviewer"));
+    f.task("tools/read");
+    (f.store.take_role("tools/read", &orch, "orchestrator")).unwrap();
+    f.store.claim("tools/read", &kid).unwrap();
+    f.store.move_to("tools/read", "review", &kid).unwrap();
+    for (reviewer, why) in [(&gone, None), (&live, Some("a second stamp"))] {
+        (f.store
+            .take_role_beside("tools/read", reviewer, "reviewer", why))
+        .unwrap();
+    }
+    read(&f, &orch);
+    later(
+        &f,
+        LIVE_SECONDS + STALE_SECONDS + 1.0,
+        &[&orch, &kid, &live],
+    );
+    assert_eq!(read(&f, &orch), [""; 0]);
+    (f.store.say("tools/read", &live, "which one?", Some(&orch))).unwrap();
+    let said = read(&f, &orch);
+    let lost = format!("LOST {gone} — its work is claimable: tools/read");
+    assert_eq!(said.first(), Some(&lost), "{said:?}");
+    assert_eq!(said.len(), 2, "{said:?}");
+}
+
+#[test]
 fn a_quiet_session_is_said_alone_where_no_pull_says_its_work() {
     // A design's executor lost: no PULL lists a design nobody has.
     let f = Fixture::new(crate::common::Seed::default());
