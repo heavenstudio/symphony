@@ -139,7 +139,8 @@ fn cut(name: &str) -> Option<(&str, u32)> {
                 byte.is_ascii_digit()
             }
         });
-    Some((day, number.parse().ok()?)).filter(|_| dated)
+    let number = number.parse().ok()?;
+    dated.then_some((day, number))
 }
 
 /// The writers of `lines` on hosts other than `host` that a release older than `release` last ran
