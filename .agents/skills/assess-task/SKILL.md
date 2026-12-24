@@ -2,7 +2,7 @@
 name: assess-task
 description: Assess one task for the stamps its land needs, from the project's catalogue, its diff and its brief, independently of who filed, orchestrated or executed it. An assessor's whole prompt is `/assess-task SLUG HANDLE` (Codex `$assess-task SLUG HANDLE`), never /work or /review-task. Trigger on /assess-task SLUG or $assess-task SLUG.
 ---
-<!-- symphony-stamp: e94d36774a944592 files=SKILL.md -->
+<!-- symphony-stamp: d502da19f2b2b728 files=SKILL.md -->
 
 # /assess-task SLUG HANDLE
 
@@ -12,8 +12,8 @@ tip you read, and to the catalogue's defaults on any other tip. You judge nothin
 work's quality (a reviewer's), not whether it is done. Where the project has a `project.md`
 beside this file, read it first: it and this skill are all you are told.
 
-1. Reuse HANDLE from the prompt; with none, register with `just tasks register --kind reviewer`.
-   Pass it on every board command as `just tasks … --as HANDLE`, the handle last.
+1. Pass HANDLE from the prompt on every board command as `just tasks … --as HANDLE`, the handle
+   last.
 2. Read, yourself, in this order:
    1. `just tasks stamps SLUG --as HANDLE`: the catalogue (what meets each stamp, where it
       applies and where it skips), the task's needs as they stand, its gate decisions (`GATES`),
