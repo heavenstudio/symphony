@@ -972,9 +972,7 @@ fn refusals_kept(r: &Repo) -> Vec<String> {
 }
 
 #[test]
-fn a_land_refused_once_and_then_landed_here_leaves_no_refusal_kept() {
-    // Only a delivery by pull request reads the last refusal said, and only its end forgets it:
-    // a land that merges here keeps none, so a slug filed again finds no refusal it never made.
+fn a_land_refused_again_at_the_same_tip_says_nothing_more_until_it_lands() {
     let r = Repo::new();
     manifest(&r, "");
     let wt = branch(&r, SLUG, "sim/jump.gd", "extends Node\n");
@@ -982,15 +980,27 @@ fn a_land_refused_once_and_then_landed_here_leaves_no_refusal_kept() {
     let refused = landed(&r, SLUG, &people.orch).1.unwrap_err();
     assert_eq!(refused, unapproved(SLUG, "in_progress"));
     assert_eq!(last(&r, SLUG), format!("land refused: {refused}"));
-    assert_eq!(refusals_kept(&r), [""; 0], "none kept by the refusal");
-    // Refused again at the same head: said again, as a land a person runs always says.
+    let times = |refused: &str| {
+        (r.board.store.thread(SLUG).unwrap().iter())
+            .filter(|post| post.text == format!("land refused: {refused}"))
+            .count()
+    };
+    // Refused again at the same head, whoever runs it: the runner is told, the thread is not.
+    for actor in [&people.orch, &people.exe] {
+        assert_eq!(landed(&r, SLUG, actor).1.unwrap_err(), refused);
+    }
+    assert_eq!(times(&refused), 1);
+    // At another head the same words are said again.
+    write(&wt, "sim/jump.gd", "extends Node2D\n");
+    git(&wt, &["commit", "-qam", "more"]);
     landed(&r, SLUG, &people.orch).1.unwrap_err();
-    let said = (r.board.store.thread(SLUG).unwrap().iter())
-        .filter(|post| post.text == format!("land refused: {refused}"))
-        .count();
-    assert_eq!(said, 2);
+    assert_eq!(times(&refused), 2);
+    // So is another reason at that head.
     let store = &r.board.store;
     store.move_to(SLUG, "review", &people.exe).unwrap();
+    let other = landed(&r, SLUG, &people.orch).1.unwrap_err();
+    assert_ne!(other, refused);
+    assert_eq!(refusals_kept(&r).len(), 1);
     let tip = head(&wt, "HEAD");
     store
         .verdict(SLUG, &people.rev, "approve", &format!("{tip}: reads well"))

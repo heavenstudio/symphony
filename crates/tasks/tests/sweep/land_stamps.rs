@@ -712,13 +712,11 @@ fn a_task_waiting_on_the_owner_alone_is_held_blocked_and_lands_from_there() {
             format!("the owner's approve of {at}").as_str()
         )
     );
-    // Landed again before the owner gives it: still waiting, still blocked.
+    // Landed again before the owner gives it: still waiting, still blocked, and said once.
+    let said = store.thread(slug).unwrap().len();
     assert!(landed_by(&r, slug, &staff.orch).1.is_err());
-    let (text, _) = told(&r, slug);
-    assert!(
-        text.contains(&format!(". {slug} stays blocked, waiting on")),
-        "{text}"
-    );
+    assert_eq!(store.thread(slug).unwrap().len(), said);
+    assert_eq!(store.get(slug).unwrap().status, "blocked");
     store
         .say(slug, "owner", &format!("approve {tip}"), None)
         .unwrap();

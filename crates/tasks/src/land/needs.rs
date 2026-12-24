@@ -562,6 +562,10 @@ pub fn standing_with_asides(
                     let detail = read(at).map_or(reading.detail, |reading| reading.detail);
                     tests_missing(evidence, at, detail, asides)
                 }
+                PICTURES => format!(
+                    "{}; what counts is one post with {tip} and a picture's whole path, {}NAME.png",
+                    reading.detail, evidence.folder
+                ),
                 _ => reading.detail,
             };
             if let Some(elsewhere) = needed.waived_elsewhere(name, tip) {

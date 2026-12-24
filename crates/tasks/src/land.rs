@@ -2117,16 +2117,16 @@ impl Landing<'_> {
             }
             return Stop::Refused(refusal.line);
         }
-        // A watcher round stops where the last one did until what stopped it changes: what it
-        // refuses is said once at the branch's head, whoever said it first (a land, a dispatch).
-        // Kept only where a round can read it, a land delivered by a pull request, whose end
-        // forgets it: a land that merges here keeps none, as nothing there would remove it.
-        if self.delivers() {
-            let tip = rev(&self.main, &format!("refs/heads/{}", self.slug)).unwrap_or_default();
-            let new = dispatch::said(&self.folder, self.slug, &format!("{tip} {}", refusal.line));
-            if !new && matches!(self.mode, Mode::Watch(_)) {
-                return Stop::Refused(refusal.line);
-            }
+        // A land tried again stops where the last one did until what stopped it changes: what it
+        // refuses is said once at the branch's head, whoever said it first (a land, a dispatch, a
+        // watcher's round), with what to do about it. An approve that does not do is acted on
+        // again, but by a round.
+        let tip = rev(&self.main, &format!("refs/heads/{}", self.slug)).unwrap_or_default();
+        let then = refusal.then.as_deref().unwrap_or_default();
+        let words = format!("{tip} {} {then}", refusal.line);
+        let new = dispatch::said(&self.folder, self.slug, words.trim_end());
+        if !new && (!refusal.reopen || matches!(self.mode, Mode::Watch(_))) {
+            return Stop::Refused(refusal.line);
         }
         let slug = self.slug;
         let mut said = format!("land refused: {}", refusal.line);
@@ -2396,6 +2396,8 @@ impl Landing<'_> {
                          {waits}"
                     ),
                 },
+                // In the words of the land that held it, so a land tried again says nothing new.
+                "blocked" => format!("{slug} is held blocked, {waits}"),
                 "done" => format!("{slug} stays done, its approve standing, {waits}"),
                 status => format!("{slug} stays {status}, {waits}"),
             }
@@ -2562,6 +2564,7 @@ impl Landing<'_> {
     /// where `regenerates`, and the project's `[board] on_land`.
     fn after(&mut self, merge: &str, regenerates: bool) {
         let slug = self.slug;
+        dispatch::unsaid(&self.folder, slug);
         // A land is what moves an experiment's count of landed tasks, so it makes the read a set
         // point makes due ([`crate::experiment`]): what it read, and at an end what it kept, is
         // said here, and to the orchestrator of the task it came from. A read that fails leaves
