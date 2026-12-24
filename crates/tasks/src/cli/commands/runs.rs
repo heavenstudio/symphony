@@ -262,8 +262,7 @@ fn failed_lines(failed: &[FailedTest]) -> Vec<String> {
 }
 
 /// Where `run`'s log is: the file its recorder kept its command's output in, by its whole path, and
-/// the machine it is on when that is another;
-/// none for a run recorded without one.
+/// the machine it is on when that is another; none for a run recorded without one.
 fn log_of(run: &Record) -> Option<String> {
     let kept = run.run.as_ref()?;
     let (runs, log) = (kept.runs.as_deref()?, kept.log.as_deref()?);
