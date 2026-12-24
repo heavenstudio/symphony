@@ -321,6 +321,13 @@ before a claim or release between two looks (a block, then a release, says the b
 rest: `just tasks pull --as HANDLE` prints the whole digest as HANDLE hears it now, whatever was pushed, and
 changes nothing; `just tasks show`, `list` and `agents` read the board as it is.
 
+An orchestrator is not woken for what asks nothing of it. These wait in its inbox for the next line that does,
+and are sent with it, in order: STALE, LOST, and the board's notice that a post reaches no live executor on a
+ready or in-progress task; and an idle agent holding nothing another could take makes no PULL due, but is in the
+next one. What they leave with nobody still wakes it, by its PULL. Where no PULL would say so the line itself is
+pushed at once: the LOST of a concept or a design, and the notice on a task in any other status (one in review, or approved
+and not landed). A session that is no orchestrator has no PULL, and is pushed them all.
+
 A push through a channel arrives wrapped in the receiving client's notice and costs a turn. A session that can
 hold a background command reads the same lines instead: `just tasks wait --as HANDLE [--timeout S]` exits
 printing what a channel would have carried since its last read, once there is any, and the session runs it

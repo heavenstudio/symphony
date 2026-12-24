@@ -1593,8 +1593,16 @@ impl Store {
                     event_line(&message.text)
                 );
                 let key = format!("message-{}", message.id);
+                // Where no PULL lists a task its executor left, the board's word is the only one.
+                let listed = board.tasks.iter().any(|task| {
+                    task.slug == message.slug
+                        && ["ready", "in_progress"].contains(&task.status.as_str())
+                });
+                let quiet = listed
+                    && message.sender == BOARD
+                    && message.text.contains(UNREAD)
+                    && hears_pulls(board, handle);
                 let slug = Some(message.slug);
-                let quiet = message.sender == BOARD && message.text.contains(UNREAD);
                 let line = Event::line(key, handle, text, slug, Some(message.id));
                 events.push(Event { quiet, ..line });
             }
@@ -2003,18 +2011,23 @@ fn line_events(
     lines: Vec<String>,
     revision: u64,
 ) -> Vec<Event> {
-    let orchestrator =
-        (board.sessions.iter()).any(|s| s.row.handle == handle && s.row.kind == "orchestrator");
+    let pulls = hears_pulls(board, handle);
     (lines.into_iter().enumerate())
         .map(|(i, text)| {
             let key = format!("event-{revision}-{i}");
-            let quiet = orchestrator && asks_nothing(board, &text);
+            let quiet = pulls && asks_nothing(board, &text);
             Event {
                 quiet,
                 ..Event::line(key, handle, text, session_task(board, handle), None)
             }
         })
         .collect()
+}
+
+/// Whether `handle` is an orchestrator, whom a PULL tells of the work nobody does: what a line left
+/// waiting for one relies on.
+fn hears_pulls(board: &super::Board, handle: &str) -> bool {
+    (board.sessions.iter()).any(|s| s.row.handle == handle && s.row.kind == "orchestrator")
 }
 
 /// Whether `line` says a session went quiet and asks nothing by it: the work it leaves with nobody

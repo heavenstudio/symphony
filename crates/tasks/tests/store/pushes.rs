@@ -339,6 +339,49 @@ fn the_lost_of_a_concept_or_a_design_is_said_alone_as_no_pull_lists_one() {
     }
 }
 
+#[test]
+fn a_post_no_executor_reads_is_said_alone_where_no_pull_says_the_task_has_none() {
+    let f = Fixture::new(crate::common::Seed::default());
+    let peer = f.session("reviewer");
+    let unread = |slug: &str, holder: &str| {
+        f.task(slug);
+        (f.store.take_role(slug, holder, "orchestrator")).unwrap();
+        let kid = f.session("worker");
+        f.store.claim(slug, &kid).unwrap();
+        kid
+    };
+    let told = |handle: &str, slug: &str| {
+        read(&f, handle);
+        f.advance(LIVE_SECONDS + 1.0);
+        (f.store.say(slug, &peer, "go on", Some("@executor"))).unwrap();
+        let said = read(&f, handle);
+        said.iter().any(|line| {
+            line.starts_with("MSG #")
+                && line.contains(&format!(" {slug} from board "))
+                && line.contains(" reaches no live executor")
+        })
+    };
+    // An approved task whose land needs its executor, and one in review.
+    let orch = f.session("orchestrator");
+    for (slug, approved) in [("tools/approved", true), ("tools/reviewed", false)] {
+        let kid = unread(slug, &orch);
+        f.store.move_to(slug, "review", &kid).unwrap();
+        if approved {
+            f.store.take_role(slug, &peer, "reviewer").unwrap();
+            f.store.verdict(slug, &peer, "approve", "good").unwrap();
+            assert_eq!(f.store.get(slug).unwrap().status, "done");
+        }
+        assert!(told(&orch, slug), "{slug}");
+    }
+    // One in progress its orchestrator's PULL lists once its executor is gone.
+    unread("tools/going", &orch);
+    assert!(!told(&orch, "tools/going"));
+    // A worker that orchestrates one has no PULL.
+    let worker = f.session("worker");
+    unread("tools/lent", &worker);
+    assert!(told(&worker, "tools/lent"));
+}
+
 /// It has no PULL: it hears its child go quiet at once.
 #[test]
 fn a_session_that_is_no_orchestrator_hears_its_quiet_child_at_once() {

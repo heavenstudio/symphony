@@ -2941,9 +2941,8 @@ that still answers, so a quiet child whose listener answers is not said lost aga
 while one the round finds gone is said lost once (`apps/symphony-server/src/live/presence.rs`).
 Per-recipient leases prevent concurrent writers
 from sending the same queued event. An orchestrator's channel, or its `just tasks wait`, is woken
-only by a line that asks something: `STALE`, `LOST` and "reaches no live executor" wait in its inbox for one and come with it, and a PULL is due for no idle session that
-holds nothing. Work left with nobody still wakes it, by its PULL, or by the `LOST` itself for a
-concept or a design, which no PULL lists. A successful native send acknowledges the
+only by a line that asks something ([Callback](../engineering/BOARD_API.md#what-a-callback-pushes)
+says which wait for one). A successful native send acknowledges the
 inbox; failure retries three times, is recorded on the task thread, and retains
 the event in the inbox. As with any external queue, a process crash after the
 native send but before acknowledgement can repeat delivery; messages carry
