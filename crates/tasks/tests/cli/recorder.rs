@@ -3478,16 +3478,13 @@ fn ordinary_operations_classify_empty_and_refused_commands_without_a_pipeline() 
                 green
             );
             assert_eq!(record.exit_code, Some(exit));
-            assert!(
-                !folders
-                    .work
-                    .join(symphony_board::run_logs::name(
-                        &record.operation_id,
-                        record.queued_at
-                    ))
-                    .exists(),
-                "transient capture was removed"
-            );
+            // The recorder removes it once it wrote the record as finished.
+            let log = folders.work.join(symphony_board::run_logs::name(
+                &record.operation_id,
+                record.queued_at,
+            ));
+            test_time::until_true("its transient log removed", patience(), || !log.exists())
+                .unwrap();
         }
     }
 }
