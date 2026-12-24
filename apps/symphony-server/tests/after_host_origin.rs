@@ -28,7 +28,8 @@ use symphony_board::{NewSession, NewTask};
 const DOCUMENT: &str = "/api/document?path=docs/TOPIC.md";
 // Why the server's log says a write was refused.
 const HOST_REFUSED: &str = "its Host is not this machine's";
-const ORIGIN_REFUSED: &str = "its Origin is not http:// and its Host";
+const ORIGIN_REFUSED: &str =
+    "its Origin is not http:// and its Host, nor one of origins.toml with that Host";
 
 #[test]
 fn bash_env_does_not_corrupt_host_lookup() {
@@ -637,6 +638,84 @@ fn exercise(address: std::net::SocketAddr) {
     println!(
         "coverage: 21 refused Hosts; 12 allowed Hosts x absent/matching Origin; 12 refused Origins; the feed's WebSocket under each; {} refusal log lines; document, asks and board side effects checked",
         refused.len()
+    );
+    exercise_https_origins(&f);
+}
+
+/// Behind a proxy that ends TLS the page's Origin is `https://` and the Host it names: this
+/// server's own once the machine folder's `origins.toml` names it whole, for a write and the
+/// feed's socket alike, and another site's otherwise.
+fn exercise_https_origins(f: &Fixture) {
+    const NAME: &str = "review-fixture.tail.test";
+    let served = format!("{NAME}:8765");
+    let own = [NAME, served.as_str()];
+    let taken = |host: &str, origin: &str| {
+        assert_eq!(f.socket(Some(host), Some(origin)), 101, "{host} {origin}");
+        let response = f.request(
+            "POST",
+            "/api/task-message",
+            Some(host),
+            Some(origin),
+            &json!({"slug":"fixture/host-origin", "text":origin}),
+        );
+        assert_eq!(response.status, 200, "{host} {origin}: {response:?}");
+        let thread = f.board.thread("fixture/host-origin").unwrap();
+        assert_eq!(thread.last().unwrap().text, origin);
+    };
+    let refused = |host: &str, origin: &str| {
+        let baseline = f.snapshot();
+        f.refused_writes(Some(host), Some(origin), ORIGIN_REFUSED);
+        assert_eq!(f.socket(Some(host), Some(origin)), 403, "{host} {origin}");
+        f.assert_unchanged(&baseline, &format!("{host} {origin}"));
+    };
+
+    // Where no setting names it, the proxy's page is another site's.
+    for host in own {
+        refused(host, &format!("https://{host}"));
+    }
+
+    let machine = f.root.join("machine");
+    std::fs::create_dir_all(&machine).unwrap();
+    let file = machine.join("origins.toml");
+    let named = format!(
+        "https = [\"https://{NAME}\", \"https://{served}\", \"https://foreign.example\"]\n"
+    );
+    std::fs::write(&file, &named).unwrap();
+    // Each named one is taken from the next request, with no restart, and the plain page still is.
+    for host in own {
+        taken(host, &format!("https://{host}"));
+        taken(host, &format!("http://{host}"));
+    }
+    for (host, origin) in [
+        // Another host, over either scheme.
+        (NAME, "https://other.example"),
+        (NAME, "http://other.example"),
+        // The same host on a port no origin names.
+        (
+            "review-fixture.tail.test:8443",
+            "https://review-fixture.tail.test:8443",
+        ),
+        // A named origin under a Host that is not its own, another named one's among them.
+        (NAME, "https://foreign.example"),
+        (served.as_str(), "https://review-fixture.tail.test"),
+        ("localhost", "https://review-fixture.tail.test"),
+    ] {
+        refused(host, origin);
+    }
+    // Naming an origin lets no Host in that is not this machine's.
+    f.refused_writes(
+        Some("foreign.example"),
+        Some("https://foreign.example"),
+        HOST_REFUSED,
+    );
+
+    // A file that does not read names none, and the log says why by its path.
+    std::fs::write(&file, "https = 7\n").unwrap();
+    refused(NAME, &format!("https://{NAME}"));
+    let log = std::fs::read_to_string(f.root.join("http-stderr.log")).unwrap();
+    assert!(
+        log.contains("· no HTTPS page is taken: ") && log.contains("origins.toml: `https` is not"),
+        "{log}"
     );
 }
 

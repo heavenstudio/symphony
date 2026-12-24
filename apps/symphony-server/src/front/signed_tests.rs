@@ -377,6 +377,22 @@ async fn only_a_signed_request_may_name_the_services_origin_and_only_its_own_pag
     assert_eq!(status, StatusCode::OK, "{body}");
 }
 
+/// An HTTPS origin the machine folder's `origins.toml` names is this server's page for a request
+/// with no word alone: a signed visitor's page stays the origin their word was made for.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_https_origin_this_machine_names_is_no_page_of_a_signed_visitors() {
+    let served = Served::new(&[Power::Decide], true);
+    let machine = served.shared.gate.machine().unwrap();
+    let text = "https = [\"https://127.0.0.1:8123\"]\n";
+    std::fs::write(machine.join(symphony::origins::FILE), text).unwrap();
+    let (host, origin) = ("127.0.0.1:8123", Some("https://127.0.0.1:8123"));
+    let (status, _) = served.decide(HERE, host, origin, &[&served.ana()]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(served.page(), PAGE);
+    let (status, body) = served.decide(HERE, host, origin, &[]).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
 /// A request's Host names a signed visitor's origin by its host and port, as a browser sends them,
 /// in any case; and the page a signed request's Origin may name is that origin, alone under the
 /// service's name, and beside a page of this server's own under one of this machine's names.

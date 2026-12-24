@@ -7,8 +7,9 @@
 //!
 //! A WebSocket has no same-origin rule for what it reads: a page of any site can open one to this
 //! server, and the browser names that site in its `Origin`. So an upgrade whose `Origin` is not
-//! `http://` and its own `Host` is refused, as such a write is (`crate::write`); the `Host` was
-//! checked before the route ran, as every read's is.
+//! `http://` and its own `Host`, nor an HTTPS origin this machine names ([`proxied`]), is refused,
+//! as such a write is (`crate::write`); the `Host` was checked before the route ran, as every
+//! read's is.
 
 use axum::extract::FromRequestParts;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -16,7 +17,8 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::{Stream, StreamExt};
 
-use super::{Request, error};
+use super::{Request, Shared, error};
+use std::sync::Arc;
 
 /// One thing the feed says: a delta at its version, a ping, or a notice of the server's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +113,29 @@ pub(super) fn refused(request: &Request) -> Option<Response> {
             "Forbidden: a WebSocket's Origin must be this server's own page",
         )
     })
+}
+
+/// Whether a socket [`refused`] refuses is from this server's own page behind an HTTPS proxy, as
+/// such a write is ([`crate::front::Shared::own_page`]), asked on the blocking pool as it reads
+/// the machine folder. The headers are read before it waits, so the request's body is not held
+/// across it.
+pub(super) fn proxied(
+    shared: &Arc<Shared>,
+    request: &Request,
+) -> impl Future<Output = bool> + use<> {
+    // A header absent, or no text, is empty, which is no page's.
+    let text = |name: header::HeaderName| {
+        let value = request.headers().get(name).and_then(|v| v.to_str().ok());
+        value.unwrap_or("").to_string()
+    };
+    let (origin, host) = (text(header::ORIGIN), text(header::HOST));
+    let signed = crate::front::Admitted::origin(request.extensions());
+    let check = shared.clone();
+    async move {
+        crate::spawn::blocking(move || check.own_page(&origin, &host, signed.as_deref()))
+            .await
+            .unwrap_or(false)
+    }
 }
 
 /// The upgrade's answer, once [`refused`] did not refuse it, the socket then carrying what `said`

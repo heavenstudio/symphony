@@ -334,6 +334,25 @@ impl Gate {
         *said = why.map(str::to_owned);
     }
 
+    /// Whether `origin`, a browser's, is this server's own page behind an HTTPS proxy, for a
+    /// request with no signed word whose Host is `host`: one the machine folder's `origins.toml`
+    /// names ([`symphony::origins`]), and `host` that same origin's. The file is read each time it
+    /// is asked; one that does not read names none, said in the server's log by its path and rule.
+    pub fn names_page(&self, origin: &str, host: &str) -> bool {
+        let Some(machine) = self.machine.as_deref() else {
+            return false;
+        };
+        match symphony::origins::read(machine) {
+            Ok(named) => named.iter().any(|own| {
+                own.eq_ignore_ascii_case(origin) && crate::front::names_origin(own, host)
+            }),
+            Err(why) => {
+                crate::front::tell(format_args!("· no HTTPS page is taken: {why}"));
+                false
+            }
+        }
+    }
+
     /// Host validation for the routes served here. A loopback client can still be a browser
     /// rebound from another site's name, so its address alone is insufficient.
     pub fn allows_host(&self, host: &str) -> bool {
