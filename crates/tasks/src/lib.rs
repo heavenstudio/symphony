@@ -127,7 +127,7 @@ pub use store::{
     SearchSource, Session, StageRecord, Standing, Store, THREAD_WINDOW_LIMIT, Task, TaskStamp,
     ThreadWindow, TopLevel, UNANSWERED_WAIT, UNANSWERED_WAIT_VAR, Unfresh, WRITERS_EVERY,
     WRITERS_RECENT, WRITERS_SINCE, Writer, approved, can_transition, concluded_by, concluded_line,
-    covered_by, covered_line, landing, leases_past, reviewer_verdict,
+    covered_by, covered_line, hosts_behind, landing, leases_past, release_of, reviewer_verdict,
 };
 
 /// The board schema this build reads and writes: the one server serves no project whose

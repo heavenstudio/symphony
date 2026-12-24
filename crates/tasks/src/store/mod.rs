@@ -111,6 +111,7 @@ pub use work::{
 pub(crate) use work::{LANDED, LandingLine, landed_line, subtask_refusal};
 pub use writers::{
     EVERY as WRITERS_EVERY, Program, RECENT as WRITERS_RECENT, SINCE as WRITERS_SINCE, Writer,
+    hosts_behind, release_of,
 };
 
 type Clock = Box<dyn Fn() -> f64 + Send + Sync>;
@@ -285,6 +286,10 @@ pub struct Store {
     /// of its schema write it ([`schema::COMPATIBLE`]); set only by an opening that read the board,
     /// never by a store taken unchecked.
     reader: bool,
+    /// Where the program that opened it is, which names its release ([`Store::older_release`]).
+    program: String,
+    /// The newest release that works the board, where it is newer than the program's.
+    newer: Option<String>,
     /// The person a board named whose writes this store makes ([`Store::for_person`]), or the
     /// person at the machine by the name they gave themselves ([`Store::for_machine`]): none for
     /// the owner's and a session's.

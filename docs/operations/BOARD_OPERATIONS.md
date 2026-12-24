@@ -135,6 +135,14 @@ schema counts as rebuilt once it has run; one refused a board ahead of its build
 refused before any write. The table holds no event, so a line written moves no board marker, and
 builds of any schema write it.
 
+**An older release says so.** An installed release's program is named by its path
+(`releases/NAME/bin/tasks`), whichever machine it is on. A `tasks` command of one reads, in that
+same one read, the newest release seen on the board in the last day, and where that is newer than
+its own it prints one line on stderr naming both and how to take the newer
+([another machine that works a board](../workflow/RELEASES.md#another-machine-that-works-a-board));
+what it does, prints and exits with is unchanged. A build that is no release's is told nothing, and
+a release gone back from counts no more a day after its last command.
+
 `just tasks migrate` reads the lines before it moves anything. A writer seen in the last week
 that is behind the schema the move would bring the board to, other than the migrate's own build,
 would be refused the board from then on: the migrate names each (its program, schema, path, host

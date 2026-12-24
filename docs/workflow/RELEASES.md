@@ -1525,6 +1525,11 @@ Once a release's tag is pushed, the run does this, in order:
   server, make the release its successor. With none answering, the next start of the one server
   runs the release when it serves every registered project. The wait is said, never red.
 
+- **The hosts still behind.** `current` reaches this machine alone. Once it is pointed, each other
+  host whose last command on a registered project's board was an older release's, in the last day,
+  is named with its project, that release and when it was seen
+  ([another machine that works a board](#another-machine-that-works-a-board)).
+
 Each step ends in one of three:
 
 - **Moved**, or nothing to move. Green.
@@ -1750,6 +1755,22 @@ a row up to an hour; `current` pointed back at the running release clears it. A 
 the machine's server keeps serving the build it was started from. What the install built, each
 artifact's size and how long the build took are among the refresh's lines, in the run's record
 and in `--status`.
+
+### Another machine that works a board
+
+A machine whose sessions reach a board's database with commands of their own takes a release by
+hand, by whoever may act there: the refresh reaches no machine but its own. A command older than
+the newest release on the board says so
+([who writes a board](../operations/BOARD_OPERATIONS.md#who-writes-a-board)). In a clone, at the
+release's tag:
+
+```sh
+tools/cargo.sh build --release --locked -p symphony-board -p symphony-app --bin tasks --bin agent-send --bin symphony
+```
+
+Put the three in `releases/NAME/bin/` of that machine's folder and point `current` at `NAME`, as
+[the way back](#the-way-back) does. Each new command runs it from then on; one already running, a
+`tasks wait`, ends on the build it began with.
 
 ### The switch
 

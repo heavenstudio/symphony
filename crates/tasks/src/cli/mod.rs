@@ -291,6 +291,9 @@ fn run(
         let store = capped_saying(store, env, &mut |problem| {
             let _ = writeln!(err, "⚠ {problem}");
         });
+        if let Some(older) = store.older_release() {
+            let _ = writeln!(err, "⚠ {older}");
+        }
         Ok((detaching(store, env, program), clock))
     });
     let (store, clock) = match reached {
