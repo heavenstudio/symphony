@@ -109,6 +109,12 @@ fn the_embedded_table_reads_and_prices_the_models_agents_run_on() {
     let opus = prices.of("claude-opus-5-5", "standard").unwrap();
     assert_eq!((fable.input, fable.cache_read), (8_000_000, 200_000));
     assert_eq!((opus.input, opus.cache_read), (4_000_000, 200_000));
+    // The page gives Opus 5.6 every price of Opus 5.5.
+    for speed in ["standard", "fast"] {
+        let price = prices.of("claude-opus-5-6", speed);
+        assert!(price.is_some(), "{speed}");
+        assert_eq!(price, prices.of("claude-opus-5-5", speed), "{speed}");
+    }
 }
 
 #[test]
