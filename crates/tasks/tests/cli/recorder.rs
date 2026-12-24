@@ -1481,7 +1481,10 @@ fn runs_on_an_approved_tasks_branch_after_a_land_conflict_are_its_tests_at_the_m
     case.ok(&reviewer, &["role", SLUG, "reviewer"]);
     case.ok(&reviewer, &["verdict", SLUG, "approve", "fine"]);
     let shown = case.ok("", &["show", SLUG]);
-    assert!(shown.lines().next().unwrap().contains("[done,"), "{shown}");
+    assert!(
+        shown.lines().next().unwrap().contains("[approved,"),
+        "{shown}"
+    );
     let (main, [branch, elsewhere]) = worktrees("recorder-approved", [SLUG, "tools/no-such-task"]);
     // The task's work on its branch, approved there; then main moves, and the land conflicts: the
     // executor merges main into the branch.
