@@ -8,7 +8,7 @@
 use super::{
     HOME_FIRST_VISIT_BYTES, PAGE_WIDTH, READY, SHOWN, TASKS_FIRST_VISIT_BYTES, binaries, chrome,
     chrome::Chrome, completed_requests, dist, needed_bytes, owner_controls::ScratchBoard,
-    ping_bytes,
+    ping_bytes, scrollbars_take_room,
 };
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
@@ -1261,6 +1261,7 @@ fn beside_an_open_panel_the_header_with_the_switch_gives_way_one_part_at_a_time(
     let Some(mut browser) = profile.browser(1024) else {
         return;
     };
+    scrollbars_take_room(&mut browser);
     let crumbs = "document.querySelector('.app-header .crumbs') !== null";
     let board_drawn = "document.querySelector('.waiting-board:not(.waiting-ghost)') !== null";
     for (width, panels) in [

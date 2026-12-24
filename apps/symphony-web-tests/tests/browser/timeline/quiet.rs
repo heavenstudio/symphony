@@ -91,6 +91,7 @@ fn the_readout_says_the_work_shown_and_a_track_holds() {
 fn the_cards_quiet_stretch_is_a_band_that_says_its_length_and_the_work_gets_the_width() {
     let site = guards_on(site());
     let Some(mut chrome) = chrome() else { return };
+    scrollbars_take_room(&mut chrome);
     opened(&mut chrome, &site);
     let band = chrome.eval(BAND);
     assert_eq!(
@@ -211,6 +212,7 @@ fn a_press_on_the_band_shows_the_true_clock_and_the_switch_gives_the_band_back()
 fn zoom_and_movement_stay_true_across_the_band() {
     let site = guards_on(site());
     let Some(mut chrome) = chrome() else { return };
+    scrollbars_take_room(&mut chrome);
     opened(&mut chrome, &site);
     // The pointer on the review that ends the stretch, the stage's first after the band.
     let stage =

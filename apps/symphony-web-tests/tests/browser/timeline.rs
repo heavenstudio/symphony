@@ -3,7 +3,9 @@
 //! server answering `/api/task-timeline` with the approved pictures' task: a list that fits a
 //! phone's width, lanes over the same hours on a wide screen, a box that moves nothing when the
 //! timeline arrives, and a read each minute only while the page is shown and the task open.
-use super::{SHOWN, binaries, chrome, components, look_parity, site, site::Site};
+use super::{
+    SHOWN, binaries, chrome, components, look_parity, scrollbars_take_room, site, site::Site,
+};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::process::Command;
@@ -1046,6 +1048,7 @@ fn no_word_of_the_lanes_is_drawn_over_another_at_any_width_for_the_fixture_or_a_
             served(&timeline)
         };
         let Some(mut chrome) = chrome() else { return };
+        scrollbars_take_room(&mut chrome);
         open_drawn(&mut chrome, &site, 1280);
         for width in [900, 960, 1100, 1280, 1440, 1600] {
             view(&mut chrome, width, false);
