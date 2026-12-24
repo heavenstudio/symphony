@@ -306,8 +306,8 @@ pub(super) fn unmark(folder: &Path, slug: &str) {
 
 /// Whether `said`, a refusal and the head it was made at, is new for `slug`: not the last one said
 /// on its thread, which it is from now on. Kept in the lands' `folder` beside its journal and
-/// beyond it, as `SLUG.said`, so what holds a journal in hand writes nothing over it. Asked only by
-/// a land delivered by a pull request, whose end forgets it ([`unsaid`]).
+/// beyond it, as `SLUG.said`, so what holds a journal in hand writes nothing over it, until the land
+/// ends ([`unsaid`]).
 pub(super) fn said(folder: &Path, slug: &str, said: &str) -> bool {
     let path = folder.join(format!("{}{SAID}", super::file_stem(slug)));
     if fs::read_to_string(&path).is_ok_and(|last| last == said) {
@@ -317,7 +317,7 @@ pub(super) fn said(folder: &Path, slug: &str, said: &str) -> bool {
     true
 }
 
-/// `slug`'s last refusal said forgotten ([`said`]): its delivery ended, landed or cancelled.
+/// `slug`'s last refusal said forgotten ([`said`]): it landed, or its delivery was cancelled.
 pub(super) fn unsaid(folder: &Path, slug: &str) {
     let _ = fs::remove_file(folder.join(format!("{}{SAID}", super::file_stem(slug))));
 }

@@ -562,6 +562,13 @@ pub fn standing_with_asides(
                     let detail = read(at).map_or(reading.detail, |reading| reading.detail);
                     tests_missing(evidence, at, detail, asides)
                 }
+                // The form that counts, with no picture's path in it: this line is posted on the
+                // thread the stamp is read from, where a path would itself be the picture.
+                PICTURES => format!(
+                    "{}; what counts is one post with {tip} and the whole path of each picture, a \
+                     file under {}",
+                    reading.detail, evidence.folder
+                ),
                 _ => reading.detail,
             };
             if let Some(elsewhere) = needed.waived_elsewhere(name, tip) {

@@ -880,7 +880,8 @@ hand a land whose record was lost: push the default branch once a check passed o
 say the landing on the thread (`landed SLUG on main at MERGE`, the merge that brought
 the tip named) and sweep.
 
-Each refusal is one line, on the land's stderr and on the task's thread, and leaves
+Each refusal is one line, on the land's stderr every time and on the task's thread once
+at the branch's tip, however often the land is tried again there, and leaves
 the default branch where it was: no approval standing, one that is not a fresh
 reviewer's, a commit it does not cover, a main checkout with edits or another branch
 checked out, a conflict outside the generators' outputs (never resolved), a git hook
@@ -1238,9 +1239,9 @@ exits 0 and posts nothing on the thread.
   again (an answer lost, a host away) has its pull request read every round, whatever its checks
   said, and is published and armed again. A refusal a round stops at (a head refused at the head,
   an arming refused) holds until what it names changes, so it is said on the thread once at the
-  branch's head, however many rounds read it again (`SLUG.said` in the lands' folder keeps the
-  last one said, by a land, a dispatch or a round, until the delivery ends, landed or cancelled;
-  a land that merges here keeps none). A task whose evidence does not
+  branch's head, however many rounds or lands read it again, a land that merges here too
+  (`SLUG.said` in the lands' folder keeps the last one said until the task lands or its delivery
+  is cancelled). A task whose evidence does not
   stand yet costs it no read of the host, which merges nothing while eligible is pending; it reads
   its evidence again, so a write no command dispatches for (the owner's through the Symphony, a run
   recorded at the head) is published at its next round. One whose evidence stands has its pull

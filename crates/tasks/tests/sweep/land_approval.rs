@@ -52,6 +52,12 @@ fn an_approve_from_a_session_that_executed_the_task_sends_it_back_to_review() {
     assert_eq!(told.recipient.as_deref(), Some("@orchestrator"));
     assert_eq!(store.get(SLUG).unwrap().status, "review");
     assert!(runs(&r).is_empty(), "nothing is merged or checked");
+    // The same approve again at the same tip: the task goes back to review again, and it is said.
+    approved_by_an_older_board(&r, &exe, &format!("{tip} is mine and good"));
+    assert_eq!(landed(&r, SLUG, &orch).1.unwrap_err(), line);
+    assert_eq!(store.get(SLUG).unwrap().status, "review");
+    let again = store.thread(SLUG).unwrap().pop().unwrap();
+    assert_eq!((&again.text, again.id > told.id), (&told.text, true));
     // A fresh reviewer's approve lands it.
     let rev = r.board.session("reviewer");
     store.take_role(SLUG, &rev, "reviewer").unwrap();

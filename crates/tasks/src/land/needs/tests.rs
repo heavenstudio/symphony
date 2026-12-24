@@ -295,7 +295,10 @@ fn each_stamp_but_review_is_read_at_the_tip_by_its_reader() {
             },
             Missing {
                 name: "pictures".into(),
-                detail: "No picture posted at 4be91c2".into(),
+                detail: format!(
+                    "No picture posted at 4be91c2; what counts is one post with {TIP} and the \
+                     whole path of each picture, a file under artifacts/{SLUG}/"
+                ),
                 reviewer: false
             },
             Missing {
