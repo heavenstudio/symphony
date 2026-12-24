@@ -7,9 +7,9 @@
 //! 1. M has two parents and no more, the second a commit the default branch holds
 //!    ([`of_default`]).
 //! 2. M is git's own merge of the two (`git merge-tree`) but for the conflicts it settles by hand
-//!    and the outputs of `[land] generators` ([`settling`]), of which the land then keeps the
-//!    default branch's side ([`generated_by_hand`]). Any other path changed by hand is new work
-//!    of the task's own, as a commit is.
+//!    and the outputs of `[land] generators` ([`settling`]), which the regenerator makes again
+//!    after the land. Any other path changed by hand is new work of the task's own, as a commit
+//!    is.
 //!
 //! The approve stands over the same merges where every conflict they settle by hand is in a
 //! document ([`document`], [`over`]). Past one settled anywhere else the task needs a reviewer's
@@ -18,7 +18,7 @@
 //! What the task wrote was judged at A, and what the default branch brought where it landed. How
 //! the two work together is the release run's to prove, never a land's.
 
-use super::{Generator, Settings, git_z, owns, short};
+use super::{Settings, git_z, owns, short};
 use crate::sweep::git::{ancestor, git, rev, stdout};
 use std::path::Path;
 
@@ -276,37 +276,6 @@ fn settling(dir: &Path, id: &str, ours: &str, theirs: &str) -> Result<Settling, 
         all: settled,
         unread,
     })
-}
-
-/// The outputs of `generators` that the merges of the default branch, at `base`, ending `tip`'s
-/// line ([`line`]) hold otherwise than git's own merge, or settle a conflict in. What stands at
-/// the commit below them stands whatever they hold there ([`settling`]), so the land takes none.
-pub fn generated_by_hand(
-    dir: &Path,
-    base: &str,
-    tip: &str,
-    generators: &[Generator],
-) -> Result<Vec<String>, String> {
-    if generators.is_empty() {
-        return Ok(Vec::new());
-    }
-    let merges = line(dir, base, base, tip).ok_or("git cannot list the branch's merges")?;
-    let mut by_hand = Vec::new();
-    for merge in merges {
-        let (tree, conflicted) = merged(dir, &merge.ours, &merge.theirs)?;
-        let args = [
-            "diff",
-            "--name-only",
-            "--no-renames",
-            "-z",
-            &tree,
-            &merge.id,
-        ];
-        by_hand.extend(git_z(dir, &args)?);
-        by_hand.extend(conflicted);
-    }
-    by_hand.retain(|path| generators.iter().any(|made| owns(&made.outputs, path)));
-    Ok(by_hand)
 }
 
 /// Whether `path` names a document whose conflict an executor settles unread: a Markdown file by

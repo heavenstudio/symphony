@@ -10,6 +10,7 @@ use super::stamps::{assess, green, in_review, landed_by, ran, told};
 use super::*;
 use symphony_board::cli::machine_work::recorded::Phase;
 use symphony_board::land::needs::Needed;
+use symphony_board::land::regenerate;
 use symphony_board::land::{Approval, Covered, covered};
 
 const CODE: &str = "sim/world.gd";
@@ -366,14 +367,17 @@ fn a_merge_that_keeps_code_main_deleted_goes_back_to_its_reviewer() {
     assert!(refused.ends_with(&settled(CODE)), "{refused}");
 }
 
-/// What a merge of main holds by hand in a generator's outputs, settling a conflict or beside
-/// none, never lands under the approve that stands over it: main's side does.
+/// What a merge of main holds in a generator's outputs, settling a conflict or beside none, lands
+/// where it merges clean, until the regenerator makes them of main's sources.
 #[test]
-fn what_a_merge_holds_by_hand_in_generated_outputs_never_lands() {
+fn what_a_merge_holds_in_generated_outputs_lands_until_they_are_made_again() {
     const MADE: &str = "gen/out.txt";
     for (theirs, by_hand) in [("main's, again\n", MADE), ("main's\n", "gen/hand.txt")] {
         let r = Repo::new();
-        let generator = "{ name = \"the bundle\", outputs = \"gen/\", command = [\"true\"] }";
+        let script = format!("rm -rf gen && mkdir gen && cp {CODE} {MADE}");
+        let generator = format!(
+            "{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \"-c\", \"{script}\"] }}"
+        );
         manifest(&r, &format!("\n[land]\ngenerators = [{generator}]\n"));
         main_moves(&r, MADE, "main's\n");
         let wt = branch(&r, SLUG, MADE, "the branch's\n");
@@ -384,12 +388,15 @@ fn what_a_merge_holds_by_hand_in_generated_outputs_never_lands() {
             main_moves(&r, MADE, theirs);
         }
         let merge = merged(&wt, "main", &[(by_hand, "by hand\n")]);
-        landed(&r, SLUG, &people.orch).1.unwrap();
+        let line = landed(&r, SLUG, &people.orch).1.unwrap();
+        assert!(!line.contains("generated paths"), "{line}");
         assert_eq!(head(&r.root, "main^2"), merge);
-        assert_eq!(
-            git(&r.root, &["show", "main:gen/out.txt"]),
-            theirs.trim_end()
-        );
+        let shown = |path: &str| git(&r.root, &["show", &format!("main:{path}")]);
+        assert_eq!(shown(by_hand), "by hand");
+
+        let made = regenerate::run(&r.board.store, &r.env(&r.root), &mut Vec::new());
+        made.unwrap();
+        assert_eq!(shown(MADE), "extends Node");
         assert_eq!(
             git(
                 &r.root,
@@ -400,8 +407,8 @@ fn what_a_merge_holds_by_hand_in_generated_outputs_never_lands() {
     }
 }
 
-/// A conflict in a generator's outputs is the land's to settle, by main's side, so a merge that
-/// settled one there stands; one in a source beside it is by hand all the same.
+/// A generator's outputs are made again after the land, so a merge that settled a conflict in one
+/// stands; one in a source beside it is by hand all the same.
 #[test]
 fn a_merge_whose_conflicts_are_all_in_generated_outputs_stands() {
     const MADE: &str = "gen/out.txt";
