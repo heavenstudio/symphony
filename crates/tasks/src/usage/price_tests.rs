@@ -115,6 +115,10 @@ fn the_embedded_table_reads_and_prices_the_models_agents_run_on() {
         assert!(price.is_some(), "{speed}");
         assert_eq!(price, prices.of("claude-opus-5-5", speed), "{speed}");
     }
+    // And Sonnet 5.6 every price of Sonnet 5.5, with no fast mode.
+    let sonnet = prices.of("claude-sonnet-5-6", "standard");
+    assert!(sonnet.is_some());
+    assert_eq!(sonnet, prices.of("claude-sonnet-5-5", "standard"));
 }
 
 #[test]
