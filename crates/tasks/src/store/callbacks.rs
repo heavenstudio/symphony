@@ -97,7 +97,7 @@ struct Event {
     pull_said: Option<pull::Said>,
     /// The board's own word that asks nothing of the orchestrator it is for ([`asks_nothing`],
     /// [`UNREAD`]): it waits in the outbox for a line that does, and is sent with it.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     quiet: bool,
 }
 
