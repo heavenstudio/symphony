@@ -944,7 +944,9 @@ holds](#the-limit-on-the-tasks-an-orchestrator-holds)):
   project it serves that has a board). So a lost or left holder's task (`B was given
   orchestrator from A (lost)`), one filed by a build or a tool that gives none, or one on a board
   copied in (`B was given orchestrator (nobody orchestrated it)`) is given at the next of them, on
-  every board, with no sweep run. Each read is bounded: one that shows every open task held reads
+  every board, with no sweep run. A task a session filed less than 90 seconds before, and not marked
+  waiting, is left to its filing, which gives it in a write of its own just after; one whose filing
+  died before that is given by the first read after the 90 seconds. Each read is bounded: one that shows every open task held reads
   nothing more, one that shows only tasks waiting with none that stays reads one record of who
   listens, and a give is made once (fenced on what it read, one thread line per give).
   `reap --dry-run` says what it would give.

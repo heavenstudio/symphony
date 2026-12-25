@@ -126,6 +126,35 @@ fn a_due_give_reports_errors_to_retrying_callers_and_preserves_the_boolean_wrapp
 }
 
 #[test]
+fn a_read_between_a_filing_and_its_give_leaves_the_task_to_the_filing() {
+    let f = Fixture::new(Seed::default());
+    let (amber, cobalt) = (f.session("orchestrator"), f.session("orchestrator"));
+    let worker = f.session("worker");
+    for slug in ["tools/one", "tools/two"] {
+        f.task(slug);
+        f.store.take_role(slug, &cobalt, "orchestrator").unwrap();
+    }
+    listen(&f, &[&amber, &cobalt]);
+    settle(&f, &[&amber, &cobalt, &worker]);
+    // Both stay, and amber, who holds fewest, is whom the board's own choice picks.
+    f.task_with(NewTask::new("tools/own", "Cobalt's own", &cobalt));
+    f.task_with(NewTask::new("tools/for", "For cobalt", &worker));
+    f.task_with(NewTask::new("tools/died", "Its filing died", &worker));
+    assert!(!tick(&f), "a read leaves them to their filings");
+    assert!(f.store.give_unowned(None).unwrap().is_empty());
+    let own = f.store.give_filed("tools/own", &cobalt, None).unwrap();
+    assert_eq!(own, Some(cobalt.clone()));
+    let named = f.store.give_filed("tools/for", &worker, Some(&cobalt));
+    assert_eq!(named.unwrap(), Some(cobalt.clone()));
+    // The one its filing never gave is somebody's at the first read after that.
+    settle(&f, &[&amber, &cobalt]);
+    assert!(tick(&f));
+    assert_eq!(orchestrators_of(&f, "tools/died"), [amber.as_str()]);
+    assert_eq!(orchestrators_of(&f, "tools/own"), [cobalt.as_str()]);
+    assert_eq!(orchestrators_of(&f, "tools/for"), [cobalt.as_str()]);
+}
+
+#[test]
 fn a_workers_follow_up_goes_to_the_orchestrator_of_the_task_it_works_on() {
     let f = Fixture::new(Seed::default());
     let (amber, cobalt) = (f.session("orchestrator"), f.session("orchestrator"));
