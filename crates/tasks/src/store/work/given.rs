@@ -6,7 +6,9 @@
 //! ([`Store::give_unowned`]), which every reader of the whole board passes on when its read shows
 //! one ([`Store::give_if_due`]): the server's clock, a detached dispatcher, an orchestrator's
 //! `tasks wait`, monitor and `tasks pull`, and the idle sweep. A task its reviewer approved that no
-//! landing has closed is given as open work is, though it reads done ([`orchestration::owed`]).
+//! landing has closed is given as open work is, though it reads done ([`orchestration::owed`]). A
+//! task just filed is left to its filing's own give ([`orchestration::being_filed`]), and given by
+//! the first read after that, should the filing have died before it.
 //!
 //! Each give is decided on one read and written in one transaction that throws `stale` if what it
 //! decided on moved: each task's `version`, the `last_seen` of each lost or left holder it drops,
@@ -348,9 +350,11 @@ impl Store {
         thread_local! {
             static GIVING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         }
-        let Some(tops) = orchestration::may_give(&board.tasks) else {
+        let Some(mut tops) = orchestration::may_give(&board.tasks) else {
             return Ok(false);
         };
+        let now = self.now();
+        tops.retain(|top| !orchestration::being_filed(board, top, now));
         if GIVING.with(|giving| giving.replace(true)) {
             return Ok(false);
         }
@@ -388,7 +392,9 @@ impl Store {
             let (board, versions) = self.board_versions()?;
             let mut pool = self.pool(&board, &[])?;
             let mut pass = Pass::default();
-            let tops = orchestration::unowned_tops(&board.tasks);
+            let mut tops = orchestration::unowned_tops(&board.tasks);
+            let now = self.now();
+            tops.retain(|top| !orchestration::being_filed(&board, top, now));
             for top in orchestration::first_free(&board.tasks, tops) {
                 let why = if orchestration::waiting(&top.fields).is_some() {
                     "it waited for an orchestrator"

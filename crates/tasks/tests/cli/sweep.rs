@@ -92,8 +92,8 @@ fn a_reap_tells_the_log_why_it_keeps_an_idle_terminal_once_per_reason() {
     let held = format!(
         "· idle sweep keeps pane t1 of {executor} (it is executor of sim/jump, in progress: it closes once idle an hour)\n"
     );
-    // sim/jump, filed through the store, has no orchestrator. orch waits once, new, which marks
-    // sim/jump waiting and gives it nothing, and by the sweep it has stayed past the first live
+    // sim/jump, filed through the store, has no orchestrator. orch waits once, new, which leaves
+    // sim/jump, just filed, to its filing, and by the sweep it has stayed past the first live
     // line, listening: the sweep gives it sim/jump first, and says so; a dry run says what it
     // would give and gives nothing.
     let first = p.binary(now, &["wait", "--timeout", "0", "--as", &orch]);
@@ -108,7 +108,7 @@ fn a_reap_tells_the_log_why_it_keeps_an_idle_terminal_once_per_reason() {
     let dry = p.binary(stayed, &["reap", "--dry-run"]);
     assert!(
         (dry.out).starts_with(&format!(
-            "would give sim/jump to {orch} (it waited for an orchestrator)\n"
+            "would give sim/jump to {orch} (nobody orchestrated it)\n"
         )),
         "{}",
         dry.out
@@ -125,7 +125,7 @@ fn a_reap_tells_the_log_why_it_keeps_an_idle_terminal_once_per_reason() {
         (ran.code, ran.out, ran.err),
         (
             0,
-            format!("gave sim/jump to {orch} (it waited for an orchestrator)\nnothing to close\n"),
+            format!("gave sim/jump to {orch} (nobody orchestrated it)\nnothing to close\n"),
             held.clone()
         )
     );

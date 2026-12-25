@@ -283,6 +283,19 @@ pub fn waiting(fields: &BTreeMap<String, BTreeMap<String, Value>>) -> Option<f64
         .and_then(Value::as_f64)
 }
 
+/// Whether a session filed `task`, one of `board`'s, so short a while before `now` that its filing
+/// may still be giving it an orchestrator, a write after the one that made it
+/// (`Store::give_filed`): a read of the whole board leaves it to that one, which knows whose it is,
+/// for as long as a filer seen at the filing reads live ([`LIVE_SECONDS`]). One marked waiting has
+/// had its filing's give, and a person's quick task is given by the next read alone
+/// (`Store::persist_owner_task`). The age is taken either way, as the filer's machine may be a
+/// little ahead of the reader's.
+pub fn being_filed(board: &Board, task: &Task, now: f64) -> bool {
+    waiting(&task.fields).is_none()
+        && (now - task.created).abs() < LIVE_SECONDS
+        && (board.sessions.iter()).any(|s| s.row.handle == task.created_by)
+}
+
 /// The board field marking a task its reviewer approved and no landing has closed: when the approve
 /// was given. The approve writes it with the task's move to done, and the landing's line, or a move
 /// back to review, lifts it (`Store::verdict`, `Store::landed`, `Store::move_to`), so a reader of
@@ -1019,6 +1032,31 @@ mod tests {
         b.tasks[1] = red(waiting_since(task("tests/main-red-3", None, Vec::new())));
         let tops = may_give(&b.tasks).unwrap();
         assert!(give_due(&b.tasks, &tops, &full));
+    }
+
+    #[test]
+    fn a_sessions_task_is_being_filed_while_it_is_new_and_not_marked_waiting() {
+        let mut filed = task("filed", None, Vec::new());
+        filed.created_by = "amber".into();
+        let mut b = board(Vec::new());
+        b.sessions = vec![session("amber", "worker", Health::Live)];
+        let at = |mut t: Task, created: f64| {
+            t.created = created;
+            being_filed(&b, &t, NOW)
+        };
+        // A person's is given by the next read alone.
+        let mut quick = filed.clone();
+        quick.created_by = "owner".into();
+        assert!(!at(quick, NOW));
+        assert!(at(filed.clone(), NOW));
+        assert!(at(filed.clone(), NOW - LIVE_SECONDS + 1.0));
+        assert!(!at(filed.clone(), NOW - LIVE_SECONDS));
+        // Filed on a machine whose clock is ahead, by a little or by more than a filing takes.
+        assert!(at(filed.clone(), NOW + 1.0));
+        assert!(!at(filed.clone(), NOW + LIVE_SECONDS));
+        let board = BTreeMap::from([(WAITING.to_string(), Value::from(NOW))]);
+        filed.fields.insert("_board".into(), board);
+        assert!(!at(filed, NOW));
     }
 
     #[test]
