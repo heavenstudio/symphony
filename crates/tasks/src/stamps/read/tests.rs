@@ -471,6 +471,39 @@ fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
     }
 }
 
+/// The Mac's run began a minute before the build machine wrote the same check as owed, and ended
+/// green after it: the debt was paid, and the stamp read it as red.
+#[test]
+fn a_check_owed_elsewhere_stands_over_no_green_of_it_whichever_began_first() {
+    let label = "just check --mac";
+    let debt = |id| run(id, SLUG, label, Test, TIP, Finished, 69);
+    let ran = |state, exit| run(2, SLUG, label, Test, TIP, state, exit);
+    for owed in [debt(1), debt(3)] {
+        let at = |state, exit| [ran(state, exit), owed.clone()];
+        assert!(tests(&at(Finished, 0), TIP, ours).met);
+        assert_eq!(reds(&at(Finished, 0), TIP, ours), []);
+        // A run that failed there or is still going pays nothing.
+        assert!(!tests(&at(Finished, 101), TIP, ours).met);
+        assert!(!tests(&at(Running, 0), TIP, ours).met);
+        // A run stopped before it ended pays nothing, nor does another command's or another
+        // commit's green.
+        let elsewhere = run(2, SLUG, label, Test, "0ther", Finished, 0);
+        let other = run(2, SLUG, "just check", Test, TIP, Finished, 0);
+        for beside in [ran(Finished, 143), elsewhere, other] {
+            assert_eq!(
+                reds(&[beside, owed.clone()], TIP, ours),
+                [(label.to_string(), "exit 69".to_string())]
+            );
+        }
+    }
+    // Any other red that began after a green is the newest, and stands.
+    let later = run(3, SLUG, label, Test, TIP, Finished, 1);
+    assert_eq!(
+        reds(&[ran(Finished, 0), later], TIP, ours),
+        [(label.to_string(), "exit 1".to_string())]
+    );
+}
+
 /// A stop once something had failed clears no failure: the run is a red, over a green before it too,
 /// and the same run whose log told of none is passed over.
 #[test]
@@ -1330,6 +1363,17 @@ fn a_baseline_red_is_set_aside_at_one_tip_with_who_why_and_focused_green_evidenc
     // A new attempt of the same command needs its own decision.
     runs.push(run(4, SLUG, "just check", Test, TIP, Finished, 1));
     assert!(!tests_with_asides(&runs, TIP, ours, &decisions).met);
+    runs.pop();
+    // So does the same check owed to another machine after it.
+    let debt = run(4, SLUG, "just check", Test, TIP, Finished, 69);
+    runs.push(debt.clone());
+    assert!(!tests_with_asides(&runs, TIP, ours, &decisions).met);
+    assert_eq!(
+        reds_with_asides(&runs, TIP, ours, &decisions),
+        [("just check".to_string(), "exit 69".to_string())]
+    );
+    let owed = [recorded_decision(&decision(&debt), &runs)];
+    assert!(tests_with_asides(&runs, TIP, ours, &owed).met);
     runs.pop();
     // The newest recorded baseline result is authoritative, including an unfinished rerun.
     let upper = super::super::run_asides::Aside {
