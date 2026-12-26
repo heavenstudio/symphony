@@ -8,7 +8,7 @@ use super::{
     Error, Failure, Message, NativePresence, REFUSED, Store, message, native_bounds, native_health,
     refused, repr,
 };
-use crate::health::{self, Health};
+use crate::health::{self, EXECUTING, Health};
 use crate::maps::Collect as _;
 use crate::rows::{MessageRow, SessionRow};
 use crate::stages::ARROW;
@@ -329,7 +329,8 @@ impl Store {
     }
 
     /// `what` (a post or a changes verdict to `slug`'s executor, or to `only` when that handle
-    /// executes it) has no executor known to read it now. Native availability uses callback or
+    /// executes it) has no executor known to read it now, nor, where none holds a task still to be
+    /// executed, the session it is reserved for. Native availability uses callback or
     /// pane and heartbeat; T3 uses the last runtime observation and board heartbeat separately.
     /// The task's orchestrators hear it at once on the thread with recovery advice. A post to a handle
     /// that does not execute `slug` is left alone. Under `key`, it is said once per key on the
@@ -355,13 +356,17 @@ impl Store {
         key: Option<&str>,
     ) -> Result<(), Error> {
         let task = self.get(slug)?;
-        let executors: Vec<_> = task
+        let mut executors: Vec<_> = task
             .roles
             .iter()
             .filter(|r| r.role == "executor" && only.is_none_or(|h| r.handle == h))
             .collect();
         if only.is_some() && executors.is_empty() {
             return Ok(());
+        }
+        // With no executor, whom the task is reserved for reads it, as its inbox does ([`pg::inbox`]).
+        if executors.is_empty() && EXECUTING.contains(&task.status.as_str()) {
+            executors.extend(task.roles.iter().filter(|r| r.role == "reserved"));
         }
         let callbacks = self.callbacks()?;
         let launched = self.task_sessions(slug)?;
@@ -412,7 +417,9 @@ impl Store {
     /// (its posts, verdicts and moves) on its tasks and the ones it orchestrates, and, for an
     /// orchestrator, on every task no live orchestrator holds (nobody, or a holder stale or of
     /// unknown liveness), marked ([`unowned_mark`], [`heard`]); such a holder hears it too,
-    /// unmarked. Unaddressed agent posts remain on the thread without notifying participants.
+    /// unmarked. A post to `@executor` on a task still to be executed that has none reaches the
+    /// session it is reserved for. Unaddressed agent posts remain on the thread without notifying
+    /// participants.
     pub fn inbox(&self, handle: &str) -> Result<Vec<Message>, Error> {
         self.inbox_read(handle, None, None)
     }
@@ -438,11 +445,13 @@ impl Store {
             known: bool,
             orchestrating: bool,
             roles: Vec<Held>,
+            reserved: HashSet<String>,
             tree: Vec<(String, Option<String>)>,
             messages: Vec<MessageRow>,
         }
-        let mut vars =
-            json!({"handle": handle, "delivered": DELIVERED, "since":since, "pool": pool});
+        let now = (self.clock)();
+        let mut vars = json!({"handle": handle, "delivered": DELIVERED, "since": since,
+            "pool": pool, "now": now, "executing": EXECUTING});
         native_bounds(&mut vars);
         let read: Read =
             self.retrying(|| self.read_together(Statement::from(pg::inbox()), vars.clone()))?;
@@ -456,7 +465,6 @@ impl Store {
         }
         // Each orchestrator's health: those that still hold, as `Owners::of` counts them
         // (`crate::orchestration`), hold their tasks; only a live one keeps the owner's word to itself.
-        let now = (self.clock)();
         let native: HashMap<&str, f64> = (read.native_presence.iter())
             .map(|n| (n.handle.as_str(), n.until))
             .collect();
@@ -513,6 +521,7 @@ impl Store {
                         held.contains(&"executor") || held.contains(&"orchestrator")
                     }))
                 || ((to == Some("@orchestrator") || m.kind == "verdict") && nearest(&m.slug))
+                || (to == Some("@executor") && read.reserved.contains(&m.slug))
                 || to
                     .and_then(|to| to.strip_prefix('@'))
                     .filter(|role| *role != "orchestrator")

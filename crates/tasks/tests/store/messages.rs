@@ -867,6 +867,122 @@ fn the_orchestrator_hears_its_own_post_reached_nobody_when_no_session_executes_t
     );
 }
 
+/// `sim/jump` in `status`, `ochre-owl` its orchestrator and `amber-heron` the session it is
+/// reserved for until `expires`; `brisk-finch` holds nothing on it.
+fn reserved(status: &str, expires: Option<f64>) -> Fixture {
+    Fixture::new(
+        Seed::default()
+            .session("ochre-owl")
+            .session("amber-heron")
+            .session("brisk-finch")
+            .task("sim/jump", status)
+            .role("sim/jump", "ochre-owl", "orchestrator")
+            .reserved("sim/jump", "amber-heron", expires),
+    )
+}
+
+fn ask_the_executor(f: &Fixture) -> i64 {
+    f.store
+        .say("sim/jump", "ochre-owl", "rebase it", Some("@executor"))
+        .unwrap()
+        .id
+}
+
+#[test]
+fn a_post_to_the_executor_of_work_nobody_claimed_reaches_the_session_it_is_reserved_for() {
+    for (status, expires) in [("ready", Some(NOW + 60.0)), ("in_progress", None)] {
+        let f = reserved(status, expires);
+        ask_the_executor(&f);
+        assert_eq!(
+            texts(f.store.inbox("amber-heron").unwrap()),
+            ["rebase it"],
+            "{status}"
+        );
+        assert!(f.store.inbox("brisk-finch").unwrap().is_empty());
+        assert_eq!(told(&f), Vec::<String>::new(), "{status}");
+    }
+}
+
+#[test]
+fn only_a_post_to_the_executor_reaches_the_session_a_task_is_reserved_for() {
+    let f = reserved("ready", None);
+    f.store
+        .say("sim/jump", "ochre-owl", "a nit", Some("@reviewer"))
+        .unwrap();
+    f.store
+        .say("sim/jump", "brisk-finch", "stuck", Some("@orchestrator"))
+        .unwrap();
+    assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+}
+
+#[test]
+fn a_post_to_the_executor_of_claimed_work_leaves_a_reservation_beside_it_alone() {
+    let f = Fixture::new(
+        Seed::default()
+            .session("ochre-owl")
+            .session("amber-heron")
+            .session("brisk-finch")
+            .task("sim/jump", "in_progress")
+            .role("sim/jump", "ochre-owl", "orchestrator")
+            .role("sim/jump", "brisk-finch", "executor")
+            .reserved("sim/jump", "amber-heron", None),
+    );
+    ask_the_executor(&f);
+    assert_eq!(texts(f.store.inbox("brisk-finch").unwrap()), ["rebase it"]);
+    assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+    // Its executor quiet, the notice names it, though the reservation's session is live.
+    f.advance(LIVE_SECONDS + 1.0);
+    f.store.touch("amber-heron").unwrap();
+    let sent = ask_the_executor(&f);
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{sent} from ochre-owl to @executor reaches no live executor: brisk-finch is stale with no callback"
+        )]
+    );
+}
+
+#[test]
+fn a_post_to_the_executor_is_said_unread_once_the_reservation_lapsed() {
+    let f = reserved("ready", Some(NOW + 60.0));
+    f.advance(61.0);
+    let sent = ask_the_executor(&f);
+    assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{sent} from ochre-owl to @executor reaches no live executor: no session holds the role"
+        )]
+    );
+}
+
+#[test]
+fn a_post_to_the_executor_names_the_quiet_session_a_task_is_reserved_for() {
+    let f = reserved("ready", None);
+    f.advance(LIVE_SECONDS + 1.0);
+    let sent = ask_the_executor(&f);
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{sent} from ochre-owl to @executor reaches no live executor: amber-heron is stale with no callback"
+        )]
+    );
+}
+
+/// A reservation of work in review makes nobody its executor: its orchestrator restaffs it.
+#[test]
+fn a_reservation_of_work_in_review_hears_no_post_to_its_executor() {
+    let f = reserved("review", None);
+    let sent = ask_the_executor(&f);
+    assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{sent} from ochre-owl to @executor reaches no live executor: no session holds the role"
+        )]
+    );
+}
+
 #[test]
 fn an_orchestrator_above_the_task_is_told_too() {
     let (f, orch) = chain();
