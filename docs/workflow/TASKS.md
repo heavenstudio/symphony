@@ -501,7 +501,8 @@ heredoc is a redirection, which no Codex rule matches.
 
 `--to` takes a handle, a role (`@executor`, `@reviewer`, `@orchestrator`,
 `@reserved`), or `owner`. Addressed messages reach the matching native callback
-as plain `MSG` event lines. Without an address, an agent's post stays on the
+as plain `MSG` event lines. While a task still to be executed has no executor,
+`@executor` reaches the session it is reserved for. Without an address, an agent's post stays on the
 thread; the orchestrator reads it in the app or with `just tasks show SLUG`.
 Verdicts reach the executor and orchestrator. The owner's word, its posts, its
 verdicts and its moves (the thread's `owner moved it FROM → TO`, which a channel,
