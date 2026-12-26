@@ -471,6 +471,48 @@ fn a_run_somebody_stopped_is_neither_a_red_nor_a_green_at_the_tip() {
     }
 }
 
+/// The Mac's run began a minute before the build machine wrote the same check as owed, and ended
+/// green after it: the debt was paid, and the stamp read it as red.
+#[test]
+fn a_check_owed_elsewhere_stands_over_no_run_of_it_whichever_began_first() {
+    let label = "just check --mac";
+    let debt = |id| run(id, SLUG, label, Test, TIP, Finished, 69);
+    let ran = |state, exit| run(2, SLUG, label, Test, TIP, state, exit);
+    for owed in [debt(1), debt(3)] {
+        let at = |state, exit| [ran(state, exit), owed.clone()];
+        assert!(tests(&at(Finished, 0), TIP, ours).met);
+        assert_eq!(reds(&at(Finished, 0), TIP, ours), []);
+        // What did run there stands as it is: a red, and one still going.
+        assert_eq!(
+            reds(&at(Finished, 101), TIP, ours),
+            [(label.to_string(), "exit 101".to_string())]
+        );
+        assert_eq!(
+            tests(&at(Running, 0), TIP, ours).detail,
+            format!("`{label}` still going at 4be91c2")
+        );
+        // A run stopped before it ended pays nothing, nor does another command's or another
+        // commit's green.
+        let elsewhere = run(2, SLUG, label, Test, "0ther", Finished, 0);
+        let other = run(2, SLUG, "just check", Test, TIP, Finished, 0);
+        for beside in [ran(Finished, 143), elsewhere, other] {
+            assert_eq!(
+                reds(&[beside, owed.clone()], TIP, ours),
+                [(label.to_string(), "exit 69".to_string())]
+            );
+        }
+    }
+    // Any other red that began after a green is the newest, and stands.
+    let later = run(3, SLUG, label, Test, TIP, Finished, 1);
+    assert_eq!(
+        reds(&[ran(Finished, 0), later], TIP, ours),
+        [(label.to_string(), "exit 1".to_string())]
+    );
+    // Owed twice, the newer debt is the one read.
+    let twice = [debt(1), debt(3)];
+    assert_eq!(at_tip(&twice, TIP, ours).commands[0].newest, &twice[1]);
+}
+
 /// A stop once something had failed clears no failure: the run is a red, over a green before it too,
 /// and the same run whose log told of none is passed over.
 #[test]
