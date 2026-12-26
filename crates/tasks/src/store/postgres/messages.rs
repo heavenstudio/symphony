@@ -211,8 +211,7 @@ pub(in crate::store) fn inbox() -> Pg<'static> {
                 WHERE r.handle = v ->> 'handle' AND r.role = 'reserved' \
                 AND (r.expires IS NULL OR r.expires >= (v ->> 'now')::double precision) \
                 AND t.status IN (SELECT jsonb_array_elements_text(v -> 'executing')) \
-                AND NOT EXISTS (SELECT 1 FROM role e WHERE e.slug = r.slug AND e.role = 'executor') \
-                AND EXISTS (SELECT 1 FROM wanted)), '[]'), \
+                AND NOT EXISTS (SELECT 1 FROM role e WHERE e.slug = r.slug AND e.role = 'executor')), '[]'), \
             'tree', coalesce((SELECT jsonb_agg(jsonb_build_array(slug, parent)) FROM task WHERE EXISTS (SELECT 1 FROM wanted)), '[]'), \
             'messages', {}))",
         rows(

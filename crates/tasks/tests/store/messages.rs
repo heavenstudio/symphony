@@ -899,7 +899,13 @@ fn a_post_to_the_executor_of_work_nobody_claimed_reaches_the_session_it_is_reser
             "{status}"
         );
         assert!(f.store.inbox("brisk-finch").unwrap().is_empty());
-        assert_eq!(told(&f), Vec::<String>::new(), "{status}");
+        f.store
+            .say("sim/jump", "brisk-finch", "and test it", Some("@executor"))
+            .unwrap();
+        assert!(
+            f.store.inbox("ochre-owl").unwrap().is_empty(),
+            "neither the post nor a notice: {status}"
+        );
     }
 }
 
