@@ -142,8 +142,8 @@ pub fn red(run: &Record) -> Option<String> {
 /// The exit of a check this machine cannot run and another owes (sysexits' `EX_UNAVAILABLE`).
 const OWED: i32 = 69;
 
-/// Whether `run` ran nothing and left its check owed ([`OWED`]): a red, until a run of the same
-/// command that did run stands in its place, whichever began first.
+/// Whether `run` ran nothing and left its check owed ([`OWED`]): a red, which a green
+/// run of the same command pays, whichever began first.
 fn owed(run: &Record) -> bool {
     run.exit_code == Some(OWED)
 }
@@ -228,9 +228,9 @@ fn argument<'a>(arg: &'a str, checkout: &str) -> &'a str {
 
 /// The task's runs among `runs` (those whose task `ours` names) that name a commit, oldest first,
 /// and of them the newest at `tip` of each command, in the order each was first run there, a run
-/// its runner refused ([`refused`]) never one of them, and one that left its check [`owed`] only
-/// where no other run of the command is there. `ours` is a `dyn`, so this sort is compiled once
-/// and not again for each caller's closure.
+/// its runner refused ([`refused`]) never one of them, and one that left its check [`owed`] never
+/// in place of a green. `ours` is a `dyn`, so this sort is compiled once and not again for each
+/// caller's closure.
 fn newest_at<'a>(
     runs: &'a [Record],
     tip: &str,
@@ -244,7 +244,7 @@ fn newest_at<'a>(
     let ran = |run: &&&Record| run.commit.as_deref() == Some(tip) && refused(run).is_none();
     for run in mine.iter().filter(ran) {
         match newest.iter_mut().find(|kept| same_command(kept, run)) {
-            Some(kept) if owed(run) && !owed(kept) => {}
+            Some(kept) if owed(run) && red(kept).is_none() => {}
             Some(kept) => *kept = run,
             None => newest.push(run),
         }
