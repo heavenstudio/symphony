@@ -39,7 +39,8 @@ pub fn columns(rows: &[Vec<String>]) -> Vec<String> {
             let cells: Vec<String> = row
                 .iter()
                 .zip(&widths)
-                .map(|(cell, width)| format!("{cell:<width$}"))
+                // By hand: a width given to `format!` panics past 65,535.
+                .map(|(cell, width)| cell.clone() + &" ".repeat(width - cell.chars().count()))
                 .collect();
             cells.join("  ").trim_end().to_string()
         })
