@@ -679,6 +679,24 @@ fn who_is_a_tree_of_sessions_with_what_each_holds() {
     assert_eq!(c.ok("", &["who"]), lines.join("\n") + "\n");
 }
 
+/// A session's roles on every task it ever had, past the 65,535 a width given to `format!` takes.
+#[test]
+fn who_prints_roles_of_any_length() {
+    let c = Case::new();
+    let orch = c.register("orchestrator");
+    let slugs: Vec<String> = (0..14) // under the 16 open tasks an orchestrator holds
+        .map(|at| format!("sim/{}{at}", "a".repeat(5_000)))
+        .collect();
+    for slug in &slugs {
+        c.ok(&orch, &["create", slug, "A"]);
+        c.ok(&orch, &["role", slug, "orchestrator"]);
+    }
+    let who = c.ok("", &["who"]);
+    for (at, slug) in slugs.iter().enumerate() {
+        assert!(who.contains(&format!("{slug}(orchestrator)")), "task {at}");
+    }
+}
+
 #[test]
 fn inbox_prints_one_line_a_message_then_nothing() {
     let c = Case::new();
