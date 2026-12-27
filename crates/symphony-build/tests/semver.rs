@@ -273,6 +273,79 @@ fn launcher_resolves_relative_target_and_forwards_each_argument_and_the_exit_sta
     );
 }
 
+/// The checker's own project starts from this workspace's lock file and an update keeps it; every
+/// other command reaches the real Cargo as it was given, with its status.
+#[test]
+fn the_checkers_project_builds_from_the_workspaces_lock_and_other_cargo_calls_are_unchanged() {
+    let tree = tree::Tree::new();
+    let platform = bash(
+        "source \"$1\"; platform_name \"$(uname -s)\" \"$(uname -m)\"",
+        &[],
+    );
+    let platform = String::from_utf8(platform.stdout).unwrap();
+    let checker = tree.path(&format!(
+        "target/tools/cargo-semver-checks/0.51.0/{}/cargo-semver-checks",
+        platform.trim()
+    ));
+    let cargo = tree.path("bin/cargo");
+    for file in [&checker, &cargo] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    }
+    fixture_script::write(&cargo, "#!/bin/sh\necho \"$*\"\nexit 3\n", false);
+    fixture_script::write(
+        &checker,
+        "#!/bin/sh\n\
+         cargo update --manifest-path ours/Cargo.toml --color=never; echo $?\n\
+         cargo doc --manifest-path ours/Cargo.toml --lib\n\
+         \"$CARGO\" metadata --manifest-path published/Cargo.toml\n\
+         cargo doc --manifest-path kept/Cargo.toml\n\
+         cargo update --manifest-path member/Cargo.toml\n\
+         cargo locate-project\n",
+        false,
+    );
+    for (name, package) in [
+        ("ours", "placeholder"),
+        ("published", "placeholder"),
+        ("kept", "placeholder"),
+        ("member", "symphony-schema"),
+    ] {
+        tree.write(
+            &format!("{name}/Cargo.toml"),
+            &format!("[package]\nname = \"{package}\"\n"),
+        );
+    }
+    tree.write("kept/Cargo.lock", "a lock already there");
+    let path = format!(
+        "{}:{}",
+        cargo.parent().unwrap().display(),
+        std::env::var("PATH").unwrap()
+    );
+    let done = output(
+        command("bash")
+            .arg(launcher())
+            .args(["-p", "one"])
+            .current_dir(&tree.root)
+            .env("PATH", path)
+            .env("CARGO_TARGET_DIR", "target"),
+    )
+    .unwrap();
+    assert_eq!(done.status.code(), Some(3), "{}", text(&done));
+    assert_eq!(
+        String::from_utf8(done.stdout).unwrap(),
+        "update --workspace --manifest-path ours/Cargo.toml --color=never\n3\n\
+         doc --manifest-path ours/Cargo.toml --lib\n\
+         metadata --manifest-path published/Cargo.toml\n\
+         doc --manifest-path kept/Cargo.toml\n\
+         update --manifest-path member/Cargo.toml\n\
+         locate-project\n"
+    );
+    let lock = std::fs::read_to_string(launcher().parent().unwrap().join("../Cargo.lock")).unwrap();
+    assert_eq!(tree.read("ours/Cargo.lock"), lock);
+    assert_eq!(tree.read("published/Cargo.lock"), lock);
+    assert_eq!(tree.read("kept/Cargo.lock"), "a lock already there");
+    assert!(!tree.path("member/Cargo.lock").exists());
+}
+
 /// A stand-in checker that counts its runs in `runs` and says `body` after.
 fn counting(tree: &tree::Tree, body: &str) -> (PathBuf, PathBuf) {
     let (binary, runs) = (tree.path("checker"), tree.path("runs"));
