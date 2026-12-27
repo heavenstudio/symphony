@@ -277,6 +277,11 @@ Bash, curl, tar and `sha256sum` or `shasum`; a missing download or unsupported h
 guidance. The pinned tool supports this workspace's Rust 1.99.0. The registry baseline and its
 rustdoc JSON are cached by the tool in that build folder's `semver-checks/`.
 
+Both sides build with the dependencies this workspace's `Cargo.lock` holds
+(`tools/semver-cargo/cargo`), so a dependency's new release changes no answer until the lock takes
+it. The check does not say whether a published package still builds with the newest versions its
+manifest allows, which are what a consumer adding it without a lock file gets.
+
 Release verification already needs crates.io for the source comparison and does not run wholly
 offline. The semver step likewise retrieves its baseline from crates.io on a cold cache: HTTPS
 access and the dependencies of both versions are required. The caches avoid repeated builds;

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The `cargo` that cargo-semver-checks runs (tools/semver.sh puts this folder first on its PATH).
+# The checker documents each side of a comparison, ours and the published one, in a project it
+# generates with no lock file, and takes the newest version of every dependency; it has no option
+# for one. Here each such project starts from this workspace's Cargo.lock and `cargo update` keeps
+# what it locks, so both sides build with the dependencies the workspace is built and tested with.
+# Any other command is the real Cargo's as it is, and so are its output and status.
+set -euo pipefail
+real="${SYMPHONY_SEMVER_CARGO:?tools/semver.sh sets the Cargo to run}"
+
+manifest=''
+previous=''
+for arg in "$@"; do
+    if [ "$previous" = --manifest-path ]; then manifest="$arg"; fi
+    previous="$arg"
+done
+# Only the checker's own project: a member of a real workspace has no lock file beside it either.
+if [ -z "$manifest" ] || ! grep -qx 'name = "placeholder"' "$manifest"; then
+    exec "$real" "$@"
+fi
+lock="$(dirname "$manifest")/Cargo.lock"
+if [ ! -e "$lock" ]; then
+    cp "${SYMPHONY_SEMVER_LOCK:?tools/semver.sh sets the lock file to start from}" "$lock"
+fi
+if [ "$1" = update ]; then
+    shift
+    set -- update --workspace "$@"
+fi
+exec "$real" "$@"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # cargo-semver-checks, pinned for rust-toolchain.toml's Rust. With arguments, run its check, again
-# where crates.io's index did not answer;
+# where crates.io's index did not answer, each side built from this workspace's lock file
+# (tools/semver-cargo/cargo);
 # without them, print the executable's path. Sourcing defines functions without running them.
 # Each worktree keeps its own tool under CARGO_TARGET_DIR (else .target), never on the owner's
 # PATH. Downloads are checksum-verified before an atomic rename; concurrent callers may fetch
@@ -91,6 +92,12 @@ main() {
     name="$(platform_name "$(uname -s)" "$(uname -m)")" || return 2
     binary="$(ensure "$target/tools/cargo-semver-checks" "$name")" || return 2
     if [ "$#" -eq 0 ]; then printf '%s\n' "$binary"; return; fi
+    # The checker runs Cargo by the name on its PATH, and by CARGO where that is set.
+    SYMPHONY_SEMVER_CARGO="$(command -v cargo || true)"
+    SYMPHONY_SEMVER_LOCK="$workspace/Cargo.lock"
+    CARGO="$workspace/tools/semver-cargo/cargo"
+    PATH="$workspace/tools/semver-cargo:$PATH"
+    export SYMPHONY_SEMVER_CARGO SYMPHONY_SEMVER_LOCK CARGO PATH
     checked "$target/tools/cargo-semver-checks/said.$$" "$binary" semver-checks "$@"
 }
 
