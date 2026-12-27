@@ -4,6 +4,7 @@
 //! leaves, binds the head its approve read, withdraws a reservation that went stale, and finishes
 //! a land interrupted between its merge and its finalize by the same intent.
 
+use super::carried::{main_moves, merged};
 use super::gates::{BUDGET, GATE, decide, raise};
 use super::stamps::told;
 use super::*;
@@ -368,6 +369,24 @@ fn a_head_its_approve_did_not_read_is_refused_before_it_is_prepared() {
         "{line}"
     );
     assert_eq!(head(&r.root, "main"), before);
+}
+
+#[test]
+fn a_head_that_settled_a_merge_with_a_mark_left_in_is_refused_before_it_is_prepared() {
+    let r = Repo::new();
+    workflowed(&r);
+    let (people, wt, _) = submitted(&r, SLUG);
+    let before = main_moves(&r, "sim/jump.gd", "extends Object\n");
+    let tip = merged(&wt, "main", &[("sim/jump.gd", "extends Node\n=======\n")]);
+    let rev = agent_session(&people.rev);
+    take(&r.board.store, SLUG, &rev, "approve", Some(&tip));
+    let line = landed(&r, SLUG, &people.orch).1.unwrap_err();
+    assert!(
+        line.ends_with("where it settled a merge: sim/jump.gd:2"),
+        "{line}"
+    );
+    assert_eq!(head(&r.root, "main"), before);
+    assert_eq!(at(&r, SLUG), (pair("deliver", "approved"), 4));
 }
 
 #[test]

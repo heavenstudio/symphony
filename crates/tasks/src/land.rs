@@ -2303,6 +2303,8 @@ impl Landing<'_> {
         }
         self.owner_lines(&base, &tip)
             .map_err(|refusal| self.refuse(refusal))?;
+        self.conflict_marks(&base, &tip)
+            .map_err(|refusal| self.refuse(refusal))?;
         let raised = self.raised(&base, &tip, &needed)?;
         let judged = match &approved {
             Some(approval) => {
@@ -3530,6 +3532,33 @@ impl Landing<'_> {
                 raised.join("; ")
             ));
         }
+    }
+
+    /// Refuse a `tip` whose merges of the default branch, at `base`, left a conflict mark in a file
+    /// they settled ([`carried::marks`]): no reviewer reads a document settled so.
+    fn conflict_marks(&self, base: &str, tip: &str) -> Result<(), Refusal> {
+        let slug = self.slug;
+        let marks = carried::marks(&self.main, base, tip).map_err(|why| {
+            Refusal::here(format!(
+                "what {slug}'s merges settled cannot be read ({why}): nothing landed"
+            ))
+        })?;
+        if marks.is_empty() {
+            return Ok(());
+        }
+        Err(Refusal::to(
+            format!(
+                "{slug}'s tip {} still holds conflict marks where it settled a merge: {}",
+                short(tip),
+                carried::listed(&marks)
+            ),
+            "@executor",
+            format!(
+                "Settle them on {slug} (a heading underlined with seven = is written with # \
+                 instead), then move it back to review (`just tasks move {slug} review`) and ask \
+                 its reviewer to approve the new tip naming it"
+            ),
+        ))
     }
 
     fn owner_lines(&self, base: &str, tip: &str) -> Result<(), Refusal> {

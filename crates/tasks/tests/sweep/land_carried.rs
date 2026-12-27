@@ -31,7 +31,7 @@ fn branched(r: &Repo) -> (PathBuf, String) {
 }
 
 /// Main moves `file` to `text` its own way: its new tip.
-fn main_moves(r: &Repo, file: &str, text: &str) -> String {
+pub(super) fn main_moves(r: &Repo, file: &str, text: &str) -> String {
     write(&r.root, file, text);
     git(&r.root, &["add", "-A"]);
     git(&r.root, &["commit", "-qm", &format!("main moved {file}")]);
@@ -39,7 +39,7 @@ fn main_moves(r: &Repo, file: &str, text: &str) -> String {
 }
 
 /// `rev` merged into the branch at `wt`, `files` written before the merge is committed: the merge.
-fn merged(wt: &Path, rev: &str, files: &[(&str, &str)]) -> String {
+pub(super) fn merged(wt: &Path, rev: &str, files: &[(&str, &str)]) -> String {
     // A conflict ends `git merge` red, the merge left to settle and commit.
     symphony_board::sys::output(
         symphony_board::sys::Command::of("git")
@@ -226,6 +226,85 @@ fn conflicts_in_documents_settled_by_merges_land_on_the_approve_it_had() {
         "{said}"
     );
     assert_eq!(head(&r.root, "main^2"), second);
+}
+
+/// Each mark git writes around a conflict is found by its file and line in a file a merge settled,
+/// under a commit of the task's own too, until one takes it out; no other line is, nor any in a
+/// file no merge settled, in a generator's outputs or in one the settling deleted.
+#[test]
+fn a_mark_left_in_a_file_a_merge_settled_is_named_by_its_line() {
+    const DOC: &str = "docs/WORLD.md";
+    const GONE: &str = "docs/GONE.md";
+    const MADE: &str = "gen/out.txt";
+    let r = Repo::new();
+    let generator = "{ name = \"the bundle\", outputs = \"gen/\", command = [\"true\"] }";
+    manifest(&r, &format!("\n[land]\ngenerators = [{generator}]\n"));
+    let wt = branch(&r, SLUG, DOC, "The world, in 2D.\n");
+    let all = "<<<<<<< HEAD\n||||||| base\n=======\n>>>>>>> main\n";
+    for (file, text) in [(GONE, "ours\n"), (MADE, "ours\n"), ("docs/MERGING.md", all)] {
+        write(&wt, file, text);
+    }
+    git(&wt, &["add", "-A"]);
+    git(&wt, &["commit", "-qm", "how a merge reads"]);
+    let own = head(&wt, "HEAD");
+    for file in [DOC, GONE, MADE] {
+        main_moves(&r, file, "main's\n");
+    }
+    let marks = || {
+        let (base, tip) = (head(&r.root, "main"), head(&wt, "HEAD"));
+        symphony_board::land::carried::marks(&r.root, &base, &tip).unwrap()
+    };
+    assert!(marks().is_empty(), "no merge settled anything");
+    let settle = |text: &str| {
+        git(&wt, &["reset", "-q", "--hard", &own]);
+        merged(&wt, "main", &[(DOC, text), (GONE, "both\n"), (MADE, all)]);
+        fs::remove_file(wt.join(GONE)).unwrap();
+        git(&wt, &["add", "-A"]);
+        git(&wt, &["commit", "-q", "--amend", "--no-edit"]);
+    };
+    for mark in ["<<<<<<< HEAD", "||||||| 1a2b3c4", "=======", ">>>>>>> main"] {
+        settle(&format!("The world.\n\n{mark}\nRound.\n"));
+        assert_eq!(marks(), [format!("{DOC}:3")], "{mark}");
+    }
+    write(&wt, "sim/jump.gd", "extends Node\n");
+    git(&wt, &["add", "-A"]);
+    git(&wt, &["commit", "-qm", "a commit of its own"]);
+    assert_eq!(marks(), [format!("{DOC}:3")], "under a later commit");
+    write(&wt, DOC, "The world.\n\nRound.\n");
+    git(&wt, &["commit", "-qam", "settled"]);
+    assert!(marks().is_empty(), "taken out by a later commit");
+    settle("======\n========\n=======x\n ======= \n> > >>>>>>>\n");
+    assert!(marks().is_empty(), "no line git writes");
+
+    let nowhere = symphony_board::land::carried::marks(&r.root, "main", "no-such-commit");
+    assert!(nowhere.unwrap_err().starts_with("git cannot read"));
+}
+
+/// The approve stands over a merge that settles a document, which nobody reads: with a mark left
+/// in it the land refuses, says so to the executor and leaves main where it was.
+#[test]
+fn a_document_settled_with_its_marks_left_in_does_not_land() {
+    const DOC: &str = "docs/WORLD.md";
+    let r = Repo::new();
+    manifest(&r, "");
+    let wt = branch(&r, SLUG, DOC, "The world, in 2D.\n");
+    let tip = head(&wt, "HEAD");
+    let people = approved(&r, SLUG, &format!("{tip}: read it"));
+    let moved = main_moves(&r, DOC, "The world, round.\n");
+    let marked = "<<<<<<< HEAD\nThe world, in 2D.\n=======\nThe world, round.\n>>>>>>> main\n";
+    let merge = merged(&wt, "main", &[(DOC, marked)]);
+    assert!(matches!(answer(&r, &wt, &tip), Ok(Covered::Merged(_))));
+    let refused = landed_by(&r, SLUG, &people.orch).1.unwrap_err();
+    assert_eq!(
+        refused,
+        format!(
+            "{SLUG}'s tip {} still holds conflict marks where it settled a merge: {DOC}:1, \
+             {DOC}:3, {DOC}:5",
+            &merge[..7]
+        )
+    );
+    assert_eq!(told(&r, SLUG).1.as_deref(), Some("@executor"));
+    assert_eq!(head(&r.root, "main"), moved);
 }
 
 /// A guide, the rules and a skill instruct every agent, so a conflict there is no document's: the

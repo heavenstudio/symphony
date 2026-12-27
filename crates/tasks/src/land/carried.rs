@@ -75,7 +75,7 @@ pub fn merges(n: usize, default: &str) -> String {
 }
 
 /// `paths` as a line names them: the first few, and how many more.
-fn listed(paths: &[String]) -> String {
+pub(super) fn listed(paths: &[String]) -> String {
     let mut said = paths
         .iter()
         .take(NAMED)
@@ -239,6 +239,47 @@ impl Settling {
             )
         })
     }
+}
+
+/// The lines (`FILE:LINE`) that still read as a conflict mark ([`marked`]) at `tip`, in the files
+/// whose conflicts the merges of the default branch, at `base`, on its first-parent line settled by
+/// hand, but the generators' outputs; else why git could not say.
+pub fn marks(dir: &Path, base: &str, tip: &str) -> Result<Vec<String>, String> {
+    let range = format!("{base}..{tip}");
+    let args = ["log", "--first-parent", "--merges", "--format=%P", &range];
+    let merges = stdout(dir, &args).ok_or_else(|| format!("git cannot read {}", short(tip)))?;
+    let mut settled = Vec::new();
+    for parents in merges.lines() {
+        let parents: Vec<&str> = parents.split_whitespace().collect();
+        if let Some((ours, theirs)) = of_default(dir, base, &parents) {
+            settled.extend(merged(dir, ours, theirs)?.1);
+        }
+    }
+    let generators = Settings::of(dir)?.generators;
+    settled.retain(|path| !generators.iter().any(|made| owns(&made.outputs, path)));
+    crate::order::sort_by(&mut settled, &Ord::cmp);
+    settled.dedup();
+    let mut found = Vec::new();
+    for path in settled {
+        // A path the tip holds no file at has no line to read.
+        let Some(text) = stdout(dir, &["cat-file", "blob", &format!("{tip}:{path}")]) else {
+            continue;
+        };
+        found.extend(
+            (text.lines().enumerate())
+                .filter(|(_, line)| marked(line))
+                .map(|(at, _)| format!("{path}:{}", at + 1)),
+        );
+    }
+    Ok(found)
+}
+
+/// Whether `line` is one git writes around a conflict: seven of a mark, alone or before a label.
+fn marked(line: &str) -> bool {
+    ["<<<<<<<", "|||||||", "=======", ">>>>>>>"]
+        .iter()
+        .filter_map(|mark| line.strip_prefix(mark))
+        .any(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 /// The documents whose conflicts the merge `id` of `theirs` into `ours` settles by hand; else why

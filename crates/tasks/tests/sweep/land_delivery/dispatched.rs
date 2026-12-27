@@ -6,6 +6,7 @@
 //! itself at the next read once its published evidence stands, as GitHub does seconds after.
 
 use super::*;
+use crate::children::Child as _;
 use std::time::Duration;
 use symphony_board::land::dispatch::{self, CLOSES, FAILED, Watching};
 use symphony_board::land::{dispatch_by, file_stem};
@@ -2052,6 +2053,34 @@ fn a_refusal_at_the_head_goes_to_the_thread_and_nothing_is_pushed() {
     assert!(line.contains("symphony.toml"), "{line}");
     assert!(host.verbs().is_empty(), "nothing pushed");
     assert!(git(&bare, &["branch", "--list", SLUG]).is_empty());
+}
+
+#[test]
+fn a_head_that_settled_a_merge_with_its_marks_left_in_is_said_to_its_executor_and_not_pushed() {
+    let (r, bare) = delivering();
+    let (people, wt, _) = pending(&r, SLUG, "docs/WORLD.md");
+    write(&r.root, "docs/WORLD.md", "The world.\n");
+    git(&r.root, &["add", "-A"]);
+    git(&r.root, &["commit", "-qm", "main's world"]);
+    git(&r.root, &["push", "-q", "origin", "main"]);
+    // The conflict ends the merge red, committed as git wrote it.
+    symphony_board::sys::output(
+        symphony_board::sys::Command::of("git")
+            .args(["merge", "-q", "main"])
+            .current_dir(&wt),
+    )
+    .unwrap();
+    git(&wt, &["commit", "-qam", "Merge main"]);
+    let host = Host::new(&r, &bare);
+    let line = dispatched(&r, SLUG, &people.exe, &host).1.unwrap_err();
+    assert!(
+        line.ends_with("docs/WORLD.md:1, docs/WORLD.md:3, docs/WORLD.md:5"),
+        "{line}"
+    );
+    let (said, to) = last_post(&r, SLUG);
+    assert!(said.contains(&line), "{said}");
+    assert_eq!(to.as_deref(), Some("@executor"));
+    assert!(host.verbs().is_empty(), "nothing pushed");
 }
 
 #[test]
