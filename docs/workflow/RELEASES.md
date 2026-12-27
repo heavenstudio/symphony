@@ -279,8 +279,16 @@ rustdoc JSON are cached by the tool in that build folder's `semver-checks/`.
 
 Both sides build with the dependencies this workspace's `Cargo.lock` holds
 (`tools/semver-cargo/cargo`), so a dependency's new release changes no answer until the lock takes
-it. The check does not say whether a published package still builds with the newest versions its
-manifest allows, which are what a consumer adding it without a lock file gets.
+it. The published side needs a lock it builds with too: a floor in `Cargo.toml` that moves the lock
+past what the published version compiles with turns the check red until the next version is up.
+
+**A published package builds without a lock file.** `just fresh-check` (`tools/fresh.sh`), the
+`fresh-check` step of release verification, checks each published package from a project of its own
+that depends on it alone, so Cargo takes the newest version of every dependency its manifest
+allows, as it does for whoever adds the package from crates.io. It is red naming each package that
+does not compile. The fix is a version of the dependency that compiles, or a bound on it where there
+is none, and the package's own version moved; those who add it get the fix once that version is
+published.
 
 Release verification already needs crates.io for the source comparison and does not run wholly
 offline. The semver step likewise retrieves its baseline from crates.io on a cold cache: HTTPS

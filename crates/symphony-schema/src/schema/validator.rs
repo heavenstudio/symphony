@@ -328,7 +328,7 @@ impl Schema {
                 format!("must be {}", repr(expected_value))
             }
             ValidationErrorKind::Enum { options } => {
-                let options: Vec<String> = match options {
+                let options: Vec<String> = match &**options {
                     Value::Array(options) => options.iter().map(repr).collect(),
                     other => vec![repr(other)],
                 };

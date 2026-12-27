@@ -226,6 +226,7 @@ fn every_step_and_lane_is_told_and_the_same_commit_tells_the_same() {
             "verify/client-check",
             "verify/crates-check",
             "verify/docs-audit",
+            "verify/fresh-check",
             "verify/hosted",
             "verify/lint",
             "verify/nextest-setup",
@@ -281,6 +282,7 @@ fn a_change_inside_a_lanes_packages_changes_its_digest_and_one_outside_them_leav
     assert_eq!(
         changed(&base, &board),
         with_tree(&[
+            "verify/fresh-check",
             "verify/hosted",
             "verify/semver-check",
             "verify/size-check",
@@ -336,7 +338,7 @@ fn a_change_inside_a_lanes_packages_changes_its_digest_and_one_outside_them_leav
     let unrelated = after(&tree, "crates/unrelated/src/lib.rs", "// changed\n");
     assert_eq!(
         changed(&client, &unrelated),
-        with_tree(&["verify/semver-check"])
+        with_tree(&["verify/fresh-check", "verify/semver-check"])
     );
 
     // A fixture of the build package that the cli lane's tests read: that lane, declared beside
@@ -349,6 +351,7 @@ fn a_change_inside_a_lanes_packages_changes_its_digest_and_one_outside_them_leav
     assert_eq!(
         changed(&unrelated, &fixture),
         with_tree(&[
+            "verify/fresh-check",
             "verify/semver-check",
             "verify/tests/cli",
             "verify/tests/fixture",
@@ -363,6 +366,7 @@ fn a_change_inside_a_lanes_packages_changes_its_digest_and_one_outside_them_leav
         changed(&unrelated, &server),
         with_tree(&[
             "verify/client-check",
+            "verify/fresh-check",
             "verify/size-check",
             "verify/tests/after_http",
             "verify/tests/browser",

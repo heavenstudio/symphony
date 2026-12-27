@@ -524,7 +524,7 @@ never beside a run in progress ([the cadence](RELEASES.md#the-cadence)). How it 
 records and how it is scheduled: [RELEASES](RELEASES.md#the-release-run).
 
 **Every step runs.** `just verify` runs its steps in order, lint, the client check, the size
-budgets, the docs audit, the crates and semver checks, the hosted board's check
+budgets, the docs audit, the crates, semver and fresh checks, the hosted board's check
 (`just hosted-check`, [POSTGRESQL](../operations/POSTGRESQL.md#a-hosted-board)) and the tests (`tools/verify.sh`), each whatever the
 ones before it did, and is red when any is, so a red step never hides the ones after it. Each step
 is recorded as a step

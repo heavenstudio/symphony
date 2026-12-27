@@ -45,7 +45,7 @@ own docs/operations/GITHUB.md test-rs
 own docs/operations/POSTGRESQL.md hosted-check lint-rs
 own docs/engineering/PLUGIN_PROTOCOL.md test-rs
 own docs/operations/PROJECT_FILE.md settings-check
-own docs/workflow/RELEASES.md client-update crates-check semver-check lint-rs nextest-setup release test-rs verify
+own docs/workflow/RELEASES.md client-update crates-check semver-check fresh-check lint-rs nextest-setup release test-rs verify
 own docs/workflow/TASKS.md client-update
 
 filed docs/workflow/CHECKS.md check-fast tools/check-fast
