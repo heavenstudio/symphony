@@ -157,6 +157,10 @@ pub const RUNNING: &str = "running";
 /// The file in the lands' folder naming the fast-forward of the main checkout a land makes, while
 /// it makes it ([`Moving`]).
 pub const MOVING: &str = "moving";
+/// The file in the lands' folder naming where a land makes its worktree, from before it is made
+/// until it is gone: a folder there that git does not list is what a stopped land left, and one no
+/// land named may be a person's.
+const MADE: &str = "made";
 /// How long a group asked to end has before it is made to.
 const GRACE: Duration = Duration::from_secs(5);
 /// How often a land's watchdog looks for a signal while a child runs.
@@ -1884,15 +1888,20 @@ fn on_paths(dir: &Path, args: &[&str], paths: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The land's worktree, removed when it is dropped.
+/// The land's worktree, removed when it is dropped, and once it is gone the file naming it
+/// ([`MADE`]).
 struct Tree {
     main: PathBuf,
     path: PathBuf,
+    made: PathBuf,
 }
 
 impl Drop for Tree {
     fn drop(&mut self) {
         clear(&self.main, &self.path);
+        if !self.path.exists() {
+            let _ = fs::remove_file(&self.made);
+        }
     }
 }
 
@@ -2696,10 +2705,12 @@ impl Landing<'_> {
     /// A worktree of its own at `base`, locked so the sweep keeps it while the land runs, in place
     /// of one a land left behind once the land its lock names has ended (its pid no longer the
     /// process of the start the lock names: [`lands_still`]) and no process works in it (`lsof`, as
-    /// the sweep's guard asks; one that cannot say keeps it); one in its place that is not a land's
-    /// is never touched.
+    /// the sweep's guard asks; one that cannot say keeps it). A folder git no longer lists where a
+    /// land named its worktree ([`MADE`]) is the rest of one stopped midway, cleared the same way;
+    /// any other in its place is never touched.
     fn fresh(&self, base: &str) -> Result<Tree, String> {
         let shown = self.tree.to_string_lossy().into_owned();
+        let made = self.folder.join(MADE);
         let listed = worktrees(&self.main)?;
         match listed.iter().find(|entry| same(&entry.path, &self.tree)) {
             Some(entry)
@@ -2720,24 +2731,7 @@ impl Landing<'_> {
                 }
                 // Gone from the disk, nothing can work in it.
                 if self.tree.exists() {
-                    match process_cwd::occupied_with(sys::command("lsof"), &self.tree) {
-                        Some(false) => {}
-                        Some(true) => {
-                            return Err(format!(
-                                "a process still works in {shown}, the worktree an earlier land \
-                                 left: end it, then run the land again"
-                            ));
-                        }
-                        None => {
-                            return Err(format!(
-                                "lsof cannot say whether a process works in {shown}, the worktree \
-                                 an earlier land left: once nothing does (`lsof +D {shown}` lists \
-                                 each process with a file or its folder there, and none once \
-                                 nothing works there), `git worktree remove --force --force \
-                                 {shown}`, then run the land again"
-                            ));
-                        }
-                    }
+                    self.vacant(&format!("git worktree remove --force --force {shown}"))?;
                 }
                 clear(&self.main, &self.tree);
             }
@@ -2748,13 +2742,18 @@ impl Landing<'_> {
                 ));
             }
             None if self.tree.exists() => {
-                return Err(format!(
-                    "{shown} is in the way of the land's worktree: move it, or name another \
-                     [agents] worktrees folder"
-                ));
+                if fs::read_to_string(&made).ok().as_deref() != Some(shown.as_str()) {
+                    return Err(format!(
+                        "{shown} is in the way of the land's worktree: move it, or name another \
+                         [agents] worktrees folder"
+                    ));
+                }
+                self.vacant(&format!("rm -r {shown}"))?;
+                fs::remove_dir_all(&self.tree).map_err(|e| at(&self.tree, &e))?;
             }
             None => {}
         }
+        fs::write(&made, &shown).map_err(|e| at(&made, &e))?;
         let reason = lock_reason(self.slug);
         run_git(
             &self.main,
@@ -2766,7 +2765,27 @@ impl Landing<'_> {
         Ok(Tree {
             main: self.main.clone(),
             path: self.tree.clone(),
+            made,
         })
+    }
+
+    /// That no process works in the worktree an earlier land left (`lsof`), or the refusal, which
+    /// names `removal`, the command that removes it, when `lsof` cannot say.
+    fn vacant(&self, removal: &str) -> Result<(), String> {
+        let shown = self.tree.display();
+        match process_cwd::occupied_with(sys::command("lsof"), &self.tree) {
+            Some(false) => Ok(()),
+            Some(true) => Err(format!(
+                "a process still works in {shown}, the worktree an earlier land left: end it, \
+                 then run the land again"
+            )),
+            None => Err(format!(
+                "lsof cannot say whether a process works in {shown}, the worktree an earlier land \
+                 left: once nothing does (`lsof +D {shown}` lists each process with a file or its \
+                 folder there, and none once nothing works there), `{removal}`, then run the land \
+                 again"
+            )),
+        }
     }
 
     /// Run `command` in `dir`, as this land's actor for this task, its output in the log, within
