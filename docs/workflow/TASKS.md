@@ -849,9 +849,9 @@ the process of that start (a land killed outright, its number since another's) a
 `lsof` says no process works in it; when `lsof` cannot say, the refusal names
 `lsof +D PATH` to look and the command that removes it once nothing works there. A land
 stopped while its worktree was made or removed can leave a folder git no longer lists:
-`symphony/tasks/land/made` names the place until the worktree is gone, so the next land
-clears that folder too, once no process works in it. Any other folder there is refused
-and never touched. The
+`symphony/tasks/land/made` says which folder the land made (its device, its inode and when
+it was made), so the next land clears that very folder, once no process works in it, or an
+empty one. Any other folder there is refused and never touched. The
 group a land runs is named in `symphony/tasks/land/running` while it runs, with when its
 first process started. While that group has any process alive, a later land refuses
 and rebuilds nothing; it says to end the group (`kill -TERM -N`) only while its first

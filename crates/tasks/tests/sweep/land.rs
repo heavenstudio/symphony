@@ -1197,7 +1197,19 @@ fn what_a_stopped_land_left_that_git_does_not_list_is_cleared_by_the_next_land()
     );
     assert!(left.join("sim/world.gd").is_file());
     drop(working);
-    // A folder at another place than the one the stopped land named is not its leftover.
+    // Moved aside by hand, a person's folder in its place is not the leftover.
+    let aside = r.dir.join("aside");
+    fs::rename(&left, &aside).unwrap();
+    write(&left, "keep.txt", "mine\n");
+    let refused = landed(&r, SLUG, &people.orch).1.unwrap_err();
+    assert!(
+        refused.contains("is in the way of the land's worktree"),
+        "{refused}"
+    );
+    assert!(left.join("keep.txt").is_file());
+    fs::remove_dir_all(&left).unwrap();
+    fs::rename(&aside, &left).unwrap();
+    // Nor is one where another worktrees folder puts the land's.
     checked_with(&r, &check, "\n[agents]\nworktrees = \"../other\"\n");
     let other = r.dir.join("other/land");
     write(&other, "keep.txt", "mine\n");
@@ -1210,16 +1222,32 @@ fn what_a_stopped_land_left_that_git_does_not_list_is_cleared_by_the_next_land()
     checked_with(&r, &check, "\n[agents]\nworktrees = \"../wt\"\n");
     landed(&r, SLUG, &people.orch).1.unwrap();
     assert!(!left.exists());
-    // Its worktree gone, the land's claim on the place goes too.
-    write(&left, "keep.txt", "mine\n");
-    branch(&r, "sim/fall", "sim/fall.gd", "extends Node\n");
-    let people = approved(&r, "sim/fall", "good");
-    let refused = landed(&r, "sim/fall", &people.orch).1.unwrap_err();
+}
+
+#[test]
+fn a_land_whose_worktree_git_could_not_add_claims_no_folder_put_there_after() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let r = Repo::new();
+    manifest(&r, "");
+    branch(&r, SLUG, "sim/jump.gd", "extends Node\n");
+    let people = approved(&r, SLUG, "good");
+    let listed = r.root.join(".git/worktrees");
+    let writable = fs::metadata(&listed).unwrap().permissions();
+    fs::set_permissions(&listed, fs::Permissions::from_mode(0o555)).unwrap();
+    let (_, result) = landed(&r, SLUG, &people.orch);
+    fs::set_permissions(&listed, writable).unwrap();
+    result.unwrap_err();
+    let place = r.root.join(".git/symphony/tasks/land/worktree");
+    write(&place, "keep.txt", "mine\n");
+    let refused = landed(&r, SLUG, &people.orch).1.unwrap_err();
     assert!(
         refused.contains("is in the way of the land's worktree"),
         "{refused}"
     );
-    assert!(left.join("keep.txt").is_file());
+    assert!(place.join("keep.txt").is_file());
+    // Empty, as a land stopped before it noted the folder leaves it, it is nobody's loss.
+    fs::remove_file(place.join("keep.txt")).unwrap();
+    landed(&r, SLUG, &people.orch).1.unwrap();
 }
 
 #[test]
