@@ -690,6 +690,11 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   nothing over a merge: it takes the assessment, the tests, the pictures and the approve at the head
   alone, so after one they are given there again (`land/a-pull-request-carries-the-stamps` is the
   task that carries them there too).
+- **No conflict mark left behind.** A tip refuses, here, by pull request or by a workflow's edges,
+  while a file its merges of the default branch settled holds a line of seven `<`, `|`, `=` or `>`,
+  alone or before a space and a label. The refusal names each file and line and is said to
+  `@executor`. A heading underlined with seven `=` in such a file reads as one: write it with `#`.
+  Such a line in any other file, or in a generator's outputs, is let through.
 - **No owner's answer left behind.** A worktree at a commit the land brings (on the branch,
   on another branch or detached at one of its commits) whose documents hold an owner's dated
   line under a card that no commit has (the owner's answer on a card only the branch holds,
@@ -889,7 +894,8 @@ Each refusal is one line, on the land's stderr every time and on the task's thre
 at the branch's tip, however often the land is tried again there, and leaves
 the default branch where it was: no approval standing, one that is not a fresh
 reviewer's, a commit it does not cover, a main checkout with edits or another branch
-checked out, a conflict outside the generators' outputs (never resolved), a git hook
+checked out, a conflict outside the generators' outputs (never resolved), a conflict mark left
+in a file the branch settled, a git hook
 that refused the merge, a fast-forward that did not move the default branch (what it
 half-wrote restored), and a red check.
 

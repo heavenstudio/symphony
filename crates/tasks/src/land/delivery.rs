@@ -985,6 +985,8 @@ impl Landing<'_> {
             .map_err(|refusal| self.refuse(refusal))?;
         self.owner_lines(&base, tip)
             .map_err(|refusal| self.refuse(refusal))?;
+        self.conflict_marks(&base, tip)
+            .map_err(|refusal| self.refuse(refusal))?;
         let mut snapshot = self.read_evidence(task, tip, eligible_only)?;
         let changed = || {
             Stop::Refused(format!(

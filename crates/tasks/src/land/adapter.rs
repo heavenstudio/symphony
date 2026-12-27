@@ -288,6 +288,8 @@ impl Landing<'_> {
         }
         self.owner_lines(&base, &tip)
             .map_err(|refusal| self.refuse(refusal))?;
+        self.conflict_marks(&base, &tip)
+            .map_err(|refusal| self.refuse(refusal))?;
         let raised = self.raised(&base, &tip, &needed)?;
         let read = needs::Evidence::of(self.store, self.env, &self.main, slug, &thread, &needed);
         if let Some(line) = read.in_flight(&tip) {
