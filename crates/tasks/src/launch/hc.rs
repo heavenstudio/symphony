@@ -662,7 +662,7 @@ pub fn conversation(argv: &[String]) -> Option<String> {
 }
 
 /// The program an argv runs, past `env` and its `KEY=VALUE` settings, and past the board's
-/// [`IN_ITS_TERMINAL`].
+/// [`super::environment::KEEP_NAMED`] and [`IN_ITS_TERMINAL`].
 pub fn program(argv: &[String]) -> &[String] {
     let mut at = 0;
     if argv
@@ -674,7 +674,7 @@ pub fn program(argv: &[String]) -> &[String] {
             at += 1;
         }
     }
-    let rest = &argv[at.min(argv.len())..];
+    let rest = super::environment::past(&argv[at.min(argv.len())..]);
     match rest.split_at_checked(IN_ITS_TERMINAL.len()) {
         Some((wrapper, run)) if wrapper == IN_ITS_TERMINAL => run,
         _ => rest,

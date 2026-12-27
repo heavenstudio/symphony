@@ -25,6 +25,7 @@ mod close;
 mod close_fences;
 mod close_holds;
 mod close_races;
+mod environment;
 mod feature_branch;
 mod finish;
 mod fixtures;

@@ -143,7 +143,8 @@ consuming project's.
 - **A change of settings needs no reviewer**: a change of the values `symphony.toml` gives
   settings the Symphony already reads, with the words here that repeat them and nothing else,
   lands on `just settings-check` green at its tip, which is its `tests` stamp. A value that is a
-  command or a program, or that decides what lands or where the board is kept, keeps `review`
+  command or a program, or that decides what lands, where the board is kept or which variables a
+  launched agent is handed, keeps `review`
   ([the check](docs/operations/PROJECT_FILE.md#the-settings-check), [which keys](docs/workflow/TASKS.md#needed-stamps)).
 - **Landing by pull request.** Nobody runs a land and nobody pushes `main`, the owner included
   (`[land] delivery`, [GITHUB_SETUP](docs/operations/GITHUB_SETUP.md#delivery-by-pull-request)). A task's

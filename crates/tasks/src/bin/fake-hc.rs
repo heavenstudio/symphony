@@ -36,6 +36,7 @@
 
 use serde_json::{Map, Value, json};
 use std::io::{BufRead, Write};
+use symphony_board::launch::environment;
 use symphony_board::launch::hc::IN_ITS_TERMINAL;
 
 /// What Claude's folder-trust dialog asks.
@@ -216,7 +217,7 @@ fn started(argv: &[String]) -> (&[String], bool) {
             at += 1;
         }
     }
-    let rest = &argv[at.min(argv.len())..];
+    let rest = environment::past(&argv[at.min(argv.len())..]);
     match rest.split_at_checked(IN_ITS_TERMINAL.len()) {
         Some((wrapper, run)) if wrapper == IN_ITS_TERMINAL => (run, true),
         _ => (rest, false),

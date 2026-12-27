@@ -11,6 +11,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use symphony_board::Error;
 use symphony_board::confine::MARKER;
+use symphony_board::launch::environment::KEEP_NAMED;
 use symphony_board::launch::hc::Hc;
 use symphony_board::launch::{Ask, Bounds, CONFIRM_LOOKS, LaunchError, PROMPT_WAIT};
 use symphony_board::launch::{Started, launch};
@@ -37,10 +38,15 @@ fn the_run(w: &World) -> Vec<String> {
     run
 }
 
-/// What `hc run` was asked to start, after its `--`.
-fn started(run: &[String]) -> &[String] {
+/// What `hc run` was asked to start, after its `--`: `env` and its settings, then the agent, past
+/// the step that keeps the named variables, which every start has.
+pub fn started(run: &[String]) -> Vec<String> {
     let at = run.iter().position(|a| a == "--").unwrap();
-    &run[at + 1..]
+    let mut argv = run[at + 1..].to_vec();
+    let step = argv.windows(3).position(|w| w == KEEP_NAMED);
+    let step = step.unwrap_or_else(|| panic!("every variable is passed: {argv:?}"));
+    argv.drain(step..=step + KEEP_NAMED.len());
+    argv
 }
 
 /// The worker sessions' healths: a failed launch leaves the handle it registered.
@@ -770,7 +776,7 @@ fn a_launched_agent_is_given_the_board_its_launcher_reaches() {
             ]
         );
         if kind.is_none() {
-            let set = flag_values(program, "-c");
+            let set = flag_values(&program, "-c");
             assert!(
                 set.contains(&"shell_environment_policy.set.TASKS_DATABASE=\"scratch\""),
                 "{set:?}"

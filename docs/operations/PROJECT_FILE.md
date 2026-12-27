@@ -372,6 +372,41 @@ limits` prints what holds and where it came from.
 | `on` | below | the table `[agents.launch.on]` |
 | `model` | the board's own for that agent | its model |
 | `effort` | the board's own for that agent | its effort |
+| `env` | `[]` | the names of the variables an agent is started with beside [the board's own list](#the-variables-an-agent-is-started-with); a name ending in `*` is every one it begins, and a value written here is refused |
+
+### The variables an agent is started with
+
+`just tasks launch`, the staffing pass and a restore start an agent in a terminal, whose program
+hc gives the environment its core was started in: every token a login profile exports, or the shell
+that ran `hc server start`. The agent, and so its hooks and every command it runs, is given these
+alone (`crates/tasks/src/launch/environment.rs`):
+
+- **any agent**: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, the working folder's, `TMPDIR`,
+  `XDG_*`, the language's (`LANG`, `LC_*`, `TZ`), the terminal's (`TERM` and the like, the
+  pagers), `SSH_AUTH_SOCK`, the desktop's (`DISPLAY` and the like), the proxies' and the
+  certificate authorities';
+- **the board's**: `TASKS_*`, `HC_*`, `OSC7577_TOKEN`, `HERDR_APP_BIN`, and the Symphony's own by
+  name (`SYMPHONY_MACHINE_DIR` and `crates/symphony-env`'s), so not `SYMPHONY_DATABASE_URL`;
+- **Claude Code**: `CLAUDE_*` and `ANTHROPIC_*`, its keys `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` among them;
+- **Codex**: `CODEX_*` and `OPENAI_*`, its keys `CODEX_API_KEY` and `OPENAI_API_KEY` among them;
+- **Pi**: `PI_*`, and Claude Code's, which its bridge runs.
+
+A project adds what else its agents need: another provider's key (`AWS_*` for Claude Code on
+Bedrock, `OPENROUTER_API_KEY` for Pi), a token a command or an MCP server reads (`GH_TOKEN`), a
+tool's folder outside its usual place (`CARGO_HOME`). Only the committed file adds one, and
+[a reviewer reads it](../workflow/TASKS.md#needed-stamps).
+
+```toml
+[agents.launch]
+env = ["CARGO_HOME", "GH_TOKEN"]
+```
+
+Three things stay outside it. An agent a person starts from their own shell, with its subagents and
+any `claude -p` it runs, holds all that shell exports: keep tokens out of the shell's profile. A
+shell an agent runs may read that profile again (zsh always reads `~/.zshenv`). And a terminal hc
+itself brings back after its loss (`hc keep`) starts the agent's resume command in the core's
+environment, where a restore does not.
 
 ## `[agents.launch.on]`
 

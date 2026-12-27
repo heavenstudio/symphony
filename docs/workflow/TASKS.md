@@ -1846,7 +1846,8 @@ landing](#the-default-landing)).
   `on_land`, `machine_work_reader` (an executable the server runs), `postgresql` (the folder whose
   PostgreSQL programs the board runs), `external_postgresql` (where a hosted board is kept and
   the budget of its connections) and `assessments` (where a project's landing assessments
-  are read). Every other key is a name, a number, a switch or a folder of no program the
+  are read); and to `[agents.launch] env`, which can hand every launched agent a credential.
+  Every other key is a name, a number, a switch or a folder of no program the
   Symphony runs. The `tests` reader takes
   any green test run at the tip: that the run is the settings check is the assessment's reason
   and the thread's evidence.
@@ -2982,7 +2983,9 @@ its role (`executor`, or `reviewer` under `--role reviewer`) when there is one
 ([Limits and models](#limits-and-models)), else a Codex agent (`--no-daemon`; model
 `gpt-6.1-sol`, effort `xhigh`, workspace-write with network access), in an hc terminal of its
 own, `hc run --bg --no-parent --outlive-parent --keep`: no child of the caller's terminal,
-which the app would show under it rather than in a tab. Codex's commands are given its handle and
+which the app would show under it rather than in a tab. It is started with
+[the variables a list names](../operations/PROJECT_FILE.md#the-variables-an-agent-is-started-with),
+not all its terminal holds. Codex's commands are given its handle and
 its terminal (`TASKS_SESSION`, `HC_TERMINAL_ID`) through `shell_environment_policy.set`, which holds
 under a policy that keeps only the core variables; hc names the terminal only once it runs, so a
 `sh` that becomes Codex hands it the terminal's own (`crates/tasks/src/launch/hc.rs`,

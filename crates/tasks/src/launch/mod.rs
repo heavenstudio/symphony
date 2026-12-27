@@ -30,7 +30,8 @@
 //! For a command an agent ran unasked (`just tasks`), a launch and a restore start an agent only in
 //! the project, and a launch's first message is its skill's alone ([`Bounds`]). Neither starts an
 //! agent turned off (`[agents.launch.on]`; Pi is off until a switch turns it on), nor one whose
-//! program this machine lacks, nor Pi in a checkout without its extension ([`off`]).
+//! program this machine lacks, nor Pi in a checkout without its extension ([`off`]). Both start it
+//! with the variables a list names, of all its terminal holds ([`environment`]).
 //!
 //! A terminal is closed only when all of these hold: it is this board's (`symphony.board`); its
 //! agent is idle (or it is a shell with nothing in it, or its program ended), its foreground is the
@@ -55,6 +56,7 @@ mod checkout;
 mod cleanup;
 mod close;
 pub mod defaults;
+pub mod environment;
 pub mod go;
 pub mod hc;
 pub mod off;
@@ -743,9 +745,11 @@ fn open(
     m: &Machine,
     start: &Start<'_>,
 ) -> Result<(String, place::Place), LaunchError> {
+    let added = environment::added(&m.root)?;
     let place = place(hc, &m.project(), start.stream)?;
     let mut argv = vec!["env".to_string(), format!("TASKS_SESSION={}", start.handle)];
     argv.extend(m.board_env.iter().map(|(k, v)| format!("{k}={v}")));
+    argv.extend(environment::step(start.agent, &added));
     if start.agent == Agent::Codex {
         // Its shell sees what `codex_args` sets, and the terminal, known only once it runs.
         argv.extend(hc::IN_ITS_TERMINAL.map(String::from));

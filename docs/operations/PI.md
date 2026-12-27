@@ -44,7 +44,9 @@ extension nor the skills in `.agents/skills/`.
 ## What a project installs
 
 - Node 22.19 or later, and Pi on `PATH` as `pi`, at a version you pin (1.7.0 is the one tried).
-- A model Pi can reach. Any provider Pi names works with its own key or sign-in. For Claude
+- A model Pi can reach. Any provider Pi names works with its own key or sign-in; a key Pi reads
+  from the environment, but Anthropic's, is one the project
+  [names](PROJECT_FILE.md#the-variables-an-agent-is-started-with). For Claude
   models, [pi-claude-bridge](https://github.com/elidickinson/pi-claude-bridge)
   (`pi install npm:pi-claude-bridge`, then a `claude-bridge/…` model) runs each turn through
   Claude Code on the sign-in `claude` already has on the machine, so Pi keeps no Claude token of
