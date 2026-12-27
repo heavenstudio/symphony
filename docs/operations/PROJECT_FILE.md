@@ -394,15 +394,18 @@ alone (`crates/tasks/src/launch/environment.rs`):
 
 A project adds what else its agents need: another provider's key (`AWS_*` for Claude Code on
 Bedrock, `OPENROUTER_API_KEY` for Pi), a token a command or an MCP server reads (`GH_TOKEN`), a
-tool's folder outside its usual place (`CARGO_HOME`). Only the committed file adds one, and
-[a reviewer reads it](../workflow/TASKS.md#needed-stamps).
+tool's folder outside its usual place (`CARGO_HOME`). Only the main checkout's committed copy
+(`HEAD:symphony.toml`) adds one, and [a reviewer reads it](../workflow/TASKS.md#needed-stamps). A
+project whose own `[stamps.review]` `applies` replaces the Symphony's must name `[agents.launch]
+env` there, or no reviewer is asked for it.
 
 ```toml
 [agents.launch]
 env = ["CARGO_HOME", "GH_TOKEN"]
 ```
 
-Three things stay outside it. An agent a person starts from their own shell, with its subagents and
+The list keeps a token from leaking by accident; it does not hold an agent that goes looking, which
+can start a terminal of its own (`hc run`). Three more things stay outside it. An agent a person starts from their own shell, with its subagents and
 any `claude -p` it runs, holds all that shell exports: keep tokens out of the shell's profile. A
 shell an agent runs may read that profile again (zsh always reads `~/.zshenv`). And a terminal hc
 itself brings back after its loss (`hc keep`) starts the agent's resume command in the core's

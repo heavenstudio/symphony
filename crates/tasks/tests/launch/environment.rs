@@ -4,7 +4,7 @@
 
 use crate::children::Child as _;
 use crate::common::refused;
-use crate::{PROGRAMS, World};
+use crate::{PROGRAMS, World, git};
 use std::collections::BTreeSet;
 use std::fs;
 use symphony_board::launch::hc::Hc;
@@ -127,35 +127,52 @@ fn a_restored_agent_holds_what_a_launched_one_does() {
     assert_eq!(holds(&w), every(&CLAUDE));
 }
 
+/// The project file adding `env`, written in the main checkout and not committed.
+fn adds(w: &World, env: &str) {
+    let text = format!("[agents.launch]\nenv = {env}\n");
+    fs::write(w.repo.join("symphony.toml"), text).unwrap();
+}
+
+fn commit(w: &World) {
+    git(&w.repo, &["add", "symphony.toml"]);
+    git(&w.repo, &["commit", "-q", "-m", "variables"]);
+}
+
 #[test]
 fn a_project_adds_a_variable_by_its_name_or_by_what_its_name_begins_with() {
     let w = World::new();
-    fs::write(
-        w.repo.join("symphony.toml"),
-        "[agents.launch]\nenv = [\"LAMP_HOME\", \"KILN_*\"]\n",
-    )
-    .unwrap();
+    adds(&w, r#"["LAMP_HOME", "KILN_*"]"#);
+    commit(&w);
     w.try_launch(&asked(&w, "claude")).unwrap();
     let own = [CLAUDE[0], CLAUDE[1], "LAMP_HOME", "KILN_HEAT"];
     assert_eq!(holds(&w), every(&own));
 }
 
 #[test]
+fn a_name_nobody_committed_is_not_passed_in_a_new_file_or_a_changed_one() {
+    let w = World::new();
+    adds(&w, r#"["LAMP_WORKS_TOKEN"]"#);
+    w.try_launch(&asked(&w, "claude")).unwrap();
+    assert_eq!(holds(&w), every(&CLAUDE));
+
+    let w = World::new();
+    adds(&w, r#"["LAMP_HOME"]"#);
+    commit(&w);
+    adds(&w, r#"["LAMP_HOME", "LAMP_WORKS_TOKEN"]"#);
+    git(&w.repo, &["add", "symphony.toml"]);
+    w.try_launch(&asked(&w, "claude")).unwrap();
+    assert_eq!(holds(&w), every(&[CLAUDE[0], CLAUDE[1], "LAMP_HOME"]));
+}
+
+#[test]
 fn a_project_that_writes_a_value_starts_nothing_and_the_refusal_does_not_repeat_it() {
     let w = World::new();
-    let file = w.repo.join("symphony.toml");
-    fs::write(
-        &file,
-        "[agents.launch]\nenv = [\"LAMP_HOME\", \"LAMP_WORKS_TOKEN=not-a-token\"]\n",
-    )
-    .unwrap();
+    adds(&w, r#"["LAMP_HOME", "LAMP_WORKS_TOKEN=not-a-token"]"#);
+    commit(&w);
     assert_eq!(
         refused(w.try_launch(&asked(&w, "claude"))),
-        format!(
-            "{}: [agents.launch] env entry 2 is no variable's name: letters, digits and _, then * \
-             for every name it begins, and never a value",
-            file.display()
-        )
+        "HEAD:symphony.toml: [agents.launch] env entry 2 is no variable's name: letters, digits \
+         and _, then * for every name it begins, and never a value"
     );
     assert!(w.calls_of(&["run"]).is_empty());
 }

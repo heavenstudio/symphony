@@ -4,12 +4,13 @@
 //! and a restore start the agent behind one step ([`KEEP_NAMED`]) that drops every variable no
 //! list here names, then becomes the agent: [`EVERY`] agent's, the board's own ([`BOARD`] and
 //! [`symphony_env::ALL`]), the agent's ([`own`]) and the project's, `[agents.launch] env` in the
-//! main checkout's `symphony.toml` ([`added`]). A name ending in `*` is every name it begins.
+//! main checkout's committed `symphony.toml` ([`added`]). A name ending in `*` is every name it begins.
 //!
 //! The step is given names alone: a value on a command line is one any process listing shows.
 
 use super::{Agent, LaunchError};
 use crate::on_review::MANIFEST;
+use crate::sweep::git::succeeds;
 use std::path::Path;
 use toml::Value;
 
@@ -112,14 +113,15 @@ pub fn past(argv: &[String]) -> &[String] {
     }
 }
 
-/// The variables the project whose main checkout is `root` adds.
+/// The variables the project whose main checkout is `root` adds, as its head has them committed: an
+/// edit nobody committed, which nobody reviewed, adds none. None with no file there.
 pub(super) fn added(root: &Path) -> Result<Vec<String>, LaunchError> {
-    let path = root.join(MANIFEST);
-    let refused = |why: String| LaunchError(format!("{}: {why}", path.display()));
-    let text = match std::fs::read_to_string(&path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        read => read.map_err(|error| refused(error.to_string()))?,
-    };
+    let at = format!("HEAD:{MANIFEST}");
+    if !succeeds(root, &["cat-file", "-e", &at]) {
+        return Ok(Vec::new());
+    }
+    let refused = |why: String| LaunchError(format!("{at}: {why}"));
+    let text = super::git(root, &["show", &at])?;
     let file: toml::Table = toml::from_str(&text).map_err(|error| refused(error.to_string()))?;
     let written = (file.get("agents"))
         .and_then(|agents| agents.get("launch"))
