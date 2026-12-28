@@ -1414,7 +1414,7 @@ impl Landing<'_> {
                     "{slug} starts at {CANDIDATE} ({}), a fix of the release candidate, which \
                      takes the outputs its own sources make: keep {} as it is, approved by a \
                      fresh reviewer naming it whatever its assessment needs, as the candidate \
-                     takes only a commit an approve names and a land with none drops it. Then \
+                     takes outputs only in a commit an approve names. Then \
                      merge {REMOTE}/{default} into the branch once, keeping {default}'s side of \
                      every generated path (`git restore --source={REMOTE}/{default} --staged \
                      --worktree -- {}` before the merge's commit), and have that head assessed, \
@@ -1428,8 +1428,8 @@ impl Landing<'_> {
             Candidate::Behind(at) => format!(
                 "{back}. A fix of the release candidate starts at {CANDIDATE}, now at {}, which \
                  this head does not hold: rebased there while nothing approved it, its land says \
-                 how its outputs are delivered; approved already, it lands as any task and its \
-                 land drops the candidate",
+                 how its outputs are delivered; approved already, it lands as any task and the \
+                 candidate takes its change without them",
                 short(&at)
             ),
             Candidate::None => back,

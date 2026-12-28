@@ -148,6 +148,33 @@ pub(super) fn is_ancestor(dir: &Path, ancestor: &str, descendant: &str) -> Resul
     }
 }
 
+/// The tree the change from `base` to `theirs` leaves on `ours`, merged in the repository at `dir`
+/// with no checkout; or, where it does not apply cleanly, the files it conflicts in.
+pub(super) fn merged_tree(
+    dir: &Path,
+    base: &str,
+    ours: &str,
+    theirs: &str,
+) -> Result<Result<String, Vec<String>>, String> {
+    let base = format!("--merge-base={base}");
+    let args = [
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        "--name-only",
+        &base,
+        ours,
+        theirs,
+    ];
+    let done = run(dir, &args, None, Bound::until(Instant::now() + GIT_BOUND))?;
+    if done.status.code() == Some(1) {
+        // The tree, conflicts and all, then each file once.
+        let listed = String::from_utf8_lossy(&done.stdout);
+        return Ok(Err(listed.lines().skip(1).map(str::to_string).collect()));
+    }
+    said(dir, &args, done).map(Ok)
+}
+
 /// The commit `rev` names in the repository at `dir`, in full.
 pub(super) fn commit(dir: &Path, rev: &str) -> Result<String, String> {
     git(

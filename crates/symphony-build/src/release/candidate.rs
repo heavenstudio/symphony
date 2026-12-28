@@ -14,9 +14,12 @@
 //! the landed branch an approve on that task named, that descends from the candidate's tip and holds
 //! beyond it nothing main held before the land ([`settle`], [`passes`]), once the remote's main holds
 //! the merge; by its task closed as covered by a landing that advanced the candidate, whose fix
-//! holds it (one covered by any other landing has its fix on main and not in the candidate, which
-//! is dropped); or by its task cancelled with no landing, its fix made outside this repository (one
-//! done otherwise is approved, and waits for its land). Once every
+//! holds it; or by its task cancelled with no landing, its fix made outside this repository (one
+//! done otherwise is approved, and waits for its land). A fix that landed on main with no such
+//! commit, or that covers a red from a landing of any other task, is put on the candidate's tip by
+//! the run itself, as one commit holding what the landing changed ([`pick`]): no landing drops the
+//! candidate or brings it anything else of main's. One that does not apply cleanly holds it for a
+//! task filed for that red ([`refiled`]). Once every
 //! red is answered, its tip is rerun ([`Candidate::plan`]): each check or step that was red or did
 //! not run, and each whose inputs changed. A step's inputs are what the tree itself says they are
 //! ([`super::inputs`]): a step, or a part of one (a lane of the tests), keeps its green from a run
@@ -40,9 +43,10 @@ use serde_json::json;
 use super::board::{self, Reds};
 use super::cadence::{self, Hold};
 use super::checks::Ran;
-use super::git::{commit, git, is_ancestor, short};
+use super::consumer;
+use super::git::{commit, git, is_ancestor, merged_tree, short};
 use super::inputs::Inputs;
-use super::receipts::Receipts;
+use super::receipts::{self, Receipts};
 use super::record::{Carried, Held, Run, age, local};
 use super::steps;
 use symphony::taskcli::CliBoard;
@@ -898,6 +902,8 @@ pub(crate) trait Board {
     fn closed(&self, slug: &str) -> Result<Option<Closed>, String>;
     /// The open red task of the key `key`, when the board has one.
     fn open_red(&self, key: &str) -> Result<Option<String>, String>;
+    /// The task that fixes `red` on the candidate, filed for `clash`: its slug.
+    fn refile(&self, red: &Red, clash: &Clash<'_>) -> Result<String, String>;
 }
 
 /// How a done task was closed with no landing of its own, by its thread's last verdict.
@@ -932,6 +938,10 @@ impl Board for CliBoard {
 
     fn open_red(&self, key: &str) -> Result<Option<String>, String> {
         board::open(self, key)
+    }
+
+    fn refile(&self, red: &Red, clash: &Clash<'_>) -> Result<String, String> {
+        board::refile(self, &red.key, &red.name, clash)
     }
 }
 
@@ -1002,9 +1012,12 @@ pub(crate) struct Line<'a> {
 }
 
 /// Settle the open `candidate` at `now`: each red whose task landed on the remote's main advances
-/// it ([`advance`]), oldest landing first, or drops it when no approved commit passes; a land the
-/// remote's main lacks yet waits for its push; a task closed as covered by another's landing is
-/// read by [`covering_says`]; a task cancelled with no landing answers its red; then its bounds.
+/// it, oldest landing first, to its own commit ([`advance`]) or, when no approved commit passes, to
+/// one that puts its change there ([`pick`]); a land the remote's main lacks yet waits for its push;
+/// a task closed as covered by another's landing is read by [`covering_says`], and that landing put
+/// there too ([`Candidate::covered`]); a change that does not apply cleanly holds the candidate for
+/// the red's next task ([`refiled`]); a task cancelled with no landing answers its red; then its
+/// bounds.
 /// What it did, each said.
 pub(crate) fn settle(
     candidate: &mut Candidate,
@@ -1046,23 +1059,17 @@ pub(crate) fn settle(
         }
         let from = candidate.commit.clone();
         let receipt = receipts.squashed(&landing.commit);
-        match advance(
+        let own = advance(
             line.root,
             &from,
             &landing.commit,
             receipt,
             board,
             &landing.slug,
-        ) {
+        );
+        let taken = match own {
             Ok(Some(to)) => {
-                for red in candidate.reds.iter_mut().filter(|red| answers(red)) {
-                    red.answer = Some(Answer::Landed {
-                        merge: landing.commit.clone(),
-                        commit: to.clone(),
-                    });
-                    red.seen = None;
-                }
-                noted.push(format!(
+                let said = format!(
                     "advanced the release candidate from {} to {}, the newest approved commit of \
                      {}'s land ({}){}",
                     short(&from),
@@ -1075,28 +1082,35 @@ pub(crate) fn settle(
                         receipt.pull,
                         receipt.name
                     ))
-                ));
-                candidate.advances.push(Advance {
-                    slug: landing.slug.clone(),
-                    from,
-                    to: to.clone(),
-                    merge: landing.commit.clone(),
-                    delivered: receipt.map(Delivered::of),
-                });
-                candidate.commit = to;
-            }
-            Ok(None) => {
-                let why = format!(
-                    "{} landed ({}) with no approved commit that descends from the candidate ({}) \
-                     and holds beyond it nothing main held before the land",
-                    landing.slug,
-                    short(&landing.commit),
-                    short(&from)
                 );
-                noted.push(format!("dropped the release candidate: {why}"));
-                candidate.drop(now, why);
-                candidate.settled_at = Some(now);
-                return noted;
+                Ok(Pick::On(to, said))
+            }
+            Ok(None) => pick(line.root, &receipts, &from, &landing.slug, &landing.commit),
+            Err(error) => Err(error),
+        };
+        match taken {
+            Ok(Pick::On(to, said)) => {
+                for red in candidate.reds.iter_mut().filter(|red| answers(red)) {
+                    red.answer = Some(Answer::Landed {
+                        merge: landing.commit.clone(),
+                        commit: to.clone(),
+                    });
+                    red.seen = None;
+                }
+                noted.push(said);
+                candidate.moved(&landing.slug, &landing.commit, receipt, to);
+            }
+            Ok(Pick::Clashes(files)) => {
+                let clash = Clash {
+                    tip: &from,
+                    task: &landing.slug,
+                    landing: &landing.commit,
+                    files: &files,
+                    delivered: receipt.is_some(),
+                };
+                for red in candidate.reds.iter_mut().filter(|red| answers(red)) {
+                    noted.push(refiled(red, &clash, board));
+                }
             }
             Err(error) => noted.push(format!(
                 "{}'s land ({}) cannot be read, so it waits: {error}",
@@ -1127,8 +1141,10 @@ pub(crate) fn settle(
         .filter(|red| red.answer.is_none())
         .filter_map(|red| red.slug.clone())
         .collect();
-    let mut dropped = None;
-    for red in candidate.reds.iter_mut().filter(|red| red.answer.is_none()) {
+    // The reds closed as covered by a landing that did not advance the candidate, by their place.
+    let mut elsewhere: Vec<(usize, Covered)> = Vec::new();
+    for (at, red) in (candidate.reds.iter_mut().enumerate()).filter(|(_, red)| red.answer.is_none())
+    {
         let Some(slug) = red.slug.clone() else {
             continue;
         };
@@ -1158,7 +1174,7 @@ pub(crate) fn settle(
             }
             // One done is approved and waits for its land, unless it was closed as concluded,
             // with a result and no diff, which answers it as a cancel does, or as covered by
-            // another's landing, which answers it, waits or drops the candidate.
+            // another's landing, which answers it, waits, or is put on the candidate below.
             Ok(Some(status)) if status == "done" => match board.closed(&slug) {
                 Ok(None) => red.seen = Some("approved, waiting for its land".into()),
                 Ok(Some(Closed::Concluded { post })) => {
@@ -1179,10 +1195,7 @@ pub(crate) fn settle(
                             red.seen = None;
                         }
                         Covering::Waits(seen) => red.seen = Some(seen),
-                        Covering::Drops(why) => {
-                            dropped = Some(why);
-                            break;
-                        }
+                        Covering::Elsewhere => elsewhere.push((at, covered)),
                     }
                 }
                 Err(error) => noted.push(format!("the board: {error}")),
@@ -1192,11 +1205,8 @@ pub(crate) fn settle(
             Err(error) => noted.push(format!("the board: {error}")),
         }
     }
-    if let Some(why) = dropped {
-        noted.push(format!("dropped the release candidate: {why}"));
-        candidate.drop(now, why);
-        candidate.settled_at = Some(now);
-        return noted;
+    for (at, covered) in elsewhere {
+        noted.extend(candidate.covered(at, &covered, line, &receipts, board));
     }
     match bound(candidate, line, &receipts, now, bounds) {
         Some(Bound::Dropped(why)) => {
@@ -1222,15 +1232,14 @@ enum Covering {
     Answered(Answer, String),
     /// Unanswered, seen so: the covering task is a red's whose land has not advanced it yet.
     Waits(String),
-    /// Dropped, for this reason: its fix landed on main and not in the candidate.
-    Drops(String),
+    /// Its fix landed on main and not in the candidate, which takes it ([`Candidate::covered`]).
+    Elsewhere,
 }
 
 /// What the red task `slug`, closed as `covered`, makes of the candidate: answered when the
 /// covering landing is one of its `advances`, whose fix holds this red's too; waiting while the
 /// covering task is one of the `unanswered` reds' tasks, whose land advances it once pushed; else
-/// dropped, as the fix is on main and not in the candidate, as a red's land with no approved
-/// commit that passes drops it.
+/// its fix is on main and not in the candidate.
 fn covering_says(
     slug: &str,
     covered: &Covered,
@@ -1262,11 +1271,178 @@ fn covering_says(
             covered.task
         ));
     }
-    Covering::Drops(format!(
-        "{slug} was closed as covered by {}'s land ({}), which did not advance the candidate: its \
-         fix is on main, not in the candidate",
-        covered.task, covered.commit
-    ))
+    Covering::Elsewhere
+}
+
+/// What putting a landing's change on the candidate came to.
+enum Pick {
+    /// The candidate's tip with it, and what was done, said.
+    On(String, String),
+    /// It does not apply cleanly there: the files it conflicts in.
+    Clashes(Vec<String>),
+}
+
+/// The change the land `landing` of `task` made on main, put on the candidate's tip `tip` as one
+/// commit of the run's own, in no checkout: what the landing changed from its first parent and
+/// nothing else main holds. The commit names the landing ([`receipts::PICKED`]), by which main
+/// holds it ([`Receipts::holds`]), and says its notes for a project again
+/// ([`consumer::said_by`]). A tip that holds the landing, or its change, already stays.
+fn pick(
+    root: &Path,
+    receipts: &Receipts,
+    tip: &str,
+    task: &str,
+    landing: &str,
+) -> Result<Pick, String> {
+    let there = |to: &str| {
+        let said = format!(
+            "the release candidate {} holds what {task}'s land ({}) changed already",
+            short(to),
+            short(landing)
+        );
+        Ok(Pick::On(to.to_string(), said))
+    };
+    if is_ancestor(root, landing, tip)? {
+        return there(tip);
+    }
+    let before = commit(root, &format!("{landing}^1"))?;
+    let tree = match merged_tree(root, &before, tip, landing)? {
+        Ok(tree) => tree,
+        Err(files) => return Ok(Pick::Clashes(files)),
+    };
+    if tree == git(root, &["rev-parse", &format!("{tip}^{{tree}}")])? {
+        return there(tip);
+    }
+    let subject = git(root, &["log", "-1", "--format=%s", landing])?;
+    let mut trailers: String = (consumer::said_by(root, receipts, landing)?.iter())
+        .map(|value| format!("{}: {value}\n", consumer::TRAILER))
+        .collect();
+    trailers.push_str(&format!("{}: {landing}", receipts::PICKED));
+    let args = [
+        "commit-tree",
+        &tree,
+        "-p",
+        tip,
+        "-m",
+        &subject,
+        "-m",
+        &trailers,
+    ];
+    let to = git(root, &args)?;
+    let said = format!(
+        "advanced the release candidate from {} to {}, which puts on it what {task}'s land ({}) \
+         changed and nothing else main holds",
+        short(tip),
+        short(&to),
+        short(landing)
+    );
+    Ok(Pick::On(to, said))
+}
+
+/// A red's fix that landed on main and does not apply cleanly to the candidate.
+pub(crate) struct Clash<'a> {
+    /// The candidate's tip.
+    pub(crate) tip: &'a str,
+    /// The task whose landing holds the fix, and that landing's commit.
+    pub(crate) task: &'a str,
+    pub(crate) landing: &'a str,
+    pub(crate) files: &'a [String],
+    /// Whether a pull request delivered it.
+    pub(crate) delivered: bool,
+}
+
+/// The `red` given its next task for `clash`, as a landed one is delivered once and answers no
+/// more: the candidate is held for it. What was done, said; a board that files none leaves the red
+/// as it was, for the next settle.
+fn refiled(red: &mut Red, clash: &Clash<'_>, board: &dyn Board) -> String {
+    let why = format!(
+        "what {}'s land ({}) changed does not apply cleanly to the release candidate {} ({})",
+        clash.task,
+        short(clash.landing),
+        short(clash.tip),
+        clash.files.join(", ")
+    );
+    match board.refile(red, clash) {
+        Ok(slug) => {
+            let said = format!("{why}: the candidate is held for {slug}");
+            red.slug = Some(slug);
+            red.seen = None;
+            said
+        }
+        Err(error) => format!("{why}, and its next task was not filed: {error}"),
+    }
+}
+
+impl Candidate {
+    /// Its tip moved to `to`, by the land `merge` of `slug` with its `receipt`, when it moved.
+    fn moved(&mut self, slug: &str, merge: &str, receipt: Option<&Receipt>, to: String) {
+        if to == self.commit {
+            return;
+        }
+        self.advances.push(Advance {
+            slug: slug.to_string(),
+            from: std::mem::replace(&mut self.commit, to.clone()),
+            to,
+            merge: merge.to_string(),
+            delivered: receipt.map(Delivered::of),
+        });
+    }
+
+    /// Its red at `at`, closed as `covered` by a landing that did not advance it: answered once
+    /// that landing's change is on it ([`pick`]), waiting while the remote's main lacks the
+    /// landing, or given its next task where the change does not apply cleanly ([`refiled`]).
+    fn covered(
+        &mut self,
+        at: usize,
+        covered: &Covered,
+        line: &Line<'_>,
+        receipts: &Receipts,
+        board: &dyn Board,
+    ) -> Option<String> {
+        let task = &covered.task;
+        let landing = commit(line.root, &covered.commit)
+            .ok()
+            .filter(|landing| is_ancestor(line.root, landing, line.remote).unwrap_or(false));
+        let Some(landing) = landing else {
+            self.reds[at].seen = Some(format!(
+                "closed as covered by {task}'s land ({}), which {} does not hold yet",
+                covered.commit, line.remote_name
+            ));
+            return None;
+        };
+        let receipt = receipts.squashed(&landing);
+        match pick(line.root, receipts, &self.commit, task, &landing) {
+            Ok(Pick::On(to, said)) => {
+                let red = &mut self.reds[at];
+                red.answer = Some(Answer::Covered {
+                    task: task.clone(),
+                    merge: landing.clone(),
+                    commit: to.clone(),
+                });
+                red.seen = None;
+                let said = format!(
+                    "{said}: {} is answered, closed as covered by it",
+                    red.said()
+                );
+                self.moved(task, &landing, receipt, to);
+                Some(said)
+            }
+            Ok(Pick::Clashes(files)) => {
+                let clash = Clash {
+                    tip: &self.commit,
+                    task,
+                    landing: &landing,
+                    files: &files,
+                    delivered: receipt.is_some(),
+                };
+                Some(refiled(&mut self.reds[at], &clash, board))
+            }
+            Err(error) => Some(format!(
+                "{task}'s land ({}) cannot be read, so the candidate waits: {error}",
+                short(&landing)
+            )),
+        }
+    }
 }
 
 /// What a candidate's bounds found.

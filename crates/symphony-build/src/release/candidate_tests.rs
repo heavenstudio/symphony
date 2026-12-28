@@ -1093,6 +1093,9 @@ impl Scratch {
         std::fs::create_dir_all(&root).unwrap();
         let scratch = Scratch { root };
         scratch.git(&["init", "-q", "-b", "main"]);
+        // The settle commits as whoever runs it.
+        scratch.git(&["config", "user.name", "t"]);
+        scratch.git(&["config", "user.email", "t@example.com"]);
         scratch.commit("a.txt", "first\n", "first");
         scratch
     }
@@ -1133,7 +1136,8 @@ impl Scratch {
 
 /// A board of the test's own: each task's status, the approves on each thread, the landing each
 /// task was closed as covered by, the post each task was closed as concluded by, and the open red
-/// of each key; and what the settle asked.
+/// of each key; whether it files a red's next task, whose slug is the key's with `-next`; and what
+/// the settle asked.
 #[derive(Default)]
 struct Fake {
     statuses: Vec<(String, String)>,
@@ -1141,6 +1145,7 @@ struct Fake {
     covered: Vec<(String, Covered)>,
     concluded: Vec<(String, i64)>,
     open: Vec<(String, String)>,
+    files: bool,
     asked: RefCell<Vec<String>>,
 }
 
@@ -1176,6 +1181,18 @@ impl Board for Fake {
         Ok((self.open.iter())
             .find(|(known, _)| known == key)
             .map(|(_, slug)| slug.clone()))
+    }
+
+    fn refile(&self, red: &Red, clash: &Clash<'_>) -> Result<String, String> {
+        self.asked.borrow_mut().push(format!(
+            "refile {} for {} at {} on {}, delivered {}",
+            red.key, clash.task, clash.landing, clash.tip, clash.delivered
+        ));
+        if self.files {
+            Ok(format!("{}-next", red.key))
+        } else {
+            Err("the board refused".into())
+        }
     }
 }
 
@@ -1361,40 +1378,147 @@ fn a_land_that_merged_main_after_its_approve_advances_to_the_commit_approved_bef
     );
 }
 
+/// The files the commit `at` of `scratch` holds.
+fn files(scratch: &Scratch, at: &str) -> Vec<String> {
+    (scratch.git(&["ls-tree", "-r", "--name-only", at]).lines())
+        .map(str::to_string)
+        .collect()
+}
+
 #[test]
-fn a_land_with_no_approved_commit_that_passes_drops_the_candidate() {
+fn a_fix_started_from_main_is_put_on_the_candidate_with_nothing_else_main_holds() {
+    for squashed in [false, true] {
+        let tree = Tree::new();
+        let scratch = Scratch::new(&tree);
+        let (tip, _, _) = fixing(&scratch);
+        // The red's fix, made again from main's tip, which holds tools/other.
+        scratch.checkout(&["-B", SLUG, "main"]);
+        std::fs::write(scratch.root.join("fix.txt"), "from main\n").unwrap();
+        scratch.git(&["add", "fix.txt"]);
+        let note = "Consumer-Note: run: just once";
+        scratch.git(&["commit", "-q", "-m", "the fix", "-m", note]);
+        let head = scratch.head();
+        let landed = if squashed {
+            delivered(&scratch, &head).squash
+        } else {
+            scratch.land(SLUG)
+        };
+        // Main goes on under the candidate, which none of it reaches.
+        for n in 0..10 {
+            scratch.checkout(&["-b", &format!("tools/later-{n}"), "main"]);
+            scratch.commit(&format!("later-{n}.txt"), "later\n", "later work");
+            scratch.land(&format!("tools/later-{n}"));
+        }
+        let main = scratch.head();
+        let board = Fake {
+            approves: vec![(SLUG.into(), vec![format!("approve: {head}")])],
+            ..Fake::default()
+        };
+        let mut candidate = candidate_at(&tip);
+        let mut settled = |now: f64| {
+            let line = line(&scratch, &main, Some(&main));
+            let said = settle(&mut candidate, &line, &board, now, BOUNDS);
+            (candidate.clone(), said)
+        };
+        let (held, said) = settled(NOW + 60.0);
+        assert!(held.open(), "{said:?}");
+        assert_eq!(files(&scratch, &held.commit), ["a.txt", "fix.txt"]);
+        assert_eq!(
+            scratch.git(&["rev-parse", &format!("{}^@", held.commit)]),
+            tip
+        );
+        assert_eq!(
+            said,
+            vec![format!(
+                "advanced the release candidate from {} to {}, which puts on it what {SLUG}'s \
+                 land ({}) changed and nothing else main holds",
+                short(&tip),
+                short(&held.commit),
+                short(&landed)
+            )]
+        );
+        assert_eq!(
+            held.reds[0].answer,
+            Some(Answer::Landed {
+                merge: landed.clone(),
+                commit: held.commit.clone()
+            })
+        );
+        assert_eq!(held.advances.len(), 1);
+        assert_eq!(held.advances[0].merge, landed);
+        assert_eq!(held.advances[0].delivered.is_some(), squashed);
+        assert_eq!(
+            scratch.git(&["log", "-1", "--format=%(trailers)", &held.commit]),
+            format!("{note}\nCandidate-Pick: {landed}"),
+            "it says its landing, and that landing's notes again"
+        );
+        let (again, said) = settled(NOW + 120.0);
+        assert!(said.is_empty(), "{said:?}");
+        assert_eq!(again.commit, held.commit);
+        assert_eq!(again.advances, held.advances);
+    }
+}
+
+#[test]
+fn a_fix_that_does_not_apply_to_the_candidate_holds_it_for_the_reds_next_task() {
     let tree = Tree::new();
     let scratch = Scratch::new(&tree);
     let (tip, _, _) = fixing(&scratch);
-    scratch.checkout(&[SLUG]);
-    let merged = scratch.merge("main", &format!("Merge branch 'main' into {SLUG}"));
-    let merge = scratch.land(SLUG);
+    // Main's a.txt moved on, and the fix is of what it says there.
+    scratch.checkout(&["main"]);
+    scratch.commit("a.txt", "main moved on\n", "main moves on");
+    scratch.checkout(&["-B", SLUG, "main"]);
+    let head = scratch.commit("a.txt", "main moved on, fixed\n", "the fix");
+    let landed = delivered(&scratch, &head).squash;
     let mut candidate = candidate_at(&tip);
-    let board = Fake {
-        approves: vec![(SLUG.into(), vec![format!("approve: {merged}")])],
+    let key = candidate.reds[0].key.clone();
+    let line = line(&scratch, &landed, Some(&landed));
+    let mut settled = |board: &Fake| {
+        let said = settle(&mut candidate, &line, board, NOW + 60.0, BOUNDS);
+        (candidate.clone(), said)
+    };
+    let why = format!(
+        "what {SLUG}'s land ({}) changed does not apply cleanly to the release candidate {} \
+         (a.txt)",
+        short(&landed),
+        short(&tip)
+    );
+    // A board that files nothing: held as it was, and asked again.
+    let (held, said) = settled(&Fake::default());
+    assert!(held.open());
+    assert_eq!(held.reds[0].slug.as_deref(), Some(SLUG));
+    assert_eq!(
+        said,
+        vec![format!(
+            "{why}, and its next task was not filed: the board refused"
+        )]
+    );
+    let next = format!("{key}-next");
+    let filing = Fake {
+        files: true,
+        statuses: vec![(next.clone(), "ready".into())],
         ..Fake::default()
     };
-    let said = settle(
-        &mut candidate,
-        &line(&scratch, &merge, Some(&merge)),
-        &board,
-        NOW + 60.0,
-        BOUNDS,
-    );
-    assert_eq!(candidate.state, State::Dropped, "{said:?}");
-    assert_eq!(candidate.commit, tip);
-    let why = candidate.ended.clone().unwrap().why;
+    let (held, said) = settled(&filing);
     assert_eq!(
-        why,
-        format!(
-            "{SLUG} landed ({}) with no approved commit that descends from the candidate ({}) \
-             and holds beyond it nothing main held before the land",
-            short(&merge),
-            short(&tip)
-        )
+        said,
+        vec![format!("{why}: the candidate is held for {next}")]
     );
-    assert_eq!(said, vec![format!("dropped the release candidate: {why}")]);
-    assert!(candidate.due(), "a drop makes a run of main's tip due");
+    assert!(filing.asked.borrow().contains(&format!(
+        "refile {key} for {SLUG} at {landed} on {tip}, delivered true"
+    )));
+    assert_eq!(held.commit, tip);
+    assert!(held.advances.is_empty());
+    assert_eq!(
+        held.hold(),
+        Some(Hold::Waiting {
+            tip: tip.clone(),
+            reds: vec![next.clone()]
+        })
+    );
+    assert_eq!(held.reds[0].seen.as_deref(), Some("ready"));
+    let (_, said) = settled(&filing);
+    assert!(said.is_empty(), "filed once: {said:?}");
 }
 
 #[test]
@@ -1681,43 +1805,114 @@ fn a_red_closed_as_covered_by_another_reds_land_waits_for_it_and_is_answered_by_
 }
 
 #[test]
-fn a_red_closed_as_covered_by_a_landing_that_did_not_advance_it_drops_the_candidate() {
+fn a_red_covered_by_a_landing_that_did_not_advance_the_candidate_has_it_put_there() {
     let tree = Tree::new();
     let scratch = Scratch::new(&tree);
     // tools/other landed on main after the candidate; the lint red is closed as covered by it.
     let (tip, _, main) = fixing(&scratch);
-    let mut candidate = two_reds_at(&tip);
-    let board = Fake {
-        statuses: vec![(LINT.into(), "done".into()), (SLUG.into(), "review".into())],
-        covered: vec![(
-            LINT.into(),
-            Covered {
-                task: "tools/other".into(),
-                commit: main[..12].into(),
-            },
-        )],
+    scratch.checkout(&["main"]);
+    let later = scratch.commit("later.txt", "later\n", "main moves on");
+    let covering = |slug: &str, commit: &str| {
+        let covered = Covered {
+            task: "tools/other".into(),
+            commit: commit[..12].into(),
+        };
+        (slug.to_string(), covered)
+    };
+    let done = |slug: &str| (slug.to_string(), "done".to_string());
+    let settled = |at: &str, remote: &str, board: &Fake| {
+        let mut candidate = two_reds_at(at);
+        let line = line(&scratch, remote, None);
+        let said = settle(&mut candidate, &line, board, NOW + 60.0, BOUNDS);
+        assert!(candidate.open(), "{said:?}");
+        (candidate, said)
+    };
+    let one = Fake {
+        statuses: vec![done(LINT), (SLUG.into(), "review".into())],
+        covered: vec![covering(LINT, &main)],
         ..Fake::default()
     };
-    let said = settle(
-        &mut candidate,
-        &line(&scratch, &main, Some(&main)),
-        &board,
-        NOW + 60.0,
-        BOUNDS,
-    );
-    assert_eq!(candidate.state, State::Dropped, "{said:?}");
-    let why = candidate.ended.clone().unwrap().why;
+    let (candidate, said) = settled(&tip, &later, &one);
+    let to = candidate.commit.clone();
+    assert_eq!(files(&scratch, &to), ["a.txt", "other.txt"]);
     assert_eq!(
-        why,
-        format!(
-            "{LINT} was closed as covered by tools/other's land ({}), which did not advance the \
-             candidate: its fix is on main, not in the candidate",
-            &main[..12]
-        )
+        red_of(&candidate, LINT).answer,
+        Some(Answer::Covered {
+            task: "tools/other".into(),
+            merge: main.clone(),
+            commit: to.clone(),
+        })
     );
-    assert_eq!(said, vec![format!("dropped the release candidate: {why}")]);
-    assert!(candidate.due(), "a drop makes a run of main's tip due");
+    assert_eq!(candidate.advances.len(), 1);
+    assert_eq!(
+        said,
+        vec![format!(
+            "advanced the release candidate from {} to {}, which puts on it what tools/other's \
+             land ({}) changed and nothing else main holds: {LINT} is answered, closed as covered \
+             by it",
+            short(&tip),
+            short(&to),
+            short(&main)
+        )]
+    );
+
+    // Two reds one landing covers: its change is put there once.
+    let both = Fake {
+        statuses: vec![done(LINT), done(SLUG)],
+        covered: vec![covering(LINT, &main), covering(SLUG, &main)],
+        ..Fake::default()
+    };
+    let (candidate, said) = settled(&tip, &later, &both);
+    assert!(candidate.waiting().is_empty(), "{said:?}");
+    assert_eq!(candidate.advances.len(), 1, "{said:?}");
+    assert_eq!(files(&scratch, &candidate.commit), ["a.txt", "other.txt"]);
+
+    // One the candidate held from the start, whose lines changed since, adds nothing to it.
+    scratch.checkout(&["main"]);
+    let since = scratch.commit("other.txt", "changed since\n", "the same lines again");
+    let (candidate, said) = settled(&since, &since, &one);
+    assert_eq!(candidate.commit, since, "{said:?}");
+    assert!(candidate.advances.is_empty());
+    assert!(red_of(&candidate, LINT).answer.is_some());
+
+    // One the remote's main lacks yet waits for its push.
+    let (candidate, said) = settled(&tip, &tip, &one);
+    assert!(said.is_empty(), "{said:?}");
     assert_eq!(candidate.commit, tip);
+    assert_eq!(
+        red_of(&candidate, LINT).seen,
+        Some(format!(
+            "closed as covered by tools/other's land ({}), which origin/main does not hold yet",
+            &main[..12]
+        ))
+    );
+
+    // One that does not apply cleanly holds the candidate for the red's next task.
+    scratch.checkout(&["-b", "tools/apart", &tip]);
+    let apart = scratch.commit("other.txt", "another\n", "the candidate's own other.txt");
+    scratch.checkout(&["main"]);
+    let joined = scratch.git(&[
+        "commit-tree",
+        "main^{tree}",
+        "-p",
+        "main",
+        "-p",
+        &apart,
+        "-m",
+        "j",
+    ]);
+    let filing = Fake { files: true, ..one };
+    let (candidate, said) = settled(&apart, &joined, &filing);
+    assert_eq!(candidate.commit, apart);
+    assert!(said[0].contains("does not apply cleanly"), "{said:?}");
+    assert!(
+        filing
+            .asked
+            .borrow()
+            .iter()
+            .any(|asked| asked.ends_with(&format!("at {main} on {apart}, delivered false")))
+    );
+    assert_eq!(candidate.waiting().len(), 2);
 }
 
 #[test]
@@ -2022,20 +2217,13 @@ fn a_delivered_head_that_merged_main_never_brings_main_into_the_candidate() {
         candidate.advances[0].delivered.as_ref().unwrap().head,
         caught_up
     );
-    // With none, the delivered head holds main's commits, and the candidate is dropped as for
-    // any land with no commit of the fix alone: main's tip is what is run then.
+    // With none, the delivered head holds main's commits: the candidate takes what the squash
+    // changed, on a commit of the run's own.
     let (candidate, said) = settled(&Fake::default());
-    assert_eq!(candidate.state, State::Dropped);
-    assert_eq!(
-        said,
-        vec![format!(
-            "dropped the release candidate: {SLUG} landed ({}) with no approved commit that \
-             descends from the candidate ({}) and holds beyond it nothing main held before the \
-             land",
-            short(&receipt.squash),
-            short(&tip)
-        )]
-    );
+    assert!(candidate.open(), "{said:?}");
+    assert_ne!(candidate.commit, two);
+    assert_eq!(files(&scratch, &candidate.commit), ["a.txt", "fix.txt"]);
+    assert_eq!(candidate.advances[0].merge, receipt.squash);
 }
 
 #[test]
@@ -2092,22 +2280,28 @@ fn a_delivered_merge_keeping_mains_outputs_leaves_the_candidate_the_fixs_own_out
     assert_eq!(show(&candidate.commit), "built of the fix");
     assert!(candidate.open(), "{said:?}");
     // A candidate that moved on since the fix started (another red's fix advanced it) takes
-    // neither: the fix does not hold its tip, and it is dropped, said.
+    // neither head, as the fix does not hold its tip, and no squash carries outputs: it stays,
+    // with its own.
     scratch.checkout(&["-b", "tools/another-red", &tip]);
     let moved = scratch.commit("other.txt", "another red's fix\n", "another red's fix");
-    let (candidate, said) = settled(&moved);
-    assert_eq!(candidate.state, State::Dropped, "{said:?}");
-    assert_eq!(candidate.commit, moved);
-    assert_eq!(
-        said,
-        vec![format!(
-            "dropped the release candidate: {SLUG} landed ({}) with no approved commit that \
-             descends from the candidate ({}) and holds beyond it nothing main held before the \
-             land",
-            short(&receipt.squash),
-            short(&moved)
-        )]
-    );
+    scratch.checkout(&["main"]);
+    let mut candidate = candidate_at(&moved);
+    // Its tip is on main's line by another landing, which this test is not of.
+    let joined = scratch.git(&[
+        "commit-tree",
+        "main^{tree}",
+        "-p",
+        "main",
+        "-p",
+        &moved,
+        "-m",
+        "j",
+    ]);
+    let line = line(&scratch, &joined, None);
+    let said = settle(&mut candidate, &line, &board, NOW + 60.0, BOUNDS);
+    assert!(candidate.open(), "{said:?}");
+    assert_eq!(show(&candidate.commit), "built of the candidate");
+    assert!(candidate.waiting().is_empty(), "{said:?}");
 }
 
 #[test]

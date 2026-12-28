@@ -128,8 +128,8 @@ fn a_candidate_fix_keeps_its_outputs_and_is_delivered_by_a_merge_of_main_that_ke
         told.contains(&format!(
             "{SLUG} starts at release-candidate ({}), a fix of the release candidate, which \
              takes the outputs its own sources make: keep {} as it is, approved by a fresh \
-             reviewer naming it whatever its assessment needs, as the candidate takes only a \
-             commit an approve names and a land with none drops it. Then merge origin/main into \
+             reviewer naming it whatever its assessment needs, as the candidate takes outputs \
+             only in a commit an approve names. Then merge origin/main into \
              the branch once, keeping main's side of every generated path (`git restore \
              --source=origin/main --staged --worktree -- dist/` before the merge's commit), and \
              have that head assessed, tested and approved: it is delivered, and the candidate \
@@ -256,8 +256,8 @@ fn a_head_that_is_no_fix_of_the_candidate_held_now_is_told_to_put_its_outputs_ba
         told.ends_with(&format!(
             "{BACK}. A fix of the release candidate starts at release-candidate, now at {}, \
              which this head does not hold: rebased there while nothing approved it, its land \
-             says how its outputs are delivered; approved already, it lands as any task and its \
-             land drops the candidate",
+             says how its outputs are delivered; approved already, it lands as any task and the \
+             candidate takes its change without them",
             &moved[..7]
         )),
         "{told}"

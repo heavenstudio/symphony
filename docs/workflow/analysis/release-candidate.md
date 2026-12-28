@@ -169,9 +169,10 @@ The owner chose A.
 5. **Bounds.** The candidate is dropped, and the next run judges main's tip at once, when:
    - three reruns came back red;
    - it is 24 hours old;
-   - a red's task landed with no approved commit that passes the advance, as when its executor
-     merged main before any approve;
    - or a release on main passed it.
+
+   No landing drops it: a red's fix that gives no commit for the advance is put on the candidate by
+   the run, as what its landing changed ([RELEASES](../RELEASES.md#the-release-candidate)).
 
    The two numbers are the run's thresholds, `[releases]` settings, not the owner's to set. Before
    stamps, a rerun is a whole `just verify`. The first run's stopped at its size check after

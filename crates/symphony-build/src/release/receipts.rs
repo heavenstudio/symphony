@@ -24,6 +24,21 @@ use symphony_board::land::delivery::{RECEIPTS, RETAINED, Receipt};
 
 use super::git::{git, git_fed, is_ancestor, short};
 
+/// The trailer of a commit the release run made to put a landing's change on a release candidate
+/// ([`super::candidate`]): the landing on the default branch it is of. It is read of a
+/// candidate's tip and of a release's commit alone, which only the run names.
+pub(crate) const PICKED: &str = "Candidate-Pick";
+
+/// The landing `commit` puts on a release candidate, by its [`PICKED`] trailer; none for any
+/// other commit.
+fn picked(root: &Path, commit: &str) -> Result<Option<String>, String> {
+    let format = format!("--format=%(trailers:key={PICKED},valueonly)");
+    let said = git(root, &["log", "-1", &format, commit])?;
+    Ok((said.lines().next())
+        .map(|landing| landing.trim().to_string())
+        .filter(|landing| !landing.is_empty()))
+}
+
 /// The lands' folder of the repository at `root`, in its git common dir; none where `root` is in
 /// no repository.
 pub(crate) fn lands(root: &Path) -> Option<PathBuf> {
@@ -215,7 +230,8 @@ impl Receipts {
     /// it holds was delivered there by a squash, being a head a receipt kept under [`RETAINED`]
     /// or an ancestor of one, whose squash, borne out, is `tip` or an ancestor of it. The second
     /// is how a release candidate advanced to a delivered head, and the release tagged on it, are
-    /// on a line no history of which holds them.
+    /// on a line no history of which holds them. A commit the run made of a landing ([`PICKED`])
+    /// is held by what holds that landing and the commit it was put on.
     ///
     /// # Errors
     ///
@@ -223,6 +239,10 @@ impl Receipts {
     pub(crate) fn holds(&self, root: &Path, commit: &str, tip: &str) -> Result<bool, String> {
         if is_ancestor(root, commit, tip)? {
             return Ok(true);
+        }
+        if let Some(landing) = picked(root, commit)? {
+            return Ok(is_ancestor(root, &landing, tip)?
+                && self.holds(root, &format!("{commit}^1"), tip)?);
         }
         if self.is_empty() {
             return Ok(false);

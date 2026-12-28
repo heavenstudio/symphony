@@ -24,6 +24,7 @@
 //! first, in `notes.md` of the release installed on the machine ([`document`]), which
 //! `symphony release-notes` prints with no clone of this repository.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use super::git::git;
@@ -349,6 +350,26 @@ fn delivered(
     Ok(found)
 }
 
+/// Every [`TRAILER`] value the landing `landing` said, whether its merge holds the commits that
+/// say them or a pull request squashed them: what the commit that puts it on a release candidate
+/// says again ([`super::candidate`]), as that release holds neither.
+pub(crate) fn said_by(
+    root: &Path,
+    receipts: &Receipts,
+    landing: &str,
+) -> Result<Vec<String>, String> {
+    let before = super::git::commit(root, &format!("{landing}^1"))?;
+    let mut read = entries(root, &format!("{before}..{landing}"))?;
+    read.extend(delivered(
+        root,
+        receipts,
+        &receipts.proof(root),
+        &before,
+        landing,
+    )?);
+    Ok(read.into_iter().map(|(_, value)| value).collect())
+}
+
 /// What git says changed between two releases' commits.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Derived {
@@ -473,6 +494,13 @@ pub(crate) fn history(root: &Path, releases: &[(String, String)]) -> Result<Vec<
         if let Some((_, before)) = before {
             let mut read = entries(root, &format!("{before}..{commit}"))?;
             read.extend(delivered(root, &receipts, &proof, before, commit)?);
+            // A commit that put a landing on a release candidate says its entries again: each is
+            // said once, in the first release that holds either.
+            let mut once: HashSet<String> = (entries(root, &format!("{commit}..{before}"))?)
+                .into_iter()
+                .map(|(_, value)| value)
+                .collect();
+            read.retain(|(_, value)| once.insert(value.clone()));
             for (by, value) in read {
                 match parse(&value) {
                     Ok(entry) => said.push((at, by, entry)),
@@ -728,7 +756,7 @@ pub(crate) fn document(history: &[Notes]) -> String {
 
 /// The releases the repository at `root` tags that `commit` holds, oldest first, each with its
 /// commit: those that tag it or an ancestor of it, and those tagged on a head a pull request
-/// delivered whose squash it holds ([`Receipts::holds`]), a release candidate's release, which
+/// delivered whose squash it holds, or on a landing put on a candidate ([`Receipts::holds`]), a release candidate's release, which
 /// no history of the default branch holds and every release after it is still after.
 pub(crate) fn releases(root: &Path, commit: &str) -> Result<Vec<(String, String)>, String> {
     let pattern = format!("{}*", super::tags::PREFIX);
@@ -748,13 +776,11 @@ pub(crate) fn releases(root: &Path, commit: &str) -> Result<Vec<(String, String)
     };
     let mut found = tagged(&["--merged", commit])?;
     let receipts = Receipts::read(root);
-    if !receipts.is_empty() {
-        for (release, at) in tagged(&[])? {
-            if found.iter().all(|(known, _)| *known != release)
-                && receipts.holds(root, &at, commit).unwrap_or(false)
-            {
-                found.push((release, at));
-            }
+    for (release, at) in tagged(&[])? {
+        if found.iter().all(|(known, _)| *known != release)
+            && receipts.holds(root, &at, commit).unwrap_or(false)
+        {
+            found.push((release, at));
         }
     }
     found.sort_by(|a, b| a.0.cmp(&b.0));

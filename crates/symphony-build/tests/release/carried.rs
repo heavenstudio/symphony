@@ -322,6 +322,26 @@ fn a_rerun_runs_the_lane_its_fix_changed_and_the_whole_tree_lane_and_carries_the
     assert!(message.contains("Green: verify.\n"), "{message}");
 }
 
+/// The fix made from main's tip after another task changed the lane `b` there: what the run puts on
+/// the candidate leaves `b` alone, so its green is carried.
+#[test]
+fn a_fix_started_from_main_reruns_what_it_changed_and_nothing_main_changed() {
+    let laned = Laned::new();
+    let fixture = &laned.fixture;
+    fixture.land("src-b/source", Some("2\n"), "another task's work");
+    git(&fixture.main, &["checkout", "-q", "-b", RED, "main"]);
+    fs::remove_file(fixture.main.join("src-a/red")).unwrap();
+    fixture.commit("the lane a fixed");
+    let merge = land(fixture, RED, true);
+    let out = laned.rerun(&merge, 0);
+    assert!(
+        out.contains("release: green; tagged release-2026-11-12, pushed to origin\n"),
+        "{out}"
+    );
+    assert_eq!(laned.ran(), ["tests/a", "tests/all"]);
+    assert_eq!(laned.carried(), ["verify/lint", "verify/tests/b"]);
+}
+
 #[test]
 fn a_fix_that_changes_another_lanes_inputs_runs_that_lane_too() {
     let laned = Laned::new();
