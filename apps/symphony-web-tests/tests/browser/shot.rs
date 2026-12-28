@@ -3616,24 +3616,29 @@ fn a_page_that_is_never_drawn_fails_once_its_timeout_ran_out_and_leaves_no_brows
     let scratch = Scratch::new("never");
     let (wrapper, records) = recording_chrome(&scratch);
     let out = scratch.join("never.png");
-    let url = site.url("/never.html");
     let started = Instant::now();
     let output = shot_with(
         &wrapper,
         &records,
         &chrome,
-        &[&url, "--out", out.to_str().unwrap(), "--timeout", "5"],
+        &[
+            &site.url("/never.html"),
+            "--out",
+            out.to_str().unwrap(),
+            "--timeout",
+            "5",
+        ],
     )
     .output()
     .unwrap();
     let took = started.elapsed();
     assert_eq!(output.status.code(), Some(1), "{}", said(&output));
     // The timeout given, neither the default twenty seconds nor the helper's patient ones. A busy
-    // machine may spend it before the page's document has come, which the shot says as "did not
-    // load".
+    // machine may spend it before the page is asked for, which the shot says as "the browser did
+    // not answer", naming no page, or before its document has come, as "did not load".
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.starts_with(&format!("symphony shot: {url}")) && stderr.contains(" within 5s"),
+        stderr.starts_with("symphony shot: ") && stderr.contains(" within 5s"),
         "{}",
         said(&output)
     );
