@@ -6,14 +6,15 @@
 //! [`super::covered`]'s, and every other stamp is [`needs::standing`]'s, the readers the default
 //! land goes by. It names no provider and writes nothing.
 //!
-//! It is stricter than the default land in what binds evidence to the head, since a hosted merge
-//! is asked for one commit by its whole name:
+//! What stands at the head is what stands there for the default land: what was given at it, or at
+//! a commit that merges of the default branch alone came after ([`super::carried`]), each line
+//! then saying the commit and the merges. It is stricter than that land in the rest, since a
+//! hosted merge is asked for one commit by its whole name:
 //!
-//! - the assessment is of the head itself. One of another commit, or of the brief alone, lowers
-//!   nothing and waives nothing, and with none the task is not assessed: no default is taken for
-//!   a waiver;
-//! - the approve names the head. One that covers it by time, or that stands over merges of the
-//!   default branch ([`super::carried`]), does not, nor do tests or pictures of an earlier commit;
+//! - the assessment stands at the head. One of a commit whose stamps do not, or of the brief
+//!   alone, lowers nothing and waives nothing, and with none the task is not assessed: no default
+//!   is taken for a waiver;
+//! - the approve names the head or such a commit, and never covers the head by time;
 //! - each stamp of the catalogue is said: met at the head, waived by that assessment or by a gate
 //!   decision for the head ([`crate::gates`]) with its author and reason, or missing; a raise a
 //!   gate decision gave and the head does not carry blocks it, as it refuses the default land
@@ -24,10 +25,10 @@
 //!   that says it is one ([`super::delivery`]).
 
 use super::needs::{self, Needed, REVIEW, TESTS};
-use super::{Covered, MANIFEST, approval, covered, independent, run_git, short};
+use super::{Covered, MANIFEST, REMOTE, approval, covered, independent, run_git, short};
 use crate::cli::Env;
 use crate::stamps::{Catalogue, read};
-use crate::sweep::git::{rev, succeeds};
+use crate::sweep::git::{ancestor, rev, succeeds};
 use crate::{Message, Store, Task};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -56,7 +57,7 @@ pub(super) fn digest(parts: &[&str]) -> String {
 pub enum Standing {
     /// Needed, and its reader finds it at the head.
     Met,
-    /// Not needed, by the assessment of the head, which says why.
+    /// Not needed, by the assessment that stands at the head, which says why.
     Waived,
     /// Needed and not at the head, or left out by nothing that read the head.
     Missing,
@@ -112,13 +113,14 @@ pub struct Snapshot {
     /// A digest of the stamps' catalogue as read.
     pub catalogue: String,
     pub assessment: Option<Assessment>,
-    /// Whether the assessment read the head.
+    /// Whether the assessment stands at the head: it read the head, or a commit that merges of the
+    /// default branch alone came after, which its `tip` then names.
     pub assessed: bool,
     /// Every stamp of the catalogue, in its order.
     pub stamps: Vec<Stamp>,
     /// Each reason it is not eligible, one line each; none when it is.
     pub blocking: Vec<String>,
-    /// Assessed at the head, every stamp met or waived, and the task where a land takes it from.
+    /// Assessed, every stamp met or waived, and the task where a land takes it from.
     pub eligible: bool,
     /// A digest of all the above: two snapshots of one revision say the same.
     pub revision: String,
@@ -150,6 +152,18 @@ pub fn snapshot(
     observed(store, env, main, task, thread, head).map(|(snapshot, _)| snapshot)
 }
 
+/// The tip of `default`, the default branch, as a delivery reads it in `main`: the remote's as last
+/// fetched where it holds the one here, as a branch may merge it before the main checkout follows;
+/// else the one here.
+pub(super) fn default_tip(main: &Path, default: &str) -> Result<String, String> {
+    let here = rev(main, &format!("refs/heads/{default}"))
+        .ok_or_else(|| format!("no branch {default}"))?;
+    let there = rev(main, &format!("refs/remotes/{REMOTE}/{default}"));
+    Ok(there
+        .filter(|there| ancestor(main, &here, there))
+        .unwrap_or(here))
+}
+
 /// Eligibility and its temporary live-work blocker from the same read. Manual adoption must
 /// distinguish this blocker from a hold for a person without reading the recorder again.
 pub(super) fn observed(
@@ -163,7 +177,8 @@ pub(super) fn observed(
     let slug = &task.slug;
     let settings = super::Settings::of(main)?;
     let catalogue = Catalogue::of(main)?;
-    let needed = Needed::at_head(task, main, head)?;
+    let base = default_tip(main, &settings.default_branch)?;
+    let needed = Needed::at_head(task, main, &base, head)?;
     let at = format!("HEAD:{MANIFEST}");
     let policy = if succeeds(main, &["cat-file", "-e", &at]) {
         digest(&[&run_git(main, &["show", &at])?])
@@ -179,7 +194,7 @@ pub(super) fn observed(
         stamps: needs.stamps.clone(),
         import: needs.import.clone(),
     });
-    let assessed = (assessment.as_ref()).is_some_and(|read| read.tip.as_deref() == Some(head));
+    let assessed = assessment.is_some() && needed.stale(head).is_none();
     let mut blocking = Vec::new();
     match &assessment {
         Some(_) if assessed => {}
@@ -195,27 +210,30 @@ pub(super) fn observed(
             short(head)
         )),
     }
-    // The approve, by the land's own check, held to naming the head.
+    // The approve, by the land's own check, held to naming a commit.
     let review = || -> Result<(String, Vec<String>), String> {
-        let approval = approval(task, thread)?;
+        let approval = approval(task, thread).map_err(|line| match &needed.settled {
+            Some(settled) => format!("{line}; {settled}"),
+            None => line,
+        })?;
         let held = store.ever_held(slug).map_err(|error| error.to_string())?;
         independent(task, &approval, &held)?;
-        let base = rev(main, &format!("refs/heads/{}", settings.default_branch))
-            .ok_or_else(|| format!("no branch {}", settings.default_branch))?;
-        match covered(main, slug, &base, head, &approval)? {
-            Covered::Named => {}
-            Covered::ByTime(_) | Covered::Merged(_) => {
+        let how = match covered(main, slug, &base, head, &approval)? {
+            Covered::Named => format!("naming {}", short(head)),
+            Covered::Merged(carried) => carried.said(&settings.default_branch),
+            Covered::ByTime(_) => {
                 return Err(format!(
                     "{slug}'s approve by {} does not name the head {}: a delivery by pull request \
-                     takes an approve naming the head alone",
+                     takes an approve naming it, or a commit that merges of the default branch \
+                     alone came after",
                     approval.by,
                     short(head)
                 ));
             }
-        }
+        };
         let line = crate::approved(thread).map(|verdict| format!("thread:{}", verdict.id));
         Ok((
-            format!("Approved by {} naming {}", approval.by, short(head)),
+            format!("Approved by {} {how}", approval.by),
             line.into_iter().collect(),
         ))
     };
@@ -225,12 +243,21 @@ pub(super) fn observed(
     let run_asides = crate::stamps::run_asides::of(&task.fields, slug);
     let (met, missing) = needs::standing_with_asides(&needed, head, &evidence, &run_asides);
     let ours = |named: &str| evidence.ours.iter().any(|ours| ours == named);
+    // Of a stamp met: at the head, else at the newest commit it stands over merges from.
+    let commits = || std::iter::once(head).chain(needed.over.iter().map(String::as_str));
     let stood_on = |name: &str| -> Vec<String> {
         match name {
-            TESTS => (read::at_tip(&evidence.runs, head, ours).commands.iter())
+            TESTS => commits()
+                .find(|at| read::tests_with_asides(&evidence.runs, at, ours, &run_asides).met)
+                .map(|at| read::at_tip(&evidence.runs, at, ours).commands)
+                .into_iter()
+                .flatten()
                 .map(|command| format!("run:{}", command.newest.operation_id))
                 .collect(),
-            needs::PICTURES => (read::pictures(thread, head, &evidence.folder).line)
+            needs::PICTURES => commits()
+                .map(|at| read::pictures(thread, at, &evidence.folder))
+                .find(|reading| reading.met)
+                .and_then(|reading| reading.line)
                 .map(|line| format!("thread:{line}"))
                 .into_iter()
                 .collect(),
@@ -273,7 +300,17 @@ pub(super) fn observed(
             match &assessment {
                 Some(read) if assessed => stamp(
                     Standing::Waived,
-                    format!("Waived by the assessment of {}: {}", read.by, read.why),
+                    format!(
+                        "Waived by the assessment of {}{}: {}",
+                        read.by,
+                        (read.tip.as_deref())
+                            .and_then(|tip| {
+                                let since = needed.merges_since(tip)?;
+                                Some(format!(" at {}{since}", short(tip)))
+                            })
+                            .unwrap_or_default(),
+                        read.why
+                    ),
                     Vec::new(),
                 ),
                 _ => stamp(
@@ -306,10 +343,7 @@ pub(super) fn observed(
             blocking.push(format!("{}: {}", stamp.name, stamp.detail));
         }
     }
-    let base = rev(main, &format!("refs/heads/{}", settings.default_branch));
-    if let Some(base) = base
-        && let Err(line) = needs::raises(main, &base, head, &needed.decisions)
-    {
+    if let Err(line) = needs::raises(main, &base, head, &needed.decisions) {
         blocking.push(line);
     }
     // Where a land takes it from: done by an approve where review is needed, which the review

@@ -17,6 +17,7 @@ use symphony_board::land::{Stop, evidence, land, land_by};
 use symphony_board::stamps::{Catalogue, Needs};
 
 mod candidate;
+mod carried;
 mod dispatched;
 mod dreams;
 mod generated;

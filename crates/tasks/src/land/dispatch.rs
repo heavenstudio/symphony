@@ -44,7 +44,8 @@
 //! only what the land would.
 
 use super::delivery::{self, Binding, Journal, Receipt, Stage, Transport};
-use super::{FOLDER, GIT_VARS, Landing, Mode, RECIPE, Refusal, Stop, short};
+use super::needs::Needed;
+use super::{Covered, FOLDER, GIT_VARS, Landing, Mode, RECIPE, Refusal, Stop, short};
 use crate::cli::Env;
 use crate::counted::Kind;
 use crate::sweep::git::rev;
@@ -752,15 +753,15 @@ impl Landing<'_> {
 
     /// `task` as a dispatch goes on with it at `tip`, its branch's head: back in review, by the
     /// board's own move from done ([`Store::move_to`]), where its reviewer approved it, no landing
-    /// has closed it ([`crate::orchestration::unlanded`]) and the approve does not name `tip`; any
-    /// other task as it is. A delivery takes an approve naming the head alone
-    /// ([`super::evidence`]), so a head moved under an approved task (a merge of the default
-    /// branch that settles a conflict, a fix) waits on a fresh one, which only a task in review is
-    /// given: said once to its orchestrator, which starts its assessor and resumes its reviewer as
-    /// at any move to review. The move is its orchestrator's ([`acting`]), whoever's write started
-    /// the dispatch: an assessor's holds no role that may send it back. One that does not go back
-    /// (no orchestrator, and who dispatched it may not move it) is refused, naming the move that
-    /// does.
+    /// has closed it ([`crate::orchestration::unlanded`]) and the approve neither names `tip` nor
+    /// stands there over merges of the default branch ([`super::carried`]); any other task as it
+    /// is. A head moved so under an approved task (a merge that settles a conflict outside
+    /// documents, a fix) waits on a fresh approve, which only a task in review is given: said once
+    /// to its orchestrator, which resumes its reviewer, and starts its assessor where the
+    /// assessment does not stand there. The move is its orchestrator's ([`acting`]), whoever's
+    /// write started the dispatch: an assessor's holds no role that may send it back. One that does
+    /// not go back (no orchestrator, and who dispatched it may not move it) is refused, naming the
+    /// move that does.
     fn reviewed_again(&mut self, task: Task, tip: &str) -> Result<Task, Stop> {
         let slug = self.slug;
         if crate::orchestration::unlanded(&task).is_none() {
@@ -773,9 +774,17 @@ impl Landing<'_> {
         let approved: Vec<String> = (super::named(&approval.text).into_iter())
             .filter_map(|word| rev(&self.main, &format!("{word}^{{commit}}")))
             .collect();
-        if approved.iter().any(|sha| sha == tip) {
+        let base = super::evidence::default_tip(&self.main, &self.settings.default_branch)
+            .map_err(|line| self.refuse(Refusal::here(line)))?;
+        if let Ok(Covered::Named | Covered::Merged(_)) =
+            super::covered(&self.main, slug, &base, tip, &approval)
+        {
             return Ok(task);
         }
+        let who = match Needed::at_head(&task, &self.main, &base, tip) {
+            Ok(needed) if needed.needs.is_some() && needed.stale(tip).is_none() => "Its".into(),
+            _ => format!("Its assessor reads {} and its", short(tip)),
+        };
         let moved = format!(
             "{slug}'s head is {}, which its approve by {} does not name ({})",
             short(tip),
@@ -791,9 +800,9 @@ impl Landing<'_> {
                 let verify = self.verifying(&task);
                 self.post(
                     &format!(
-                        "land {slug}: {moved}; {slug} is back in review{verify}. Its assessor \
-                         reads {head} and its reviewer approves it naming it; its pull \
-                         request shows {head} with `symphony/eligible` pending until then",
+                        "land {slug}: {moved}; {slug} is back in review{verify}. {who} reviewer \
+                         approves it naming it; its pull request shows {head} with \
+                         `symphony/eligible` pending until then",
                         head = short(tip)
                     ),
                     Some("@orchestrator"),

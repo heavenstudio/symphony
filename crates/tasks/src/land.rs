@@ -2236,8 +2236,16 @@ impl Landing<'_> {
         let branch_tip = selection.as_ref().map(|head| head.tip.as_str());
         // Which stamps: the assessment's on the tip it read, else beside the catalogue's defaults;
         // with no assessment, the defaults, which are `review` alone in the Symphony's catalogue.
-        let needed = Needed::of(&task, &self.main, branch_tip)
+        // A delivery reads them over the default branch its evidence is read over.
+        let ahead = (self.delivers())
+            .then(|| evidence::default_tip(&self.main, &self.settings.default_branch))
+            .transpose()
             .map_err(|line| self.refuse(Refusal::here(line)))?;
+        let needed = match (&ahead, branch_tip) {
+            (Some(ahead), Some(tip)) => Needed::at_head(&task, &self.main, ahead, tip),
+            _ => Needed::of(&task, &self.main, branch_tip),
+        }
+        .map_err(|line| self.refuse(Refusal::here(line)))?;
         let staff = |line: String| {
             Refusal::reopening(
                 line,
@@ -2308,7 +2316,8 @@ impl Landing<'_> {
         let raised = self.raised(&base, &tip, &needed)?;
         let judged = match &approved {
             Some(approval) => {
-                let covered = covered(&self.main, slug, &base, &tip, approval).map_err(|line| {
+                let over = ahead.as_ref().unwrap_or(&base);
+                let covered = covered(&self.main, slug, over, &tip, approval).map_err(|line| {
                     self.refuse(Refusal::reopening(
                         line,
                         "@reviewer",

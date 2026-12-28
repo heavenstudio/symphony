@@ -131,9 +131,10 @@ fn a_candidate_fix_keeps_its_outputs_and_is_delivered_by_a_merge_of_main_that_ke
              reviewer naming it whatever its assessment needs, as the candidate takes only a \
              commit an approve names and a land with none drops it. Then merge origin/main into \
              the branch once, keeping main's side of every generated path (`git restore \
-             --source=origin/main --staged --worktree -- dist/` before the merge's commit), and \
-             have that head assessed, tested and approved: it is delivered, and the candidate \
-             advances to the commit approved before the merge",
+             --source=origin/main --staged --worktree -- dist/` before the merge's commit): that \
+             head is delivered on what the one before it was given, a conflict settled elsewhere \
+             outside documents waiting on its reviewer, and the candidate advances to the commit \
+             approved before the merge",
             &candidate[..7],
             &fix[..7]
         )),
@@ -168,12 +169,8 @@ fn a_candidate_fix_keeps_its_outputs_and_is_delivered_by_a_merge_of_main_that_ke
     );
     git(&wt, &["commit", "-q", "--no-edit"]);
     let delivered = head(&wt, "HEAD");
-    // Approved, it is done; its new head goes back to review.
+    // Approved, it is done, and what the fix was given stands over the merge.
     assert_eq!(store.get(SLUG).unwrap().status, "done");
-    store.move_to(SLUG, "review", &people.exe).unwrap();
-    assess(&r, SLUG, &people.assessor, &["tests", "review"], &delivered);
-    ran(&r, SLUG, &delivered, "cargo test -p sim", 0);
-    verdict(format!("{delivered}: main merged, its outputs kept"));
     let host = Host::new(&r, &bare);
     let (said, result) = landed(&r, SLUG, &people.orch, &host);
     result.unwrap_or_else(|line| panic!("{line}\n{said}"));

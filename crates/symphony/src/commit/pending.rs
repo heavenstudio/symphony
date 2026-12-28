@@ -29,7 +29,7 @@
 //!   moved to review. What it needs is its assessor's to say from its diff, as for any task; the
 //!   land delivers it by its pull request (`symphony_board::land::delivery`). Nothing here asks
 //!   for a merge, and a conflict with the default branch is settled on the branch as any
-//!   task's is, its new head assessed again.
+//!   task's is.
 //! - **A receipt proves it.** The save is delivered once the land's receipt of its own task
 //!   names a head that holds the save's commit and a squash on the fetched remote default
 //!   branch ([`own`]), and its entry is dropped once the default branch here holds that squash

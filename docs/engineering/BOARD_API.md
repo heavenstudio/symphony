@@ -90,15 +90,17 @@ Minor 2 adds one read, for the program that makes a task's evidence public
   `status`, `head`, `branch` (the default branch), `policy` and `catalogue` (digests of the
   committed project file and of the stamps' catalogue), `assessment` (who assessed, the commit
   read, why, the stamps named, and from minor 3 `import`, the whole upstream commit it names the
-  head an import of, only where it names one) and `assessed` (whether it read the head), `stamps` (every stamp of
+  head an import of, only where it names one) and `assessed` (whether it stands at the head), `stamps` (every stamp of
   the catalogue, each `met`, `waived` or `missing` with its reader's line and the runs or thread
   lines it stands on), `blocking` (each reason it is not eligible), `eligible`, and `revision`, a
   digest of all of it: two snapshots of one revision say the same.
 
-It is the reading the land itself goes by, one function, and stricter than the default land in
-what ties evidence to the head: the assessment is of the head, so one of another commit or of the
-brief waives nothing and none is no waiver; the approve names the head, never covering it by
-time; and every stamp is said, a waived one with who waived it and why, the assessment or a
+It is the reading the land itself goes by, one function. What stands at the head was given there or
+at a commit that merges of the default branch alone came after
+([TASKS](../workflow/TASKS.md#the-default-landing), "Merges of the default branch"): `assessment`
+names the commit it read, and each stamp's line the commit and the merges. It is stricter than the
+default land in the rest: an assessment that does not stand there, or of the brief, waives nothing
+and none is no waiver; the approve names a commit, never covering the head by time; and every stamp is said, a waived one with who waived it and why, the assessment or a
 [gate decision](../workflow/TASKS.md#gate-decisions) for the head. A raise a gate decision gave that the head does
 not carry is among `blocking`, as it refuses the default land. Unfinished recorded work at the
 head also appears in `blocking`, even if the task needs no tests stamp.

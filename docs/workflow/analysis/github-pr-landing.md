@@ -154,12 +154,12 @@ one human GitHub account would not prove independence. No second build is introd
 The tests stamp exports the existing reader's recorded result; its assessment and reviewer judge
 whether the named commands are sufficient. GitHub does not verify the truth of local execution.
 
-Any new head requires a new snapshot and assessment at that exact head, followed by its needed
-stamps. A force push, rebase, conflict resolution, generated-output correction or empty commit
-changes H just as a code edit does. Keep old evidence attached to its old SHA for history, never
-copy a green result to the new one. This PR transport deliberately accepts neither time-based
-review coverage nor the local land's document-conflict carry exception: the remote gate requires
-an explicit head binding.
+Any new head requires a new snapshot. What was given at a commit stands at the head over merges of
+the default branch alone, as in the local land ([TASKS](../TASKS.md#the-default-landing), "Merges of
+the default branch"); after a force push, a rebase, a generated-output correction or an empty commit,
+as after a code edit, the head is assessed and stamped again. Keep old evidence attached to its old
+SHA, never copy a green result to the new one: the snapshot names the commit each stamp was given at.
+This PR transport accepts no time-based review coverage.
 
 Base movement alone does not stale H's task evidence or trigger another merge/build. Configure
 checks without the up-to-date requirement, preserving the project's one-merge rule and leaving
@@ -385,7 +385,7 @@ observed before the request and the actual parent of S separately; prove the squ
 that actual parent and H. Do not claim local tests at H ran at S or on its combined base.
 
 If GitHub refuses a conflict, changed head, missing check or permission, keep the task unlanded
-and name its responsible role. A new head restarts assessment/evidence. A rate limit or transient
+and name its responsible role. A new head restarts assessment/evidence, but for merges of the default branch alone. A rate limit or transient
 failure uses bounded backoff respecting the response and retains the same intent. Lost responses
 and crashes first query the bound PR: merged at the expected H means adopt S; open means retry
 only after revalidation; closed-unmerged, merged with an unexpected head, or merged in another

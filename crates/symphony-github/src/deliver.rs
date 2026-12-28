@@ -72,7 +72,7 @@ use std::time::Duration;
 
 /// The check that says every other stands: the one a branch's protection requires.
 pub const ELIGIBLE: &str = "symphony/eligible";
-/// The check that says an assessor read the head.
+/// The check that says an assessment stands at the head.
 pub const ASSESSMENT: &str = "symphony/assessment";
 /// The evidence's shape this build writes checks of (`symphony_board::land::evidence::VERSION`).
 pub const SNAPSHOT: u64 = 1;
@@ -472,7 +472,13 @@ fn checks(snapshot: &Snapshot, repository: i64, withdrawn: bool) -> Result<Vec<C
         check(
             ASSESSMENT.into(),
             Some("success"),
-            "An assessor read this commit".into(),
+            match (snapshot.assessment.as_ref()).and_then(|read| read.tip.as_deref()) {
+                Some(tip) if tip != snapshot.head => format!(
+                    "An assessor read {}, which only merges of the default branch came after",
+                    short(tip)
+                ),
+                _ => "An assessor read this commit".into(),
+            },
         )
     } else {
         check(
@@ -488,10 +494,7 @@ fn checks(snapshot: &Snapshot, repository: i64, withdrawn: bool) -> Result<Vec<C
         }
         let (conclusion, said) = match stamp.standing.as_str() {
             "met" => (Some("success"), "stands at this commit"),
-            "waived" => (
-                Some("neutral"),
-                "is waived by the assessment of this commit",
-            ),
+            "waived" => (Some("neutral"), "is waived at this commit"),
             "missing" if stamp.red => (Some("failure"), "is red at this commit"),
             "missing" => (None, "does not stand at this commit yet"),
             other => return Err(format!("no check says a stamp is {other:?}")),

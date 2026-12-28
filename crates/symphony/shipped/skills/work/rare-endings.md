@@ -20,8 +20,7 @@ that and no more.
   again. Leave the task as it is: a request for review again, or any change beyond those
   conflicts, asks for a fresh approve.
 - **Any other conflict**: merge and settle it the same way, then post the new complete tip
-  `--to @reviewer`, who approves it on the task as it stands. Run nothing again, unless a pull request delivers (`[land] delivery`): it takes the
-  tests and pictures at the new tip.
+  `--to @reviewer`, who approves it on the task as it stands. Run nothing again.
 - **A red check, or a change beyond the settling**: fix it on the branch, post the new complete
   tip with its evidence, then request review again (`just tasks move SLUG review --as HANDLE`)
   for a fresh approve.

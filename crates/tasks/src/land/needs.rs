@@ -76,8 +76,26 @@ impl Needed {
         commit: &str,
         tip: Option<&str>,
     ) -> Result<Needed, String> {
+        Needed::over_merges(task, main, commit, commit, tip)
+    }
+
+    /// [`Needed::of`] over merges of the default branch as it is at `default`, which may be ahead
+    /// of the main checkout's: what a delivery by pull request goes by ([`super::evidence`]).
+    pub fn at_head(task: &Task, main: &Path, default: &str, head: &str) -> Result<Needed, String> {
+        Needed::over_merges(task, main, "HEAD", default, Some(head))
+    }
+
+    /// What `task` needs at `tip` by the catalogue at `commit`, what stood below merges of the
+    /// default branch, at `default`, standing there.
+    fn over_merges(
+        task: &Task,
+        main: &Path,
+        commit: &str,
+        default: &str,
+        tip: Option<&str>,
+    ) -> Result<Needed, String> {
         let (over, unread) = tip.map_or_else(Default::default, |tip| {
-            let base = carried::before(main, commit, tip);
+            let base = carried::before(main, default, tip);
             carried::stood(main, &base, &base, tip)
         });
         let mut needed = Needed::read(task, main, commit, tip, over)?;
@@ -88,12 +106,6 @@ impl Needed {
             needed.settled = unread;
         }
         Ok(needed)
-    }
-
-    /// [`Needed::of`] by what names `head` itself alone, over no merge: what a delivery by pull
-    /// request goes by ([`super::evidence`]).
-    pub fn at_head(task: &Task, main: &Path, head: &str) -> Result<Needed, String> {
-        Needed::read(task, main, "HEAD", Some(head), Vec::new())
     }
 
     fn read(
@@ -138,7 +150,7 @@ impl Needed {
 
     /// What a line adds of a stamp that stands at the commit `read` of [`Needed::over`]: the
     /// merges it stands over.
-    fn merges_since(&self, read: &str) -> Option<String> {
+    pub(super) fn merges_since(&self, read: &str) -> Option<String> {
         let at = self.over.iter().position(|commit| commit == read)?;
         Some(format!(
             ", standing over {}",

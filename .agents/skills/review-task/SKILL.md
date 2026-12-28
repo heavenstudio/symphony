@@ -2,7 +2,7 @@
 name: review-task
 description: "Review one task waiting on its review, independently of its author: read its diff against its recorded evidence, run only what that leaves open and record a verdict naming the tip read. A reviewer's whole prompt is `/review-task SLUG HANDLE` (Codex `$review-task SLUG HANDLE`), never /work. Trigger on /review-task SLUG or $review-task SLUG."
 ---
-<!-- symphony-stamp: 866b2e0956a9571d files=SKILL.md -->
+<!-- symphony-stamp: cd7e6e35bcbeda83 files=SKILL.md -->
 
 # /review-task SLUG HANDLE
 
@@ -28,7 +28,7 @@ standing instructions for a reviewer.
    rerun yourself in a project that records none. A scratch file you write is named by your
    handle.
    Where only merges of the default branch follow a commit with green runs, read what they
-   settle by hand and ask for no run, unless a pull request delivers: it needs them at the tip.
+   settle by hand and ask for no run.
    Read arguments and outcomes: refusals and empty selections supply no green, even at exit 0.
    Read each recorded decision setting a red aside: the named run and tip, actor, reason and
    baseline result, including where none was recorded. The red remains visible and supplies no

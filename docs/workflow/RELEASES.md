@@ -1055,8 +1055,8 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   assessment names, as an advance takes only a commit an approve names, and nothing is committed
   on it after. The branch then merges main once, keeping main's side of every generated path
   (`git restore --source=origin/main --staged --worktree -- PATH` before the merge's commit), its
-  one merge of main, and that head **D** is assessed, tested and approved as any new head and
-  delivered. The squash brings the fix's sources onto main beside main's own outputs, which the
+  one merge of main, and that head **D** is delivered on what T was given, which stands over that
+  merge ([TASKS](TASKS.md#the-default-landing), "Merges of the default branch"). The squash brings the fix's sources onto main beside main's own outputs, which the
   regenerator makes again from main's sources, and the advance takes T, the newest approved commit
   holding nothing main held, as D holds main. Without an approve naming T, D's land drops the
   candidate, as any land with no approved commit of the fix alone does. A T the candidate moved

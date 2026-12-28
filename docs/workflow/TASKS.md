@@ -670,8 +670,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   each commit made before the verdict and before the task last went to review; the
   landing's line on the thread then says it judged by time. A commit after the named
   one, after the verdict, or during the review without a named tip refuses, naming it.
-- **Merges of the default branch.** A land made here never asks a green test to be run
-  again. The `tests`,
+- **Merges of the default branch.** No land, made here or by pull request, asks a green test to be
+  run again. The `tests`,
   the `pictures` and the assessment of a commit A stand at a tip reached from A by merges of the
   default branch alone, any number (`crates/tasks/src/land/carried.rs`). Such a merge has two
   parents, the second a commit the default branch holds, and is git's own merge of them
@@ -686,10 +686,8 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   say what each stamp stood over, `naming A, which stands over 2 merges of main (T, S)`. Two
   changes that break each other, and a bad settling, are the release run's to find. A waiver is
   for its one tip still, and a land by a custom workflow's edges takes an approve naming the head.
-  A [delivery by pull request](#a-land-delivered-by-a-pull-request) carries
-  nothing over a merge: it takes the assessment, the tests, the pictures and the approve at the head
-  alone, so after one they are given there again (`land/a-pull-request-carries-the-stamps` is the
-  task that carries them there too).
+  A [delivery by pull request](#a-land-delivered-by-a-pull-request) reads the default branch as last
+  fetched from the remote, which a branch may have merged before the main checkout followed it.
 - **No conflict mark left behind.** A tip refuses, here, by pull request or by a workflow's edges,
   while a file its merges of the default branch settled holds a line of seven `<`, `|`, `=` or `>`,
   alone or before a space and a label. The refusal names each file and line and is said to
@@ -1218,7 +1216,7 @@ exits 0 and posts nothing on the thread.
   reviewer's approve, or the owner's, is what lets the host merge, and a task in review stays
   there until it does. A check belongs to its commit, so a green eligible on one head merges
   nothing at another; a new commit is pushed to the same pull request at the next dispatch, the
-  merge armed across it and pending until the approve names the new head. One whose head and
+  merge armed across it and pending until an approve stands at the new head. One whose head and
   evidence are as last published asks the host nothing more. Neither does one that runs once the
   task landed at that head (a write's dispatch that waited for the land of its merge): its log
   says it landed already, and the thread nothing. One whose publication the host refuses because
@@ -1228,17 +1226,17 @@ exits 0 and posts nothing on the thread.
   review, blocked or done: a task moved back to work (a changes verdict) has its merge turned off
   first and its checks said again after, so no check published meanwhile lets the host merge it,
   and stays so until it moves to review.
-- **A head moved under an approve.** A delivery takes an approve naming the head alone, so a task
-  approved and not landed whose branch is at a commit its approve does not name (a merge of the
-  default branch that settles a conflict, a fix, or an approve that named no commit) waits on a
-  fresh one. The dispatch that finds it, a write's or the
+- **A head moved under an approve.** A task approved and not landed whose approve neither names its
+  branch's head nor stands there over [merges of the default branch](#the-default-landing) (one
+  settled a conflict outside documents, a fix came after, or the approve named no commit) waits on
+  a fresh one. The dispatch that finds it, a write's or the
   watcher's round, moves it back to review itself, by the board's own move from done ([Tasks and
   roles](#tasks-and-roles)) made as its orchestrator, whoever's write started the dispatch (an
   assessor's holds no role that may make it), and says so once to `@orchestrator`, naming the head
-  and the commit the approve named: its orchestrator starts its assessor and resumes its reviewer as
-  at any move to review, and nobody moves it by hand. Then it is published as any head: the pull
+  and the commit the approve named: its orchestrator resumes its reviewer, starts its assessor where
+  the assessment does not stand at the head, and nobody moves it by hand. Then it is published as any head: the pull
   request shows the new head with `symphony/eligible` pending, its merge armed across the push,
-  until an assessment and an approve name it. An approve that comes before the assessment leaves the
+  until an assessment and an approve stand at it. An approve that comes before the assessment leaves the
   task done, and the assessment is written all the same ([Needed stamps](#needed-stamps)). One that
   does not go back (a task with no orchestrator, whose dispatch moves as who started it, may be one)
   is refused, naming `just tasks move SLUG review`.
