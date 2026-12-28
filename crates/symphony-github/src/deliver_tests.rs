@@ -91,6 +91,20 @@ fn the_verdict_is_last_when_it_passes_and_first_when_it_does_not() {
 }
 
 #[test]
+fn the_assessments_check_names_the_commit_it_read_where_that_is_not_the_head() {
+    let title = |tip: Option<String>| {
+        let mut read = snapshot(true, "met");
+        read.assessment = Some(Assessed { tip, import: None });
+        checks(&read, 77, false).unwrap()[0].title.clone()
+    };
+    assert_eq!(title(Some("a".repeat(40))), "An assessor read this commit");
+    assert_eq!(
+        title(Some("b".repeat(40))),
+        "An assessor read bbbbbbb, which only merges of the default branch came after"
+    );
+}
+
+#[test]
 fn a_red_stamp_or_evidence_withdrawn_fails_the_verdict_and_nothing_else_does() {
     let mut red = snapshot(false, "missing");
     red.assessed = true;

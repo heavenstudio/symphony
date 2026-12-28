@@ -718,13 +718,13 @@ fn an_assessors_dispatch_sends_a_head_moved_under_an_approve_back_as_its_orchest
     };
     // The board's line to its executor and its reviewer names the orchestrator as the mover.
     assert_eq!((by(&people.orch), by(&people.assessor)), (2, 0));
+    // Its assessor read the new head already: its reviewer alone is asked for.
     assert_eq!(
         sent_back(&r, SLUG),
         [(
             format!(
                 "land {SLUG}: {SLUG}'s head is {new7}, which its approve by {reviewer} does not \
-                 name (it names {}); {SLUG} is back in review. Its assessor reads {new7} and \
-                 its reviewer approves it naming it; its pull request shows {new7} with \
+                 name (it names {}); {SLUG} is back in review. Its reviewer approves it naming it; its pull request shows {new7} with \
                  `symphony/eligible` pending until then",
                 &tip[..7],
                 new7 = &new[..7]
@@ -794,7 +794,7 @@ fn a_head_moved_under_an_approve_with_no_orchestrator_goes_back_only_by_who_may_
 
 #[test]
 fn an_approve_that_names_no_commit_goes_back_to_review_for_one_naming_the_head() {
-    // A delivery takes an approve naming the head alone: one that names none never lets the
+    // A delivery takes an approve that names a commit: one that names none never lets the
     // host merge, so the task waits in review, where a reviewer can name it.
     let (r, bare) = delivering();
     let (people, _, tip) = pending(&r, SLUG, "sim/jump.gd");

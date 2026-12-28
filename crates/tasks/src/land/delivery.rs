@@ -111,6 +111,10 @@ pub const UPSTREAM: &str = "refs/symphony/upstream";
 /// The local branch that names the release candidate's tip while the release run holds one
 /// (RELEASES, the release candidate), where a fix of one of its reds starts.
 pub const CANDIDATE: &str = "release-candidate";
+/// What the executor does where the host will not merge the head as it is.
+const SETTLE: &str = "Settle it on the branch: what the task was given stands over a merge of the \
+                      default branch, a conflict outside documents waiting on its reviewer's \
+                      approve of the new tip; a commit beyond that is assessed and stamped again";
 
 /// Where a head stands to the release candidate ([`Landing::candidate`]).
 enum Candidate {
@@ -1266,8 +1270,7 @@ impl Landing<'_> {
                     "conflict" | "head" => Refusal::to(
                         line,
                         "@executor",
-                        "Settle it on the branch; a new head is assessed and stamped again"
-                            .into(),
+                        SETTLE.into(),
                     ),
                     _ => Refusal::to(
                         line,
@@ -1417,9 +1420,10 @@ impl Landing<'_> {
                      takes only a commit an approve names and a land with none drops it. Then \
                      merge {REMOTE}/{default} into the branch once, keeping {default}'s side of \
                      every generated path (`git restore --source={REMOTE}/{default} --staged \
-                     --worktree -- {}` before the merge's commit), and have that head assessed, \
-                     tested and approved: it is delivered, and the candidate advances to the \
-                     commit approved before the merge",
+                     --worktree -- {}` before the merge's commit): that head is delivered on what \
+                     the one before it was given, a conflict settled elsewhere outside documents \
+                     waiting on its reviewer, and the candidate advances to the commit approved \
+                     before the merge",
                     short(&at),
                     short(tip),
                     outputs.join(" ")
@@ -1653,8 +1657,9 @@ impl Landing<'_> {
                 snapshot.blocking.join("; ")
             ),
             "@orchestrator",
-            "A delivery by pull request takes an assessment of the head and each stamp it needs \
-             at that head, an approve naming it: nothing was merged"
+            "A delivery by pull request takes an assessment and each stamp it needs, an approve \
+             that names a commit among them, given at the head or at a commit that merges of the \
+             default branch alone came after: nothing was merged"
                 .into(),
         )))
     }
@@ -1761,13 +1766,7 @@ impl Landing<'_> {
                             binding.pull
                         );
                         match kind.as_str() {
-                            "conflict" | "head" => (
-                                line,
-                                "@executor",
-                                "Settle it on the branch; a new head is assessed and stamped \
-                                 again"
-                                    .to_string(),
-                            ),
+                            "conflict" | "head" => (line, "@executor", SETTLE.to_string()),
                             _ => (
                                 line,
                                 "@orchestrator",

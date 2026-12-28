@@ -406,7 +406,7 @@ A check says one of four things of the head:
 
 | Check | Passes | Neutral | Fails | Pending |
 | --- | --- | --- | --- | --- |
-| `symphony/assessment` | an assessor read it | | | not read yet |
+| `symphony/assessment` | an assessor read it, or a commit that only merges of the default branch came after | | | not read yet |
 | `symphony/NAME` | the stamp stands | the assessment waived it | missing, and red at the head (`red`) | missing |
 | `symphony/eligible` | the board's snapshot is eligible | | a stamp it needs is red, or evidence that stood at this head was withdrawn | anything else, including an unfinished run when the snapshot has not yet been eligible |
 
