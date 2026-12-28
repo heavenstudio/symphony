@@ -398,7 +398,7 @@ executor) is the one that lands it.
 
 A task whose fix landed with another task's branch has no branch of its own to land, and can
 still be closed. Its executor or its orchestrator, the session holding that role on it, closes it
-in any open status with no reviewer's verdict:
+in any open status, or approved and not landed, with no reviewer's verdict:
 
 ```sh
 just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
@@ -410,6 +410,9 @@ just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
   `Store::landed`, may say more after the commit (`landed BRANCH on main at SHA; stamps counted:
   …`). A task in review, done by an approve no landing closed, or landed by a line naming no
   commit covers nothing, and the refusal says which.
+- **An approved tip, in that landing.** A task approved and not landed closes only where OTHER's
+  landing holds its approved tip: the first commit its approve names, or its branch's tip where it
+  names none. It is refused while the default branch or that landing lacks the tip, saying which.
 - **No work of its own.** It refuses, naming what it found (the first five and how many more),
   while the task has work the default branch lacks where the board records its executors working:
   commits on the branch named as its slug, on the branch a launch of its executor recorded
@@ -428,8 +431,8 @@ just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
 - **No approve.** A covered close is not a verdict a landing goes by. Being the task's last verdict,
   it leaves no approve standing, so `just land SLUG` refuses it (`SLUG is done with no approving
   verdict from a reviewer`, or `SLUG was closed after its approval: covered by …` where an approve
-  came before it and the task went back to review since), and it never goes back to review. Who may
-  approve work is unchanged: a fresh reviewer, by the rule above.
+  came before it), and it never goes back to review. Who may approve work is unchanged: a fresh
+  reviewer, by the rule above.
 - **Read in the repository.** As a move back to review does, the command line and the API read the
   repository first (`crates/tasks/src/covering.rs`), refusing from outside a checkout of it; the
   board itself checks the roles, the statuses and the landing's line (`Store::close_covered`). A
@@ -441,7 +444,8 @@ A top-level task that concludes with a result and no diff of its own (a measurem
 once, a question answered, as RULES.md `workflow/simplest-thing-that-solves-it` asks) has nothing
 to land, and is not abandoned. It closes done, naming the post on its thread that holds its
 result, as a covered close names the landing. Its executor or its orchestrator, the session
-holding that role on it, closes it in any open status with no reviewer's verdict:
+holding that role on it, closes it in any open status, or approved and not landed, with no
+reviewer's verdict:
 
 ```sh
 just tasks say SLUG "the result" --as HANDLE   # sent #26071 on SLUG

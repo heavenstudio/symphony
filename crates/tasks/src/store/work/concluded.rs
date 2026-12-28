@@ -16,6 +16,8 @@
 
 use super::{Change, Error, Say, Store, Task, refused};
 use crate::health::FINISHED;
+use crate::orchestration::marked_unlanded;
+use serde_json::Value;
 
 /// What starts the line a concluded close leaves on the thread, as its verdict, before the post's
 /// number.
@@ -79,13 +81,13 @@ pub fn concluded_by(text: &str) -> Option<ConcludedLine<'_>> {
 }
 
 impl Store {
-    /// `slug`, open and top-level, closed as concluded by `post`, the number of a post on its own
-    /// thread that holds its result: by `handle`, its executor or its orchestrator (the roles held
-    /// on it), with `note` saying what came of it. The thread's line, its verdict, names the post
-    /// and who closed it ([`concluded_line`]), and the task is done. It is no approve, and no
-    /// session's verdict: a fresh reviewer's approve is still the only one a landing goes by.
-    /// Whether `slug` has work of its own the default branch lacks is the repository's to say
-    /// (`crate::covering::conclude`, which runs this).
+    /// `slug`, top-level and open, or approved and not landed, closed as concluded by `post`, the
+    /// number of a post on its own thread that holds its result: by `handle`, its executor or its
+    /// orchestrator (the roles held on it), with `note` saying what came of it. The thread's line,
+    /// its verdict, names the post and who closed it ([`concluded_line`]), and the task is done. It
+    /// is no approve, and no session's verdict: a fresh reviewer's approve is still the only one a
+    /// landing goes by. Whether `slug` has work of its own the default branch lacks is the
+    /// repository's to say (`crate::covering::conclude`, which runs this).
     pub fn close_concluded(
         &self,
         slug: &str,
@@ -106,9 +108,11 @@ impl Store {
         self.rule(slug, handle, |view| {
             view.actor(handle)?;
             let task = view.task(slug)?;
-            if FINISHED.contains(&task.status.as_str()) {
+            let approved = marked_unlanded(&task.status, &task.fields).is_some();
+            if FINISHED.contains(&task.status.as_str()) && !approved {
                 return Err(refused(format!(
-                    "{slug} is {}: only an open task is closed as concluded",
+                    "{slug} is {}: only an open task, or one approved and not landed, is closed as \
+                     concluded",
                     task.status
                 )));
             }
@@ -134,12 +138,14 @@ impl Store {
                     said.kind, said.sender
                 ))),
                 Some(_) => Ok(Change {
-                    status: Some("done".into()),
+                    status: (!approved).then(|| "done".into()),
                     say: Some(Say {
                         kind: "verdict",
                         text: line.clone(),
                         recipient: None,
                     }),
+                    // No longer approved and waiting for its land.
+                    unlanded: approved.then_some(Value::Null),
                     ..Change::default()
                 }),
             }
