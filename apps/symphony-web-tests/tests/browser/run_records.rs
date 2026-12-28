@@ -25,7 +25,7 @@ const SCALE_VAR: &str = "TASKS_RUN_WAIT_SCALE";
 const SCALE: &str = "20";
 /// Names, in seconds, how long `tools/record.sh` waits for its recorder's probe.
 const PROBE_WAIT_VAR: &str = "TASKS_RECORDER_PROBE_WAIT";
-/// That wait: the backstop of a test's wait, where the script's own is 2 s.
+/// That wait: the backstop of a test's wait, where the script's own is 60 s.
 const PROBE_WAIT: &str = "120";
 
 /// A `tools/cargo.sh test` run in the server's checkout as `handle`, recorded on the scratch board

@@ -1471,7 +1471,7 @@ is one commit on that tip, of the generators' outputs alone, and it becomes a ta
   `TASKS_TASK` naming the task, so what it records there is the task's: here the client's check,
   a test of the committed client against a fresh build. A generator that fails there, or changes
   anything, makes the round red, and nothing is filed; so does one that records no green test of
-  the task there (a check its recorder did not answer runs unrecorded), each recorder of the
+  the task there (a check with no recorder built runs unrecorded), each recorder of the
   task's waited for to write its end. A command whose newest run there ended red makes the round
   red whatever recorder is still writing: the generators run one at a time for a task of the
   regenerator's own, so a run of it begun after the red, as a retry is, would be its newest, read

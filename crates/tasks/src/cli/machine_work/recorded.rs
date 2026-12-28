@@ -518,7 +518,8 @@ fn running(pid: u32) -> bool {
 }
 
 /// Whether each operation in the work folder `folder` whose recorder still holds its lease, and
-/// whose record `ours` takes or is not written yet, ended within `within`: its recorder lets the
+/// whose record `ours` takes, or is not written yet or still queued (its recorder may be asking the
+/// board which task it is for), ended within `within`: its recorder lets the
 /// lease go once the record says how its command ended, and that release is what a thread waits
 /// for, never looked for again. False once the bound ran out with one still held. A reader that
 /// saw a recorded command end reads its end by then: the regenerator, of the generators it made
@@ -538,7 +539,7 @@ pub fn ended(folder: &Path, ours: impl Fn(&Record) -> bool, within: Duration) ->
             continue;
         }
         if let Reading::Record(found, _) = record(&lease.with_extension("json"))
-            && (found.state == Step::Finished || !ours(&found))
+            && (found.state == Step::Finished || (found.state == Step::Running && !ours(&found)))
         {
             continue;
         }

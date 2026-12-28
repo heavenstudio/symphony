@@ -188,16 +188,15 @@ const LOG_VAR: &str = "RECORDER_LOG";
 /// What sets, in seconds, how long `tools/record.sh` waits for its recorder's probe.
 const PROBE_WAIT_VAR: &str = "TASKS_RECORDER_PROBE_WAIT";
 /// The probe's wait in every case here but the one of it: the backstop of a test's wait, so a
-/// loaded machine never leaves Cargo to run unrecorded for a probe it answered late.
+/// loaded machine never has Cargo refused for a probe it answered late.
 const PROBE_WAIT: &str = "120";
 /// The probe's own wait, the script's when [`PROBE_WAIT_VAR`] names none: the default
 /// `tools/record.sh` writes, which the probe's case holds it to. A recorder that answers no later
 /// than this records the builds it is asked to.
-const SCRIPT_PROBE_WAIT: Duration = Duration::from_secs(2);
+const SCRIPT_PROBE_WAIT: Duration = Duration::from_secs(60);
 /// What a probe of the real recorder must answer within, from its start to its end (the end of its
-/// answer, which the script reads to), once at least, for the recorder to count as prompt: half of [`SCRIPT_PROBE_WAIT`]. Every other
-/// case lengthens the script's wait ([`PROBE_WAIT`]), so this is what turns a recorder grown slow
-/// to answer red. Spans measured: 12 ms to 193 ms at loads of 19 to 48 on 16 cores.
+/// answer, which the script reads to), once at least, for the recorder to count as prompt: each
+/// build and test waits for it, so this is what turns a recorder grown slow to answer red. Spans measured: 12 ms to 193 ms at loads of 19 to 48 on 16 cores.
 const PROMPT_PROBE: Duration = Duration::from_secs(1);
 /// The folder a verify writes its steps' logs and list into, when one is named (tools/verify.sh).
 const STEPS_VAR: &str = "SYMPHONY_CHECK_STEPS";
@@ -377,7 +376,7 @@ fn what_is_neither_a_build_nor_a_test_or_runs_inside_a_recorded_one_or_finds_no_
 }
 
 #[test]
-fn a_recorder_whose_probe_hangs_leaves_cargo_to_run_as_it_is() {
+fn a_recorder_whose_probe_hangs_has_cargo_refused_and_never_run_unrecorded() {
     let setup = Setup::new("record-script-hung");
     let hung = setup.dir.join("hung tasks");
     let release = setup.dir.join("release");
@@ -388,17 +387,23 @@ fn a_recorder_whose_probe_hangs_leaves_cargo_to_run_as_it_is() {
             "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"${LOG_VAR}\"\nwhile [ ! -e \"$RELEASE\" ]; do sleep 0.05; done\n: > \"$ENDED\"\n"
         ),
     );
-    // The probe's own two seconds: the deadline this case is of.
+    // The deadline this case is of, which no answer comes before however short it is.
     let done = setup.run(
         setup
             .command("cargo.sh", &["test"], Some(hung.to_str().unwrap()))
-            .env_remove(PROBE_WAIT_VAR)
+            .env(PROBE_WAIT_VAR, "1")
             .env("RELEASE", &release)
             .env("ENDED", &ended),
     );
-    // Cargo ran and ended while the probe still hung.
-    cargo_said(&setup, done, &["test"]);
-    assert!(!ended.exists(), "cargo waited for the probe to end");
+    // Refused while the probe still hung, saying so, and Cargo never ran.
+    let said = String::from_utf8_lossy(&done.stderr);
+    assert_eq!(done.status.code(), Some(125), "{done:?}");
+    assert!(done.stdout.is_empty(), "cargo ran: {done:?}");
+    assert!(
+        said.contains("not started") && said.contains(hung.to_str().unwrap()),
+        "{said}"
+    );
+    assert!(!ended.exists(), "the script waited for the probe to end");
     fs::write(&release, "").unwrap();
     test_time::until_true(
         "the probe ended once released",

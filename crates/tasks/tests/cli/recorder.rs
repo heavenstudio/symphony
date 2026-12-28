@@ -7,7 +7,7 @@
 //! Every run here is on a scratch board, and takes [`SCALE`], or the largest scale where a board
 //! that never answers must still be asked however late its end is stamped ([`ASKED`]) or a held
 //! lock must not hold a run up ([`LOCK_SCALE`]): each wait of the recorder's a machine's speed
-//! meets (its word that it watches its command, the board's answer, git's, and apart from its
+//! meets (the board's answer, git's, and apart from its
 //! command another run's end and the day files' lock) is that many times its own, so a loaded
 //! machine never decides what a run records. A wait of the tests' own is on its condition, with a
 //! backstop only a stall reaches ([`patience`]), and one that gives up says what the work folder
@@ -41,7 +41,7 @@ pub(crate) const RUNS_VAR: &str = "SYMPHONY_RUNS";
 pub(crate) const SCALE_VAR: &str = "TASKS_RUN_WAIT_SCALE";
 /// Names a file the recorder makes once it has stamped its command's end.
 const END_MARK_VAR: &str = "TASKS_RUN_END_MARK";
-/// The tests' scale: 20 s for its recorder's word and the board's answer, 12 s for git's, 100 s for
+/// The tests' scale: 20 s for the board's answer, 12 s for git's, 100 s for
 /// an earlier run's end and 40 s for the day files' lock, far past what a loaded machine takes, and
 /// inside the backstop each test waits for a record with ([`patience`]).
 pub(crate) const SCALE: &str = "20";
@@ -284,7 +284,18 @@ const ENDING: [libc::c_int; 4] = [libc::SIGHUP, libc::SIGINT, libc::SIGQUIT, lib
 /// in `folders`, its waits at [`SCALE`], with each of [`ENDING`] at its default; standard streams
 /// the test's to set.
 fn tasks(case: &Case, folders: &Folders, session: Option<&str>, args: &[&str]) -> Command {
-    let mut command = Command::of(env!("CARGO_BIN_EXE_tasks"));
+    let command = Command::of(env!("CARGO_BIN_EXE_tasks"));
+    tasks_by(command, case, folders, session, args)
+}
+
+/// [`tasks`] run by `command`, which takes `args` after its own.
+fn tasks_by(
+    mut command: Command,
+    case: &Case,
+    folders: &Folders,
+    session: Option<&str>,
+    args: &[&str],
+) -> Command {
     for signal in ENDING {
         command.default_signal(signal);
     }
@@ -1693,6 +1704,177 @@ fn a_board_that_cannot_be_reached_or_a_test_board_with_no_work_folder_still_runs
     assert_eq!(folders.records().len(), 1, "nothing more was recorded");
 }
 
+/// A checkout whose `HEAD` is a FIFO, which its recorder reads before it writes its first record:
+/// a recorder held there until [`HeldHead::release`].
+struct HeldHead {
+    repo: PathBuf,
+    writer: fs::File,
+}
+
+impl HeldHead {
+    /// `run ARGS` started in such a checkout of `folders`, its recorder held.
+    #[track_caller]
+    fn start(case: &Case, folders: &Folders, args: &[&str]) -> (Child, HeldHead) {
+        let repo = repository(&folders.dir.join("held"));
+        let head = repo.join(".git/HEAD");
+        fs::rename(&head, head.with_extension("real")).unwrap();
+        let name = std::ffi::CString::new(head.to_str().unwrap()).unwrap();
+        // SAFETY: a path of the test's own, alive through the call.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let run = tasks(case, folders, None, args)
+            // The recorder's own waits, as a real run has them.
+            .env_remove(SCALE_VAR)
+            .current_dir(&repo)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // It opens to write only once something reads it.
+        let writer = test_time::until("the recorder at its HEAD", patience(), || {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let mut options = fs::OpenOptions::new();
+            options.write(true).custom_flags(libc::O_NONBLOCK);
+            options.open(&head).ok()
+        })
+        .unwrap();
+        (run, HeldHead { repo, writer })
+    }
+
+    /// Its recorder reads on, and every later read finds the checkout's own `HEAD`.
+    fn release(mut self) {
+        use std::io::Write as _;
+        let head = self.repo.join(".git/HEAD");
+        fs::rename(head.with_extension("real"), &head).unwrap();
+        self.writer.write_all(&fs::read(&head).unwrap()).unwrap();
+    }
+}
+
+/// The names in the operations folder of `folders`.
+fn operations(folders: &Folders) -> Vec<String> {
+    fs::read_dir(folders.work.join(recorded::OPERATIONS))
+        .map(|entries| {
+            entries
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The command starts on its recorder's word alone: with its recorder held the run does not end,
+/// and once released it is recorded. A loaded machine can only make the held run later.
+#[test]
+fn a_run_waits_for_a_recorder_that_is_slow_to_start_and_is_recorded() {
+    let case = Case::new();
+    let folders = Folders::new("recorder-slow");
+    let script = "printf '%s' \"$TASKS_RUN_PARENT\"; exit 5";
+    let args = ["run", "--phase", "test", "--", "sh", "-c", script];
+    let (run, held) = HeldHead::start(&case, &folders, &args);
+    let (ended, ends) = crate::test_channel::channel();
+    std::thread::spawn(move || ended.send(wait_output(run).unwrap()));
+    let early = ends.recv_timeout(Duration::from_millis(1500));
+    assert!(early.is_err(), "it ran with no record: {early:?}");
+    held.release();
+    let done = ends.recv_timeout(patience()).unwrap();
+    assert_eq!(done.status.code(), Some(5), "{done:?}");
+    assert!(done.stderr.is_empty(), "{done:?}");
+    let finished = folders.once(Step::Finished);
+    assert_eq!(finished.exit_code, Some(5));
+    assert_eq!(
+        String::from_utf8(done.stdout).unwrap(),
+        finished.operation_id
+    );
+}
+
+/// A process ended while it still waits for its recorder never became its command: nothing of the
+/// operation stays, no lost run for a later sweep to end.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_run_ended_while_it_waits_for_its_recorder_leaves_no_record() {
+    let case = Case::new();
+    let folders = Folders::new("recorder-slow-killed");
+    let args = ["run", "--phase", "test", "--", "true"];
+    let (mut run, held) = HeldHead::start(&case, &folders, &args);
+    assert_eq!(operations(&folders).len(), 1, "its lease alone");
+    run.kill().unwrap();
+    run.wait().unwrap();
+    held.release();
+    test_time::until_true("nothing left of it", patience(), || {
+        operations(&folders).is_empty()
+    })
+    .unwrap_or_else(|stall| panic!("{stall}: {}", holds(&folders.work)));
+    assert!(
+        recorded::history(&folders.work)
+            .unwrap_or_default()
+            .is_empty()
+    );
+}
+
+/// Where there is a work folder and no first record can be written, the run is refused with its
+/// reason before its command starts: the folder cannot be made, the write itself fails (a limit on
+/// a file's size that the lease keeps within and the record does not), or, on macOS, the recorder
+/// ends at that write.
+#[test]
+fn a_run_that_cannot_be_recorded_is_refused_before_its_command_starts() {
+    let case = Case::new();
+    let long = "x".repeat(4000);
+    let limited = "trap '' 25; ulimit -f 1; exec \"$@\"";
+    let mut cases = vec![
+        ("recorder-refused-folder", "exec \"$@\"", "Not a directory"),
+        ("recorder-refused-write", limited, "File too large"),
+    ];
+    if cfg!(target_os = "macos") {
+        let killed = "ulimit -f 1; exec \"$@\"";
+        cases.push(("recorder-refused-ended", killed, "its recorder ended"));
+    }
+    for (name, wrapper, why) in cases {
+        let folders = Folders::new(name);
+        if name == "recorder-refused-folder" {
+            fs::write(&folders.work, "").unwrap();
+        }
+        let ran = folders.dir.join("ran");
+        let marker = ran.to_str().unwrap();
+        let touch = [
+            "run",
+            "--phase",
+            "test",
+            "--",
+            "sh",
+            "-c",
+            ": > \"$0\"",
+            marker,
+            &long,
+        ];
+        let mut sh = Command::of("sh");
+        sh.default_signal(libc::SIGXFSZ)
+            .args(["-c", wrapper, "sh", env!("CARGO_BIN_EXE_tasks")]);
+        let mut wrapped = tasks_by(sh, &case, &folders, None, &touch);
+        let done = output(wrapped.stdin(Stdio::null())).unwrap();
+        let said = String::from_utf8_lossy(&done.stderr);
+        assert_eq!(done.status.code(), Some(125), "{name}: {done:?}");
+        assert!(
+            said.starts_with("tasks run: the command was not started") && said.contains(why),
+            "{name}: {said}"
+        );
+        assert!(done.stdout.is_empty() && !ran.exists(), "{name}: it ran");
+        if name == "recorder-refused-write" {
+            let left = || operations(&folders).is_empty();
+            test_time::until_true("nothing left of it", patience(), left).unwrap();
+        }
+    }
+    // In its caller's process too, where the command is its child.
+    let folders = Folders::new("recorder-refused-child");
+    let repo = repository(&folders.dir.join("repo"));
+    fs::write(&folders.work, "").unwrap();
+    let env = in_process(&case, &folders, (&repo, &folders.dir.join("runs")));
+    let ran = folders.dir.join("ran");
+    let marker = ran.to_str().unwrap();
+    let done = crate::run(&env, &["run", "--phase", "test", "--", "touch", marker], "");
+    assert_eq!(done.code, 125, "{}{}", done.out, done.err);
+    assert!(done.err.contains("Not a directory"), "{}", done.err);
+    assert!(!ran.exists(), "it ran");
+}
+
 #[test]
 fn the_next_run_finishes_work_whose_recorder_died_and_keeps_both_in_the_history() {
     let case = Case::new();
@@ -1732,6 +1914,10 @@ fn the_next_run_finishes_work_whose_recorder_died_and_keeps_both_in_the_history(
     assert_eq!(history[0].operation_id, running.operation_id);
     assert_eq!((history[0].exit_code, history[0].signal), (None, None));
     assert_eq!(history[0].state, Step::Finished);
+    assert_eq!(
+        history[0].reason,
+        "its recorder ended before saying how its command did"
+    );
     assert_eq!(history[1].exit_code, Some(0));
     assert!(!recorded::read(&folders.work).uncertain);
     // The command itself ran on, unrecorded, and ends as it would have.

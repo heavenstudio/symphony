@@ -26,12 +26,11 @@ use super::{Fixture, NOW, common};
 
 /// Names a scale of the recorder's waits, which it takes on a scratch board alone.
 const SCALE_VAR: &str = "TASKS_RUN_WAIT_SCALE";
-/// The scale, as the board's recorder tests take it: 20 s for the recorder's word that it watches
-/// its check and for the board's answer, 12 s for git's.
+/// The scale, as the board's recorder tests take it: 20 s for the board's answer, 12 s for git's.
 const SCALE: &str = "20";
 /// Names, in seconds, how long `tools/record.sh` waits for its recorder's probe.
 const PROBE_WAIT_VAR: &str = "TASKS_RECORDER_PROBE_WAIT";
-/// That wait: the backstop of a test's wait, where the script's own is 2 s.
+/// That wait: the backstop of a test's wait, where the script's own is 60 s.
 const PROBE_WAIT: &str = "120";
 /// How long the recorder took at most to finish an operation after its check ended, when this was
 /// a bound on the wall: the allowance of the wait for it ([`test_time::backstop`]).

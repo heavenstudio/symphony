@@ -9,8 +9,8 @@ import 'symphony.just'
 # for the board's Build and Test columns when a recorder answers (docs/workflow/MACHINE_WORK.md), as a run
 # of the pipeline it names (docs/workflow/RUNS.md); inside it, a recipe recorded with a --step is a step of
 # that run, and any other command runs unrecorded. TASKS_SESSION=HANDLE names the session whose
-# task it is, and TASKS_TASK=SLUG the task itself. A tree without tools/record.sh runs the command
-# as it is: no recorder, present or not, fails a recipe.
+# task it is, and TASKS_TASK=SLUG the task itself. A tree without tools/record.sh, or with no
+# recorder built, runs the command as it is; a recorder that cannot record it refuses it (125).
 record := if path_exists(justfile_directory() / "tools/record.sh") == "true" { "tools/record.sh" } else { "sh -c 'while [ \"$1\" = --pipeline ] || [ \"$1\" = --step ]; do shift 2; done; shift 2; exec \"$@\"' unrecorded" }
 
 # Independent workspace commands use ordinary Cargo. The containing project keeps its own gates.
