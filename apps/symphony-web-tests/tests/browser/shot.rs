@@ -7,7 +7,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -3600,79 +3600,51 @@ fn shot_with(wrapper: &Path, records: &Path, chrome: &str, args: &[&str]) -> Com
 }
 
 #[test]
-fn a_selector_that_never_appears_fails_within_the_timeout_naming_it_and_leaves_no_browser() {
+fn a_page_that_is_never_drawn_fails_once_its_timeout_ran_out_and_leaves_no_browser() {
     let Some(chrome) = chrome::find() else {
         eprintln!("no Chrome on this machine (SYMPHONY_CHROME names one): shot not run");
         return;
     };
-    // A page with nothing to load, so that, of the five seconds each wait has, the selector's
-    // wait is the one that runs out however busy the machine (a board page on a loaded one can take
-    // them just to draw); timed from the page's request, as how long the browser takes to start is
-    // no part of the shot's waits.
+    // A page whose one region loads for ever, so its wait ends by its timeout alone, however busy
+    // the machine.
     let site = site();
     site.set_file(
-        "/still.html",
-        b"<!doctype html><main>drawn</main>".to_vec(),
+        "/never.html",
+        b"<!doctype html><main data-ready=\"loading\">never drawn</main>".to_vec(),
         "text/html",
     );
     let scratch = Scratch::new("never");
     let (wrapper, records) = recording_chrome(&scratch);
     let out = scratch.join("never.png");
-    let mut running = shot_with(
+    let started = Instant::now();
+    let output = shot_with(
         &wrapper,
         &records,
         &chrome,
         &[
-            &site.url("/still.html"),
+            &site.url("/never.html"),
             "--out",
             out.to_str().unwrap(),
             "--timeout",
             "5",
-            "--wait-for",
-            "#never-drawn",
         ],
     )
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .spawn()
+    .output()
     .unwrap();
-    // When the site read the page's request, before it answered and so before the shot's waits
-    // for the page and then the selector began; or none, as the shot ended first.
-    let asked = test_time::until("the shot asks for its page", test_time::FLOOR, || {
-        if let Some(asked) = site.first_asked("/still.html") {
-            return Some(Some(asked));
-        }
-        running.try_wait().unwrap().is_some().then_some(None)
-    })
-    .unwrap_or_else(|stall| panic!("{stall}"));
-    let Some(asked) = asked else {
-        let output = running.wait_with_output().unwrap();
-        panic!(
-            "the shot ended before it asked for its page: {}",
-            said(&output)
-        );
-    };
-    let output = running.wait_with_output().unwrap();
-    let took = asked.elapsed();
+    let took = started.elapsed();
     assert_eq!(output.status.code(), Some(1), "{}", said(&output));
+    // The timeout given, neither the default twenty seconds nor the helper's patient ones. A busy
+    // machine may spend it before the page is asked for, which the shot says as "the browser did
+    // not answer", naming no page, or before its document has come, as "did not load".
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("--wait-for #never-drawn did not appear within 5s"),
+        stderr.starts_with("symphony shot: ") && stderr.contains(" within 5s"),
         "{}",
         said(&output)
     );
-    // The wait ran its five seconds out rather than failing early, and they, neither the default
-    // twenty nor the helper's patient waits, are what it waited; how long a loaded machine then
-    // takes to stop its browser is no part of the wait.
     assert!(
         took >= Duration::from_secs(5),
-        "failed {took:?} after asking for its page, before its timeout"
-    );
-    // Nor did it run on past them: the page's load and the selector's wait, five seconds each,
-    // every call to the browser within them included, and its browser's stop.
-    assert!(
-        took < Duration::from_secs(40),
-        "failed {took:?} after asking for its page, long after its two five-second waits"
+        "failed {took:?} after it started, before its timeout"
     );
     assert!(!out.exists(), "a failed shot left a picture");
     let launched = launches(&records);

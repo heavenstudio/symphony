@@ -2345,6 +2345,18 @@ fn a_page_that_did_not_load_is_named_once_with_why_or_its_wait() {
 }
 
 #[test]
+fn an_element_not_found_is_named_with_its_wait_and_whether_the_page_had_it() {
+    assert_eq!(
+        not_found("#x", false, wait(5.0)),
+        "#x did not appear within 5s"
+    );
+    assert_eq!(
+        not_found("#x", true, wait(5.0)),
+        "#x is in the page but has no box within 5s"
+    );
+}
+
+#[test]
 fn a_page_not_drawn_says_what_it_still_waited_for_and_what_failed_meanwhile() {
     let still = [
         "the page's navigation (html[data-navigation=loading])".to_string(),

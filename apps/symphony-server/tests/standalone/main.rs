@@ -5,7 +5,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 use symphony_board::sys::{Command, Stdio, output, wait_output};
 
 #[path = "../../../../crates/symphony/tests/common/tree.rs"]
@@ -166,8 +166,24 @@ fn copy_source(source: &Path, destination: &Path, artifacts: &Path) {
         } else if entry.file_type().unwrap().is_symlink() {
             std::os::unix::fs::symlink(fs::read_link(entry.path()).unwrap(), to).unwrap();
         } else {
-            fs::copy(entry.path(), to).unwrap();
+            fs::copy(entry.path(), &to).unwrap();
+            accessed_now(&to);
         }
+    }
+}
+
+/// `path`, or every file under it, accessed now. A copy macOS clones keeps its source's times, and
+/// each night (03:35) macOS removes from the temporary folder what was not accessed for three
+/// days: a source last read before then would go in the middle of the build.
+fn accessed_now(path: &Path) {
+    let kind = fs::symlink_metadata(path).unwrap().file_type();
+    if kind.is_dir() {
+        for entry in fs::read_dir(path).unwrap() {
+            accessed_now(&entry.unwrap().path());
+        }
+    } else if kind.is_file() {
+        let now = fs::FileTimes::new().set_accessed(SystemTime::now());
+        fs::File::open(path).unwrap().set_times(now).unwrap();
     }
 }
 
@@ -213,8 +229,18 @@ fn source_copy_omits_dependencies_and_only_the_configured_artifacts() {
             std::os::unix::fs::symlink(target, source.join(name)).unwrap();
         }
 
+        // A source last accessed long ago, whose copy the nightly removal must still leave.
+        let old = SystemTime::UNIX_EPOCH;
+        fs::File::open(source.join("Cargo.toml"))
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_accessed(old).set_modified(old))
+            .unwrap();
+        let before = SystemTime::now();
+
         copy_source(&source, &destination, &source.join(artifacts));
 
+        let copied = fs::metadata(destination.join("Cargo.toml")).unwrap();
+        assert!(copied.accessed().unwrap() >= before, "{copied:?}");
         for name in excluded {
             assert!(!destination.join(name).exists(), "copied {name}");
         }
@@ -338,6 +364,7 @@ fn copy_native_dependencies(source: &Path, target: &Path) {
         .arg(target.join("debug"));
         let done = output(&mut copy).unwrap();
         assert!(done.status.success(), "{done:?}");
+        accessed_now(&target.join("debug"));
         if donor.join(".rustc_info.json").is_file() {
             fs::copy(
                 donor.join(".rustc_info.json"),
