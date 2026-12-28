@@ -1456,8 +1456,9 @@ impl Recording {
         drop(record);
         drop(self.lease);
         // Its session was there until now: it ages from the run's end.
-        self.board
-            .told(true, |store| recorded::send(store, &self.folder));
+        self.board.told(true, |store| {
+            let _ = recorded::send(store, &self.folder);
+        });
     }
 }
 

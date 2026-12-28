@@ -173,6 +173,14 @@ pub(crate) fn lock_within(mut file: File, wait: Duration) -> io::Result<Option<F
     }
 }
 
+/// The first `width` characters of `line`, control characters left out: a log's line as a run's
+/// record keeps it, as the board refuses a record with a NUL in it.
+pub(crate) fn kept(line: &str, width: usize) -> String {
+    (line.chars().filter(|c| !c.is_control()))
+        .take(width)
+        .collect()
+}
+
 /// `path` opened as `options` say, never through a link and never waiting on a FIFO, and only when
 /// it is a regular file: how every day file is opened, the runs' here and the ones the server keeps
 /// beside them.

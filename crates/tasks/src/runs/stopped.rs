@@ -37,7 +37,7 @@ pub fn read(log: &Path) -> Option<Stopped> {
         let line = String::from_utf8_lossy(&bytes);
         let line = line.trim();
         if failure(line) {
-            let failed = Some(line.chars().take(WIDTH).collect());
+            let failed = Some(super::kept(line, WIDTH));
             return Some(Stopped { failed });
         }
     }
@@ -148,6 +148,8 @@ mod tests {
         }
         let long = read_of(&format!("not ok 1 - {}", "é".repeat(WIDTH))).unwrap();
         assert_eq!(long.chars().count(), WIDTH);
+        let controls = read_of("test a::\0b\u{7} ... FAILED\n");
+        assert_eq!(controls.as_deref(), Some("test a::b ... FAILED"));
         assert_eq!(read(&dir.join("absent")), None);
     }
 }

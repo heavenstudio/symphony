@@ -305,7 +305,10 @@ fn run(
     };
     // The ends of runs a recorder here could not send.
     if let Some(folder) = machine_work::recorded::folder(env) {
-        machine_work::recorded::send(&store, &folder);
+        for (end, passed_over) in machine_work::recorded::send(&store, &folder) {
+            let _ = writeln!(err, "⚠ {passed_over}");
+            let _ = std::fs::remove_file(end);
+        }
     }
     let mut context = commands::Context {
         parsed: &parsed,
