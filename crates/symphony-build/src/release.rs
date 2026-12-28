@@ -2119,6 +2119,7 @@ fn tell(
         rerun: record.rerun.is_some(),
         slept: record.slept,
         rulesets: !repo.project.releases.rulesets.is_empty(),
+        output_bytes: repo.project.releases.passed_alone_output_bytes as usize,
     };
     let board = symphony::taskcli::CliBoard::new(&repo.main);
     let mut steps = record.checks.clone();

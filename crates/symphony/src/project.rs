@@ -313,6 +313,9 @@ pub struct Releases {
     /// How many hours a release candidate is held, from when it was first judged, before it is
     /// dropped; 0 holds no candidate.
     pub candidate_hours: u32,
+    /// The bytes of what one test printed that the task of a run's tests that passed alone keeps:
+    /// past it, the first and last halves.
+    pub passed_alone_output_bytes: u32,
 }
 
 impl Releases {
@@ -325,6 +328,8 @@ impl Releases {
     pub const CANDIDATE_RERUNS: u32 = 3;
     /// The hours a release candidate is held unless the project says.
     pub const CANDIDATE_HOURS: u32 = 24;
+    /// The bytes of one test's output a passed-alone task keeps unless the project says.
+    pub const PASSED_ALONE_OUTPUT_BYTES: u32 = 32 * 1024;
 
     /// The minutes of the hosted clock: none while `hosted` names no command or the minutes are 0.
     pub fn hosted_clock(&self) -> Option<u32> {
@@ -350,6 +355,7 @@ impl Default for Releases {
             rulesets: Vec::new(),
             candidate_reruns: Releases::CANDIDATE_RERUNS,
             candidate_hours: Releases::CANDIDATE_HOURS,
+            passed_alone_output_bytes: Releases::PASSED_ALONE_OUTPUT_BYTES,
         }
     }
 }
@@ -902,6 +908,7 @@ impl Project {
                 rulesets: file.releases.rulesets,
                 candidate_reruns: file.releases.candidate_reruns,
                 candidate_hours: file.releases.candidate_hours,
+                passed_alone_output_bytes: file.releases.passed_alone_output_bytes,
             },
         };
         let reserved = project.reserved();

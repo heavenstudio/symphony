@@ -841,7 +841,7 @@ fn a_line_another_thread_printed_into_libtests_list_hides_no_later_failure() {
 
 #[test]
 fn what_a_failed_test_printed_is_kept_whole_by_what_reruns_it_alone() {
-    let printed = |text: &str, args: &str| read_in(text).printed(args);
+    let printed = |text: &str, args: &str| read_in(text).printed(args, usize::MAX);
     let quoting = |name: &str| format!("-p gate --test scope -- quoting::{name} --exact");
     assert_eq!(
         printed(
@@ -903,11 +903,68 @@ fn a_failed_test_of_the_same_name_in_two_targets_keeps_each_ones_own_output() {
     let read = read_in(&(target("a") + &target("b")));
     for name in ["a", "b"] {
         assert_eq!(
-            read.printed(&format!("-p p --test {name} -- same --exact"))
+            read.printed(&format!("-p p --test {name} -- same --exact"), usize::MAX)
                 .unwrap(),
             format!("```\nin {name}\n```")
         );
     }
+}
+
+#[test]
+fn a_long_output_keeps_its_first_and_last_halves_and_says_how_much_was_left_out() {
+    assert_eq!(ends("abcdefgh", 8), "abcdefgh", "whole at the bound");
+    assert_eq!(ends("abcdefghi", 8), "abcd\n… 1 bytes left out …\nfghi");
+    assert_eq!(ends("abc", 0), "\n… 3 bytes left out …\n");
+    // Never inside a character: `é` is two bytes.
+    assert_eq!(ends("aéééb", 4), "a\n… 6 bytes left out …\nb");
+    let log = "test t ... FAILED\n---- t stdout ----\nfirst\nmiddle\nlast\n\nfailures:\n    t\n\
+               error: test failed, to rerun pass `-p p --lib`\n";
+    assert_eq!(
+        read_in(log).printed("-p p --lib -- t --exact", 10).unwrap(),
+        "```\nfirst\n… 7 bytes left out …\n\nlast\n```"
+    );
+}
+
+#[test]
+fn a_target_that_named_no_failed_test_says_how_it_ended_and_its_last_lines() {
+    // The board's program died by a signal; a lane whose build failed only ended.
+    let lanes = read_in(TESTS_LANES_DEAD);
+    assert_eq!(
+        lanes.ended("-p symphony-board --test cli").unwrap(),
+        "The test program died before naming a failed test (signal: 6, SIGABRT: process abort \
+         signal). The log's last lines about it:\n\n```\n     Running tests/cli/main.rs \
+         (.target/debug/deps/cli-2b3c4d5e6f708192)\nrunning 3 tests\nerror: test failed, to rerun \
+         pass `-p symphony-board --test cli`\n```"
+    );
+    let lane = lanes.ended("--workspace --test browser").unwrap();
+    assert!(
+        lane.starts_with(
+            "It ended before naming a failed test. The log's last lines about it:\n\n```\n   \
+             Compiling symphony-ui"
+        ) && lane.contains("error[E0599]: no method named `held`")
+            && lane.contains("error: the lane browser is red (exit status 101)"),
+        "{lane}"
+    );
+    // One that named a test, and one the log says nothing of.
+    assert_eq!(lanes.ended("--workspace --test sweep"), None);
+    assert_eq!(lanes.ended("-p symphony-board --test server"), None);
+
+    // Its last lines alone, and only an exit cargo says right after it is its own.
+    let mut log = String::from("     Running tests/a.rs (deps/a-1)\n");
+    for n in 0..LAST + 5 {
+        log.push_str(&format!("line {n}\0\n"));
+    }
+    log.push_str(
+        "error: test failed, to rerun pass `-p p --test a`\nanother line\nCaused by:\n  process \
+         didn't exit successfully: `x` (exit status: 3)\n",
+    );
+    let said = read_in(&log).ended("-p p --test a").unwrap();
+    assert!(
+        said.starts_with("It ended before naming a failed test. ")
+            && said.contains("```\nline 6\nline 7\n")
+            && said.ends_with("line 14\nerror: test failed, to rerun pass `-p p --test a`\n```"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -916,7 +973,9 @@ fn a_failed_test_that_printed_nothing_or_timed_out_says_how_it_ended() {
     let log = "thread 't' panicked at src/a.rs:1:2:\nboom\ntest t ... FAILED\n\
                error: test failed, to rerun pass `-p p --lib`\n";
     assert_eq!(
-        read_in(log).printed("-p p --lib -- t --exact").unwrap(),
+        read_in(log)
+            .printed("-p p --lib -- t --exact", usize::MAX)
+            .unwrap(),
         "```\ntest t ... FAILED\n    panicked at src/a.rs:1:2: boom\n```"
     );
     let start = r#"{"type":"suite","event":"started","nextest":{"crate":"p","test_binary":"case","kind":"test"}}"#;
@@ -930,11 +989,13 @@ fn a_failed_test_that_printed_nothing_or_timed_out_says_how_it_ended() {
         failed("red", "", "one\ntwo\n")
     ));
     assert_eq!(
-        read.printed("-p p --test case -- slow --exact").unwrap(),
+        read.printed("-p p --test case -- slow --exact", usize::MAX)
+            .unwrap(),
         "```\ntest p::case slow ... TIMED OUT\nwaiting\n```"
     );
     assert_eq!(
-        read.printed("-p p --test case -- red --exact").unwrap(),
+        read.printed("-p p --test case -- red --exact", usize::MAX)
+            .unwrap(),
         "```\none\ntwo\n```"
     );
 }

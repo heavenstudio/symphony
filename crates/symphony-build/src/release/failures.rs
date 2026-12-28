@@ -24,12 +24,12 @@
 //!
 //! Each list stops at [`LISTED`] and says how many more the log holds; a line is cut at [`WIDTH`]
 //! characters; a terminal's colour codes are taken out. A log that says none of these, or cannot be
-//! read, names nothing, and its task quotes its last lines alone. What one failed test printed is
-//! kept whole apart, by what reruns it alone, for the task of the tests that passed so
-//! ([`Failures::printed`]).
+//! read, names nothing, and its task quotes its last lines alone. What one failed test printed
+//! ([`Failures::printed`]), and how a target that named none ended ([`Failures::ended`]), is kept
+//! apart, by what reruns it alone, for the task of the tests that passed so.
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -40,6 +40,20 @@ use super::rerun;
 pub(crate) const LISTED: usize = 40;
 /// How many characters of a line it quotes.
 const WIDTH: usize = 240;
+/// How many of the log's last lines are kept of a target that ended naming no failed test.
+const LAST: usize = 10;
+
+/// A target that ended naming no failed test.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Unnamed {
+    /// The arguments that rerun it, as its line says them.
+    target: String,
+    /// How its test program ended, when cargo says it did not end as a test program does: `signal:
+    /// 6, SIGABRT: process abort signal`.
+    exit: Option<String>,
+    /// The log's last lines about it, its own line among them.
+    lines: Vec<String>,
+}
 
 /// A test libtest named `FAILED`, and where it panicked with the first line of what it said, when
 /// the log says.
@@ -59,11 +73,9 @@ struct Test {
 }
 
 impl Test {
-    /// `line` of what it printed, without what no board's text takes: a control character, or a
-    /// terminal's colour codes.
+    /// `line` of what it printed.
     fn print(&mut self, line: &str) {
-        let line = plain(line);
-        (self.output).extend(line.chars().filter(|c| !c.is_control() || *c == '\t'));
+        self.output.push_str(&clean(line));
         self.output.push('\n');
     }
 
@@ -102,6 +114,8 @@ impl Test {
 pub(crate) struct Failures {
     /// A test run's failed tests, in the log's order.
     tests: Vec<Test>,
+    /// Its targets that ended naming no failed test.
+    unnamed: Vec<Unnamed>,
     /// The lines in which cargo said the targets that failed, as it said them.
     targets: Vec<String>,
     /// Any other log's lines that say what failed, in its order, each once.
@@ -133,6 +147,11 @@ pub(super) struct Reading {
     tests: Vec<Test>,
     /// Where the target cargo started last begins in `tests`.
     from: usize,
+    /// The targets that ended naming no failed test, whether the last one's exit may follow, and
+    /// the last lines ([`LAST`]) since cargo started a target or said one failed.
+    unnamed: Vec<Unnamed>,
+    exiting: bool,
+    recent: VecDeque<String>,
     /// The failed test whose block of output (`---- NAME stdout ----`) the log is in, and whether
     /// it is past a `failures:` line there, which starts libtest's list of the failed tests that
     /// ends the blocks, or a list a test printed.
@@ -214,6 +233,7 @@ impl Reading {
             }
             self.listing = false;
         }
+        self.recall(line);
         if let Some(name) = rerun::failed_test(line) {
             if self.failed(&name).is_none() {
                 self.tests.push(Test {
@@ -222,10 +242,21 @@ impl Reading {
                 });
             }
         } else if let Some(target) = rerun::target(line) {
+            let mut named = false;
             for test in &mut self.tests[self.from..] {
                 if test.args.is_none() {
                     test.of(target.clone());
+                    named = true;
                 }
+            }
+            let lines = std::mem::take(&mut self.recent).into();
+            if !named {
+                self.unnamed.push(Unnamed {
+                    target,
+                    exit: None,
+                    lines,
+                });
+                self.exiting = true;
             }
             if !self.each.iter().any(|each| each == line) {
                 self.each.push(line.to_string());
@@ -259,6 +290,28 @@ impl Reading {
         if self.section.is_none() {
             self.loose = false;
         }
+    }
+
+    /// `line`, outside every block, kept among the last ones, from cargo's line starting a target,
+    /// and read for how the target that just ended naming no failed test did, which cargo says
+    /// right after it: `Caused by:`, then the process and its exit.
+    fn recall(&mut self, line: &str) {
+        if line.trim().is_empty() {
+            return;
+        }
+        if self.exiting && line != "Caused by:" {
+            self.exiting = false;
+            if let Some(last) = self.unnamed.last_mut() {
+                last.exit = exit(line);
+            }
+        }
+        if rerun::header(line).is_some() {
+            self.recent.clear();
+        }
+        if self.recent.len() == LAST {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(cut(&clean(line)));
     }
 
     /// `line` kept as printed by the failed test whose block, `block`, the log was in and still is,
@@ -433,6 +486,7 @@ pub(crate) fn read(log: &Path) -> Failures {
     if !reading.tests.is_empty() || !targets.is_empty() {
         return Failures {
             tests: reading.tests,
+            unnamed: reading.unnamed,
             targets,
             lines: Vec::new(),
         };
@@ -607,6 +661,33 @@ fn plain(line: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// `line` without what no board's text takes: a control character, or a terminal's colour codes.
+fn clean(line: &str) -> String {
+    (plain(line).chars())
+        .filter(|c| !c.is_control() || *c == '\t')
+        .collect()
+}
+
+/// How the process cargo's `line` names ended: EXIT of `process didn't exit successfully:
+/// `PROGRAM` (EXIT)`.
+fn exit(line: &str) -> Option<String> {
+    let said = (line.trim()).strip_prefix("process didn't exit successfully: `")?;
+    let (_, exit) = said.split_once("` (")?;
+    Some(clean(exit.strip_suffix(')')?))
+}
+
+/// `text` whole up to `bytes`; past it, its first and last halves of them, and between the two how
+/// much was left out.
+fn ends(text: &str, bytes: usize) -> String {
+    if text.len() <= bytes {
+        return text.to_string();
+    }
+    let first = &text[..text.floor_char_boundary(bytes / 2)];
+    let last = &text[text.ceil_char_boundary(text.len() - bytes / 2)..];
+    let left = text.len() - first.len() - last.len();
+    format!("{first}\n… {left} bytes left out …\n{last}")
+}
+
 /// `line` cut at [`WIDTH`] characters, saying it was.
 fn cut(line: &str) -> String {
     match line.char_indices().nth(WIDTH) {
@@ -626,9 +707,24 @@ fn capped<'a>(lines: impl ExactSizeIterator<Item = &'a String>, what: &str) -> V
 }
 
 impl Failures {
-    /// What the failed test the arguments `args` rerun alone printed, whole and fenced; for one
-    /// that printed nothing or timed out, how it ended first. None when the log named no such test.
-    pub(crate) fn printed(&self, args: &str) -> Option<String> {
+    /// How the target the arguments `args` rerun ended when it named no failed test, and the log's
+    /// last lines about it; none when the log says no such target.
+    pub(crate) fn ended(&self, args: &str) -> Option<String> {
+        let target = (self.unnamed.iter()).find(|target| target.target == args)?;
+        let how = target.exit.as_ref().map_or_else(
+            || "It ended before naming a failed test".to_string(),
+            |exit| format!("The test program died before naming a failed test ({exit})"),
+        );
+        Some(format!(
+            "{how}. The log's last lines about it:\n\n{}",
+            fenced(&target.lines.join("\n"))
+        ))
+    }
+
+    /// What the failed test the arguments `args` rerun alone printed, up to `bytes` ([`ends`]),
+    /// fenced; for one that printed nothing or timed out, how it ended first. None when the log
+    /// named no such test.
+    pub(crate) fn printed(&self, args: &str, bytes: usize) -> Option<String> {
         let test = (self.tests.iter()).find(|test| test.args.as_deref() == Some(args))?;
         // Libtest's list of the failed tests, which ends the last block, starts with this line.
         let output = test.output.trim_end();
@@ -638,7 +734,7 @@ impl Failures {
             said = test.said();
         }
         if !output.is_empty() {
-            said.push(output.to_string());
+            said.push(ends(output, bytes));
         }
         Some(fenced(&said.join("\n")))
     }

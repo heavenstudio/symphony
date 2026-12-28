@@ -364,8 +364,9 @@ impl Default for FileLand {
 /// The `[releases]` table: how often the Symphony's own release run cuts a release besides each day's,
 /// whether a green release refreshes the machine and publishes on crates.io, the command that
 /// publishes its GitHub Release, the one that verifies a commit on GitHub's machines, how often a
-/// run starts while that one is named, and the command that verifies who bypasses the default
-/// branch's rules
+/// run starts while that one is named, the command that verifies who bypasses the default
+/// branch's rules, how long a release candidate is held, and how much of a test's output a
+/// passed-alone task keeps
 /// (docs/workflow/RELEASES.md).
 #[derive(Deserialize)]
 #[serde(default)]
@@ -379,6 +380,7 @@ pub(super) struct FileReleases {
     pub(super) rulesets: Vec<String>,
     pub(super) candidate_reruns: u32,
     pub(super) candidate_hours: u32,
+    pub(super) passed_alone_output_bytes: u32,
     #[serde(flatten)]
     pub(super) unknown: Unknown,
 }
@@ -395,6 +397,7 @@ impl Default for FileReleases {
             rulesets: Vec::new(),
             candidate_reruns: super::Releases::CANDIDATE_RERUNS,
             candidate_hours: super::Releases::CANDIDATE_HOURS,
+            passed_alone_output_bytes: super::Releases::PASSED_ALONE_OUTPUT_BYTES,
             unknown: Unknown::new(),
         }
     }

@@ -168,6 +168,8 @@ pub(crate) struct Night<'a> {
     /// Whether the run checked a candidate (a run or a release), so its getting through closes the
     /// red [`RUN`]; a `--refresh` checks none, and answers for its refresh steps alone.
     pub(crate) whole: bool,
+    /// The bytes of one test's output its task keeps when it passed alone ([`passed_alone`]).
+    pub(crate) output_bytes: usize,
     /// The release candidate's tip, when the run's reds are a release candidate's
     /// ([`super::candidate`]): their tasks say how a fix of one starts, merges and lands.
     pub(crate) candidate: Option<&'a str>,
@@ -840,20 +842,19 @@ pub(crate) fn passed_alone_slug(id: &str) -> String {
 /// The task a run files for every test that failed in it and passed when the run reran it alone,
 /// whatever else it found: its slug, title and body; none when no such test. Reruns that judge
 /// nothing ([`super::alone::Alone::why_not`]) name none. It holds what each test printed as it
-/// failed ([`super::failures::Failures::printed`]), which the run's logs keep only while it is
-/// among the newest ([`super::record::KEPT_LOGS`]).
+/// failed ([`super::failures::Failures::printed`]), or how a program that named no failed test
+/// ended ([`super::failures::Failures::ended`]), which the run's logs keep only while it is among
+/// the newest ([`super::record::KEPT_LOGS`]).
 fn passed_alone(night: &Night<'_>, checks: &[Ran]) -> Option<(String, String, String)> {
     let load = super::alone::load_of;
     let mut logs = HashMap::new();
     let lines: Vec<String> = (super::alone::passed_in(checks).into_iter())
         .map(|(step, rerun)| {
-            let printed = (logs.entry(&step.log))
-                .or_insert_with(|| super::failures::read(&step.log))
-                .printed(&rerun.name)
-                .map_or_else(
-                    || "The run's log names no output of its own.".to_string(),
-                    |printed| format!("As it failed in the run:\n\n{printed}"),
-                );
+            let log = (logs.entry(&step.log)).or_insert_with(|| super::failures::read(&step.log));
+            let printed = (log.printed(&rerun.name, night.output_bytes))
+                .map(|printed| format!("As it failed in the run:\n\n{printed}"))
+                .or_else(|| log.ended(&rerun.name))
+                .unwrap_or_else(|| "The run's log says nothing more of it.".to_string());
             format!(
                 "- `{}`, in `{}`: failed in the run ({}, {}; log {}); passed alone ({}, {:.0} s, \
                  {}; log {}). {printed}",
@@ -885,7 +886,7 @@ fn passed_alone(night: &Night<'_>, checks: &[Ran]) -> Option<(String, String, St
          the same build (RULES.md `tests/rerun-the-failure-alone`). So none of them is a red of the \
          release (docs/workflow/RELEASES.md, \"The release run\", step 5), and the release was judged \
          without them; this task is for them, all of this run's in one. The logs named here go once \
-         {kept} later runs ended; what each test printed as it failed stays here.\n\n\
+         {kept} later runs ended; what they say of each failure stays here.\n\n\
          {lines}\n\n\
          Find why each failed in company and passed alone: an order or a resource it shares with \
          another test, the machine's load (a wall-clock bound, a sleep-ordered step or a timeout), \
@@ -1476,6 +1477,7 @@ mod tests {
             for_owner: false,
             closes: &|_| true,
             whole: true,
+            output_bytes: usize::MAX,
             candidate: None,
             delivered: false,
             rerun: false,
@@ -3200,16 +3202,34 @@ mod tests {
             "tests.log",
             "     Running unittests src/lib.rs (deps/a-1)\ntest x ... FAILED\n\nfailures:\n\n\
              ---- x stdout ----\nthread 'x' panicked at src/a.rs:1:2:\nno room\nfor a segment\n\n\n\
-             failures:\n    x\n\nerror: test failed, to rerun pass `-p a --lib`\n",
+             failures:\n    x\n\nerror: test failed, to rerun pass `-p a --lib`\n     \
+             Running unittests src/lib.rs (deps/b-1)\nerror: test failed, to rerun pass `-p b \
+             --lib`\n\nCaused by:\n  process didn't exit successfully: `deps/b-1` (signal: 9, \
+             SIGKILL: kill)\n",
         );
+        let reran = [
+            ("-p a --lib -- x --exact", 0),
+            ("-p b --lib", 0),
+            ("-p c --lib", 0),
+        ];
         let passed = Ran {
             log: log.clone(),
-            ..tests_reran(&[("-p a --lib -- x --exact", 0), ("-p b --lib", 0)], None)
+            ..tests_reran(&reran, None)
         };
         let verify = Ran {
             steps: vec![passed],
             ..ran("verify", 1)
         };
+        let mut bounded = night(&[]);
+        bounded.output_bytes = 20;
+        let short = passed_alone(&bounded, std::slice::from_ref(&verify)).unwrap();
+        assert!(
+            short
+                .2
+                .contains("```\nthread 'x'\n… 38 bytes left out …\n a segment\n```"),
+            "the project's bound: {}",
+            short.2
+        );
         let done = report(&board, &night(&[]), &[verify]);
         let slug = "tests/passed-alone-2026-11-12t0300-1";
         assert_eq!(done.filed, [slug], "{done:?}");
@@ -3222,7 +3242,7 @@ mod tests {
         let filed = board.thread(slug).join("\n");
         let load = "load 31.92, 70.68, 171.07 (over 1, 5 and 15 minutes) on 16 processors";
         for said in [
-            "p1, no red: Passed alone: 2 tests failed in release run 2026-11-12T0300-1 and passed \
+            "p1, no red: Passed alone: 3 tests failed in release run 2026-11-12T0300-1 and passed \
              rerun alone\n"
                 .to_string(),
             "The Symphony release run 2026-11-12T0300-1 (2026-11-12 03:00), on main at \
@@ -3236,7 +3256,11 @@ mod tests {
                  `verify/tests`:",
                 log = log.display()
             ),
-            "/logs/verify-tests.alone/2.log). The run's log names no output of its own.\n".into(),
+            "/logs/verify-tests.alone/2.log). The test program died before naming a failed test \
+             (signal: 9, SIGKILL: kill). The log's last lines about it:\n\n```\n     Running \
+             unittests src/lib.rs (deps/b-1)\nerror: test failed, to rerun pass `-p b --lib`\n```\n"
+                .into(),
+            "/logs/verify-tests.alone/3.log). The run's log says nothing more of it.\n".into(),
             "The logs named here go once 14 later runs ended;".into(),
             "rewrite the test on a condition, a count, CPU time or an injected clock".into(),
             "\n\nrun: 2026-11-12T0300-1".into(),
