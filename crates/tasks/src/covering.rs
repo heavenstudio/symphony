@@ -104,8 +104,8 @@ pub fn close(
 }
 
 /// Refused unless `landing`, the commit of `other`'s on the default branch, holds the tip `slug`'s
-/// standing approve is of: the first commit the approve names that the repository has, or, where
-/// it names none, the tip of the branch named as the slug.
+/// standing approve is of: the first commit the approve names, never a later one where the
+/// repository lacks it, or, where it names none, the tip of the branch named as the slug.
 fn held_by(
     store: &Store,
     repository: &Repository,
@@ -115,16 +115,21 @@ fn held_by(
 ) -> Result<(), Error> {
     let (main, default) = (&repository.main, &repository.default);
     let thread = store.thread(slug)?;
-    let tip = (crate::approved(&thread).into_iter())
-        .flat_map(|approve| land::named(&approve.text))
-        .find_map(|word| rev(main, &format!("{word}^{{commit}}")))
-        .or_else(|| rev(main, &format!("refs/heads/{slug}")))
-        .ok_or_else(|| {
-            Error::Refused(format!(
-                "{slug}'s approve names no commit this repository has, and it has no branch \
-                 {slug}: nothing says its approved tip is on {default}"
-            ))
-        })?;
+    let named =
+        crate::approved(&thread).and_then(|approve| land::named(&approve.text).into_iter().next());
+    let tip = match named {
+        Some(word) => rev(main, &format!("{word}^{{commit}}")).ok_or_else(|| {
+            format!("{slug}'s approve is of {word}, a commit this repository no longer has")
+        }),
+        None => rev(main, &format!("refs/heads/{slug}")).ok_or_else(|| {
+            format!("{slug}'s approve names no commit, and it has no branch {slug}")
+        }),
+    }
+    .map_err(|why| {
+        Error::Refused(format!(
+            "{why}: nothing says its approved tip is on {default}"
+        ))
+    })?;
     if ancestor(main, &tip, landing) {
         return Ok(());
     }
@@ -137,8 +142,8 @@ fn held_by(
         )
     } else {
         format!(
-            "{slug}'s approved tip {approved} is not on {default}: it needs its own land, not \
-                 a close as covered by {other}"
+            "{slug}'s approved tip {approved} is not in {default}'s history: it has not landed, or \
+             only a squash took it there, which no close as covered by {other} can tell"
         )
     }))
 }

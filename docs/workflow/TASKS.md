@@ -412,7 +412,8 @@ just tasks done SLUG "what came of it" --covered-by OTHER --as HANDLE
   commit covers nothing, and the refusal says which.
 - **An approved tip, in that landing.** A task approved and not landed closes only where OTHER's
   landing holds its approved tip: the first commit its approve names, or its branch's tip where it
-  names none. It is refused while the default branch or that landing lacks the tip, saying which.
+  names none. It is refused while the repository, the default branch's history or that landing lacks
+  the tip, saying which.
 - **No work of its own.** It refuses, naming what it found (the first five and how many more),
   while the task has work the default branch lacks where the board records its executors working:
   commits on the branch named as its slug, on the branch a launch of its executor recorded

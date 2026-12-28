@@ -423,8 +423,8 @@ fn an_approved_task_closes_by_a_landing_that_holds_its_tip_alone() {
         assert!(err.contains(why), "{err}");
     };
     let off_main = format!(
-        "{COVERED}'s approved tip {short} is not on main: it needs its own land, not a close as \
-         covered by {SLUG}"
+        "{COVERED}'s approved tip {short} is not in main's history: it has not landed, or only a \
+         squash took it there, which no close as covered by {SLUG} can tell"
     );
     refused(&off_main);
     git(&wt, &["checkout", "-q", "--detach"]);
@@ -456,13 +456,29 @@ fn an_approve_naming_no_commit_is_read_by_its_branch() {
     let (code, err) = closed_approved(&r, &people, SLUG);
     assert_eq!(code, 1);
     let unknown = format!(
-        "{COVERED}'s approve names no commit this repository has, and it has no branch {COVERED}: \
-         nothing says its approved tip is on main"
+        "{COVERED}'s approve names no commit, and it has no branch {COVERED}: nothing says its \
+         approved tip is on main"
     );
     assert!(err.contains(&unknown), "{err}");
     git(&r.root, &["branch", COVERED, "main"]);
     let (code, err) = closed_approved(&r, &people, SLUG);
     assert_eq!(code, 0, "{err}");
+}
+
+/// An approve of a tip git no longer has is refused, never judged by the main commit named after it.
+#[test]
+fn an_approved_tip_git_lacks_is_never_judged_by_a_later_commit_named() {
+    let r = Repo::new();
+    let (_, merge) = landing(&r);
+    let gone = "0123456789abcdef0123456789abcdef01234567";
+    let people = approved(&r, COVERED, &format!("{gone} against {merge}: good"));
+    let (code, err) = closed_approved(&r, &people, SLUG);
+    assert_eq!(code, 1);
+    let lacks = format!(
+        "{COVERED}'s approve is of {gone}, a commit this repository no longer has: nothing says \
+         its approved tip is on main"
+    );
+    assert!(err.contains(&lacks), "{err}");
 }
 
 /// An approve the task had before it went back to review stands no more once it is closed as
