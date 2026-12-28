@@ -1371,6 +1371,13 @@ fn releases(file: &FileRead) -> SettingsEntry {
                 number,
                 &Releases::CANDIDATE_HOURS.to_string(),
             ),
+            file.setting(
+                &["releases"],
+                "passed_alone_output_bytes",
+                "Bytes of a test's output a passed-alone task keeps",
+                number,
+                &Releases::PASSED_ALONE_OUTPUT_BYTES.to_string(),
+            ),
         ],
         ..entry("releases", "Releases")
     }

@@ -161,6 +161,14 @@ fn each_key_left_out_takes_its_default_beside_those_given() {
         assert!(!releases.holds_candidates(), "{off}");
     }
     assert!(refused("[releases]\ncandidate_hours = -1\n").contains("candidate_hours"));
+    // How much of one test's output a passed-alone task keeps.
+    for (text, bytes) in [
+        ("", 32_768),
+        ("[releases]\npassed_alone_output_bytes = 400\n", 400),
+    ] {
+        let releases = parsed(text).unwrap().releases;
+        assert_eq!(releases.passed_alone_output_bytes, bytes, "{text}");
+    }
     // A green release publishes on crates.io only on the project's word.
     assert!(!parsed("").unwrap().releases.publish);
     assert!(

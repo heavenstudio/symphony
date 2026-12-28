@@ -821,3 +821,4 @@ other project runs.
 | `rulesets` | none | the command each run runs after its checks as the check `rulesets`, in the main checkout, red unless it exits 0: `["symphony-github", "rulesets", "--verify"]` verifies again who bypasses the default branch's rules, where the adapter's settings publish pull requests; with none, the run has no such check ([RELEASES](../workflow/RELEASES.md#who-bypasses-the-rules-again)) |
 | `candidate_reruns` | `3` | the red reruns a release candidate takes before it is dropped |
 | `candidate_hours` | `24` | the hours a release candidate is held before it is dropped |
+| `passed_alone_output_bytes` | `32768` | the bytes of what one test printed that a run's `tests/passed-alone-ID` task keeps: past it, the first and last halves and how much was left out ([RELEASES](../workflow/RELEASES.md#the-release-run)) |

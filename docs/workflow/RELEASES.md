@@ -713,9 +713,11 @@ first and prints the rest; `--schedule`, `--drop` and `--github` refuse, naming 
      red only by such steps; the record keeps both results and the load at each, and the release's
      message says them. For all such tests of the run, whatever else it found, the run files one
      task at p1, `tests/passed-alone-ID`, outside the red series and unmarked: it names each test
-     with its run in company and its run alone, each with how it ended, its load and its log, holds
-     whole what the test printed as it failed, since the logs go once 14 later runs ended (below),
-     and asks for why to be found, then for the code or the runner to be fixed, the test rewritten on a
+     with its run in company and its run alone, each with how it ended, its load and its log, and
+     holds what the test printed as it failed, since the logs go once 14 later runs ended (below):
+     whole up to `[releases] passed_alone_output_bytes` (32768), past it the first and last halves
+     and how much was left out. A test program that died naming no failed test is said to have, with
+     its exit and the log's last lines about it. The task asks for why to be found, then for the code or the runner to be fixed, the test rewritten on a
      condition, a count, CPU time or an injected clock ([CHECKS](CHECKS.md#time-in-tests)), or the
      test discarded with one line on its thread. It holds no release and takes no red's place.
    - **None rerun:** more than 12 failures are a break, not load: red, with none rerun. So is a run
