@@ -107,6 +107,37 @@ fn a_branch_of_its_own_ahead_of_main_refuses_naming_its_commits() {
     assert_eq!(concluding(&r, &people.exe, post), Ok("done".into()));
 }
 
+/// An approved task that concluded with no land of its own closes where it stands, from the command
+/// line; a commit of its own main lacks still refuses.
+#[test]
+fn an_approved_task_with_no_land_of_its_own_closes_as_concluded() {
+    let r = Repo::new();
+    manifest(&r, "");
+    let people = approved(&r, TRIAL, "the release is out");
+    let post = (r.board.store)
+        .say(TRIAL, &people.orch, "released", None)
+        .unwrap();
+    let number = post.id.to_string();
+    let closing = [
+        "done",
+        TRIAL,
+        "released",
+        "--result",
+        &number,
+        "--as",
+        &people.orch,
+    ];
+    branch(&r, TRIAL, "tools/gc.sh", "cargo gc\n");
+    let (code, _, err) = run(&r, &closing);
+    assert_eq!(code, 1);
+    assert!(err.contains("not a close as concluded"), "{err}");
+    git(&r.root, &["merge", "-q", "--ff-only", TRIAL]);
+    let (code, _, err) = run(&r, &closing);
+    assert_eq!(code, 0, "{err}");
+    let task = r.board.store.get(TRIAL).unwrap();
+    assert_eq!(symphony_board::orchestration::unlanded(&task), None);
+}
+
 /// The places a covered close reads are read the same way: changes no commit has where its
 /// executor works refuse, named as a concluded close's.
 #[test]

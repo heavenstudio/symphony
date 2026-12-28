@@ -5,14 +5,17 @@
 //!
 //! The close is no approve. Its line is the task's last verdict, so no approve stands on the task
 //! once it is closed: a landing finds none to go by (`crate::land::approval`), a move back to review
-//! finds none to reopen ([`super::approved`]), and an approve given before it, on a task sent back
-//! to review since, is passed over the same way. The board cannot see the repository: the command
-//! line and the API read it first (`crate::covering::close`), for the landing's commit on the
-//! default branch and for a branch of the task's own with commits the default branch lacks.
+//! finds none to reopen ([`super::approved`]), and an approve given before it is passed over the
+//! same way. The board cannot see the repository: the command line and the API read it first
+//! (`crate::covering::close`), for the landing's commit on the default branch, for an approved
+//! task's tip in that landing and for a branch of the task's own with commits the default branch
+//! lacks.
 
 use super::landing_line::{LandingLine, landing};
 use super::{Change, Error, Say, Store, Task, refused};
 use crate::health::FINISHED;
+use crate::orchestration::marked_unlanded;
+use serde_json::Value;
 
 /// What starts the line a covered close leaves on the thread, as its verdict.
 pub const COVERED: &str = "covered by ";
@@ -92,13 +95,13 @@ impl Store {
         }))
     }
 
-    /// `slug`, open, closed as covered by `other`'s landing: by `handle`, its executor or its
-    /// orchestrator (the roles held on it), with `note` saying what came of it. `commit` is the one
-    /// `other`'s landing names ([`Store::covering`]), as the repository resolved it on the default
-    /// branch (`crate::covering::close`, which runs this). The thread's line, its verdict, names the
-    /// covering task, the commit and who closed it ([`covered_line`]), and the task is done. It is
-    /// no approve, and no session's verdict: a fresh reviewer's approve is still the only one a
-    /// landing goes by.
+    /// `slug`, open, or approved and not landed, closed as covered by `other`'s landing: by
+    /// `handle`, its executor or its orchestrator (the roles held on it), with `note` saying what
+    /// came of it. `commit` is the one `other`'s landing names ([`Store::covering`]), as the
+    /// repository resolved it on the default branch (`crate::covering::close`, which runs this).
+    /// The thread's line, its verdict, names the covering task, the commit and who closed it
+    /// ([`covered_line`]), and the task is done. It is no approve, and no session's verdict: a
+    /// fresh reviewer's approve is still the only one a landing goes by.
     pub fn close_covered(
         &self,
         slug: &str,
@@ -129,9 +132,11 @@ impl Store {
         self.rule(slug, handle, |view| {
             view.actor(handle)?;
             let task = view.task(slug)?;
-            if FINISHED.contains(&task.status.as_str()) {
+            let approved = marked_unlanded(&task.status, &task.fields).is_some();
+            if FINISHED.contains(&task.status.as_str()) && !approved {
                 return Err(refused(format!(
-                    "{slug} is {}: only an open task is closed as covered by another's landing",
+                    "{slug} is {}: only an open task, or one approved and not landed, is closed as \
+                     covered by another's landing",
                     task.status
                 )));
             }
@@ -143,12 +148,14 @@ impl Store {
                 )));
             }
             Ok(Change {
-                status: Some("done".into()),
+                status: (!approved).then(|| "done".into()),
                 say: Some(Say {
                     kind: "verdict",
                     text: line.clone(),
                     recipient: None,
                 }),
+                // No longer approved and waiting for its land.
+                unlanded: approved.then_some(Value::Null),
                 ..Change::default()
             })
         })

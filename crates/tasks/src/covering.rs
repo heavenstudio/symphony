@@ -9,11 +9,14 @@
 //! default branch; for either, `SLUG` has no work of its own the default branch lacks where the
 //! board records its executors working ([`places`]): commits on its branches, at a worktree's HEAD
 //! (a detached one too), or changes in a worktree no commit holds. Such work needs its own review
-//! and land, so the close refuses, naming it. What the board records nothing of, it cannot read:
-//! the closer checks that.
+//! and land, so the close refuses, naming it. A task approved and not landed closes as covered only
+//! by a landing that holds its approved tip ([`held_by`]). What the board records nothing of, it
+//! cannot read: the closer checks that.
 
 use crate::cli::Env;
-use crate::land::Settings;
+use crate::land::{self, Settings};
+use crate::orchestration::unlanded;
+use crate::stamps::short;
 use crate::sweep::git::{ancestor, git, rev, stdout};
 use crate::sweep::trigger;
 use crate::{Error, Store, Task};
@@ -64,8 +67,9 @@ pub fn places(store: &Store, slug: &str) -> Result<Vec<Place>, Error> {
 
 /// `slug` closed by `handle` as covered by `other`'s landing, with `note`, once the repository `env`
 /// runs in says the landing's commit is on its default branch and `slug` has no work of its own
-/// there ([`no_work_of_its_own`]). Refused, with nothing written, from outside a checkout of the
-/// repository, as the board cannot tell either there.
+/// there ([`no_work_of_its_own`]), and, of a task approved and not landed, that the landing holds
+/// its approved tip ([`held_by`]). Refused, with nothing written, from outside a checkout of the
+/// repository, as the board cannot tell any of it there.
 pub fn close(
     store: &Store,
     env: Option<&Env>,
@@ -91,9 +95,52 @@ pub fn close(
                  as covered only by a landing on {default}"
             ))
         })?;
+    if unlanded(&task).is_some() {
+        held_by(store, &repository, slug, other, &commit)?;
+    }
     let closing = format!("a close as covered by {other}");
     no_work_of_its_own(store, &repository, &task, &closing)?;
     store.close_covered(slug, handle, other, &commit, note)
+}
+
+/// Refused unless `landing`, the commit of `other`'s on the default branch, holds the tip `slug`'s
+/// standing approve is of: the first commit the approve names that the repository has, or, where
+/// it names none, the tip of the branch named as the slug.
+fn held_by(
+    store: &Store,
+    repository: &Repository,
+    slug: &str,
+    other: &str,
+    landing: &str,
+) -> Result<(), Error> {
+    let (main, default) = (&repository.main, &repository.default);
+    let thread = store.thread(slug)?;
+    let tip = (crate::approved(&thread).into_iter())
+        .flat_map(|approve| land::named(&approve.text))
+        .find_map(|word| rev(main, &format!("{word}^{{commit}}")))
+        .or_else(|| rev(main, &format!("refs/heads/{slug}")))
+        .ok_or_else(|| {
+            Error::Refused(format!(
+                "{slug}'s approve names no commit this repository has, and it has no branch \
+                 {slug}: nothing says its approved tip is on {default}"
+            ))
+        })?;
+    if ancestor(main, &tip, landing) {
+        return Ok(());
+    }
+    let approved = short(&tip);
+    Err(Error::Refused(if ancestor(main, &tip, &repository.tip()) {
+        format!(
+            "{slug}'s approved tip {approved} is on {default}, but not in {other}'s landing at \
+                 {}: name the task whose landing holds it",
+            short(landing)
+        )
+    } else {
+        format!(
+            "{slug}'s approved tip {approved} is not on {default}: it needs its own land, not \
+                 a close as covered by {other}"
+        )
+    }))
 }
 
 /// `slug`, top-level, closed by `handle` as concluded by `post`, the post on its thread that holds

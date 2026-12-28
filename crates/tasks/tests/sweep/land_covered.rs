@@ -391,6 +391,80 @@ fn outside_a_checkout_of_its_repository_it_is_refused() {
     assert_eq!(r.board.store.get(COVERED).unwrap().status, "in_progress");
 }
 
+/// `COVERED`, approved and not landed, closed as covered by `other` from the command line by its
+/// orchestrator: the exit code and what it said on stderr.
+fn closed_approved(r: &Repo, people: &People, other: &str) -> (i32, String) {
+    let args = [
+        "done",
+        COVERED,
+        "in it",
+        "--covered-by",
+        other,
+        "--as",
+        &people.orch,
+    ];
+    let (code, _, err) = run(r, &args);
+    (code, err)
+}
+
+/// An approved task whose tip another task's landing took to main is closed as covered by that one,
+/// and by no landing that lacks the tip, its own branch there or gone.
+#[test]
+fn an_approved_task_closes_by_a_landing_that_holds_its_tip_alone() {
+    let r = Repo::new();
+    landing(&r);
+    let wt = branch(&r, COVERED, "app/covered.gd", "extends Node\n");
+    let tip = head(&wt, "HEAD");
+    let people = approved(&r, COVERED, &format!("{tip}: good"));
+    let short = &tip[..7];
+    let refused = |why: &str| {
+        let (code, err) = closed_approved(&r, &people, SLUG);
+        assert_eq!(code, 1);
+        assert!(err.contains(why), "{err}");
+    };
+    let off_main = format!(
+        "{COVERED}'s approved tip {short} is not on main: it needs its own land, not a close as \
+         covered by {SLUG}"
+    );
+    refused(&off_main);
+    git(&wt, &["checkout", "-q", "--detach"]);
+    git(&r.root, &["branch", "-qD", COVERED]);
+    refused(&off_main);
+    // Another task's land takes it to main: the landing before that one lacks it.
+    let other = "app/carrier";
+    git(&r.root, &["merge", "-q", "--no-ff", "-m", "carried", &tip]);
+    let line = format!("landed {other} on main at {}", &head(&r.root, "main")[..12]);
+    let carrier = approved(&r, other, "good");
+    (r.board.store)
+        .landed(other, &carrier.orch, &line, true, &["done"])
+        .unwrap();
+    refused(&format!(
+        "{COVERED}'s approved tip {short} is on main, but not in {SLUG}'s landing at "
+    ));
+    let (code, err) = closed_approved(&r, &people, other);
+    assert_eq!(code, 0, "{err}");
+    let task = r.board.store.get(COVERED).unwrap();
+    assert_eq!(symphony_board::orchestration::unlanded(&task), None);
+}
+
+/// An approve that names no commit is of its branch's tip; with no branch, nothing says which.
+#[test]
+fn an_approve_naming_no_commit_is_read_by_its_branch() {
+    let r = Repo::new();
+    landing(&r);
+    let people = approved(&r, COVERED, "good");
+    let (code, err) = closed_approved(&r, &people, SLUG);
+    assert_eq!(code, 1);
+    let unknown = format!(
+        "{COVERED}'s approve names no commit this repository has, and it has no branch {COVERED}: \
+         nothing says its approved tip is on main"
+    );
+    assert!(err.contains(&unknown), "{err}");
+    git(&r.root, &["branch", COVERED, "main"]);
+    let (code, err) = closed_approved(&r, &people, SLUG);
+    assert_eq!(code, 0, "{err}");
+}
+
 /// An approve the task had before it went back to review stands no more once it is closed as
 /// covered: the land refuses it, saying what closed it after, and moves main nowhere.
 #[test]

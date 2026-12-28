@@ -5,7 +5,7 @@
 
 use crate::common::{Fixture, Seed, refused, task};
 use symphony_board::rows::TaskRow;
-use symphony_board::{approved, concluded_line};
+use symphony_board::{approved, concluded_line, orchestration};
 
 /// The task that concluded.
 const SLUG: &str = "tools/trial";
@@ -209,7 +209,10 @@ fn a_finished_or_missing_task_is_not_closed_nor_one_without_a_note() {
         let (f, post) = posted(status);
         assert_eq!(
             refused(f.store.close_concluded(SLUG, "amber-heron", post, "x")),
-            format!("{SLUG} is {status}: only an open task is closed as concluded")
+            format!(
+                "{SLUG} is {status}: only an open task, or one approved and not landed, is closed \
+                 as concluded"
+            )
         );
     }
     let (f, post) = posted("in_progress");
@@ -222,6 +225,31 @@ fn a_finished_or_missing_task_is_not_closed_nor_one_without_a_note() {
         "no task 'no/task'"
     );
     assert_eq!(f.store.get(SLUG).unwrap().status, "in_progress");
+}
+
+/// An approved task no landing has closed is closed where it stands: its mark is lifted, one line is
+/// written, and its reviewer hears nothing. It is not closed twice.
+#[test]
+fn an_approved_task_is_closed_as_concluded_with_no_line_to_its_reviewer() {
+    let (f, post) = posted("review");
+    f.store
+        .verdict(SLUG, "brisk-finch", "approve", "the release is out")
+        .unwrap();
+    assert!(orchestration::unlanded(&f.store.get(SLUG).unwrap()).is_some());
+    let (said, heard) = (
+        f.said(SLUG).len(),
+        f.store.inbox("brisk-finch").unwrap().len(),
+    );
+    let close = || f.store.close_concluded(SLUG, "ochre-owl", post, "released");
+    let task = close().unwrap();
+    assert_eq!(
+        (task.status.as_str(), orchestration::unlanded(&task)),
+        ("done", None)
+    );
+    assert_eq!(f.said(SLUG).len(), said + 1);
+    assert_eq!(f.store.inbox("brisk-finch").unwrap().len(), heard);
+    assert!(approved(&f.store.thread(SLUG).unwrap()).is_none());
+    assert!(refused(close()).starts_with("tools/trial is done: only an open task"));
 }
 
 /// An approve given before, on a task sent back to review since, does not stand once the task is
