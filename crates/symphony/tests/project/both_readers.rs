@@ -148,6 +148,38 @@ fn the_launch_agent_is_one_a_launch_starts_to_both_and_a_blank_one_none() {
     }
 }
 
+/// The board's launch reads the list by the rule the load judges it by, and says it the same
+/// (`crates/tasks/tests/launch/environment.rs`).
+#[test]
+fn the_variables_a_project_adds_are_names_alone_and_a_refusal_repeats_none() {
+    let entry = "is no variable's name: letters, digits and _, then * for every name it begins, \
+                 and never a value";
+    for (env, refusal) in [
+        (r#"["CARGO_HOME", "_x9", "LAMP_*"]"#, None),
+        ("[]", None),
+        (
+            r#""LAMP_HOME""#,
+            Some("is a string; it is a list of variables' names".to_string()),
+        ),
+        (r#"["A", "LAMP=1"]"#, Some(format!("entry 2 {entry}"))),
+        (r#"["*"]"#, Some(format!("entry 1 {entry}"))),
+        (r#"[""]"#, Some(format!("entry 1 {entry}"))),
+        (r#"["9LAMP"]"#, Some(format!("entry 1 {entry}"))),
+        (r#"["LAMP_*_TOKEN"]"#, Some(format!("entry 1 {entry}"))),
+        ("[7]", Some(format!("entry 1 {entry}"))),
+    ] {
+        let (_tree, loaded) = checkout(&format!("[agents.launch]\nenv = {env}\n"));
+        match refusal {
+            None => assert!(loaded.is_ok(), "{env}: {loaded:?}"),
+            Some(why) => assert_eq!(
+                said(&loaded.unwrap_err()),
+                format!("[agents.launch] env {why}"),
+                "{env}"
+            ),
+        }
+    }
+}
+
 #[test]
 fn a_cap_on_an_orchestrators_slots_is_one_rule_in_either_table_for_both() {
     for table in ["board", "limits"] {

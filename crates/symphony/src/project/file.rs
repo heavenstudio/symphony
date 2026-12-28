@@ -279,6 +279,7 @@ pub(super) struct FileLaunch {
     pub(super) default: Option<String>,
     pub(super) model: Option<String>,
     pub(super) effort: Option<String>,
+    pub(super) env: Option<toml::Value>,
     pub(super) on: FileSwitches,
     #[serde(flatten)]
     pub(super) unknown: Unknown,

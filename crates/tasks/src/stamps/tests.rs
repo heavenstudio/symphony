@@ -65,6 +65,7 @@ fn a_change_of_settings_values_skips_review_for_the_settings_check_as_tests() {
         "the workflow's [workflow], [[workflow_mappings]] and [[workflow_authorities]]",
         "[board] on_review, on_land, machine_work_reader, postgresql, external_postgresql and \
          assessments",
+        "a variable it hands every launched agent ([agents.launch] env)",
     ] {
         assert!(review.applies.contains(kept), "{kept}: {}", review.applies);
     }

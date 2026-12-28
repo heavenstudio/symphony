@@ -66,10 +66,9 @@ fn reviewers(w: &World) -> Vec<String> {
         .collect()
 }
 
-/// The last `hc run`, past its `--`: what it started, `env` and its settings first.
+/// What the last `hc run` started, `env` and its settings first.
 fn last_started(w: &World) -> Vec<String> {
-    let run = w.calls_of(&["run"]).pop().unwrap();
-    run[run.iter().position(|a| a == "--").unwrap() + 1..].to_vec()
+    crate::launch::started(&w.calls_of(&["run"]).pop().unwrap())
 }
 
 #[test]

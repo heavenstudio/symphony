@@ -785,6 +785,8 @@ impl Project {
                 PANES.join(", ")
             ));
         }
+        // A launch reads the names itself: the load only refuses what it would.
+        symphony_board::launch::environment::names(a.launch.env.as_ref())?;
         let agents = Agents {
             panes,
             worktrees: a.worktrees,
