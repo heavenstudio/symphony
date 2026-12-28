@@ -808,6 +808,14 @@ fn a_run_of_the_task_is_waited_for_until_its_recorder_lets_go_and_no_other_work_
     assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
     gone(held);
     assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    // So may one queued that names no task yet: the board is still asked.
+    let mut unasked = record(FIVE, Step::Queued);
+    unasked.task = None;
+    let asking = running(&dir, &unasked);
+    assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));
+    gone(asking);
+    fs::remove_file(path(&dir, FIVE)).unwrap();
+    assert!(recorded::ended(&dir, of_tools_x, Duration::ZERO));
     // The task's run, its recorder there, is waited for until it writes the end and lets go.
     let lease = running(&dir, &record(ONE, Step::Running));
     assert!(!recorded::ended(&dir, of_tools_x, Duration::ZERO));

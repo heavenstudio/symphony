@@ -502,9 +502,7 @@ fn every_opener_refuses_a_board_below_its_record_even_one_at_its_own_builds_sche
         )
     };
     let work = recorded::in_common(&live.board().common);
-    // One recorded run labelled `label`: the session and task its finished record names, or none
-    // when its recorder let it go unrecorded (no record of it, and no lease left in the work folder,
-    // which a recorder takes before its command starts and lets go once it finished it).
+    // One recorded run labelled `label`: the session and task its finished record names.
     let recorded_once = |label: &str| {
         let ran = live.run(
             Path::new(TASKS),
@@ -514,30 +512,20 @@ fn every_opener_refuses_a_board_below_its_record_even_one_at_its_own_builds_sche
             "",
         );
         assert_eq!((ran.code, ran.err.as_str()), (0, ""), "{}", ran.out);
-        let operations = work.join(recorded::OPERATIONS);
         test_time::until(
-            format!("the run {label} finished, or let go unrecorded"),
+            format!("the run {label} finished"),
             test_time::backstop(std::time::Duration::from_secs(30)),
             || {
-                let found = (recorded::read(&work).records.into_iter())
-                    .find(|(run, _)| run.label == label && run.state == recorded::Step::Finished);
-                if let Some((run, _)) = found {
-                    return Some(Some((run.handle, run.task)));
-                }
-                let leased = std::fs::read_dir(&operations).is_ok_and(|entries| {
-                    entries
-                        .flatten()
-                        .any(|entry| entry.path().extension().is_some_and(|ext| ext == "lease"))
-                });
-                (!leased).then_some(None)
+                (recorded::read(&work).records.into_iter())
+                    .find(|(run, _)| run.label == label && run.state == recorded::Step::Finished)
+                    .map(|(run, _)| (run.handle, run.task))
             },
         )
         .unwrap()
     };
     // A recorded run for `label`, run again under a label of its own each time until its recorder
     // `answered`, at most ATTEMPTS times. On a live board's database the recorder keeps its own
-    // waits, a second for its word to its command and a second for the board's answer (a test's
-    // scale is never taken there), so a loaded machine may let one run go unanswered; a recorder
+    // wait, a second for the board's answer (a test's scale is never taken there), so a loaded machine may let one run go unanswered; a recorder
     // that never finds the answer fails every attempt. What a run found: its session and task.
     const ATTEMPTS: usize = 5;
     type Found = (Option<String>, Option<String>);
@@ -545,7 +533,7 @@ fn every_opener_refuses_a_board_below_its_record_even_one_at_its_own_builds_sche
         let mut said = Vec::new();
         for attempt in 1..=ATTEMPTS {
             match recorded_once(&format!("{label}-{attempt}")) {
-                Some(found) if answered(&found) => return found,
+                found if answered(&found) => return found,
                 other => said.push(other),
             }
         }

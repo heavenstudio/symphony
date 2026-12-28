@@ -91,9 +91,8 @@ default, as a shell's command does. Before it does, it forks its recorder, detac
 a session of its own with none of the caller's streams open and out of its folder,
 at the root, which watches that
 process through a kqueue (its exec, its exit and its status) and writes the record;
-COMMAND waits at most 1 s to hear that the recorder watches it, and runs unrecorded
-otherwise. Elsewhere `tasks run` runs COMMAND as its child and waits for it: a
-hang-up, interrupt, quit or terminate signal it receives, unless the caller ignores
+COMMAND starts once the recorder says it wrote its first, however slow the machine.
+Elsewhere `tasks run` runs COMMAND as its child and waits for it: a hang-up, interrupt, quit or terminate signal it receives, unless the caller ignores
 it, reaches COMMAND, and it ends by the signal that ended COMMAND; there a `SIGKILL`
 of `tasks run` leaves COMMAND running, and the signal mask is not passed on.
 
@@ -105,9 +104,16 @@ release run's look after each check, which stops a run on one
 ([RELEASES](RELEASES.md)); the worktree sweep; a land) counts COMMAND and what it started,
 and no recorder, whatever the machine's load makes of the time it takes.
 
-It prints nothing of its own except for a command line it cannot read (status 2,
+**COMMAND never runs unrecorded in silence.** Where there is a work folder, a COMMAND whose
+first record cannot be written, or whose recorder ended before it wrote it, is not started:
+`tasks run` says why and ends with status 125. Where there is none (**Where**, below) COMMAND
+runs as it is. A recorder killed while COMMAND runs cannot say so at the terminal, where on macOS
+only COMMAND is left: COMMAND goes on, and the next recorder's sweep ends the operation once,
+with no exit, which is no green (**Kept and bounded**, below).
+
+It prints nothing else of its own except for a command line it cannot read (status 2,
 with its usage) or a command that cannot start (127 or 126, as a shell says them).
-A record it cannot write leaves COMMAND running unrecorded. `tasks run --probe`
+`tasks run --probe`
 prints each version of the command line it takes, a line each: `run 1`, then
 `run 2`, which adds `--pipeline`, `--step`, `--commit` and `--branch`. A wrapper asks
 first, since an older `tasks` lacks the command or the options; one that reads only
@@ -137,8 +143,8 @@ the checkout it serves (`symphony::gates::work_folder`): a server on a scratch b
 one on a board `TASKS_SERVER` names shows none unless `TASKS_WORK` names the folder.
 
 **A test's waits.** `TASKS_RUN_WAIT_SCALE=N`, a whole number from 1 to 60, makes each
-wait the machine's speed meets N times as long: the 1 s COMMAND waits to hear its
-recorder watches it, the 1 s the board is asked its task (below), the 0.6 s git is
+wait the machine's speed meets N times as long: the 1 s the board is asked its task
+(below), the 0.6 s git is
 asked a run's tree, the 1 s a run's recorder waits for its command's piped streams to end
 before its end line says what its log holds, and, for a recorder apart from its
 command, the 5 s it waits for an earlier run it may repeat to end and the 2 s it waits
@@ -150,7 +156,7 @@ or not it answers, so a database of a test's own there takes it, on one that ref
 or folder it reaches it and whether or not that server is up, or one that reaches no
 board (as with no server named and none recorded for its repository), keeps the bounds as
 they are, whatever it names. `tools/record.sh` waits `TASKS_RECORDER_PROBE_WAIT` seconds for
-its recorder's probe instead of 2 (below): a test's, taken wherever it is named, since the
+its recorder's probe instead of 60 (below): a test's, taken wherever it is named, since the
 probe reaches no board and a live board's waits are the recorder's own.
 `TASKS_RUN_END_MARK=FILE` makes the
 recorder create FILE (a relative name from the run's folder) once it has stamped its command's
@@ -177,20 +183,21 @@ answers within 1 s, probed until one does
 (`record_script::the_recorder_answers_its_probe_well_within_the_scripts_own_wait`).
 
 **What.** Each operation is `operations/<id>.json` in the work folder, rewritten
-whole (a file of its own renamed over it): first once the board said which task it is
-for, queued, or running when COMMAND started by then; running once COMMAND started,
+whole (a file of its own renamed over it): first queued, before COMMAND starts, with the
+session and task its command line or environment names; again once the board said which task
+it is for; running once COMMAND started,
 rewritten every 2 s while it runs (its beat, with its latest `reading` on macOS), and
 finished with how it ended. Every
 recorder, of any build, locks `operations/<id>.lease` before it writes its record and
 holds it until it finished: the sweep (below) relies on that across builds. This one
-takes it before COMMAND starts, waiting at most 50 ms, and on macOS writes in it the
+takes it before COMMAND starts, and on macOS writes in it the
 process COMMAND is (`PID` and a newline), so a run its caller starts once COMMAND ended
 finds it in flight, and one started while COMMAND runs sees that it still runs
 ([RUNS](RUNS.md)).
 Its times are stamped as they happen: queued when `tasks run` was called, started
 when COMMAND did (on macOS, when the recorder told it to exec), ended when its end
 came, each seen by a thread of the recorder's own while the board is asked which task
-it is for; the record is written once that is known.
+it is for.
 
 | Field | Meaning |
 | --- | --- |
@@ -420,9 +427,10 @@ build|test LABEL COMMAND...`). A tree without `tools/record.sh` runs them as the
 Its recorder is `TASKS_RECORDER` when it names one, else this checkout's prepared
 `.target/bin/tasks`, else that of the main checkout a worktree belongs to
 (`tools/rs-bin.sh --link tasks` prepares it); finding it starts no process. With
-`TASKS_RECORDER=off`, or no recorder that answers the probe within 2 s (none built, an
-older one, or a hung or slow one, as the first run of a binary linked a moment ago can
-be; a test's `TASKS_RECORDER_PROBE_WAIT` names other seconds), the command is exec'd as it is; a recorder that answers `run 1` alone records it
+`TASKS_RECORDER=off`, or no recorder that answers the probe (none built, or an older one), the
+command is exec'd as it is. A slow probe is waited for, as the first run of a binary linked a
+moment ago can be; one not ended after 60 s (a test's `TASKS_RECORDER_PROBE_WAIT` names other
+seconds) refuses the command with status 125. A recorder that answers `run 1` alone records it
 with no pipeline at top level, and no step inside a run. The freshness build before
 `just tasks` or `just symphony` is not recorded.
 

@@ -13,8 +13,8 @@
 //! whatever ends the one, SIGKILL included, ends the other. First it forks its recorder, detached
 //! in a session of its own with none of the caller's streams open and out of its folder (at the
 //! root, so it is never a process working in the command's checkout), which watches that process
-//! through a kqueue (its exec, its exit and its status) and records it; the command waits at most
-//! [`READY`] to hear the recorder watches it, and runs unrecorded otherwise. Elsewhere, and in a
+//! through a kqueue (its exec, its exit and its status) and records it; the command starts once the
+//! recorder says it wrote its first record, however slow the machine. Elsewhere, and in a
 //! caller's process ([`super::main`]), it runs COMMAND as its child and waits for it: as the
 //! `tasks` binary it passes the hang-up, interrupt, quit and terminate signals its caller left at
 //! their default to the command, and ends by the signal that ended it. The command's end is seen
@@ -36,8 +36,9 @@
 //! recorder it starts records it as its parent. That read holds up no time it records: the
 //! operation is queued when `tasks run` was called, started when its command did (on macOS, when
 //! its recorder told it to exec) and ended when its end came, each seen as it happens, by a thread
-//! of its own while the board is asked; the record is written once the board answered or the wait
-//! ran out.
+//! of its own while the board is asked. The record is written queued before the command starts, with
+//! the session and task the command line or the environment names, and again once the board answered
+//! or the wait ran out.
 //!
 //! While its command runs, the recorder tells the board ([`Board`]) at its first beat, every
 //! [`SEEN`] and once more as the command ends: its record as it is then, which the other machines
@@ -49,8 +50,10 @@
 //! ([`recorded::unsent`]), so one the board did not take is sent by the next recorder or board
 //! command ([`recorded::send`]).
 //!
-//! Nothing it records reaches the command's streams: a record it cannot write leaves the command
-//! running as it would unrecorded. Capturing stdout and stderr ([`crate::run_logs`]) is the one
+//! Where there is a work folder a command never runs unrecorded: one whose first record cannot be
+//! written, or whose recorder ended before it wrote it, is not started ([`UNRECORDED`]). Where there
+//! is none ([`recorded::folder`]) it runs as it is. Nothing recorded reaches a running command's
+//! streams. Capturing stdout and stderr ([`crate::run_logs`]) is the one
 //! exception, by what its caller handed it ([`keeps`]). Pipelines retain that log; an ordinary
 //! operation uses it to classify refusals and empty checks, then removes it. Both retain actual
 //! arguments and classification in `Record::invocation`, independent of a pipeline.
@@ -67,8 +70,11 @@
 //! pipes, and the command takes them as its stdout and stderr only once it did; elsewhere the
 //! command is its child on them.
 //!
-//! It says something only of a command line it cannot read (2) and of a command that cannot start
-//! (127, or 126, as a shell says them). `tasks run --probe` answers [`PROBE`]: what a wrapper asks
+//! It says something only of a command line it cannot read (2), of a command it does not start as
+//! it cannot record it ([`UNRECORDED`]) and of one that cannot start (127, or 126, as a shell says
+//! them). A recorder killed while its command runs says nothing, as on macOS no process of its own
+//! is left to: the next recorder's sweep ends that operation with no exit
+//! ([`recorded::sweep`]), which is no green. `tasks run --probe` answers [`PROBE`]: what a wrapper asks
 //! before it hands a build to a `tasks` that may be older than this command.
 //!
 //! An operation is also a run, or a step of one, which the day files keep a line of
@@ -89,7 +95,7 @@
 //! writes the latest reading into the running record ([`recorded::CpuReading`]): what a reader, or a
 //! test, waits on to know the processes it holds were read.
 //!
-//! The bounds the machine's speed meets ([`READY`], [`WAIT`], [`GIT_WAIT`], [`RERUN_WAIT`] and
+//! The bounds the machine's speed meets ([`WAIT`], [`GIT_WAIT`], [`RERUN_WAIT`] and
 //! [`crate::runs::LOCK_WAIT`]) are a test's to scale, on a scratch board's database alone
 //! ([`SCALE_VAR`], [`Waits`]), so a loaded machine never decides what a test's run records; a run
 //! on the live board's database keeps them whatever it names.
@@ -118,9 +124,9 @@ const WAIT: Duration = Duration::from_secs(1);
 /// monitor's heartbeat, well inside the 90 s a session reads live for after one
 /// ([`crate::health::LIVE_SECONDS`]), and never the record's own [`BEAT`].
 const SEEN: Duration = Duration::from_secs(20);
-/// How long a command waits to hear its recorder watches it before it runs unrecorded.
-#[cfg(target_os = "macos")]
-const READY: Duration = Duration::from_secs(1);
+/// The code of a command not started as it could not be recorded: what `env` and `timeout` answer
+/// for a failure of their own.
+pub const UNRECORDED: i32 = 125;
 /// Names the task a run is for in place of the one its session holds: what an orchestrator, or a
 /// subagent with no session of its own, sets for the builds and tests it runs for a task.
 pub const TASK_VAR: &str = "TASKS_TASK";
@@ -135,7 +141,7 @@ pub const PROBE: &str = "run 1\nrun 2\nrun 3";
 #[cfg(target_os = "macos")]
 const SAMPLE: Duration = Duration::from_millis(250);
 /// The longest git is asked a run's tree and whether its checkout is clean, before its command
-/// starts: well inside the second its command waits for its recorder on macOS.
+/// starts: that command waits for it.
 const GIT_WAIT: Duration = Duration::from_millis(600);
 /// The longest a recorder apart from its command waits for an earlier run it may repeat to end.
 const RERUN_WAIT: Duration = Duration::from_secs(5);
@@ -342,8 +348,8 @@ fn trigger(env: &Env, handle: Option<&str>) -> String {
         .to_owned()
 }
 
-/// How long a run waits on what the machine's speed decides: its recorder's word that it watches
-/// its command ([`READY`]), the board's answer ([`WAIT`]), git's ([`GIT_WAIT`]) and, apart from its
+/// How long a run waits on what the machine's speed decides: the board's answer ([`WAIT`]), git's
+/// ([`GIT_WAIT`]) and, apart from its
 /// command, another recorder's end line ([`RERUN_WAIT`]) and its hold on the day files' lock
 /// ([`crate::runs::LOCK_WAIT`]), each its own bound times a scale. The scale is 1 but where a test
 /// names one ([`SCALE_VAR`]) and the board the run reaches is on a database other than the live
@@ -386,12 +392,6 @@ impl Waits {
     /// How long git is asked a run's tree and whether its checkout is clean.
     fn git(self) -> Duration {
         GIT_WAIT * self.0
-    }
-
-    /// How long a command waits to hear its recorder watches it.
-    #[cfg(target_os = "macos")]
-    fn ready(self) -> Duration {
-        READY * self.0
     }
 
     /// How long a recorder apart from its command waits for an earlier run it may repeat to end.
@@ -453,23 +453,38 @@ pub fn run(
     child(&asked, env, err, process)
 }
 
+/// The command not started, as `why` left it with no record in the work folder `folder`: said on
+/// `err`, and its code.
+fn unrecorded(folder: &Path, why: &io::Error, err: &mut dyn Write) -> i32 {
+    let _ = writeln!(
+        err,
+        "tasks run: the command was not started, as it could not be recorded in {}: {why}",
+        folder.display()
+    );
+    UNRECORDED
+}
+
+/// The session and the task `asked` or `env` names, the board not asked: no task when neither
+/// names one, and none inside when the one named is no identity.
+fn named(asked: &Asked, env: &Env) -> (Option<String>, Option<Option<String>>) {
+    let identity = |name: &String| super::machine_work::identity(name);
+    let handle = (asked.handle.clone()).or_else(|| env.var("TASKS_SESSION").map(str::to_owned));
+    let task = (asked.task.clone()).or_else(|| env.var(TASK_VAR).map(str::to_owned));
+    (
+        handle.filter(identity),
+        task.map(|task| Some(task).filter(identity)),
+    )
+}
+
 /// The session and the task `asked` runs for in `env`: the task named, else as the board says
 /// ([`crate::store::Store::run_for`]: the given session's, the live session placed in this linked
 /// worktree's, the branch's, the live session the Claude Code session binds), asked for at most
 /// `wait`.
 fn attributed(asked: &Asked, env: &Env, wait: Duration) -> (Option<String>, Option<String>) {
     let identity = |name: &String| super::machine_work::identity(name);
-    let handle = asked
-        .handle
-        .clone()
-        .or_else(|| env.var("TASKS_SESSION").map(str::to_owned))
-        .filter(identity);
-    let named = asked
-        .task
-        .clone()
-        .or_else(|| env.var(TASK_VAR).map(str::to_owned));
-    if let Some(task) = named {
-        return (handle, Some(task).filter(identity));
+    let (handle, task) = named(asked, env);
+    if let Some(task) = task {
+        return (handle, task);
     }
     let checkout = crate::git::checkout(&env.cwd);
     let place = crate::store::RunPlace {
@@ -588,15 +603,20 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
     let originals = (keeps != Keeps::Nothing)
         .then(originals)
         .and_then(Result::ok);
-    // Its lease, and a run's tree and whether its checkout is clean, and its log, before its command
-    // starts.
-    let mut prepared =
-        recorded::folder(env)
-            .zip(recorded::new_id().ok())
-            .and_then(|(folder, id)| {
-                let logged = originals.as_ref().map(|_| queued_at);
-                Prepared::new(folder, id, (asked, None, logged), env, waits).ok()
-            });
+    // Its lease, a run's tree and whether its checkout is clean, its log and its first record,
+    // before its command starts.
+    let mut prepared = None;
+    if let Some(folder) = recorded::folder(env) {
+        let made = recorded::new_id().and_then(|id| {
+            let queued = (queued_at, originals.is_some());
+            let prepared = Prepared::new(folder.clone(), id, (asked, None), queued, env, waits)?;
+            prepared.written()
+        });
+        match made {
+            Ok(made) => prepared = Some(made),
+            Err(why) => return unrecorded(&folder, &why, err),
+        }
+    }
     let (mut tee, mut source) = (None, None);
     match prepared
         .as_mut()
@@ -610,7 +630,9 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
         }
         logged => tee = logged,
     }
-    let id = prepared.as_ref().map(|prepared| prepared.id.clone());
+    let id = prepared
+        .as_ref()
+        .map(|prepared| prepared.record.operation_id.clone());
     let mut command = if process {
         sys::command(&asked.command[0])
     } else {
@@ -642,7 +664,7 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
     {
         command.env(
             crate::runs::empty::REPORT_VAR,
-            crate::runs::empty::report(&prepared.folder, &prepared.id),
+            crate::runs::empty::report(&prepared.folder, &prepared.record.operation_id),
         );
     }
     if tee.is_some() {
@@ -652,8 +674,7 @@ fn child(asked: &Asked, env: &Env, err: &mut dyn Write, process: bool) -> i32 {
     }
     // Its caller waits on it: the board's answer, and no other run's end, nor a held lock.
     let begin = |prepared: Option<Prepared>, started: Option<Start>| {
-        let recording =
-            Recording::begin(prepared?, asked, env, (queued_at, started), false).ok()?;
+        let recording = Recording::begin(prepared?, asked, env, started, false);
         recording.sweep();
         Some(recording)
     };
@@ -1011,16 +1032,14 @@ impl Drop for Lease {
     }
 }
 
-/// What a recorder knows before its command starts: its operation's lease, taken, and for a run or
-/// a step, the commit, its tree and whether the checkout was clean then, and its log, made.
+/// What a recorder has before its command starts: its operation's lease, taken, its log, made, and
+/// its record, queued, with what is known without the board: for a run or a step, the commit, its
+/// tree and whether the checkout was clean then.
 struct Prepared {
     folder: PathBuf,
-    id: String,
+    path: PathBuf,
     lease: Lease,
-    commit: Option<String>,
-    /// Its role, the tree and whether the checkout differed from its commit: none for an operation
-    /// of the work folder alone.
-    run: Option<(Role, Option<String>, Option<bool>)>,
+    record: Record,
     /// The day files' folder its lines go to, when it has one.
     runs: Option<PathBuf>,
     /// The day-file folder for a pipeline, otherwise the operation folder for a transient log.
@@ -1033,16 +1052,17 @@ struct Prepared {
 }
 
 impl Prepared {
-    /// The lease of the operation `id` of `asked` in `env` taken in the work folder `folder`, never
-    /// waited for longer than [`crate::runs::BRIEF_WAIT`] (a new file only a sweep's look holds, for
-    /// an instant), naming the process its command is when that is known; then a run's or a step's
-    /// tree and cleanliness asked of git for as long as its `waits` say ([`GIT_WAIT`]), and, when
-    /// its command's streams can be copied (`queued_at`, the time it was asked for), its log made in
-    /// its day files' folder.
+    /// The lease of the operation `id` of `asked` in `env` taken in the work folder `folder` (a new
+    /// file only a sweep's look holds, for an instant), naming the process its command is when that
+    /// is known; then a run's or a step's tree and cleanliness asked of git for as long as its
+    /// `waits` say ([`GIT_WAIT`]), and, when its command's streams can be copied (`logged`), its log
+    /// made in its day files' folder. Its record, asked for at `queued_at`, is not written yet
+    /// ([`Prepared::written`]).
     fn new(
         folder: PathBuf,
         id: String,
-        (asked, command, queued_at): (&Asked, Option<u32>, Option<f64>),
+        (asked, command): (&Asked, Option<u32>),
+        (queued_at, logged): (f64, bool),
         env: &Env,
         waits: Waits,
     ) -> io::Result<Prepared> {
@@ -1055,12 +1075,9 @@ impl Prepared {
             .create_new(true)
             .open(&path)?;
         let mut lease = Lease { lock: None, path };
-        lease.lock = crate::runs::lock_within(file, crate::runs::BRIEF_WAIT)?;
-        let Some(FileLock(file)) = &lease.lock else {
-            return Err(io::Error::from(io::ErrorKind::WouldBlock));
-        };
+        let lock = lease.lock.insert(FileLock::hold(file)?);
         if let Some(pid) = command {
-            (&*file).write_all(format!("{pid}\n").as_bytes())?;
+            (&lock.0).write_all(format!("{pid}\n").as_bytes())?;
         }
         let commit = asked.commit.clone().or_else(|| commit(&env.cwd));
         let run = role(asked, env).map(|role| {
@@ -1075,26 +1092,113 @@ impl Prepared {
         } else {
             folder.clone()
         };
-        let log = match queued_at {
-            Some(at) => {
-                let name = crate::run_logs::name(&id, at);
-                crate::run_logs::create(&logs, &name)
-                    .ok()
-                    .map(|file| (name, Some(file)))
-            }
-            _ => None,
+        let log = if logged {
+            let name = crate::run_logs::name(&id, queued_at);
+            crate::run_logs::create(&logs, &name)
+                .ok()
+                .map(|file| (name, Some(file)))
+        } else {
+            None
+        };
+        let (handle, task) = named(asked, env);
+        let branch = asked.branch.clone().or_else(|| {
+            crate::git::checkout(&env.cwd)
+                .map(|(_, branch)| branch)
+                .filter(|branch| !branch.is_empty())
+        });
+        let argv: Vec<String> = asked
+            .command
+            .iter()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect();
+        let run = run.map(|(Role { pipeline, step }, tree, dirty)| Run {
+            pipeline,
+            step,
+            trigger: trigger(env, handle.as_deref()),
+            project: project(env),
+            tree,
+            dirty,
+            rerun_of: None,
+            cpu_s: None,
+            cpu_partial: None,
+            runs: runs
+                .as_ref()
+                .and_then(|runs| runs.to_str())
+                .filter(|runs| runs.len() <= recorded::MAX_TEXT)
+                .map(str::to_owned),
+            log: log
+                .as_ref()
+                .filter(|_| runs.is_some())
+                .map(|(name, _)| name.clone()),
+            log_bytes: None,
+            refused: None,
+            argv: argv.clone(),
+            no_tests: None,
+            selects_checks: asked.selects_checks,
+        });
+        let path = operations.join(format!("{id}.json"));
+        let record = Record {
+            version: 1,
+            operation_id: id,
+            parent_id: env
+                .var(recorded::PARENT_VAR)
+                .filter(|parent| recorded::nonce(parent))
+                .map(str::to_owned),
+            phase: asked.phase,
+            label: recorded::bounded(&asked.label()),
+            state: Step::Queued,
+            handle,
+            task: task.flatten(),
+            checkout: recorded::bounded(&env.cwd.to_string_lossy()),
+            branch: branch.map(|branch| recorded::bounded(&branch)),
+            commit,
+            machine_id: machine_id(env),
+            host: recorded::bounded(&sys::hostname()),
+            pid: std::process::id(),
+            child_pid: None,
+            queued_at,
+            started_at: None,
+            ended_at: None,
+            beat_at: crate::store::now(),
+            exit_code: None,
+            signal: None,
+            reason: String::new(),
+            run,
+            reading: None,
+            invocation: Some(recorded::Invocation {
+                argv,
+                selects_checks: asked.selects_checks,
+                ..recorded::Invocation::default()
+            }),
         };
         Ok(Prepared {
             folder,
-            id,
+            path,
             lease,
-            commit,
-            run,
+            record,
             runs,
             logs,
             log,
             waits,
         })
+    }
+
+    /// Itself once its record is written, which is what its command starts on; nothing of it left
+    /// when that cannot be.
+    fn written(self) -> io::Result<Prepared> {
+        match recorded::write(&self.path, &self.record) {
+            Ok(()) => Ok(self),
+            Err(why) => {
+                self.forgotten();
+                Err(why)
+            }
+        }
+    }
+
+    /// Nothing of it left: its command never started.
+    fn forgotten(mut self) {
+        self.unlogged();
+        let _ = fs::remove_file(&self.path);
     }
 
     /// Its log's file, for its copy to write: none for an operation that keeps no log.
@@ -1106,6 +1210,9 @@ impl Prepared {
     fn unlogged(&mut self) {
         if let Some((name, _)) = self.log.take() {
             let _ = fs::remove_file(self.logs.join(name));
+            if let Some(run) = &mut self.record.run {
+                run.log = None;
+            }
         }
     }
 }
@@ -1128,127 +1235,54 @@ struct Recording {
 }
 
 impl Recording {
-    /// Its record written as `prepared` was, as `asked` in `env`, asked for at `queued_at`: running
-    /// since `started` when its command started, else queued. The task it is for is asked of the
-    /// board first, for as long as its waits say ([`WAIT`]), then the run it repeats read (by a
+    /// `prepared`'s record written again with what is slower to know, as `asked` in `env`: running
+    /// since `started` when its command started, else queued still. The task it is for is asked of
+    /// the board first, for as long as its waits say ([`WAIT`]), then the run it repeats read (by a
     /// recorder `apart` from its command's caller, once each earlier run that may be that one
     /// ended, waiting [`RERUN_WAIT`] at most); the times were stamped before. A run or a step that
-    /// started appends its start line.
+    /// started appends its start line. A write that fails leaves the record as it was, and the next
+    /// says it all again.
     fn begin(
         prepared: Prepared,
         asked: &Asked,
         env: &Env,
-        (queued_at, started): (f64, Option<Start>),
+        started: Option<Start>,
         apart: bool,
-    ) -> io::Result<Recording> {
+    ) -> Recording {
         let Prepared {
             folder,
-            id,
+            path,
             lease,
-            commit,
-            run,
+            mut record,
             runs,
             logs,
             log,
             waits,
         } = prepared;
-        let (handle, task) = attributed(asked, env, waits.board());
-        let branch = asked.branch.clone().or_else(|| {
-            crate::git::checkout(&env.cwd)
-                .map(|(_, branch)| branch)
-                .filter(|branch| !branch.is_empty())
-        });
-        let label = recorded::bounded(&asked.label());
-        let run = run.map(|(Role { pipeline, step }, tree, dirty)| {
-            let rerun_of = match (&runs, &tree, dirty) {
-                (Some(runs), Some(tree), Some(false)) => {
-                    let same = crate::runs::Same {
-                        pipeline: &pipeline,
-                        step: step.as_deref(),
-                        label: &label,
-                        tree,
-                    };
-                    if apart {
-                        settled(&folder, &id, same, queued_at, waits.rerun());
-                    }
-                    crate::runs::rerun_of(runs, same, queued_at)
+        (record.handle, record.task) = attributed(asked, env, waits.board());
+        if let Some(run) = &mut record.run {
+            run.trigger = trigger(env, record.handle.as_deref());
+            if let (Some(runs), Some(tree), Some(false)) = (&runs, &run.tree, run.dirty) {
+                let same = crate::runs::Same {
+                    pipeline: &run.pipeline,
+                    step: run.step.as_deref(),
+                    label: &record.label,
+                    tree,
+                };
+                let before = record.queued_at;
+                if apart {
+                    settled(&folder, &record.operation_id, same, before, waits.rerun());
                 }
-                _ => None,
-            };
-            Run {
-                pipeline,
-                step,
-                trigger: trigger(env, handle.as_deref()),
-                project: project(env),
-                tree,
-                dirty,
-                rerun_of,
-                cpu_s: None,
-                cpu_partial: None,
-                runs: runs
-                    .as_ref()
-                    .and_then(|runs| runs.to_str())
-                    .filter(|runs| runs.len() <= recorded::MAX_TEXT)
-                    .map(str::to_owned),
-                log: log
-                    .as_ref()
-                    .filter(|_| runs.is_some())
-                    .map(|(name, _)| name.clone()),
-                log_bytes: None,
-                refused: None,
-                argv: asked
-                    .command
-                    .iter()
-                    .map(|word| word.to_string_lossy().into_owned())
-                    .collect(),
-                no_tests: None,
-                selects_checks: asked.selects_checks,
+                run.rerun_of = crate::runs::rerun_of(runs, same, before);
             }
-        });
-        let path = folder.join(recorded::OPERATIONS).join(format!("{id}.json"));
-        let record = Record {
-            version: 1,
-            operation_id: id,
-            parent_id: env
-                .var(recorded::PARENT_VAR)
-                .filter(|parent| recorded::nonce(parent))
-                .map(str::to_owned),
-            phase: asked.phase,
-            label,
-            state: if started.is_some() {
-                Step::Running
-            } else {
-                Step::Queued
-            },
-            handle,
-            task,
-            checkout: recorded::bounded(&env.cwd.to_string_lossy()),
-            branch: branch.map(|branch| recorded::bounded(&branch)),
-            commit,
-            machine_id: machine_id(env),
-            host: recorded::bounded(&sys::hostname()),
-            pid: std::process::id(),
-            child_pid: started.map(|(pid, _)| pid),
-            queued_at,
-            started_at: started.map(|(_, at)| at),
-            ended_at: None,
-            beat_at: crate::store::now(),
-            exit_code: None,
-            signal: None,
-            reason: String::new(),
-            run,
-            reading: None,
-            invocation: Some(recorded::Invocation {
-                argv: asked
-                    .command
-                    .iter()
-                    .map(|word| word.to_string_lossy().into_owned())
-                    .collect(),
-                selects_checks: asked.selects_checks,
-                ..recorded::Invocation::default()
-            }),
-        };
-        recorded::write(&path, &record)?;
+        }
+        if let Some((pid, at)) = started {
+            record.state = Step::Running;
+            record.child_pid = Some(pid);
+            record.started_at = Some(at);
+        }
+        record.beat_at = crate::store::now();
+        let _ = recorded::write(&path, &record);
         let board = Board {
             env: env.clone(),
             handle: (record.handle.clone()).filter(|_| record.parent_id.is_none()),
@@ -1273,7 +1307,7 @@ impl Recording {
         if started.is_some() {
             recording.line(&recording.held());
         }
-        Ok(recording)
+        recording
     }
 
     /// The operations in its folder whose recorders are gone, finished, and the end line of each
@@ -1464,7 +1498,7 @@ pub(crate) fn ended_within(env: &Env) -> Duration {
 mod supervised {
     use super::{
         Asked, BEAT, Cpu, Keeps, Prepared, Recording, SAMPLE, Waits, cpu_seconds, kept, role,
-        unstarted,
+        unrecorded, unstarted,
     };
     use crate::channel::{self, RecvTimeoutError};
     use crate::cli::Env;
@@ -1472,7 +1506,7 @@ mod supervised {
     use crate::lock::Recovered as _;
     use crate::run_logs::{Copying, Files, Source, Stream};
     use std::ffi::CString;
-    use std::io::{self, Write};
+    use std::io::{self, Read as _, Write};
     use std::os::fd::{AsRawFd, FromRawFd as _, OwnedFd};
     use std::os::unix::ffi::OsStrExt as _;
     use std::sync::{Arc, Mutex};
@@ -1505,17 +1539,21 @@ mod supervised {
         // A run's log, kept as [`super::keeps`] says from this process's own streams: through pipes
         // its recorder copies on, once it says it does, or from its caller's files.
         let tee = Tee::new(kept());
-        if let Ok(id) = recorded::new_id()
-            && let Some(teed) = watched(asked, env, (&id, queued_at), waits, tee.as_ref())
-        {
+        if let Some(folder) = recorded::folder(env) {
+            let started = recorded::new_id().and_then(|id| {
+                let teed = watched((asked, env), &folder, (&id, queued_at), waits, tee.as_ref())?;
+                Ok((id, teed))
+            });
+            let (id, teed) = match started {
+                Ok(started) => started,
+                Err(why) => return unrecorded(&folder, &why, err),
+            };
             if teed && let Some(tee) = &tee {
                 tee.redirect();
             }
             // SAFETY: this process runs one thread: nothing reads its environment beside this.
             unsafe { std::env::set_var(recorded::PARENT_VAR, &id) };
-            if asked.selects_checks
-                && let Some(folder) = recorded::folder(env)
-            {
+            if asked.selects_checks {
                 // SAFETY: as above, before exec in the single-threaded command process.
                 unsafe {
                     std::env::set_var(
@@ -1620,29 +1658,31 @@ mod supervised {
         }
     }
 
-    /// Whether a recorder forked now watches this process, as the operation `id` asked for at
-    /// `queued_at`, and whether it copies `tee`'s streams: told on a pipe of their own, within as
-    /// long as its `waits` say ([`super::READY`]); none when it does not watch it.
+    /// Whether a recorder forked now, which watches this process as the operation `id` asked for at
+    /// `queued_at` and wrote its record in `folder`, copies `tee`'s streams: told on a pipe of
+    /// their own, waited for however slow it is, as one that ends says so by the pipe's end; else
+    /// why there is no record.
     fn watched(
-        asked: &Asked,
-        env: &Env,
+        (asked, env): (&Asked, &Env),
+        folder: &std::path::Path,
         (id, queued_at): (&str, f64),
         waits: Waits,
         tee: Option<&Tee>,
-    ) -> Option<bool> {
-        let (told, tell) = pipe().ok()?;
+    ) -> io::Result<bool> {
+        let (told, tell) = pipe()?;
         // SAFETY: getpid and getppid cannot fail.
         let (target, caller) = unsafe { (libc::getpid(), libc::getppid()) };
         // SAFETY: this process runs one thread, so its child may run what follows.
         match unsafe { libc::fork() } {
-            -1 => None,
+            -1 => Err(io::Error::last_os_error()),
             0 => {
                 drop(told);
                 // SAFETY: as above: the grandchild records, and its parent ends at once, so the
                 // command has no child of the recorder's to wait for.
                 if unsafe { libc::fork() } == 0 {
                     let place = (target, caller);
-                    record(place, &tell, (asked, env), (id, queued_at), waits, tee);
+                    let queued = (id, queued_at);
+                    record(place, tell, (asked, env), folder, queued, waits, tee);
                 }
                 // SAFETY: ends the child between without the runtime's exit, which is the caller's.
                 unsafe { libc::_exit(0) }
@@ -1655,19 +1695,31 @@ mod supervised {
                     && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted
                 {
                 }
-                match ready(&told, waits.ready()) {
-                    Some(WATCHED) => Some(false),
-                    Some(TEED) => Some(tee.is_some_and(|tee| tee.pipes.is_some())),
-                    _ => None,
+                let mut told = std::fs::File::from(told);
+                let mut said = [0; SAID];
+                let read = loop {
+                    match told.read(&mut said) {
+                        Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                        read => break read?,
+                    }
+                };
+                match said.get(..read).unwrap_or_default() {
+                    [WATCHED] => Ok(false),
+                    [TEED] => Ok(true),
+                    [] => Err(io::Error::other("its recorder ended before it wrote it")),
+                    why => Err(io::Error::other(String::from_utf8_lossy(why).into_owned())),
                 }
             }
         }
     }
 
-    /// What a recorder says once it watches its command, and copies none of its streams.
+    /// What a recorder says once it wrote its command's record, and copies none of its streams.
     const WATCHED: u8 = b'1';
-    /// What it says once it watches its command and copies its streams.
+    /// What it says once it wrote its command's record and copies its streams.
     const TEED: u8 = b'2';
+    /// The most it says, in one write, which the pipe passes on whole: one of those two alone, else
+    /// why it wrote no record.
+    const SAID: usize = 512;
 
     /// A pipe, both its ends close-on-exec: the command holds neither.
     fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
@@ -1689,41 +1741,18 @@ mod supervised {
         Ok((read, write))
     }
 
-    /// What the recorder said on `told`, `within` ([`super::READY`], or a test's scale of it), once
-    /// it watches this process ([`WATCHED`] or [`TEED`]); none when it said nothing by then.
-    fn ready(told: &OwnedFd, within: Duration) -> Option<u8> {
-        let deadline = Instant::now() + within;
-        loop {
-            let left = deadline.saturating_duration_since(Instant::now());
-            let mut poll = libc::pollfd {
-                fd: told.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            let wait = libc::c_int::try_from(left.as_millis()).unwrap_or(libc::c_int::MAX);
-            // SAFETY: one pollfd, alive through the call.
-            match unsafe { libc::poll(&raw mut poll, 1, wait) } {
-                1 => break,
-                -1 if io::Error::last_os_error().kind() == io::ErrorKind::Interrupted => {}
-                _ => return None,
-            }
-        }
-        let mut byte = 0_u8;
-        // SAFETY: reads at most one byte into it.
-        (unsafe { libc::read(told.as_raw_fd(), (&raw mut byte).cast(), 1) } == 1).then_some(byte)
-    }
-
     /// The recorder: out of the caller's session, streams and folder, it watches `target`, takes the
-    /// operation's lease, reads a run's tree and cleanliness and, given `tee`, makes its log and
-    /// starts copying its streams or marks its caller's files; and says so on `tell` when it has a
-    /// work folder to record it in ([`TEED`] when it copies streams, else [`WATCHED`]). Then it
-    /// records the operation `id` asked for at `queued_at` until `target` ends, waiting on git and
-    /// the board as its `waits` say, and ends once the streams it copies ended. Told, the command
-    /// execs: that is its start.
+    /// operation's lease in `folder`, reads a run's tree and cleanliness and, given `tee`, makes its
+    /// log and starts copying its streams or marks its caller's files, and writes its first record;
+    /// and says so on `tell` ([`TEED`] when it copies streams, else [`WATCHED`]), or why it could
+    /// not. Then it records the operation `id` asked for at `queued_at` until `target` ends,
+    /// waiting on git and the board as its `waits` say, and ends once the streams it copies ended.
+    /// Told, the command execs: that is its start.
     fn record(
         (target, caller): (libc::pid_t, libc::pid_t),
-        tell: &OwnedFd,
+        tell: OwnedFd,
         (asked, env): (&Asked, &Env),
+        folder: &std::path::Path,
         (id, queued_at): (&str, f64),
         waits: Waits,
         tee: Option<&Tee>,
@@ -1738,35 +1767,33 @@ mod supervised {
         keep.extend(tee.map(Tee::kept).into_iter().flatten());
         detach(&keep);
         leave(&env.cwd);
-        let mut prepared = watch
-            .as_ref()
-            .ok()
-            .and_then(|_| recorded::folder(env))
-            .and_then(|folder| {
-                let command = Some(target.unsigned_abs());
-                let logged = tee.map(|_| queued_at);
-                Prepared::new(folder, id.to_owned(), (asked, command, logged), env, waits).ok()
-            });
+        let mut begun = watch.and_then(|watch| {
+            let asked = (asked, Some(target.unsigned_abs()));
+            let queued = (queued_at, tee.is_some());
+            let prepared =
+                Prepared::new(folder.to_owned(), id.to_owned(), asked, queued, env, waits)?;
+            Ok((watch, prepared))
+        });
         // Its copy starts, or its caller's files are marked, before its command hears it is kept:
         // a copy that cannot start keeps none.
-        let source = tee
-            .zip(prepared.as_mut().and_then(Prepared::log_file))
-            .and_then(|(tee, log)| tee.source(log).ok());
-        if let (None, Some(prepared)) = (&source, &mut prepared) {
+        let log = begun.as_mut().ok().and_then(|(_, made)| made.log_file());
+        let source = tee.zip(log).and_then(|(tee, log)| tee.source(log).ok());
+        if let (None, Ok((_, prepared))) = (&source, &mut begun) {
             prepared.unlogged();
         }
+        let begun = begun.and_then(|(watch, prepared)| Ok((watch, prepared.written()?)));
         let start = (target.unsigned_abs(), crate::store::now());
-        let said = if matches!(source, Some(Source::Copying(_))) {
-            TEED
-        } else {
-            WATCHED
+        let said = match &begun {
+            Ok(_) if matches!(source, Some(Source::Copying(_))) => vec![TEED],
+            Ok(_) => vec![WATCHED],
+            Err(why) => why.to_string().into_bytes(),
         };
-        let told = prepared.is_some()
-            // SAFETY: writes one byte from it; a command gone on without it hears nothing.
-            && unsafe { libc::write(tell.as_raw_fd(), (&raw const said).cast(), 1) } == 1;
-        // The command waited for no more than that.
-        match (told, watch, prepared) {
-            (true, Ok(watch), Some(prepared)) => {
+        // One write, read whole by a command that waited for no more than that.
+        let mut tell = std::fs::File::from(tell);
+        let told = tell.write_all(said.get(..SAID).unwrap_or(&said)).is_ok();
+        drop(tell);
+        match begun {
+            Ok((watch, prepared)) if told => {
                 // Read on a thread of its own, so what it sees is stamped as it comes while the
                 // board is asked which task this is for.
                 let (tell, heard) = channel::channel();
@@ -1778,16 +1805,14 @@ mod supervised {
                     let place = (target, caller);
                     watching(&watch, &tell, place, (&read, ending), mark.as_deref());
                 });
-                let begun = Recording::begin(prepared, asked, env, (queued_at, None), true);
-                if let Ok(recording) = begun {
-                    recording.sweep();
-                    let drain = source.as_ref().map(|source| (source, waits.drain()));
-                    follow(&heard, recording, start, &latest, drain);
-                }
+                let recording = Recording::begin(prepared, asked, env, None, true);
+                recording.sweep();
+                let drain = source.as_ref().map(|source| (source, waits.drain()));
+                follow(&heard, recording, start, &latest, drain);
             }
-            // Gone on unrecorded, its command keeps its own streams: nothing to keep.
-            (_, _, Some(mut prepared)) => prepared.unlogged(),
-            _ => {}
+            // The process that was to be its command ended before it heard.
+            Ok((_, prepared)) => prepared.forgotten(),
+            Err(_) => {}
         }
         // What its command and the processes it left write is copied on to their end.
         if let Some(source) = source {
@@ -3191,16 +3216,12 @@ mod tests {
         };
         assert_eq!(Waits::of(&env(&[])), Waits::OWN);
         let own = Waits::OWN;
-        #[cfg(target_os = "macos")]
-        assert_eq!(own.ready(), READY);
         assert_eq!(
             (own.board(), own.git(), own.rerun(), own.lock()),
             (WAIT, GIT_WAIT, RERUN_WAIT, crate::runs::LOCK_WAIT)
         );
         let scaled = at("20");
         assert_eq!(scaled, Waits(20));
-        #[cfg(target_os = "macos")]
-        assert_eq!(scaled.ready(), Duration::from_secs(20));
         assert_eq!(
             (scaled.board(), scaled.git(), scaled.rerun(), scaled.lock()),
             (

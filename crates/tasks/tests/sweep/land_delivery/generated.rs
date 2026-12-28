@@ -379,7 +379,7 @@ fn a_generator_that_records_no_test_at_the_commit_it_made_is_red_and_nothing_is_
     write(&r.root, "src/a.txt", "a\n");
     git(&r.root, &["add", "src"]);
     // It makes the bundle, again for the task too, and records nothing: as a project's check runs
-    // unrecorded when the recorder does not answer it in time (`tools/record.sh`'s probe).
+    // where no recorder is built (`tools/record.sh`).
     let manifest = format!(
         "{DELIVERS}generators = [{{ name = \"the bundle\", outputs = \"gen/\", command = [\"sh\", \
          \"-c\", \"mkdir -p gen && cat src/*.txt > gen/out.txt\"] }}]\n"

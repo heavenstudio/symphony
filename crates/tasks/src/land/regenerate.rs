@@ -1352,10 +1352,9 @@ impl Regenerator<'_, '_> {
     /// recorded it, each recorder of the task's waited for to write its end ([`recorded::ended`]);
     /// else what [`untested`] makes of the reading and of the task's finished reds there
     /// ([`read::reds`]): the red round's line, or the stopped round's where a recorder had not
-    /// written its end by then and no command's newest run there had ended red. A command whose
-    /// recorder did not answer in time runs unrecorded (`tools/record.sh`'s probe), and a task
-    /// filed with no test of its head would wait in review on `tests` with nobody staffed to run
-    /// one.
+    /// written its end by then and no command's newest run there had ended red. A command with no
+    /// recorder built runs unrecorded (`tools/record.sh`), and a task filed with no test of its
+    /// head would wait in review on `tests` with nobody staffed to run one.
     fn tested(&self, slug: &str, head: &str, at: &str) -> Result<Option<String>, String> {
         let env = self.landing.env;
         let folder = recorded::folder(env);
