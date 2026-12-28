@@ -157,11 +157,13 @@ fn a_message_addressed_to_a_handle_reaches_only_it() {
 fn a_role_address_reaches_whoever_holds_the_role() {
     let f = Fixture::new(Seed::default());
     let (orch, exe) = (f.session("orchestrator"), f.session("worker"));
+    let rev = f.session("reviewer");
     f.task("sim/jump");
     f.store
         .take_role("sim/jump", &orch, "orchestrator")
         .unwrap();
     f.store.claim("sim/jump", &exe).unwrap();
+    f.store.take_role("sim/jump", &rev, "reviewer").unwrap();
     f.store
         .say(
             "sim/jump",
@@ -177,6 +179,7 @@ fn a_role_address_reaches_whoever_holds_the_role() {
         texts(f.store.inbox(&orch).unwrap()),
         ["blocked on the grid"]
     );
+    assert_eq!(texts(f.store.inbox(&rev).unwrap()), ["to whoever reviews"]);
     assert!(f.store.inbox(&exe).unwrap().is_empty());
 }
 
@@ -365,8 +368,9 @@ fn a_changes_verdict_reaches_the_executor() {
 #[test]
 fn events_on_a_grandchild_reach_the_root_orchestrator() {
     let (f, orch) = chain();
-    let agent = f.session("worker");
+    let (agent, reviewer) = (f.session("worker"), f.session("reviewer"));
     f.store.claim("a/b/c", &agent).unwrap();
+    f.store.take_role("a/b/c", &reviewer, "reviewer").unwrap();
     f.store.say("a/b/c", &agent, "halfway", None).unwrap();
     f.store
         .say("a/b/c", &agent, "to the reviewer", Some("@reviewer"))

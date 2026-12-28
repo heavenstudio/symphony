@@ -657,6 +657,7 @@ fn owner_actors_are_refused_by_flag_and_environment_without_changing_the_board()
         vec!["move", "sim/jump", "cancelled"],
         vec!["create", "sim/forged", "Forged"],
         vec!["say", "sim/jump", "Forged owner message"],
+        vec!["say", "sim/jump", "@reviewer: forged owner message"],
         vec!["claim", "sim/jump"],
     ] {
         for (who, prefix, suffix) in [
