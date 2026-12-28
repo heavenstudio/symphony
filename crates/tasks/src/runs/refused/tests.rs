@@ -397,5 +397,7 @@ fn a_log_is_read_whole_only_when_it_is_a_short_regular_file_and_its_line_is_cut(
     let line = said(&long).unwrap();
     assert_eq!(line.chars().count(), WIDTH);
     assert!(line.starts_with("error: unexpected argument 'éé"));
+    let controls = said(&LIFECYCLE.replace("owner_words", "owner\0_\u{7}words"));
+    assert_eq!(controls, said(LIFECYCLE));
     fs::remove_dir_all(&dir).unwrap();
 }

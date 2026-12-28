@@ -924,27 +924,43 @@ pub fn unsent(folder: &Path, finished: &Record) -> io::Result<()> {
 }
 
 /// The ends waiting in the work folder `folder` sent to `store`'s board, each gone from there once
-/// the board took it. One whose own data the board refuses is passed over; any other failure would
-/// meet the ends after it too, so the sending stops there. Each not taken waits for the next
-/// recorder or board command. One the board has not taken for as long as it keeps a run
-/// ([`crate::store::KEEP_RUNS`]) goes too.
-pub fn send(store: &crate::Store, folder: &Path) {
+/// the board took it. One whose own data the board refuses, or that it has not taken for as long as
+/// it keeps a run ([`crate::store::KEEP_RUNS`]), is passed over and given back, its file and the
+/// line that says so: a board command says the line and removes the file, and a recorder, which
+/// says nothing, leaves both to it. Any other failure would meet the ends after it too, so the
+/// sending stops there, and they wait for the next recorder or board command.
+pub fn send(store: &crate::Store, folder: &Path) -> Vec<(PathBuf, String)> {
+    let mut passed_over = Vec::new();
     for path in names(&folder.join(UNSENT)).unwrap_or_default() {
-        let sent = match record(&path) {
-            Reading::Record(finished, _) => store.keep_run(&finished),
-            Reading::NotOne => Ok(()),
+        let finished = match record(&path) {
+            Reading::Record(finished, _) => finished,
+            Reading::NotOne => {
+                let _ = fs::remove_file(&path);
+                continue;
+            }
             Reading::Failed => continue,
         };
-        let late = |at| crate::store::now() - at > crate::store::KEEP_RUNS;
-        if sent.is_ok() || changed(&path).is_some_and(late) {
+        let Err(why) = store.keep_run(&finished) else {
             let _ = fs::remove_file(&path);
             continue;
+        };
+        let refused =
+            matches!(&why, crate::store::Error::Db(said) if crate::pg::refuses_data(said));
+        let late = |at| crate::store::now() - at > crate::store::KEEP_RUNS;
+        if !refused && !changed(&path).is_some_and(late) {
+            break;
         }
-        match sent {
-            Err(crate::store::Error::Db(said)) if crate::pg::refuses_data(&said) => {}
-            _ => return,
-        }
+        let line = format!(
+            "the end of run {} (`{}`, by {}, for {}) is on this machine alone, as the board did not \
+             take it: {why}",
+            finished.operation_id,
+            crate::runs::kept(&finished.label, 120),
+            finished.handle.as_deref().unwrap_or("no session"),
+            finished.task.as_deref().unwrap_or("no task"),
+        );
+        passed_over.push((path, line));
     }
+    passed_over
 }
 
 /// Keep `finished` in the history of `folder`: one line appended in one write, which waits for

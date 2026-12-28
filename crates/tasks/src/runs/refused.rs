@@ -83,7 +83,7 @@ pub fn said(text: &str) -> Option<String> {
         || arguments(error, &after)
         || no_package(error, &after)
         || no_target(error, &after);
-    (refusal && !lines.iter().any(|line| worked(line))).then(|| error.chars().take(WIDTH).collect())
+    (refusal && !lines.iter().any(|line| worked(line))).then(|| super::kept(error, WIDTH))
 }
 
 /// clap's usage error after its `error:` line: its tips, its usage, its pointer to the help.

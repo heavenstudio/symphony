@@ -1044,15 +1044,18 @@ fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
 }
 
 #[test]
-fn a_board_that_does_not_answer_ends_the_sending_and_every_end_stays() {
+fn a_board_that_does_not_answer_ends_the_sending_but_at_an_end_that_waited_its_time() {
     let dir = folder("send-unanswered");
     for id in [ONE, TWO] {
         recorded::unsent(&dir, &record(id, Step::Finished)).unwrap();
     }
     let waiting = |id: &str| dir.join(recorded::UNSENT).join(format!("{id}.json"));
-    // The second is past the time an end waits, so a sending that reached it would remove it.
-    let second = OpenOptions::new().write(true).open(waiting(TWO)).unwrap();
-    second.set_modified(std::time::UNIX_EPOCH).unwrap();
+    let waited = |id: &str| {
+        let end = OpenOptions::new().write(true).open(waiting(id)).unwrap();
+        end.set_modified(std::time::UNIX_EPOCH).unwrap();
+    };
+    // The second is past the time an end waits, so a sending that reached it would give it back.
+    waited(TWO);
     // Nothing listens there.
     let store = crate::Store::unchecked_on(
         crate::pg::Client::new(&dir.join("nowhere"), crate::DATABASE).into(),
@@ -1061,7 +1064,14 @@ fn a_board_that_does_not_answer_ends_the_sending_and_every_end_stays() {
         "",
         &crate::Opening::write(),
     );
-    recorded::send(&store, &dir);
+    assert_eq!(recorded::send(&store, &dir), []);
+    waited(ONE);
+    let passed_over = recorded::send(&store, &dir);
+    let ends: Vec<_> = passed_over.iter().map(|(end, _)| end.clone()).collect();
+    assert_eq!(ends, [waiting(ONE), waiting(TWO)]);
+    let line = &passed_over[0].1;
+    assert!(line.contains(ONE) && line.contains("nowhere"), "{line}");
+    // Left to whoever says so.
     assert!(waiting(ONE).exists() && waiting(TWO).exists());
 }
 

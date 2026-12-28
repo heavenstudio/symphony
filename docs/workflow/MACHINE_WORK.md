@@ -380,7 +380,8 @@ the board: `just tasks runs`, the land, `aside-run` and the task page read the b
 there at its first beat, every 20 s while COMMAND runs, and once it ended; nothing else writes a
 run, and a post is none. An end is first left in the work folder (`unsent/<id>.json`), so one the
 board did not take is sent by the next recorder there to finish, or the next `just tasks` command.
-One whose data the board refuses (a NUL in it) holds back no other, and goes after 30 days.
+One whose data the board refuses, or that it has not taken for 30 days, holds back no other: that
+command names the run and the board's reason on stderr, once, and the end stays on this machine alone.
 
 - **Each run counts once.** The record that says how its command ended counts, and the folder's own
   where neither or both do.
