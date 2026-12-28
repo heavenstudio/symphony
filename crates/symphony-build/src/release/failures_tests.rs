@@ -840,6 +840,106 @@ fn a_line_another_thread_printed_into_libtests_list_hides_no_later_failure() {
 }
 
 #[test]
+fn what_a_failed_test_printed_is_kept_whole_by_what_reruns_it_alone() {
+    let printed = |text: &str, args: &str| read_in(text).printed(args);
+    let quoting = |name: &str| format!("-p gate --test scope -- quoting::{name} --exact");
+    assert_eq!(
+        printed(
+            THREE_TARGETS,
+            "-p art --test golden_card -- discovers_its_card --exact"
+        )
+        .unwrap(),
+        "```\nthread 'discovers_its_card' (31) panicked at tools/art/tests/golden_card.rs:209:5:\n\
+         assertion `left == right` failed\n```",
+        "libtest's list after it is not its own"
+    );
+    let forwards = "```\nthread 'quoting::forwards_each_word' (33) panicked at \
+                    tools/gate/tests/scope/quoting.rs:92:71:\ncalled `Result::unwrap()` on an `Err` \
+                    value: Os { code: 2, kind: NotFound }\n```";
+    assert_eq!(
+        printed(THREE_TARGETS, &quoting("forwards_each_word")).unwrap(),
+        forwards,
+        "nor is the next test's block"
+    );
+    assert_eq!(printed(THREE_TARGETS, &quoting("keeps_empty_words")), None);
+    assert_eq!(printed(THREE_TARGETS, "-p gate --test scope"), None);
+    // The binary killed in its last block: up to where cargo says the target failed.
+    let killed = three_targets_with(
+        "\n\nfailures:\n    quoting::forwards_each_word\n    quoting::splits_packed_flags\n\ntest \
+         result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in \
+         0.40s\n",
+        "",
+    );
+    assert_eq!(
+        printed(&killed, &quoting("forwards_each_word")).unwrap(),
+        forwards
+    );
+    assert_eq!(
+        printed(&killed, &quoting("splits_packed_flags")).unwrap(),
+        "```\nthread 'quoting::splits_packed_flags' (34) panicked at \
+         tools/gate/tests/scope/quoting.rs:96:9:\nthe flags were not split\n```"
+    );
+    // A long line whole, without the control characters a board's text refuses.
+    let long = "x".repeat(WIDTH + 10);
+    let log = format!(
+        "test t ... FAILED\n---- t stdout ----\n\x1b[31m{long}\x1b[0m\0\ta\n\nfailures:\n    t\n\
+         error: test failed, to rerun pass `-p p --lib`\n"
+    );
+    assert_eq!(
+        printed(&log, "-p p --lib -- t --exact").unwrap(),
+        format!("```\n{long}\ta\n```")
+    );
+}
+
+#[test]
+fn a_failed_test_of_the_same_name_in_two_targets_keeps_each_ones_own_output() {
+    let target = |name: &str| {
+        format!(
+            "     Running tests/{name}.rs (deps/{name}-1)\ntest same ... FAILED\n---- same stdout \
+             ----\nin {name}\n\nfailures:\n    same\nerror: test failed, to rerun pass `-p p --test \
+             {name}`\n"
+        )
+    };
+    let read = read_in(&(target("a") + &target("b")));
+    for name in ["a", "b"] {
+        assert_eq!(
+            read.printed(&format!("-p p --test {name} -- same --exact"))
+                .unwrap(),
+            format!("```\nin {name}\n```")
+        );
+    }
+}
+
+#[test]
+fn a_failed_test_that_printed_nothing_or_timed_out_says_how_it_ended() {
+    // A run without capture prints the panic outside any block.
+    let log = "thread 't' panicked at src/a.rs:1:2:\nboom\ntest t ... FAILED\n\
+               error: test failed, to rerun pass `-p p --lib`\n";
+    assert_eq!(
+        read_in(log).printed("-p p --lib -- t --exact").unwrap(),
+        "```\ntest t ... FAILED\n    panicked at src/a.rs:1:2: boom\n```"
+    );
+    let start = r#"{"type":"suite","event":"started","nextest":{"crate":"p","test_binary":"case","kind":"test"}}"#;
+    let failed = |name: &str, reason: &str, stdout: &str| {
+        serde_json::json!({"type":"test", "event":"failed", "name":format!("p::case${name}"),
+            "reason":reason, "stdout":stdout})
+    };
+    let read = read_in(&format!(
+        "{start}\n{}\n{}\n",
+        failed("slow", "time limit exceeded", "waiting\n"),
+        failed("red", "", "one\ntwo\n")
+    ));
+    assert_eq!(
+        read.printed("-p p --test case -- slow --exact").unwrap(),
+        "```\ntest p::case slow ... TIMED OUT\nwaiting\n```"
+    );
+    assert_eq!(
+        read.printed("-p p --test case -- red --exact").unwrap(),
+        "```\none\ntwo\n```"
+    );
+}
+
+#[test]
 fn a_quote_is_fenced_longer_than_any_run_of_backticks_in_it() {
     assert_eq!(fenced("a"), "```\na\n```");
     assert_eq!(fenced("a `b` ``c``"), "```\na `b` ``c``\n```");
