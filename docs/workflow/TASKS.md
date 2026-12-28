@@ -738,17 +738,16 @@ afterwards, and runs the check, the docs audit, on what it made ([below](#the-re
   stood on, that holds the candidate and the fix alone. A conflict goes back to `@executor` as
   above, who merges the default branch then and lands again, on its approve where the merge settles
   documents alone or on a fresh one; the candidate keeps
-  the commit approved before that merge, and one that needed no review has none, and drops
-  it. A red whose fix landed with another
-  red's task is closed as covered by that landing ([above](#a-task-another-landing-covers)),
-  which answers it once that land advanced the candidate; one covered by any other landing has
-  its fix on main and not in the candidate, which is dropped. A red fixed outside this
+  the commit approved before that merge, and where there is none the release run puts what the
+  land changed on the candidate itself. A red whose fix landed with another
+  task is closed as covered by that landing ([above](#a-task-another-landing-covers)), which
+  reaches the candidate the same way. A red fixed outside this
   repository is answered by its task cancelled, saying where, or closed as concluded by the post
   holding its result ([above](#a-task-that-concludes)); one done otherwise waits for its land.
   Where a pull request delivers it ([below](#a-land-delivered-by-a-pull-request)), the fix
   never merges `release-candidate`, which an advance moves to a head main's history does not
   hold: one started before that advance is rebased onto it while not yet published or approved,
-  a new head, and left as it is after, its land dropping the candidate. And a fix that changes
+  a new head, and left as it is after. And a fix that changes
   what the client is built from is the one branch that merges main before its land:
   once from a second head, after the head that commits its own outputs is approved
   ([RELEASES](RELEASES.md#the-release-candidate)).

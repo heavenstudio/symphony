@@ -1000,7 +1000,7 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   of branch that commits it, since no regenerator builds the candidate; the regenerator makes
   main's after the land ([TASKS](TASKS.md#the-regenerator)), and where a pull request delivers it,
   the merge of main its branch delivers keeps main's side of it (below). Its approve, where it needs review, names the
-  full tip it read, and it lands by `just land`, as any task. A red fixed by another red's fix is closed as covered by that
+  full tip it read, and it lands by `just land`, as any task. A red fixed by another task's fix is closed as covered by that
   landing (`just tasks done SLUG NOTE --covered-by OTHER`), never landed. A fix made outside this
   repository (a consumer's), or a red the machine caused, answers its red by the task cancelled,
   saying where, or, where its result is a post with no diff, by the task closed as concluded by
@@ -1016,7 +1016,7 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   candidate's tip, and holds beyond it nothing main held before the land (`git rev-list --count
   X ^TIP` equal to `git rev-list --count X ^TIP ^MERGE^1`). A land that went straight in gives its
   tip; one that conflicted, whose executor merged main and was approved again, gives the commit
-  approved before that merge, and one that needed no review gives none, and drops it. A task forked at the candidate passes the same tests, which is why
+  approved before that merge, and one that gives none is put there by the run (next). A task forked at the candidate passes the same tests, which is why
   only a red's own land moves it, and a land of any other task, stray or not, moves nothing. A
   landing counts only once `origin/main`, as this checkout last fetched or pushed it, holds its
   merge: one landed in the main checkout and not pushed (its push failed) waits, said, until its
@@ -1024,8 +1024,23 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   land, unless it was closed as covered by another's landing (its thread's last verdict says so):
   covered by a landing that advanced the candidate, it is answered, that fix holding its own;
   covered by a red's task whose land has not advanced it yet, it waits for that land; covered by
-  any other landing, its fix is on main and not in the candidate, which is dropped. One cancelled
+  any other landing, that landing is put on the candidate (next). One cancelled
   with no landing is answered, its fix made outside this repository.
+- **A fix the run puts on the candidate.** No landing drops the candidate, and none brings it
+  main's tip. A red's fix that is on main and gives no commit above (its branch started at main,
+  merged main before any approve, or started before the candidate moved), or that another task's
+  landing made, is put on the candidate's tip by the settle: one commit of what the landing
+  changed from its first parent, made with no checkout (`git merge-tree`), so nothing else main
+  holds comes with it. Its trailer `Candidate-Pick` names the landing, and it repeats that
+  landing's `Consumer-Note` trailers, each said in one release's notes. The candidate, and a
+  release tagged on it, are then on the line by that landing and the commit it was put on, as a
+  delivered head is by its squash. The record keeps the landing (`merge`) and the commit made
+  (`to`). A change that does not apply cleanly holds the candidate where it is: the settle files
+  the red's next task, as a landed slug is delivered once, naming the landing and the files it
+  conflicts in, and that task's fix starts at `release-candidate`. No land carries the client's
+  distribution, so a fix put there that changes what the client is built from leaves the rerun red
+  in the client check. For that, and for a conflict that leaves main nothing to take, the way out
+  is `just release --drop`.
 - **The advance of a fix a pull request delivered.** There the host squashes the fix into main
   and the candidate still takes the fix's own commits, both read from the land's one receipt: the
   squash is the landing, its one parent is main before the land, and the head the receipt kept
@@ -1033,8 +1048,8 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   landed. The same test picks the commit, among the commits an approve named and that head, which
   vouches for itself: the squash was asked for under evidence that stood on it, so a land cut
   before it closed the task advances the candidate all the same. Main is never merged into the
-  candidate: a head that merged main gives the commit approved before that merge, or none, which
-  drops it. The record's advance keeps the squash (`merge`), the commit taken (`to`) and, under
+  candidate: a head that merged main gives the commit approved before that merge, or none, and the
+  run puts what its squash changed there (above). The record's advance keeps the squash (`merge`), the commit taken (`to`) and, under
   `delivered`, the receipt's head, parent, repository, pull request and evidence revision. A
   receipt whose head is gone from the repository makes the candidate wait, said. The candidate's
   tip is then a commit main does not hold in its history, and neither is the release tagged on it:
@@ -1050,10 +1065,8 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   review: that is a new head, so its assessment, each stamp and its approve are of the rebased
   head, and nothing gathered on the old one counts. One already published, or approved, is left
   as it is: nothing is rewritten behind an approval or a pull request, which a delivery never
-  forces, and neither is main or a release's tag. Its land then answers no advance, as it does
-  not descend from the candidate's tip, and drops the candidate, so main's tip, which holds
-  both squashes, is what is run. Fixing a candidate's reds one after the other, each started at
-  the candidate as the one before left it, keeps it. A slug has one receipt and one retained
+  forces, and neither is main or a release's tag. Its land then gives no commit that descends from
+  the candidate's tip, and the run puts what its squash changed there (above). A slug has one receipt and one retained
   head, and neither is ever replaced: a second delivery of a slug is refused by its land, by
   name, before anything is published
   ([TASKS](TASKS.md#a-slug-is-delivered-once)), so the count never loses a squash and
@@ -1075,11 +1088,11 @@ fast main moves (`crates/symphony-build/src/release/candidate.rs`; the design an
   one merge of main, and that head **D** is delivered on what T was given, which stands over that
   merge ([TASKS](TASKS.md#the-default-landing), "Merges of the default branch"). The squash brings the fix's sources onto main beside main's own outputs, which the
   regenerator makes again from main's sources, and the advance takes T, the newest approved commit
-  holding nothing main held, as D holds main. Without an approve naming T, D's land drops the
-  candidate, as any land with no approved commit of the fix alone does. A T the candidate moved
+  holding nothing main held, as D holds main. Without an approve naming T, the candidate takes
+  what D's squash changed and none of T's outputs (above). A T the candidate moved
   past (another red's fix advanced it after T started) is taken by no advance: rebased while
-  nothing approved it, else its land drops the candidate, as above, and the delivered land says
-  so; one whose candidate ended is any task, told to put its outputs back.
+  nothing approved it, else its land leaves the candidate without its outputs too, and the
+  delivered land says so; one whose candidate ended is any task, told to put its outputs back.
 - **The rerun.** Once every red is answered, the candidate's tip is rerun: by the `--due` of the
   land that answered the last red, else by the next landing's, the next scheduled run, or `just
   release --rerun`, an orchestrator's retry. It waits for no regenerator, as a fix commits the
@@ -1168,12 +1181,8 @@ The candidate is dropped, and a run of main's tip is due at once, whatever the c
   when something in it failed alone too, or was not rerun alone: one red only in tests that passed
   alone is green ([step 5](#the-release-run)) and releases;
 - it was first judged `[releases] candidate_hours` (24) hours ago;
-- a red's task landed with no approved commit that passes the advance, as when its executor merged
-  main before any approve;
-- a red's task was closed as covered by a landing that did not advance it, its fix on main and not
-  in the candidate;
 - a release it does not hold was tagged (one on main passed it), or its tip is not on
-  `origin/main`, each by its history or by the squash that delivered it there;
+  `origin/main`, each by its history or by the landing that brought it there;
 - or `just release --drop`, an orchestrator's act, drops it.
 
 A release of its tip tagged by other means ends it as released. Each bound is read whenever it is

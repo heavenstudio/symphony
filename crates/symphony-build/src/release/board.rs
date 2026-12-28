@@ -532,10 +532,8 @@ fn held(tip: &str, delivered: bool) -> String {
                  approved is rebased onto `{branch}` before its assessment and review: a new head, \
                  so its assessment, each stamp and its approve are of the rebased head, and \
                  nothing gathered on the old one counts. One already published, or approved, is \
-                 left as it is: its land then answers no advance, as it does not descend from the \
-                 candidate's tip, and drops the candidate, so main's tip, which holds both \
-                 squashes, is what is run. Never merge main before its land, but for the one merge \
-                 of a client fix."
+                 left as it is: the run puts what its land changed on the candidate itself. Never \
+                 merge main before its land, but for the one merge of a client fix."
             ),
             ". Its delivered land refuses that head and says how it lands: that head approved \
              naming it, by a fresh reviewer, and nothing committed on it after, then merged with \
@@ -564,17 +562,56 @@ fn held(tip: &str, delivered: bool) -> String {
          among those an approve names, or, where it needed no review, the tip its landing's line \
          says its needed stamps stood on. A land that conflicts comes back to its executor: merge \
          main then and ask for a fresh approve, and the candidate takes the commit approved before \
-         that merge; a fix that needed no review has none, and drops it. A fix that merges main \
-         before any approve leaves the candidate nothing to take, and drops it. A fix that landed \
-         with another red's task answers this red by the task closed as covered by that landing \
-         (`just tasks done SLUG NOTE --covered-by OTHER`), once that land advances the candidate; \
-         closed as covered by any other landing, its fix is on main and not in the candidate, \
-         which is dropped. A fix made outside this repository answers this red by the task \
-         cancelled, saying where. Once every red of the candidate is answered, its tip is rerun \
+         that merge. Where the branch has no such commit, the run puts on the candidate what its \
+         land changed, without the client's distribution, which no land carries; what does not \
+         apply cleanly there holds the candidate for another task of this red. A fix that landed \
+         with another task answers this red by the task closed as covered by that landing (`just \
+         tasks done SLUG NOTE --covered-by OTHER`), and is put on the candidate the same way. A \
+         fix made outside this repository answers this red by the task cancelled, saying where. Once every red of the candidate is answered, its tip is rerun \
          (the next landing starts it, or `just release --rerun`): each step that was red, did not \
          run or whose inputs a fix changed.\n\n",
         tip = short(tip)
     )
+}
+
+/// The red task of the key `key` and the check `name`, filed for `clash`: a fix that landed on
+/// main and does not apply cleanly to the release candidate, which is held until this task lands.
+/// Its slug; the one already open for the key when there is one.
+pub(crate) fn refile(
+    board: &dyn Reds,
+    key: &str,
+    name: &str,
+    clash: &super::candidate::Clash<'_>,
+) -> Result<String, String> {
+    let (slug, open) = generation(board, key)?;
+    if open {
+        return Ok(slug);
+    }
+    let title = format!(
+        "Release red: the fix of {name} does not apply to the release candidate {}",
+        short(clash.tip)
+    );
+    let body = format!(
+        "The fix of `{name}` is on main, by {task}'s land ({landing}), and does not apply cleanly \
+         to the release candidate {tip}, which is held until this task lands. It conflicts in: \
+         {files}.\n\n\
+         Make the same fix there: `git cherry-pick {pick}{landing}` on this task's branch and settle \
+         it. Where nothing of it is left to deliver to main, `just release --drop` is the way \
+         out: the next run then checks main's tip, which holds the fix.\n\n\
+         {held}{EXECUTORS} {FIRST} {LANDS}\n\n{closed}\n\nkey: {key}\ncheck: {name}",
+        task = clash.task,
+        landing = short(clash.landing),
+        tip = short(clash.tip),
+        files = clash.files.join(", "),
+        // A merge is picked by its first parent; a squash has one.
+        pick = if clash.delivered { "" } else { "-m 1 " },
+        held = held(clash.tip, clash.delivered),
+        closed = closed_by_land(name),
+    );
+    let by = board.register()?;
+    let filed = board.create(&slug, &title, &body, &by);
+    let left = board.leave(&by);
+    filed.and(left).map(|()| slug)
 }
 
 /// Whether `ran` is the project's rulesets check ([`super::rulesets`]), whose red no commit
@@ -614,14 +651,19 @@ fn closed_administered(name: &str, night: &Night<'_>) -> String {
     )
 }
 
+/// What closes a red task of the release candidate's check `name`.
+fn closed_by_land(name: &str) -> String {
+    format!(
+        "Its own land closes this task and answers it for the release candidate; a rerun of the \
+         candidate green in `{name}` closes it too."
+    )
+}
+
 /// What closes a red task of the check `name`: a run green in it, and, for a red of the release
 /// candidate, its own land.
 fn closed_by(name: &str, night: &Night<'_>) -> String {
     if night.candidate.is_some() {
-        return format!(
-            "Its own land closes this task and answers it for the release candidate; a rerun of \
-             the candidate green in `{name}` closes it too."
-        );
+        return closed_by_land(name);
     }
     format!(
         "The next run of `just release` closes this task once `{name}` is green; a fix released out \
@@ -717,8 +759,8 @@ fn again(ran: &Ran, night: &Night<'_>) -> String {
                 "\n\nThe release candidate is {}, the branch `{}`: a fix of this red starts from it \
                  and never merges it, as a pull request delivers here. One started at an earlier \
                  tip is rebased onto it before review while not yet published or approved; one \
-                 already published or approved is left as it is, and its land drops the candidate. \
-                 None merges main before the approve.",
+                 already published or approved is left as it is, and the run puts what its land \
+                 changed there. None merges main before the approve.",
                 short(tip),
                 super::candidate::BRANCH
             );
@@ -2018,6 +2060,53 @@ mod tests {
     }
 
     #[test]
+    fn a_fix_that_does_not_apply_to_the_candidate_files_its_reds_next_task_once() {
+        let board = Fake::with(&[("tests/release-red-verify-lint", "done")]);
+        let files = ["a.rs".to_string(), "b.rs".to_string()];
+        let mut clash = crate::release::candidate::Clash {
+            tip: "cafe0123456789abcdef",
+            task: "tools/other",
+            landing: "beef0123456789abcdef",
+            files: &files,
+            delivered: true,
+        };
+        let refiled = |board: &Fake, clash: &crate::release::candidate::Clash<'_>| {
+            refile(board, "verify-lint", "verify/lint", clash)
+        };
+        let next = "tests/release-red-verify-lint-2";
+        assert_eq!(refiled(&board, &clash).unwrap(), next);
+        let filed = board.thread(next).join("\n");
+        for said in [
+            "Release red: the fix of verify/lint does not apply to the release candidate \
+             cafe01234567\n",
+            "by tools/other's land (beef01234567)",
+            "It conflicts in: a.rs, b.rs.",
+            "`git cherry-pick beef01234567`",
+            "start this task's branch, named for its slug, at `release-candidate`",
+            "\nkey: verify-lint\ncheck: verify/lint",
+        ] {
+            assert!(filed.contains(said), "{said}\n\n{filed}");
+        }
+        assert!(
+            board.sessions.borrow().iter().all(|(_, here)| !here),
+            "its session left"
+        );
+        // The one open for the key is the task: no second is filed.
+        assert_eq!(refiled(&board, &clash).unwrap(), next);
+        assert_eq!(board.sessions.borrow().len(), 1);
+        // A landing merged here is picked by its first parent.
+        clash.delivered = false;
+        let board = Fake::default();
+        let slug = refiled(&board, &clash).unwrap();
+        assert!(board.thread(&slug)[0].contains("`git cherry-pick -m 1 beef01234567`"));
+        let refusing = Fake {
+            refuse: vec!["create"],
+            ..Fake::default()
+        };
+        assert_eq!(refiled(&refusing, &clash).unwrap_err(), "create refused");
+    }
+
+    #[test]
     fn a_release_candidates_red_says_how_its_fix_starts_merges_and_lands() {
         let board = Fake::with(&[("tests/release-red-lint", "in_progress")]);
         let mut held = night(&[]);
@@ -2050,14 +2139,15 @@ mod tests {
              regenerator builds the candidate, and the regenerator makes main's after the land. \
              Its approve, where it needs review, names the full tip it read.",
             "A land that conflicts comes back to its executor: merge main then and ask for a fresh \
-             approve, and the candidate takes the commit approved before that merge; a fix that \
-             needed no review has none, and drops it.",
+             approve, and the candidate takes the commit approved before that merge. Where the \
+             branch has no such commit, the run puts on the candidate what its land changed, \
+             without the client's distribution, which no land carries; what does not apply cleanly \
+             there holds the candidate for another task of this red.",
             "or, where it needed no review, the tip its landing's line says its needed stamps \
              stood on.",
-            "A fix that landed with another red's task answers this red by the task closed as \
-             covered by that landing (`just tasks done SLUG NOTE --covered-by OTHER`), once that \
-             land advances the candidate; closed as covered by any other landing, its fix is on \
-             main and not in the candidate, which is dropped.",
+            "A fix that landed with another task answers this red by the task closed as covered by \
+             that landing (`just tasks done SLUG NOTE --covered-by OTHER`), and is put on the \
+             candidate the same way.",
             "A fix made outside this repository answers this red by the task cancelled, saying \
              where.",
             "(the next landing starts it, or `just release --rerun`)",
@@ -2144,9 +2234,8 @@ mod tests {
              onto `release-candidate` before its assessment and review: a new head, so its \
              assessment, each stamp and its approve are of the rebased head, and nothing gathered \
              on the old one counts.",
-            "One already published, or approved, is left as it is: its land then answers no \
-             advance, as it does not descend from the candidate's tip, and drops the candidate, so \
-             main's tip, which holds both squashes, is what is run.",
+            "One already published, or approved, is left as it is: the run puts what its land \
+             changed on the candidate itself.",
             "Never merge main before its land, but for the one merge of a client fix. When the fix \
              changes what the client is built from, commit the distribution its own sources make \
              (`just client-update`): the one kind of branch that commits it, as no regenerator \
@@ -2177,7 +2266,7 @@ mod tests {
                  of this red starts from it and never merges it, as a pull request delivers here. \
                  One started at an earlier tip is rebased onto it before review while not yet \
                  published or approved; one already published or approved is left as it is, and \
-                 its land drops the candidate. None merges main before the approve."
+                 the run puts what its land changed there. None merges main before the approve."
             ),
             "{again}"
         );

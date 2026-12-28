@@ -412,6 +412,69 @@ fn a_reds_fix_delivered_by_pull_request_advances_the_candidate_to_its_head_and_n
     assert_eq!(fixture.tagged("release-2026-11-13"), receipt.squash);
 }
 
+/// A red's fix made from main's tip, as one filed and started before anyone read where to: the
+/// release that comes is the candidate and that fix alone, and the line goes on from it.
+#[test]
+fn a_reds_fix_started_from_main_is_released_on_the_candidate_with_nothing_else_of_mains() {
+    const NOTE: &str = "take the fix by hand";
+    let fixture = holding();
+    fixture.night(NOW - DAY, 0);
+    let red = candidate::held(&fixture);
+    deliver(&fixture, "tools/other");
+    git(&fixture.main, &["checkout", "-q", "-b", RED, "main"]);
+    fs::remove_file(fixture.main.join("red")).unwrap();
+    let head = fixture.commit(&format!("the fix\n\nConsumer-Note: run: {NOTE}"));
+    let receipt = squashed(&fixture, RED, &head);
+    keep(&fixture, &receipt);
+    let out = candidate::due(&fixture, NOW + 60.0, RED, &receipt.squash, 0);
+    let released = fixture.tagged("release-2026-11-12");
+    for said in [
+        format!(
+            "release: advanced the release candidate from {} to {}, which puts on it what {RED}'s \
+             land ({}) changed and nothing else main holds\n",
+            &red[..12],
+            &released[..12],
+            &receipt.squash[..12]
+        ),
+        "release: green; tagged release-2026-11-12, pushed to origin\n".into(),
+    ] {
+        assert!(out.contains(&said), "{said}\n\n{out}");
+    }
+    assert_eq!(
+        git(&fixture.main, &["rev-parse", &format!("{released}^@")]),
+        red
+    );
+    assert_eq!(
+        git(&fixture.main, &["diff", "--name-status", &red, &released]),
+        "D\tred",
+        "the fix alone, and not tools/other"
+    );
+    let message = fixture.message("release-2026-11-12");
+    assert_eq!(message.matches(NOTE).count(), 1, "{message}");
+
+    // Told again: nothing runs, and the count goes on from that release.
+    let runs = fixture.runs().len();
+    let out = candidate::due(&fixture, NOW + 120.0, RED, &receipt.squash, 0);
+    assert!(
+        out.contains(&format!(
+            "landings: 2 on origin/main since release-2026-11-12 ({})",
+            &released[..12]
+        )),
+        "{out}"
+    );
+    assert_eq!(fixture.runs().len(), runs);
+
+    // Main's tip is released after it, and does not say the fix's note again.
+    let out = fixture.night(NOW + DAY, 0);
+    assert!(
+        out.contains("release: green; tagged release-2026-11-13, pushed to origin\n"),
+        "{out}"
+    );
+    assert_eq!(fixture.tagged("release-2026-11-13"), receipt.squash);
+    let message = fixture.message("release-2026-11-13");
+    assert!(!message.contains(NOTE), "{message}");
+}
+
 #[test]
 fn a_candidate_dropped_before_its_fix_is_delivered_stays_dropped_and_mains_tip_is_run() {
     let fixture = holding();
