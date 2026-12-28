@@ -144,11 +144,14 @@ fn cut(name: &str) -> Option<(&str, u32)> {
 }
 
 /// The writers of `lines` on hosts other than `host` that a release older than `release` last ran
-/// on, seen in the day before `now`: each host's last line of a release, by host.
+/// on, seen in the day before `now`: each host's last line of a release, by host, unless a `tasks`
+/// of a checkout's build ran there since. Any other program outside a release (`symphony-github`, a
+/// project's own) runs beside whichever `tasks` the host has, so its line says nothing of it.
 pub fn hosts_behind(lines: Vec<Writer>, release: &str, host: &str, now: f64) -> Vec<Writer> {
     let mut last: BTreeMap<String, Writer> = BTreeMap::new();
     for line in lines {
-        if line.host == host || now - line.seen > WORKS || release_of(&line.path).is_none() {
+        let tells = release_of(&line.path).is_some() || line.program == "tasks";
+        if line.host == host || now - line.seen > WORKS || !tells {
             continue;
         }
         if last
@@ -159,7 +162,7 @@ pub fn hosts_behind(lines: Vec<Writer>, release: &str, host: &str, now: f64) -> 
         }
     }
     last.into_values()
-        .filter(|line| release_of(&line.path).and_then(cut) < cut(release))
+        .filter(|line| release_of(&line.path).is_some_and(|own| cut(own) < cut(release)))
         .collect()
 }
 
