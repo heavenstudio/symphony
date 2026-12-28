@@ -928,6 +928,20 @@ fn only_a_duplicate_database_or_its_name_index_means_another_maker_won() {
 }
 
 #[test]
+fn only_an_error_of_the_data_exceptions_class_refuses_the_data() {
+    assert!(refuses_data(
+        "unsupported Unicode escape sequence: \\u0000 cannot be converted to text. (SQLSTATE 22P05)"
+    ));
+    for said in [
+        "could not extend file (SQLSTATE 53100)",
+        "invalid text (SQLSTATE 22P05) more text",
+        "sending a request: broken pipe",
+    ] {
+        assert!(!refuses_data(said), "{said}");
+    }
+}
+
+#[test]
 fn making_a_database_copies_template0_from_the_maintenance_database_and_other_refusals_fail() {
     // The recorded syntax error stands for any refusal but the database being there.
     let fake = Fake::new(vec![Script {
