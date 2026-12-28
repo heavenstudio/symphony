@@ -597,6 +597,14 @@ fn coded(said: &str, state: &str) -> bool {
     said.ends_with(&format!("(SQLSTATE {state})"))
 }
 
+/// Whether `said`, a [`DbError::Failed`]'s words, is the server's refusal of the data it was sent
+/// (SQLSTATE class 22), such as a NUL in a `jsonb`: other data it may still take.
+pub(crate) fn refuses_data(said: &str) -> bool {
+    said.rsplit_once(" (SQLSTATE ")
+        .and_then(|(_, state)| state.strip_suffix(')'))
+        .is_some_and(|state| state.starts_with("22"))
+}
+
 /// Concurrent CREATE DATABASE can meet either on the database's name or on the catalogue's
 /// unique index for that name. No other unique constraint means this database was made.
 fn database_there(said: &str) -> bool {

@@ -924,21 +924,25 @@ pub fn unsent(folder: &Path, finished: &Record) -> io::Result<()> {
 }
 
 /// The ends waiting in the work folder `folder` sent to `store`'s board, each gone from there once
-/// the board took it: up to the first it does not take, which waits for the next recorder or board
-/// command. One the board has not taken for as long as it keeps a run ([`crate::store::KEEP_RUNS`])
-/// goes too.
+/// the board took it. One whose own data the board refuses is passed over; any other failure would
+/// meet the ends after it too, so the sending stops there. Each not taken waits for the next
+/// recorder or board command. One the board has not taken for as long as it keeps a run
+/// ([`crate::store::KEEP_RUNS`]) goes too.
 pub fn send(store: &crate::Store, folder: &Path) {
     for path in names(&folder.join(UNSENT)).unwrap_or_default() {
-        let taken = match record(&path) {
-            Reading::Record(finished, _) => store.keep_run(&finished).is_ok(),
-            Reading::NotOne => true,
+        let sent = match record(&path) {
+            Reading::Record(finished, _) => store.keep_run(&finished),
+            Reading::NotOne => Ok(()),
             Reading::Failed => continue,
         };
         let late = |at| crate::store::now() - at > crate::store::KEEP_RUNS;
-        if taken || changed(&path).is_some_and(late) {
+        if sent.is_ok() || changed(&path).is_some_and(late) {
             let _ = fs::remove_file(&path);
-        } else {
-            return;
+            continue;
+        }
+        match sent {
+            Err(crate::store::Error::Db(said)) if crate::pg::refuses_data(&said) => {}
+            _ => return,
         }
     }
 }

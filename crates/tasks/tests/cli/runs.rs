@@ -518,3 +518,33 @@ fn an_end_the_board_could_not_be_told_is_sent_by_the_next_command_that_reaches_i
     folder(&mut c, &here);
     until_reads(&c, "green");
 }
+
+#[test]
+fn an_end_whose_data_the_board_refuses_waits_and_the_one_after_it_is_sent() {
+    let (mut c, root, here) = project("runs-refused");
+    let tip = commit(&root, "src/query.rs");
+    let there = scratch("runs-refused-there");
+    // A NUL, which PostgreSQL's jsonb refuses, as a stopped run's log may give its record.
+    let refused = Record {
+        reason: "FAILED \0".into(),
+        ..finished(1, Some(SLUG), "just test first", &tip, 1)
+    };
+    let taken = finished(2, Some(SLUG), "just test second", &tip, 0);
+    for end in [&refused, &taken] {
+        recorded::unsent(&there, end).unwrap();
+    }
+    let folder = |c: &mut Case, work: &Path| {
+        let work = work.to_string_lossy().into_owned();
+        c.env.vars.insert(FOLDER_VAR.into(), work);
+    };
+    folder(&mut c, &there);
+    c.ok("", &["show", SLUG]);
+    let waiting: Vec<_> = (fs::read_dir(there.join(recorded::UNSENT)).unwrap())
+        .map(|file| file.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(waiting, [format!("{}.json", refused.operation_id)]);
+    folder(&mut c, &here);
+    let read = c.ok("", &["runs", SLUG]);
+    assert!(read.contains("just test second"), "{read}");
+    assert!(!read.contains("just test first"), "{read}");
+}

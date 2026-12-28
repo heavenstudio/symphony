@@ -1044,6 +1044,28 @@ fn ordinary_invocations_round_trip_and_read_legacy_pipeline_evidence() {
 }
 
 #[test]
+fn a_board_that_does_not_answer_ends_the_sending_and_every_end_stays() {
+    let dir = folder("send-unanswered");
+    for id in [ONE, TWO] {
+        recorded::unsent(&dir, &record(id, Step::Finished)).unwrap();
+    }
+    let waiting = |id: &str| dir.join(recorded::UNSENT).join(format!("{id}.json"));
+    // The second is past the time an end waits, so a sending that reached it would remove it.
+    let second = OpenOptions::new().write(true).open(waiting(TWO)).unwrap();
+    second.set_modified(std::time::UNIX_EPOCH).unwrap();
+    // Nothing listens there.
+    let store = crate::Store::unchecked_on(
+        crate::pg::Client::new(&dir.join("nowhere"), crate::DATABASE).into(),
+        Box::new(crate::store::now),
+        Box::new(|_| true),
+        "",
+        &crate::Opening::write(),
+    );
+    recorded::send(&store, &dir);
+    assert!(waiting(ONE).exists() && waiting(TWO).exists());
+}
+
+#[test]
 fn the_board_adds_what_a_folder_does_not_hold_or_know_the_end_of() {
     let elsewhere = |id: &str, state| Record {
         host: "elsewhere".into(),
