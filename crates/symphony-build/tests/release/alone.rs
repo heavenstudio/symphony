@@ -13,8 +13,8 @@ use super::{Fixture, NOW, git};
 
 /// A stand-in verify: its steps lint and tests, run as `sh steps.sh [STEP...]`. Its tests step runs
 /// as `tools/test-lanes.sh` does: it says the folder of its lanes' logs first, fails in the target
-/// `-p fixture --test flaky` each test `OUTSIDE/failing` names, a line each, and says it ran every
-/// lane to its end last unless `OUTSIDE/cut` is there.
+/// `-p fixture --test flaky` each test `OUTSIDE/failing` names, a line each, with what it printed,
+/// and says it ran every lane to its end last unless `OUTSIDE/cut` is there.
 const STEPS: &str = r#"d="$SYMPHONY_CHECK_STEPS"
 code=0
 for step in ${*:-lint tests}; do
@@ -29,6 +29,12 @@ for step in ${*:-lint tests}; do
                 [ -n "$name" ] && status=101 && echo "test $name ... FAILED"
             done < OUTSIDE/failing
             if [ "$status" != 0 ]; then
+                printf '\nfailures:\n\n'
+                while read -r name; do
+                    printf -- '---- %s stdout ----\nno room for %s\n\n' "$name" "$name"
+                done < OUTSIDE/failing
+                printf '\nfailures:\n'
+                sed 's/^/    /' OUTSIDE/failing
                 echo 'error: test failed, to rerun pass `-p fixture --test flaky`'
             fi
             [ -e OUTSIDE/cut ] || echo 'test-lanes: ended: every lane asked for ran'
@@ -164,6 +170,8 @@ fn a_test_that_fails_in_company_and_passes_alone_is_no_red_and_has_one_p1_task_o
             "- `-p fixture --test flaky -- store::busy --exact`, in `verify/tests`: failed in the \
              run (exit 101, {load}; log "
         ),
+        "As it failed in the run:\n\n```\nno room for store::busy\n```\n".into(),
+        "As it failed in the run:\n\n```\nno room for store::slow\n```\n".into(),
         "Find why each failed in company and passed alone".into(),
         "Never a timeout, a budget or a tolerance widened, a retry added or a test ignored to pass. \
          It holds no release"

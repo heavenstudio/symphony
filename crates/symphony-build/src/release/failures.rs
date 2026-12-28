@@ -24,7 +24,9 @@
 //!
 //! Each list stops at [`LISTED`] and says how many more the log holds; a line is cut at [`WIDTH`]
 //! characters; a terminal's colour codes are taken out. A log that says none of these, or cannot be
-//! read, names nothing, and its task quotes its last lines alone.
+//! read, names nothing, and its task quotes its last lines alone. What one failed test printed is
+//! kept whole apart, by what reruns it alone, for the task of the tests that passed so
+//! ([`Failures::printed`]).
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -41,7 +43,7 @@ const WIDTH: usize = 240;
 
 /// A test libtest named `FAILED`, and where it panicked with the first line of what it said, when
 /// the log says.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Test {
     name: String,
     timed_out: bool,
@@ -50,6 +52,49 @@ struct Test {
     /// Whether the panic is its own thread's, the one libtest names for it, which no panic of a
     /// thread it started replaces.
     own: bool,
+    /// What it printed, a line each.
+    output: String,
+    /// The arguments that rerun it alone ([`rerun::arguments`]), once the log said its target.
+    args: Option<String>,
+}
+
+impl Test {
+    /// `line` of what it printed, without what no board's text takes: a control character, or a
+    /// terminal's colour codes.
+    fn print(&mut self, line: &str) {
+        let line = plain(line);
+        (self.output).extend(line.chars().filter(|c| !c.is_control() || *c == '\t'));
+        self.output.push('\n');
+    }
+
+    /// It is of the target the arguments `target` select.
+    fn of(&mut self, target: String) {
+        let failed = rerun::Failed {
+            target,
+            tests: vec![self.name.clone()],
+            gone: Vec::new(),
+        };
+        self.args = rerun::arguments(&[failed]).pop();
+    }
+
+    /// How it ended and where it panicked, a line each.
+    fn said(&self) -> Vec<String> {
+        let status = if self.timed_out {
+            "TIMED OUT"
+        } else {
+            "FAILED"
+        };
+        let mut said = vec![cut(&format!("test {} ... {status}", self.name))];
+        if self.timed_out
+            && let Some(stall) = &self.stall
+        {
+            said.push(format!("    {}", cut(stall)));
+        }
+        if let Some(panic) = &self.panic {
+            said.push(format!("    {}", cut(panic)));
+        }
+        said
+    }
 }
 
 /// What a red check's log says failed.
@@ -131,8 +176,10 @@ impl Reading {
         {
             self.say(said, line.trim());
         }
+        let block = self.section;
         if self.section.is_some() && !self.loose {
             self.in_block(line);
+            self.print(block, line);
             if self.section.is_none() {
                 self.open = None;
             }
@@ -147,6 +194,7 @@ impl Reading {
                     let label = format!("{} {}", failure.suite, failure.name);
                     if !self.tests.iter().any(|test| test.name == label) {
                         let mut test = nextest_test(&failure.name, &failure.output);
+                        test.of(failure.target.clone());
                         test.name = label;
                         test.timed_out = failure.timed_out;
                         test.stall = failure.stall.clone();
@@ -170,13 +218,15 @@ impl Reading {
             if self.failed(&name).is_none() {
                 self.tests.push(Test {
                     name,
-                    timed_out: false,
-                    stall: None,
-                    panic: None,
-                    own: false,
+                    ..Test::default()
                 });
             }
-        } else if rerun::target(line).is_some() {
+        } else if let Some(target) = rerun::target(line) {
+            for test in &mut self.tests[self.from..] {
+                if test.args.is_none() {
+                    test.of(target.clone());
+                }
+            }
             if !self.each.iter().any(|each| each == line) {
                 self.each.push(line.to_string());
             }
@@ -205,8 +255,20 @@ impl Reading {
         } else if let Some((thread, panic)) = panicked(line) {
             self.panicked(thread, panic);
         }
+        self.print(block, line);
         if self.section.is_none() {
             self.loose = false;
+        }
+    }
+
+    /// `line` kept as printed by the failed test whose block, `block`, the log was in and still is,
+    /// until cargo said its target failed: what follows that in a block nothing ended is the run's.
+    fn print(&mut self, block: Option<usize>, line: &str) {
+        if let Some(at) = block
+            && self.section == block
+            && self.tests[at].args.is_none()
+        {
+            self.tests[at].print(line);
         }
     }
 
@@ -323,21 +385,20 @@ impl Reading {
     }
 }
 
-/// A nextest event's captured output is read only for its panic, never for failed tests or Cargo
-/// commands it printed. Use the same panic preference as a libtest block: the case's own thread.
+/// A nextest event's captured output is kept, and read only for its panic, never for failed tests
+/// or Cargo commands it printed. Use the same panic preference as a libtest block: the case's own
+/// thread.
 fn nextest_test(name: &str, output: &str) -> Test {
     let mut reading = Reading {
         tests: vec![Test {
             name: name.to_string(),
-            timed_out: false,
-            stall: None,
-            panic: None,
-            own: false,
+            ..Test::default()
         }],
         section: Some(0),
         ..Reading::default()
     };
     for line in output.lines() {
+        reading.tests[0].print(line);
         if let Some(said) = reading.said.take()
             && !line.trim().is_empty()
             && !line.starts_with("note: run with `RUST_BACKTRACE")
@@ -565,25 +626,29 @@ fn capped<'a>(lines: impl ExactSizeIterator<Item = &'a String>, what: &str) -> V
 }
 
 impl Failures {
+    /// What the failed test the arguments `args` rerun alone printed, whole and fenced; for one
+    /// that printed nothing or timed out, how it ended first. None when the log named no such test.
+    pub(crate) fn printed(&self, args: &str) -> Option<String> {
+        let test = (self.tests.iter()).find(|test| test.args.as_deref() == Some(args))?;
+        // Libtest's list of the failed tests, which ends the last block, starts with this line.
+        let output = test.output.trim_end();
+        let output = output.strip_suffix("\nfailures:").unwrap_or(output).trim();
+        let mut said = Vec::new();
+        if output.is_empty() || test.timed_out {
+            said = test.said();
+        }
+        if !output.is_empty() {
+            said.push(output.to_string());
+        }
+        Some(fenced(&said.join("\n")))
+    }
+
     /// What a red task says of them, a paragraph that quotes them; none when the log said nothing
     /// it knows.
     pub(crate) fn quoted(&self) -> Option<String> {
         let mut said = Vec::new();
         for test in self.tests.iter().take(LISTED) {
-            let status = if test.timed_out {
-                "TIMED OUT"
-            } else {
-                "FAILED"
-            };
-            said.push(cut(&format!("test {} ... {status}", test.name)));
-            if test.timed_out
-                && let Some(stall) = &test.stall
-            {
-                said.push(format!("    {}", cut(stall)));
-            }
-            if let Some(panic) = &test.panic {
-                said.push(format!("    {}", cut(panic)));
-            }
+            said.extend(test.said());
         }
         if self.tests.len() > LISTED {
             said.push(format!(

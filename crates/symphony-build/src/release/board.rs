@@ -24,6 +24,8 @@
 //! one kind the board takes a red mark from, which it registers for the run and leaves; a run
 //! with nothing to file, update or close writes nothing.
 
+use std::collections::HashMap;
+
 use serde_json::json;
 
 use super::checks::{Ran, tail};
@@ -837,14 +839,24 @@ pub(crate) fn passed_alone_slug(id: &str) -> String {
 
 /// The task a run files for every test that failed in it and passed when the run reran it alone,
 /// whatever else it found: its slug, title and body; none when no such test. Reruns that judge
-/// nothing ([`super::alone::Alone::why_not`]) name none.
+/// nothing ([`super::alone::Alone::why_not`]) name none. It holds what each test printed as it
+/// failed ([`super::failures::Failures::printed`]), which the run's logs keep only while it is
+/// among the newest ([`super::record::KEPT_LOGS`]).
 fn passed_alone(night: &Night<'_>, checks: &[Ran]) -> Option<(String, String, String)> {
     let load = super::alone::load_of;
+    let mut logs = HashMap::new();
     let lines: Vec<String> = (super::alone::passed_in(checks).into_iter())
         .map(|(step, rerun)| {
+            let printed = (logs.entry(&step.log))
+                .or_insert_with(|| super::failures::read(&step.log))
+                .printed(&rerun.name)
+                .map_or_else(
+                    || "The run's log names no output of its own.".to_string(),
+                    |printed| format!("As it failed in the run:\n\n{printed}"),
+                );
             format!(
                 "- `{}`, in `{}`: failed in the run ({}, {}; log {}); passed alone ({}, {:.0} s, \
-                 {}; log {}).",
+                 {}; log {}). {printed}",
                 rerun.name,
                 step.name,
                 super::alone::failed(step),
@@ -872,7 +884,8 @@ fn passed_alone(night: &Night<'_>, checks: &[Ran]) -> Option<(String, String, St
          and each passed when the run reran it alone, one at a time, in the same checkout and over \
          the same build (RULES.md `tests/rerun-the-failure-alone`). So none of them is a red of the \
          release (docs/workflow/RELEASES.md, \"The release run\", step 5), and the release was judged \
-         without them; this task is for them, all of this run's in one.\n\n\
+         without them; this task is for them, all of this run's in one. The logs named here go once \
+         {kept} later runs ended; what each test printed as it failed stays here.\n\n\
          {lines}\n\n\
          Find why each failed in company and passed alone: an order or a resource it shares with \
          another test, the machine's load (a wall-clock bound, a sleep-ordered step or a timeout), \
@@ -891,6 +904,7 @@ fn passed_alone(night: &Night<'_>, checks: &[Ran]) -> Option<(String, String, St
             "main"
         },
         commit = short(night.commit),
+        kept = super::record::KEPT_LOGS,
         lines = lines.join("\n"),
     );
     Some((slug, title, body))
@@ -3181,7 +3195,17 @@ mod tests {
     #[test]
     fn a_step_whose_failures_each_passed_alone_files_no_red_and_one_task_for_them_at_p1() {
         let board = Fake::with(&[("tests/release-red-verify-tests", "ready")]);
-        let passed = tests_reran(&[("-p a --lib -- x --exact", 0), ("-p b --lib", 0)], None);
+        let tree = crate::test_tree::Tree::new();
+        let log = tree.write(
+            "tests.log",
+            "     Running unittests src/lib.rs (deps/a-1)\ntest x ... FAILED\n\nfailures:\n\n\
+             ---- x stdout ----\nthread 'x' panicked at src/a.rs:1:2:\nno room\nfor a segment\n\n\n\
+             failures:\n    x\n\nerror: test failed, to rerun pass `-p a --lib`\n",
+        );
+        let passed = Ran {
+            log: log.clone(),
+            ..tests_reran(&[("-p a --lib -- x --exact", 0), ("-p b --lib", 0)], None)
+        };
         let verify = Ran {
             steps: vec![passed],
             ..ran("verify", 1)
@@ -3206,9 +3230,14 @@ mod tests {
                 .into(),
             format!(
                 "- `-p a --lib -- x --exact`, in `verify/tests`: failed in the run (exit 100, \
-                 {load}; log /logs/verify.steps/tests.log); passed alone (exit 0, 3 s, {load}; log \
-                 /logs/verify-tests.alone/1.log).\n- `-p b --lib`, in `verify/tests`:"
+                 {load}; log {log}); passed alone (exit 0, 3 s, {load}; log \
+                 /logs/verify-tests.alone/1.log). As it failed in the run:\n\n```\nthread 'x' \
+                 panicked at src/a.rs:1:2:\nno room\nfor a segment\n```\n- `-p b --lib`, in \
+                 `verify/tests`:",
+                log = log.display()
             ),
+            "/logs/verify-tests.alone/2.log). The run's log names no output of its own.\n".into(),
+            "The logs named here go once 14 later runs ended;".into(),
             "rewrite the test on a condition, a count, CPU time or an injected clock".into(),
             "\n\nrun: 2026-11-12T0300-1".into(),
         ] {
