@@ -282,13 +282,22 @@ Both sides build with the dependencies this workspace's `Cargo.lock` holds
 it. The published side needs a lock it builds with too: a floor in `Cargo.toml` that moves the lock
 past what the published version compiles with turns the check red until the next version is up.
 
-**A published package builds without a lock file.** `just fresh-check` (`tools/fresh.sh`), the
-`fresh-check` step of release verification, checks each published package from a project of its own
-that depends on it alone, so Cargo takes the newest version of every dependency its manifest
-allows, as it does for whoever adds the package from crates.io. It is red naming each package that
-does not compile. The fix is a version of the dependency that compiles, or a bound on it where there
-is none, and the package's own version moved; those who add it get the fix once that version is
-published.
+**A published package builds without a lock file.** Run `just fresh-check` (`tools/fresh.sh`) before
+a package is published, by hand or by turning `[releases] publish` on: no release runs it. It checks
+each published package from a project of its own that depends on it alone, so Cargo takes the newest
+version of every dependency its manifest allows, as it does for whoever adds the package from
+crates.io. It is no step of `just verify` and holds no release: what a release installs is built from
+`Cargo.lock`, which an outside version does not change.
+
+- **Red (exit 1)** means whoever adds the packages it names cannot build them. An outside release may
+  have done it with nothing changed here, and the version on crates.io may be broken already. The
+  last line names each crate that did not compile, with its version, where the compiler gave one;
+  the errors above it say what it was refused. Publish nothing it names until it is fixed: take a
+  version of the dependency that compiles, or bound the one that broke it where there is none, move
+  the package's own version, and run it again. Those who add the package get the fix once that
+  version is published.
+- **Not checked (exit 2)** means crates.io was not reached: nothing is known of the packages it
+  names. Run it again.
 
 Release verification already needs crates.io for the source comparison and does not run wholly
 offline. The semver step likewise retrieves its baseline from crates.io on a cold cache: HTTPS

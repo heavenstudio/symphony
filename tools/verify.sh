@@ -11,8 +11,6 @@
 #     crates-check  the crates-check recipe: each published package whose version crates.io holds
 #                   packaged from the same sources (docs/workflow/RELEASES.md, "Packages on crates.io")
 #     semver-check  the kit/helper APIs against crates.io, with their actual version moves
-#     fresh-check   the fresh-check recipe: each published package built with no lock file, on the
-#                   newest dependencies its manifest allows
 #     hosted        the hosted-check recipe: the board built with its hosted feature, its tests and
 #                   its matrix on PostgreSQL 16 and 18, which no other step builds
 #     nextest-setup provision the checksum-pinned runner, outside the tests step
@@ -52,7 +50,7 @@ CDPATH='' cd "$(dirname "$justfile")" || exit 2
 interrupted=''
 trap 'interrupted=1' INT
 
-steps=(lint client-check size-check docs-audit crates-check semver-check fresh-check hosted nextest-setup tests)
+steps=(lint client-check size-check docs-audit crates-check semver-check hosted nextest-setup tests)
 
 # STEP: what the step STEP reads, a line each, in the words of tools/test-lanes.sh's `reads`:
 # `package NAME` (the folders of the packages it builds with), `path PATH`, or `tree`, the whole
@@ -67,8 +65,6 @@ reads() {
         client-check) printf 'path apps/symphony-web\npath apps/symphony-server\n' ;;
         size-check) printf 'package symphony-server\npackage symphony-app\npackage symphony-board\n' ;;
         semver-check) printf 'path crates\n' ;;
-        # Every published package: the server's is the one outside crates/.
-        fresh-check) printf 'path crates\npath apps/symphony-server\n' ;;
         # The board with its hosted feature, and the settings table it judges.
         hosted) printf 'package symphony-board\n' ;;
         nextest-setup) ;;
@@ -213,11 +209,6 @@ for step in "${chosen[@]}"; do
         run semver-check "just semver-check" \
             tools/record.sh --step semver-check test "semver check" \
             just --justfile "$justfile" semver-check
-        ;;
-    fresh-check)
-        run fresh-check "just fresh-check" \
-            tools/record.sh --step fresh-check test "fresh check" \
-            just --justfile "$justfile" fresh-check
         ;;
     hosted)
         run hosted "just hosted-check" \

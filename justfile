@@ -197,8 +197,9 @@ semver-check:
     @{{record}} --pipeline semver test "just semver-check" bash tools/semver.sh --all-features -p symphony-plugin -p symphony-blocks -p symphony-docs -p symphony-env -p symphony-args -p symphony-schema -p process-cwd -p repository-read
 
 # Each published package built from a project of its own with no lock file, on the newest
-# dependencies its manifest allows, as whoever adds it from crates.io gets it (tools/fresh.sh). It
-# reads crates.io and publishes nothing.
+# dependencies its manifest allows, as whoever adds it from crates.io gets it (tools/fresh.sh). Run
+# before a package is published, and no step of `just verify`: a release installs what Cargo.lock
+# holds. It reads crates.io and publishes nothing.
 fresh-check:
     @{{record}} --pipeline fresh test "just fresh-check" bash tools/fresh.sh
 
@@ -209,7 +210,7 @@ hosted-check:
     @{{record}} --pipeline hosted test "just hosted-check" tools/cargo.sh test --locked -p symphony-board --features hosted-postgresql --lib --test hosted
 
 # The full verification (tools/verify.sh): lint, the client check, the size budgets, the docs audit,
-# the crates, semver and fresh checks, the hosted board's check and every test target, each a step with a log of its own, run
+# the crates and semver checks, the hosted board's check and every test target, each a step with a log of its own, run
 # whatever the ones before it did; red when any step is, naming each. `just verify STEP...` runs
 # those steps alone. The native browser harness runs headless Chrome; no game engine or display is
 # needed.
