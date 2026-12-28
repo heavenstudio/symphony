@@ -196,6 +196,13 @@ crates-check:
 semver-check:
     @{{record}} --pipeline semver test "just semver-check" bash tools/semver.sh --all-features -p symphony-plugin -p symphony-blocks -p symphony-docs -p symphony-env -p symphony-args -p symphony-schema -p process-cwd -p repository-read
 
+# Each published package built from a project of its own with no lock file, on the newest
+# dependencies its manifest allows, as whoever adds it from crates.io gets it (tools/fresh.sh). Run
+# before a package is published, and no step of `just verify`: a release installs what Cargo.lock
+# holds. It reads crates.io and publishes nothing.
+fresh-check:
+    @{{record}} --pipeline fresh test "just fresh-check" bash tools/fresh.sh
+
 # The hosted board's build (docs/operations/POSTGRESQL.md, "A hosted board"), which no default build has: the
 # board's own tests with the `hosted-postgresql` feature and its matrix against PostgreSQL 16 and
 # 18 servers of its own (crates/tasks/tests/hosted), red where either is not installed.

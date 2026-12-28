@@ -69,8 +69,8 @@ fancy-regex = "0.19"
 # The JSON Schema check of the settings files (draft 2020-12): a maintained validator, not our own
 # (docs/engineering/analysis/python-zero.md, "A maintained crate instead of our code"). No default
 # features: a schema's `$ref` resolves inside the schema alone, nothing is fetched over HTTP or read
-# from disk by the crate.
-jsonschema = { version = "0.59", default-features = false }
+# from disk by the crate. 0.68 brings the diesel crates in, by its email_address.
+jsonschema = { version = "0.67", default-features = false }
 libc = "0.2"
 regex = "1"
 serde_json = "1"
