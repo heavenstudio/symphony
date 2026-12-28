@@ -2,12 +2,30 @@
 //! apart from the machine's: more boards than slots start in turn, a server killed with -9 leaves
 //! no segment once its supervisor has ended but one its record no longer names as its own, a slot
 //! is free again however its server ended, and a project's own board starts with every slot taken.
+//! Each test first takes the machine's slots for the servers it runs at once ([`machine_slots`]).
 
 use crate::postgres::{Board, GONE, folder, programs, signalled};
 use std::path::Path;
+use std::sync::Mutex;
+use symphony_board::lock::Recovered as _;
 use symphony_board::server::Home;
-use symphony_board::server::postgres::Slots;
+use symphony_board::server::postgres::{Slot, Slots};
 use symphony_board::sys::{self, command};
+
+/// The machine's slots for the `segments` a test needs room for at once in folders of its own: one
+/// for each server it runs and each segment a killed one leaves, and one more where it takes a
+/// slot beside those. Waited for as every scratch board waits, and held until the test's boards and
+/// their segments are gone. A server in a folder of its own takes a segment the machine's slots do
+/// not know of, and with the machine full its start is refused at once, as no slot of its folder is
+/// held to wait for. All are taken under one lock, so no two tests each hold one and wait for the
+/// other's.
+fn machine_slots(segments: usize) -> Vec<Slot> {
+    static TAKING: Mutex<()> = Mutex::new(());
+    let _taking = TAKING.lock().recover();
+    (0..segments)
+        .map(|_| Slots::machine().take(|_| {}).unwrap())
+        .collect()
+}
 
 /// `count` slots in a folder of the test `name`'s own, removed when they go.
 struct OwnSlots(Slots);
@@ -127,6 +145,7 @@ fn created(id: &str) -> Result<Option<i64>, String> {
 /// segment. Each slot's file names the server holding it.
 #[test]
 fn more_scratch_boards_than_slots_start_in_turn_and_none_is_refused() {
+    let _machine = machine_slots(2);
     let slots = OwnSlots::new("in-turn", 2);
     let first = slots.board("in-turn-1", |home| home);
     let second = slots.board("in-turn-2", |home| home);
@@ -166,6 +185,7 @@ fn more_scratch_boards_than_slots_start_in_turn_and_none_is_refused() {
 /// take back: its supervisor removes the segment before it lets the slot go.
 #[test]
 fn a_scratch_server_killed_with_kill_9_leaves_no_segment_once_its_supervisor_has_ended() {
+    let _machine = machine_slots(1);
     let slots = OwnSlots::new("killed", 1);
     let board = slots.board("killed", |home| home);
     let serving = board.pg.ensure().unwrap();
@@ -188,6 +208,7 @@ fn a_scratch_server_killed_with_kill_9_leaves_no_segment_once_its_supervisor_has
 /// left to remove it, and the test removes its own.
 #[test]
 fn a_slot_is_free_again_once_its_server_has_ended_by_any_signal() {
+    let _machine = machine_slots(2);
     let slots = OwnSlots::new("signals", 1);
     let board = slots.board("signals", |home| home);
     for signal in ["INT", "TERM", "QUIT", "KILL"] {
@@ -280,6 +301,7 @@ fn killed_with_its_record_rewritten(board: &Board, pid: i64, index: usize, line:
 /// removes no segment: the killed server's is left, and the test removes its own.
 #[test]
 fn a_killed_servers_supervisor_leaves_the_segment_once_its_record_names_another_server() {
+    let _machine = machine_slots(2);
     let slots = OwnSlots::new("record-rewritten", 1);
     let board = slots.board("record-rewritten", |home| home);
     let serving = board.pg.ensure().unwrap();
@@ -299,6 +321,7 @@ fn a_killed_servers_supervisor_leaves_the_segment_once_its_record_names_another_
 /// that server's segment stays and it still serves, and the killed one's is left.
 #[test]
 fn a_killed_servers_supervisor_leaves_a_segment_another_server_made() {
+    let _machine = machine_slots(3);
     let first_slots = OwnSlots::new("other-creator-1", 1);
     let second_slots = OwnSlots::new("other-creator-2", 1);
     let first = first_slots.board("other-creator-1", |home| home);
@@ -337,6 +360,7 @@ fn a_killed_servers_supervisor_leaves_a_segment_another_server_made() {
 /// takes none: the slot still names its holder.
 #[test]
 fn a_projects_own_board_starts_with_every_slot_taken_and_takes_none() {
+    let _machine = machine_slots(1);
     let slots = OwnSlots::new("own", 1);
     let held = slots.0.take(|_| {}).unwrap();
     let board = slots.board("own", |home| home.supervised(false));
@@ -355,6 +379,7 @@ fn a_projects_own_board_starts_with_every_slot_taken_and_takes_none() {
 /// the slot stays held while the server runs, and is free once the server has stopped.
 #[test]
 fn a_servers_slot_is_held_by_the_server_itself_once_its_supervisor_is_gone() {
+    let _machine = machine_slots(1);
     let slots = OwnSlots::new("server-holds", 1);
     let board = slots.board("server-holds", |home| home);
     let serving = board.pg.ensure().unwrap();

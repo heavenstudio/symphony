@@ -1879,25 +1879,28 @@ impl Arrival {
 fn locate(chrome: &mut Chrome, css: &str, wait: Wait, drawn: bool) -> Result<(), String> {
     let probe = probe(css, Look::Now);
     let mut seen = false;
-    let missing = |seen: bool| {
-        let why = if seen {
-            "is in the page but has no box"
-        } else {
-            "did not appear"
-        };
-        format!("{css} {why} within {}", wait.said())
-    };
     loop {
-        let found = said(chrome.eval(&probe), css, || missing(seen))?;
+        let found = said(chrome.eval(&probe), css, || not_found(css, seen, wait))?;
         match Place::read(css, &found)? {
             Some(place) if !drawn || place.drawn() => return Ok(()),
             place => seen = place.is_some(),
         }
         if wait.over() {
-            return Err(missing(seen));
+            return Err(not_found(css, seen, wait));
         }
-        said(chrome.pump(POLL), css, || missing(seen))?;
+        said(chrome.pump(POLL), css, || not_found(css, seen, wait))?;
     }
+}
+
+/// Why no element `css` matches was found within `wait`: none is in the page, or the one last
+/// `seen` there has no box.
+fn not_found(css: &str, seen: bool, wait: Wait) -> String {
+    let why = if seen {
+        "is in the page but has no box"
+    } else {
+        "did not appear"
+    };
+    format!("{css} {why} within {}", wait.said())
 }
 
 /// Where a click or a hover (`flag`) aims at the first element `css` matches, once one does and
