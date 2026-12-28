@@ -70,9 +70,11 @@ before(async () => {
 	const copy = join(root, ".pi", "extensions", "symphony.ts");
 	copyFileSync(SHIPPED, copy);
 	const symphony = join(root, ".target", "bin", "symphony");
+	// The event and its newline in one write: a beat is read only as a whole line, and two beats
+	// writing at once never share one.
 	writeFileSync(
 		symphony,
-		`#!/bin/sh\n[ "$1 $2 $SYMPHONY_HOOK_ROOT" = "hook tasks-beat ${root}" ] || exit 3\ncat >> '${log}'\necho >> '${log}'\n`,
+		`#!/bin/sh\n[ "$1 $2 $SYMPHONY_HOOK_ROOT" = "hook tasks-beat ${root}" ] || exit 3\nevent=$(cat)\nprintf '%s\\n' "$event" >> '${log}'\n`,
 	);
 	chmodSync(symphony, 0o755);
 	process.env[SOCKET] = "/inherited/from/a/claude/session.sock";

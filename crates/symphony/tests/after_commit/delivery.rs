@@ -93,10 +93,21 @@ pub(super) fn landed(root: &Path, slug: &str, branch: &str) -> String {
     squash
 }
 
-/// One pass of a server's committer over the journal: a start, then its close.
+/// One pass of a server's committer over the journal: a start, then its close. A board too slow to
+/// answer it leaves a save held, which the server's next pass files: passes go on until none is.
 pub(super) fn pass(root: &Path) {
-    let saves = ClosingSaves::start(root);
-    saves.0.settle();
+    let slow = |save: &pending::Save| matches!(&save.state, State::Held(why) if symphony_board::rpc::slow(why));
+    test_time::until_true(
+        "the board answered a pass",
+        test_time::backstop(std::time::Duration::from_secs(10)),
+        || {
+            let saves = ClosingSaves::start(root);
+            saves.0.settle();
+            drop(saves);
+            !pending::saves(root).iter().any(slow)
+        },
+    )
+    .unwrap_or_else(|stall| panic!("{stall}: {:?}", pending::saves(root)));
 }
 
 fn branches(root: &Path) -> Vec<String> {
@@ -586,6 +597,7 @@ pub(super) fn a_settled_conflict_is_proved_by_its_receipt_alone(f: &Fixture) {
         json!({"path":"docs/a.md","after_line":end,"kind":"comment","title":"V","body":"later"}),
     );
     drop(saves);
+    pass(&root);
     let pending = pending::saves(&root);
     let [a, b] = [0, 1].map(|n| pending[n].branch.clone());
     assert_eq!(pending[0].state, State::Waiting);
@@ -757,6 +769,7 @@ pub(super) fn the_land_of_a_pending_saves_task_is_said_from_its_journal(f: &Fixt
     let saves = ClosingSaves::start(&root);
     saves.post("", "/api/comment", payload(COMMENT));
     drop(saves);
+    pass(&root);
     let pending = pending::saves(&root);
     let a = pending[0].branch.clone();
     assert_eq!(pending[0].state, State::Waiting, "{pending:?}");
@@ -840,6 +853,7 @@ pub(super) fn an_agents_reply_kept_from_main_is_delivered_behind_the_owners_save
         json!({"ok":true,"delivery":"pending"})
     );
     drop(saves);
+    pass(&root);
     let owners = pending::saves(&root);
     assert_eq!(owners.len(), 1, "{owners:?}");
     let owner = owners[0].branch.clone();

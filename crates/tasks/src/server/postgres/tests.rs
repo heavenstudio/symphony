@@ -865,6 +865,30 @@ fn a_server_that_ends_before_it_is_ready_is_said_with_what_it_logged() {
     assert!(!ending.pg.socket().exists());
 }
 
+/// PostgreSQL logs that it is ready before its record says so, and answers a connection only after
+/// both: a start goes by the answer, so one whose server logged it and answers none is refused.
+#[test]
+fn a_server_that_logs_it_is_ready_and_answers_no_connection_is_refused() {
+    let silent = StandIn::new(
+        "silent",
+        &[
+            (
+                "postgres",
+                &postgres(
+                    "18.7",
+                    "echo 'LOG:  database system is ready to accept connections' >&2",
+                ),
+            ),
+            ("initdb", INITDB),
+        ],
+    );
+    let refused = silent.refused();
+    assert!(
+        refused.contains("said it is ready and did not answer"),
+        "{refused}"
+    );
+}
+
 #[test]
 fn a_socket_folder_another_could_reach_is_refused_before_a_server_starts() {
     let open = StandIn::new(
