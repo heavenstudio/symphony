@@ -1550,7 +1550,8 @@ Once a release's tag is pushed, the run does this, in order:
 - **The hosts still behind.** `current` reaches this machine alone. Once it is pointed, each other
   host whose last command on a registered project's board was an older release's, in the last day,
   is named with its project, that release and when it was seen
-  ([another machine that works a board](#another-machine-that-works-a-board)).
+  ([another machine that works a board](#another-machine-that-works-a-board)). One where a
+  checkout's build of `tasks` ran since is not.
 
 Each step ends in one of three:
 

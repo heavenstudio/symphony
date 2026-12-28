@@ -219,6 +219,7 @@ fn a_host_is_behind_by_the_release_it_last_ran_in_the_last_day_and_this_one_neve
         path: installed(release),
         ..line("tasks", host, 28, NOW - ago)
     };
+    let build = |program: &str, host: &str, ago: f64| line(program, host, 28, NOW - ago);
     let (old, new) = ("release-2026-12-22", "release-2026-12-24");
     let lines = vec![
         on("this-host", old, 0.0),
@@ -230,11 +231,26 @@ fn a_host_is_behind_by_the_release_it_last_ran_in_the_last_day_and_this_one_neve
         on("a-day-ago", old, DAY),
         on("quiet", old, DAY + 1.0),
         on("newer", "release-2026-12-24.2", 0.0),
-        line("tasks", "a-build", 28, NOW),
+        build("tasks", "a-build", 0.0),
+        on("to-a-build", old, 60.0),
+        build("tasks", "to-a-build", 30.0),
+        build("tasks", "from-a-build", 60.0),
+        on("from-a-build", old, 30.0),
+        on("with-a-helper", old, 60.0),
+        build("symphony-github", "with-a-helper", 30.0),
     ];
     let behind = hosts_behind(lines, new, "this-host", NOW);
     let hosts: Vec<&str> = behind.iter().map(|line| line.host.as_str()).collect();
-    assert_eq!(hosts, ["a-day-ago", "behind", "gone-back"]);
+    assert_eq!(
+        hosts,
+        [
+            "a-day-ago",
+            "behind",
+            "from-a-build",
+            "gone-back",
+            "with-a-helper"
+        ]
+    );
     assert!(
         behind
             .iter()
