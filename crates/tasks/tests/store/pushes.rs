@@ -382,6 +382,26 @@ fn a_post_no_executor_reads_is_said_alone_where_no_pull_says_the_task_has_none()
     assert!(told(&worker, "tools/lent"));
 }
 
+/// No PULL lists a task in progress for want of a reviewer, so the notice wakes its orchestrator.
+#[test]
+fn a_post_no_reviewer_reads_is_said_alone_on_a_task_in_progress() {
+    let f = Fixture::new(crate::common::Seed::default());
+    let (orch, kid) = (f.session("orchestrator"), f.session("worker"));
+    f.task("tools/going");
+    (f.store.take_role("tools/going", &orch, "orchestrator")).unwrap();
+    f.store.claim("tools/going", &kid).unwrap();
+    read(&f, &orch);
+    let post = (f.store)
+        .say("tools/going", &kid, "ready", Some("@reviewer"))
+        .unwrap();
+    let said = read(&f, &orch);
+    let told = format!(
+        "#{} from {kid} to @reviewer reaches no live reviewer: no session holds the role",
+        post.id
+    );
+    assert!(said.iter().any(|line| line.ends_with(&told)), "{said:?}");
+}
+
 /// It has no PULL: it hears its child go quiet at once.
 #[test]
 fn a_session_that_is_no_orchestrator_hears_its_quiet_child_at_once() {

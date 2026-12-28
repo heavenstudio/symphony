@@ -91,6 +91,7 @@ pub use database::Database;
 pub use experiments::{ExperimentRead, TopLevel};
 pub use launches::NewLaunch;
 pub use messages::reviewer_verdict;
+pub(crate) use messages::role_named;
 pub use news::News;
 pub use opening::{Opening, Standing};
 pub use raw::{Raw, Rows as RawRows};
@@ -714,7 +715,7 @@ impl Store {
         })?;
         if verdict == "changes" {
             let what = format!("the changes verdict from {handle} to @executor");
-            self.tell_if_unread(slug, None, &what, None);
+            self.tell_if_unread(slug, "@executor", &what, None);
         }
         Ok(task)
     }

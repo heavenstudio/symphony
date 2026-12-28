@@ -36,6 +36,20 @@ pub const DELIVERED: [&str; 2] = ["msg", "verdict"];
 pub const BOARD: &str = "board";
 /// What the board says of a post no executor is known to read ([`Store::tell_if_unread`]).
 pub(super) const UNREAD: &str = " reaches no live executor";
+/// The same of a post no reviewer is known to read. No PULL lists a ready or in-progress task with
+/// no reviewer, so an orchestrator is pushed this one at once in any status.
+const UNREVIEWED: &str = " reaches no live reviewer";
+
+/// The first role `text` names as an address (`@reviewer`), which a post to nobody reaches no one
+/// by: whole, so neither `@reviewers` nor `me@executor` names one.
+pub(crate) fn role_named(text: &str) -> Option<&'static str> {
+    let word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    text.match_indices('@').find_map(|(at, _)| {
+        let named = text[at + 1..].split(|c| !word(c)).next()?;
+        (ROLES.into_iter())
+            .find(|role| role.eq_ignore_ascii_case(named) && !text[..at].ends_with(word))
+    })
+}
 
 /// Whom a post's write is authorized as: the owner, or a person a board named
 /// ([`Store::is_person`]), whose write checks no session; the board, for
@@ -281,12 +295,12 @@ impl Store {
         Ok(message(row))
     }
 
-    /// The line `id` on `slug`'s thread, `sender`'s to `recipient`, has no executor to read it
-    /// ([`Store::tell_if_unread`]): told where it is written to `@executor`, or to a handle that
-    /// executes the task; a line to nobody, to `owner`, to another role or to another handle tells
-    /// no one. Said once per line, whichever write says it: under the line's own key,
-    /// `unread:<id>`, which takes a notice of the line said under no key. A post and a held
-    /// message passed on ([`Store::pass`]) tell by it alike.
+    /// The line `id` on `slug`'s thread, `sender`'s to `recipient`, has no executor or reviewer to
+    /// read it ([`Store::tell_if_unread`]): told where it is written to `@executor` or `@reviewer`,
+    /// or to a handle that holds either role on the task; a line to nobody, to `owner`, to another
+    /// role or to another handle tells no one. Said once per line, whichever write says it: under
+    /// the line's own key, `unread:<id>`, which takes a notice of the line said under no key. A post
+    /// and a held message passed on ([`Store::pass`]) tell by it alike.
     pub(super) fn tell_line_if_unread(
         &self,
         slug: &str,
@@ -294,13 +308,13 @@ impl Store {
         sender: &str,
         recipient: Option<&str>,
     ) {
-        let (to, only) = match recipient {
-            Some(to @ "@executor") => (to, None),
-            Some(to) if to != OWNER && !to.starts_with('@') => (to, Some(to)),
+        let to = match recipient {
+            Some(to @ ("@executor" | "@reviewer")) => to,
+            Some(to) if to != OWNER && !to.starts_with('@') => to,
             _ => return,
         };
         let what = format!("#{id} from {sender} to {to}");
-        self.tell_if_unread(slug, only, &what, Some(&format!("unread:{id}")));
+        self.tell_if_unread(slug, to, &what, Some(&format!("unread:{id}")));
     }
 
     /// `said`, a record line `sender` puts on `slug`'s thread, to no one, once per `key`: a later
@@ -328,67 +342,60 @@ impl Store {
         Ok(keyed == Value::Bool(true))
     }
 
-    /// `what` (a post or a changes verdict to `slug`'s executor, or to `only` when that handle
-    /// executes it) has no executor known to read it now, nor, where none holds a task still to be
-    /// executed, the session it is reserved for. Native availability uses callback or
-    /// pane and heartbeat; T3 uses the last runtime observation and board heartbeat separately.
-    /// The task's orchestrators hear it at once on the thread with recovery advice. A post to a handle
-    /// that does not execute `slug` is left alone. Under `key`, it is said once per key on the
-    /// thread however often it is asked. Never fails the write it follows: what went wrong goes to
-    /// stderr.
-    pub(super) fn tell_if_unread(
-        &self,
-        slug: &str,
-        only: Option<&str>,
-        what: &str,
-        key: Option<&str>,
-    ) {
-        if let Err(problem) = self.unread(slug, only, what, key) {
-            eprintln!("could not tell @orchestrator that no executor reads {what}: {problem}");
+    /// `what` (a post or a changes verdict to `to`: `@executor`, `@reviewer`, or a handle that
+    /// holds either role on `slug`) has nobody in that role known to read it now, nor, for the
+    /// executor's where none holds a task still to be executed, the session it is reserved for.
+    /// Native availability uses callback or pane and heartbeat; T3 uses the last runtime observation
+    /// and board heartbeat separately. The task's orchestrators hear it at once on the thread with
+    /// recovery advice. A post to a handle that holds neither role is left alone. Under `key`, it is
+    /// said once per key on the thread however often it is asked. Never fails the write it follows:
+    /// what went wrong goes to stderr.
+    pub(super) fn tell_if_unread(&self, slug: &str, to: &str, what: &str, key: Option<&str>) {
+        if let Err(problem) = self.unread(slug, to, what, key) {
+            eprintln!("could not tell @orchestrator that nobody reads {what}: {problem}");
         }
     }
 
-    fn unread(
-        &self,
-        slug: &str,
-        only: Option<&str>,
-        what: &str,
-        key: Option<&str>,
-    ) -> Result<(), Error> {
+    fn unread(&self, slug: &str, to: &str, what: &str, key: Option<&str>) -> Result<(), Error> {
         let task = self.get(slug)?;
-        let mut executors: Vec<_> = task
-            .roles
-            .iter()
-            .filter(|r| r.role == "executor" && only.is_none_or(|h| r.handle == h))
-            .collect();
-        if only.is_some() && executors.is_empty() {
-            return Ok(());
-        }
+        let is_to = |r: &&crate::Role| to.starts_with('@') || r.handle == to;
+        let in_role = |role: &str| -> Vec<_> {
+            (task.roles.iter().filter(|r| r.role == role))
+                .filter(is_to)
+                .collect()
+        };
+        let (executors, reviewers) = (in_role("executor"), in_role("reviewer"));
+        let (mut holders, unread) = match to {
+            "@executor" => (executors, UNREAD),
+            "@reviewer" => (reviewers, UNREVIEWED),
+            _ if !executors.is_empty() => (executors, UNREAD),
+            _ if !reviewers.is_empty() => (reviewers, UNREVIEWED),
+            _ => return Ok(()),
+        };
         // With no executor, whom the task is reserved for reads it, as its inbox does ([`pg::inbox`]).
-        if executors.is_empty() && EXECUTING.contains(&task.status.as_str()) {
-            executors.extend(task.roles.iter().filter(|r| r.role == "reserved"));
+        if to == "@executor" && holders.is_empty() && EXECUTING.contains(&task.status.as_str()) {
+            holders.extend(task.roles.iter().filter(|r| r.role == "reserved"));
         }
         let callbacks = self.callbacks()?;
         let launched = self.task_sessions(slug)?;
         let mut gone = Vec::new();
-        for executor in executors {
-            let handle = executor.handle.as_str();
+        for holder in holders {
+            let handle = holder.handle.as_str();
             let mine: Vec<_> = launched.iter().filter(|s| s.handle == handle).collect();
             if let Some(row) = mine.last().filter(|s| super::t3::external(s)) {
-                if executor.health == Health::Live && !super::t3::terminal(row) {
+                if holder.health == Health::Live && !super::t3::terminal(row) {
                     return Ok(());
                 }
                 gone.push(format!(
                     "{handle}: {}",
-                    super::t3::inbox_recovery(row, executor.health)
+                    super::t3::inbox_recovery(row, holder.health)
                 ));
                 continue;
             }
             let closed = mine
                 .last()
                 .filter(|_| mine.iter().all(|s| s.closed.is_some()));
-            if callbacks.contains_key(handle)
-                || (executor.health == Health::Live && closed.is_none())
+            if callbacks.contains_key(handle) || (holder.health == Health::Live && closed.is_none())
             {
                 return Ok(());
             }
@@ -397,17 +404,17 @@ impl Store {
                     "{handle}'s pane was closed ({}); just tasks restore {slug} {handle}",
                     s.closed_why
                 ),
-                None => format!("{handle} is {} with no callback", executor.health.as_str()),
+                None => format!("{handle} is {} with no callback", holder.health.as_str()),
             });
         }
         if gone.is_empty() {
             gone.push("no session holds the role".into());
         }
-        let text = format!("{what}{UNREAD}: {}", gone.join("; "));
+        let text = format!("{what}{unread}: {}", gone.join("; "));
         let body = || Statement::from(pg::unread(key.is_some())).posting();
         let vars = json!({
             "slug": slug, "sender": BOARD, "text": text, "to": "@orchestrator", "key": key,
-            "said": format!("{what}{UNREAD}"), "now": (self.clock)(),
+            "said": format!("{what}{unread}"), "now": (self.clock)(),
         });
         self.retrying(|| self.transact::<Value>(body(), vars.clone()))
             .map(|_| ())

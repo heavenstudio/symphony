@@ -777,7 +777,14 @@ fn a_post_to_the_executor_by_handle_is_checked_and_one_to_another_handle_is_not(
     f.store
         .say("sim/jump", "ochre-owl", "your turn", Some("brisk-finch"))
         .unwrap();
-    assert_eq!(told(&f), Vec::<String>::new(), "brisk-finch reviews it");
+    f.store
+        .say("sim/jump", "amber-heron", "a question", Some("ochre-owl"))
+        .unwrap();
+    assert_eq!(
+        told(&f),
+        Vec::<String>::new(),
+        "brisk-finch reviews it, live, and ochre-owl neither executes nor reviews it"
+    );
     let sent = f
         .store
         .say("sim/jump", "ochre-owl", "rebase it", Some("amber-heron"))
@@ -803,7 +810,7 @@ fn a_quiet_executor_with_no_callback_is_named_by_its_health() {
             Some("@reviewer"),
         )
         .unwrap();
-    assert_eq!(told(&f), Vec::<String>::new(), "only a post to @executor");
+    assert_eq!(told(&f), Vec::<String>::new(), "the reviewer is live");
     let sent = f
         .store
         .say(
@@ -820,6 +827,26 @@ fn a_quiet_executor_with_no_callback_is_named_by_its_health() {
             sent.id
         )]
     );
+}
+
+/// By its role or by its handle, whichever the post is sent to.
+#[test]
+fn a_post_to_a_quiet_reviewer_tells_the_orchestrator() {
+    for to in ["@reviewer", "brisk-finch"] {
+        let f = in_review();
+        f.advance(LIVE_SECONDS + 1.0);
+        let sent = f
+            .store
+            .say("sim/jump", "amber-heron", "ready at 3e0c661", Some(to))
+            .unwrap();
+        assert_eq!(
+            told(&f),
+            [format!(
+                "#{} from amber-heron to {to} reaches no live reviewer: brisk-finch is stale with no callback",
+                sent.id
+            )]
+        );
+    }
 }
 
 #[test]
@@ -912,13 +939,21 @@ fn a_post_to_the_executor_of_work_nobody_claimed_reaches_the_session_it_is_reser
 #[test]
 fn only_a_post_to_the_executor_reaches_the_session_a_task_is_reserved_for() {
     let f = reserved("ready", None);
-    f.store
+    let sent = f
+        .store
         .say("sim/jump", "ochre-owl", "a nit", Some("@reviewer"))
         .unwrap();
     f.store
         .say("sim/jump", "brisk-finch", "stuck", Some("@orchestrator"))
         .unwrap();
     assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{} from ochre-owl to @reviewer reaches no live reviewer: no session holds the role",
+            sent.id
+        )]
+    );
 }
 
 #[test]

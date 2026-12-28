@@ -65,9 +65,9 @@ CALLBACK …
   hand the task on, and say which on the thread.
 - `BLOCKED` is an observation of a launched session you oversee, waiting at a prompt: inspect
   its terminal before acting, then answer the prompt there or stop the session.
-- `MSG … from board` tells an orchestrator that a post to its executor reached nobody, with the
-  `just tasks restore SLUG HANDLE` line when its terminal was closed: restore it, or hand the
-  work on.
+- `MSG … from board` tells an orchestrator that a post to a task's executor or reviewer reached
+  nobody, with the `just tasks restore SLUG HANDLE` line when its terminal was closed: restore
+  it, or staff the role again.
 - `CALLBACK` names a failed delivery; the event stays in the inbox.
 
 Who is doing what, with each agent's task, worktree, session and state, is

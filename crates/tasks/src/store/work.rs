@@ -1039,7 +1039,7 @@ impl Store {
         let from = found.into_inner();
         if from == "in_progress" {
             let what = format!("the landing of {slug} from {handle} to @executor");
-            self.tell_if_unread(slug, None, &what, None);
+            self.tell_if_unread(slug, "@executor", &what, None);
         }
         Ok(Landed { task, from })
     }

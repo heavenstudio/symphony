@@ -1134,6 +1134,34 @@ fn a_line_is_said_from_a_file_or_stdin_and_never_from_both_or_neither() {
 }
 
 #[test]
+fn a_line_that_names_a_role_and_is_sent_to_nobody_is_refused() {
+    let c = Case::new();
+    let orch = c.register("orchestrator");
+    c.ok(&orch, &["create", "sim/a", "A"]);
+    let before = c.store().thread("sim/a").unwrap().len();
+    for (text, role) in [
+        ("@reviewer: ready at 3e0c661", "reviewer"),
+        ("me@executor wrote; ready, (@Orchestrator)", "orchestrator"),
+    ] {
+        let ran = c.run_as(&orch, &["say", "sim/a", text], "");
+        let why = format!(
+            "✖ the line names @{role} but is sent to nobody: pass --to @{role}, or write {role} \
+             without its @ to leave it on the thread\n"
+        );
+        assert_eq!((ran.code, ran.err), (1, why), "{text}");
+    }
+    assert_eq!(c.store().thread("sim/a").unwrap().len(), before);
+    let text = "@reviewer: ready at 3e0c661";
+    c.ok(&orch, &["say", "sim/a", text, "--to", "@orchestrator"]);
+    for text in [
+        "the reviewer has it",
+        "me@reviewer @reviewers @reviewer-2 @reviewer_2",
+    ] {
+        c.ok(&orch, &["say", "sim/a", text]);
+    }
+}
+
+#[test]
 fn a_body_file_that_cannot_be_read_is_a_refusal_naming_it() {
     let c = Case::new();
     let orch = c.register("orchestrator");
