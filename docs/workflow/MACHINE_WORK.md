@@ -169,11 +169,9 @@ reads takes the scale 20 on its board's scratch database
 Test columns (`apps/symphony-web-tests/tests/browser/run_records.rs`) take both, the scale and the
 probe's 120 s, on their scratch boards, which every check and run of theirs inherits. Each
 waits for a record on its condition, with a backstop on the wall only a stall reaches (the
-browser test's are the Chrome driver's waits, which keep the same rule). What the scale and
-the long probe would hide, a recorder grown slow, two checks turn red at half the real bound:
-the quickest of several runs of a recorder test started within 0.5 s of being asked for
-(`one_started_promptly`, which two recorder tests check), and a probe of the real recorder
-answers within 1 s, probed until one does
+browser test's are the Chrome driver's waits, which keep the same rule). What the long probe
+would hide, a recorder grown slow, one check turns red at half the real bound: a probe of the
+real recorder answers within 1 s, probed until one does
 (`record_script::the_recorder_answers_its_probe_well_within_the_scripts_own_wait`).
 
 **What.** Each operation is `operations/<id>.json` in the work folder, rewritten

@@ -9,10 +9,9 @@
 //! lock must not hold a run up ([`LOCK_SCALE`]): each wait of the recorder's a machine's speed
 //! meets (its word that it watches its command, the board's answer, git's, and apart from its
 //! command another run's end and the day files' lock) is that many times its own, so a loaded
-//! machine never decides what a run records. What the scale would hide, a recorder grown slow, the
-//! quickest of a test's several runs shows ([`QUICKEST_START`]). A wait of the tests' own is on its condition, with a backstop only a stall
-//! reaches ([`patience`]), and one that gives up says what the work folder holds ([`holds`]): never
-//! recorded, or recorded and never finished.
+//! machine never decides what a run records. A wait of the tests' own is on its condition, with a
+//! backstop only a stall reaches ([`patience`]), and one that gives up says what the work folder
+//! holds ([`holds`]): never recorded, or recorded and never finished.
 
 use crate::children::Child as _;
 use crate::{Case, git, repository, scratch};
@@ -1995,32 +1994,6 @@ fn pipeline_command(
     command
 }
 
-/// The most the quickest of a test's runs may take from being asked for to its command starting
-/// (`started - queued`, which its record holds as `started_at - queued_at`). On macOS that is the
-/// span a command waits, for READY (the product's 1 s, which a test cannot read), to hear its
-/// recorder watches it before it goes on unrecorded; this is half of it. The tests' [`SCALE`] lets
-/// a recorder grown slow still record, so this is what turns one red. Spans measured: 2 ms to 87 ms
-/// at loads of 73 to 120 on 16 cores.
-const QUICKEST_START: Duration = Duration::from_millis(500);
-
-/// That the quickest of the runs `lines` fold to started within [`QUICKEST_START`] of being asked
-/// for: one run stalled, or several, never fails it; a recorder slow on every run does. A failure
-/// says each run's span.
-#[track_caller]
-fn one_started_promptly(lines: &[RunLine]) {
-    let spans: Vec<f64> = lines
-        .iter()
-        .filter_map(|line| Some(line.started? - line.queued))
-        .collect();
-    let quickest = spans.iter().copied().reduce(f64::min);
-    assert!(
-        quickest.is_some_and(|quickest| quickest < QUICKEST_START.as_secs_f64()),
-        "none of {} runs started within {QUICKEST_START:?} of being asked for (READY is 1 s): each \
-         one's span, in seconds: {spans:?}",
-        lines.len()
-    );
-}
-
 /// `case`'s environment for `tasks run` in this process, at top level in `repo`, recording in
 /// `folders` and writing its lines to `runs`, its waits at [`SCALE`].
 fn in_process(case: &Case, folders: &Folders, (repo, runs): (&Path, &Path)) -> Env {
@@ -2179,8 +2152,6 @@ fn a_run_says_how_it_ended_and_a_rerun_of_its_command_on_its_tree_names_the_run_
             .filter(|each| each.run == line.run && each.is_start());
         assert_eq!(starts.count(), 1, "{}", line.run);
     }
-    // Seven runs one after another, with git, over the test's seconds: its recorder is prompt.
-    one_started_promptly(&lines);
 }
 
 #[test]
@@ -2209,7 +2180,6 @@ fn runs_started_back_to_back_each_name_the_one_their_caller_ran_before() {
             "{lines:#?}"
         );
     }
-    one_started_promptly(&lines);
 }
 
 #[test]

@@ -544,15 +544,24 @@ fn plain() -> (Vec<Value>, Value) {
 
 #[test]
 fn the_meter_scores_a_page_that_moves_after_it_is_drawn() {
-    // Everything below the board's title moves 240 px down once the title is drawn.
-    const MOVE: &str = r#"const mover = setInterval(() => {
+    // Everything below the board's title moves 240 px down once a frame has drawn the title, and
+    // the load is measured once a frame has drawn the move: a move before the first frame shifts
+    // nothing, however long a loaded machine took to draw it.
+    const MOVE: &str = r#"const drawn = then => requestAnimationFrame(() => requestAnimationFrame(then));
+    const mover = setInterval(() => {
         const title = document.querySelector('[data-ready=board] .hero-title');
         if (!title) return;
         clearInterval(mover);
-        setTimeout(() => { const pad = document.createElement('div'); pad.style.height = '240px'; title.after(pad); }, 200);
+        drawn(() => {
+            const pad = document.createElement('div');
+            pad.style.height = '240px';
+            title.after(pad);
+            drawn(() => { window.__moved = true; });
+        });
     }, 50);"#;
+    let moved = format!("{HOME} && window.__moved === true");
     let site = site("docs/PROBE.md", &document_sections(), json!([]));
-    let misses = misses("moved home", &site, "/", HOME, None, MOVE);
+    let misses = misses("moved home", &site, "/", &moved, None, MOVE);
     assert_eq!(
         misses.len(),
         4,

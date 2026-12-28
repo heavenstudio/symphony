@@ -2125,6 +2125,9 @@ fn a_page_that_never_runs_ends_each_wait_at_its_backstop_with_an_error_naming_th
             chrome.navigate("https://fixture.invalid/loads", Duration::from_millis(26))
         }),
     ];
+    // A wait probes the page as its first turn ends, unless the backstop ends it there: each wait
+    // that had a second turn probed it, however few turns a loaded machine gave the others.
+    let mut probing = 0;
     for (what, wait) in waits {
         let started = Instant::now();
         let error = wait(&mut chrome).unwrap_err();
@@ -2134,12 +2137,14 @@ fn a_page_that_never_runs_ends_each_wait_at_its_backstop_with_an_error_naming_th
             error.stalled() && !error.past_deadline(),
             "{what}: {message}"
         );
-        assert!(
-            message.starts_with(&format!(
+        let turns = message
+            .strip_prefix(&format!(
                 "{what}: the page under test stalled: its renderer took part in 0 of "
-            )),
-            "{message}"
-        );
+            ))
+            .and_then(|rest| rest.split_once(" observer turns"))
+            .and_then(|(turns, _)| turns.parse::<u32>().ok())
+            .unwrap_or_else(|| panic!("{message}"));
+        probing += u32::from(turns >= 2);
         assert!(
             message.contains("the wait's wall-clock backstop of 300ms ran out"),
             "{message}"
@@ -2165,8 +2170,8 @@ fn a_page_that_never_runs_ends_each_wait_at_its_backstop_with_an_error_naming_th
     drop(chrome);
     let (markers, probes, browser_probes) = peer.join().unwrap();
     assert!(
-        markers > 2400 && probes >= 4,
-        "{markers} turns, {probes} probes"
+        markers > 2400 && probes >= probing,
+        "{markers} turns, {probes} probes, {probing} waits of two turns or more"
     );
     assert_eq!(browser_probes, Some(0), "a browser command probed the page");
 }

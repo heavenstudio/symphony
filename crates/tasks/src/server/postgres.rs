@@ -587,6 +587,7 @@ impl Postgres {
                 if let Some(slot) = &slot {
                     slot.serving(pid);
                 }
+                self.answers(pid)?;
                 if owned {
                     fs::write(&starter, format!("{pid} {}\n", std::process::id()))
                         .map_err(io("could not write", &starter))?;
@@ -604,6 +605,24 @@ impl Postgres {
                 log.display()
             ))),
         }
+    }
+
+    /// That the server `pid`, which logged that it is ready, answers a connection. It logs that
+    /// first and writes `ready` in its record after, and takes a connection only once both are
+    /// done: a start that went by the log alone left a moment, long on a loaded machine, in which
+    /// the next command read the record and was refused as meeting a server still starting.
+    fn answers(&self, pid: i64) -> Result<(), ServerError> {
+        crate::pg::Client::new(&self.socket(), crate::pg::MAINTENANCE)
+            .waiting(self.home.patience)
+            .simple("SELECT 1")
+            .map(|_| ())
+            .map_err(|why| {
+                ServerError::NotUp(format!(
+                    "the board's PostgreSQL (pid {pid}) said it is ready and did not answer: \
+                     {why:?}; its log is {}",
+                    self.log().display()
+                ))
+            })
     }
 
     /// Its server stopped, when it runs: PostgreSQL's fast shutdown (its clients cut off, what
