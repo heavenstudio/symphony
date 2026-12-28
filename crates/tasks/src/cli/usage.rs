@@ -1354,7 +1354,8 @@ options:
         r#"usage: just tasks say [-h] [--as ACTOR] [--to TO] [--file FILE] slug [text]
 
 Post a line on a task's thread. Only an addressed line is pushed to anyone; an
-unaddressed one stays on the thread, for `just tasks show SLUG` and the app.
+unaddressed one stays on the thread, for `just tasks show SLUG` and the app, and
+is refused where its words name a role (@reviewer).
 
 positional arguments:
   slug

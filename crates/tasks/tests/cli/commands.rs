@@ -657,6 +657,7 @@ fn owner_actors_are_refused_by_flag_and_environment_without_changing_the_board()
         vec!["move", "sim/jump", "cancelled"],
         vec!["create", "sim/forged", "Forged"],
         vec!["say", "sim/jump", "Forged owner message"],
+        vec!["say", "sim/jump", "@reviewer: forged owner message"],
         vec!["claim", "sim/jump"],
     ] {
         for (who, prefix, suffix) in [
@@ -1131,6 +1132,34 @@ fn a_line_is_said_from_a_file_or_stdin_and_never_from_both_or_neither() {
     let thread = c.store().thread("a/long").unwrap();
     assert_eq!(thread.len(), before + 1);
     assert_eq!(thread.last().unwrap().text, "one\r\n\r\ntwo");
+}
+
+#[test]
+fn a_line_that_names_a_role_and_is_sent_to_nobody_is_refused() {
+    let c = Case::new();
+    let orch = c.register("orchestrator");
+    c.ok(&orch, &["create", "sim/a", "A"]);
+    let before = c.store().thread("sim/a").unwrap().len();
+    for (text, role) in [
+        ("@reviewer: ready at 3e0c661", "reviewer"),
+        ("me@executor wrote; ready, (@Orchestrator)", "orchestrator"),
+    ] {
+        let ran = c.run_as(&orch, &["say", "sim/a", text], "");
+        let why = format!(
+            "✖ the line names @{role} but is sent to nobody: pass --to @{role}, or write {role} \
+             without its @ to leave it on the thread\n"
+        );
+        assert_eq!((ran.code, ran.err), (1, why), "{text}");
+    }
+    assert_eq!(c.store().thread("sim/a").unwrap().len(), before);
+    let text = "@reviewer: ready at 3e0c661";
+    c.ok(&orch, &["say", "sim/a", text, "--to", "@orchestrator"]);
+    for text in [
+        "the reviewer has it",
+        "me@reviewer @reviewers @reviewer-2 @reviewer_2",
+    ] {
+        c.ok(&orch, &["say", "sim/a", text]);
+    }
 }
 
 #[test]

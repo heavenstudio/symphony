@@ -508,7 +508,10 @@ heredoc is a redirection, which no Codex rule matches.
 `@reserved`), or `owner`. Addressed messages reach the matching native callback
 as plain `MSG` event lines. While a task still to be executed has no executor,
 `@executor` reaches the session it is reserved for. Without an address, an agent's post stays on the
-thread; the orchestrator reads it in the app or with `just tasks show SLUG`.
+thread; the orchestrator reads it in the app or with `just tasks show SLUG`. `just tasks say`
+refuses a line that names a role (`@reviewer`) and has no `--to`, as it would reach nobody. A post
+to the executor or the reviewer, by role or handle, that no session in that role can read is told
+to the task's orchestrator on the thread, with why.
 Verdicts reach the executor and orchestrator. The owner's word, its posts, its
 verdicts and its moves (the thread's `owner moved it FROM → TO`, which a channel,
 `just tasks wait` and the inbox carry as a `MOVE` line, never again as a

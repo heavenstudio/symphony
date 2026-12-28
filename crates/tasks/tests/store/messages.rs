@@ -157,11 +157,13 @@ fn a_message_addressed_to_a_handle_reaches_only_it() {
 fn a_role_address_reaches_whoever_holds_the_role() {
     let f = Fixture::new(Seed::default());
     let (orch, exe) = (f.session("orchestrator"), f.session("worker"));
+    let rev = f.session("reviewer");
     f.task("sim/jump");
     f.store
         .take_role("sim/jump", &orch, "orchestrator")
         .unwrap();
     f.store.claim("sim/jump", &exe).unwrap();
+    f.store.take_role("sim/jump", &rev, "reviewer").unwrap();
     f.store
         .say(
             "sim/jump",
@@ -177,6 +179,7 @@ fn a_role_address_reaches_whoever_holds_the_role() {
         texts(f.store.inbox(&orch).unwrap()),
         ["blocked on the grid"]
     );
+    assert_eq!(texts(f.store.inbox(&rev).unwrap()), ["to whoever reviews"]);
     assert!(f.store.inbox(&exe).unwrap().is_empty());
 }
 
@@ -365,8 +368,9 @@ fn a_changes_verdict_reaches_the_executor() {
 #[test]
 fn events_on_a_grandchild_reach_the_root_orchestrator() {
     let (f, orch) = chain();
-    let agent = f.session("worker");
+    let (agent, reviewer) = (f.session("worker"), f.session("reviewer"));
     f.store.claim("a/b/c", &agent).unwrap();
+    f.store.take_role("a/b/c", &reviewer, "reviewer").unwrap();
     f.store.say("a/b/c", &agent, "halfway", None).unwrap();
     f.store
         .say("a/b/c", &agent, "to the reviewer", Some("@reviewer"))
@@ -777,7 +781,14 @@ fn a_post_to_the_executor_by_handle_is_checked_and_one_to_another_handle_is_not(
     f.store
         .say("sim/jump", "ochre-owl", "your turn", Some("brisk-finch"))
         .unwrap();
-    assert_eq!(told(&f), Vec::<String>::new(), "brisk-finch reviews it");
+    f.store
+        .say("sim/jump", "amber-heron", "a question", Some("ochre-owl"))
+        .unwrap();
+    assert_eq!(
+        told(&f),
+        Vec::<String>::new(),
+        "brisk-finch reviews it, live, and ochre-owl neither executes nor reviews it"
+    );
     let sent = f
         .store
         .say("sim/jump", "ochre-owl", "rebase it", Some("amber-heron"))
@@ -803,7 +814,7 @@ fn a_quiet_executor_with_no_callback_is_named_by_its_health() {
             Some("@reviewer"),
         )
         .unwrap();
-    assert_eq!(told(&f), Vec::<String>::new(), "only a post to @executor");
+    assert_eq!(told(&f), Vec::<String>::new(), "the reviewer is live");
     let sent = f
         .store
         .say(
@@ -820,6 +831,26 @@ fn a_quiet_executor_with_no_callback_is_named_by_its_health() {
             sent.id
         )]
     );
+}
+
+/// By its role or by its handle, whichever the post is sent to.
+#[test]
+fn a_post_to_a_quiet_reviewer_tells_the_orchestrator() {
+    for to in ["@reviewer", "brisk-finch"] {
+        let f = in_review();
+        f.advance(LIVE_SECONDS + 1.0);
+        let sent = f
+            .store
+            .say("sim/jump", "amber-heron", "ready at 3e0c661", Some(to))
+            .unwrap();
+        assert_eq!(
+            told(&f),
+            [format!(
+                "#{} from amber-heron to {to} reaches no live reviewer: brisk-finch is stale with no callback",
+                sent.id
+            )]
+        );
+    }
 }
 
 #[test]
@@ -912,13 +943,21 @@ fn a_post_to_the_executor_of_work_nobody_claimed_reaches_the_session_it_is_reser
 #[test]
 fn only_a_post_to_the_executor_reaches_the_session_a_task_is_reserved_for() {
     let f = reserved("ready", None);
-    f.store
+    let sent = f
+        .store
         .say("sim/jump", "ochre-owl", "a nit", Some("@reviewer"))
         .unwrap();
     f.store
         .say("sim/jump", "brisk-finch", "stuck", Some("@orchestrator"))
         .unwrap();
     assert!(f.store.inbox("amber-heron").unwrap().is_empty());
+    assert_eq!(
+        told(&f),
+        [format!(
+            "#{} from ochre-owl to @reviewer reaches no live reviewer: no session holds the role",
+            sent.id
+        )]
+    );
 }
 
 #[test]

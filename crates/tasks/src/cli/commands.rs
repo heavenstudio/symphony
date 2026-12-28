@@ -352,7 +352,17 @@ pub fn run(store: &Store, c: &mut Context) -> Result<(), Stop> {
         "say" => {
             let to = p.get("to").map(recipient);
             let text = said(c)?;
-            let m = store.say(&c.arg("slug"), &c.actor()?, &text, to.as_deref())?;
+            // Read first: the owner, whose unaddressed word reaches everyone, is refused as itself.
+            let actor = c.actor()?;
+            if to.is_none()
+                && let Some(role) = crate::store::role_named(&text)
+            {
+                return Err(Stop::Refused(format!(
+                    "the line names @{role} but is sent to nobody: pass --to @{role}, or write \
+                     {role} without its @ to leave it on the thread"
+                )));
+            }
+            let m = store.say(&c.arg("slug"), &actor, &text, to.as_deref())?;
             c.say(&format!("sent #{} on {}", m.id, m.slug));
         }
         "pass" => {

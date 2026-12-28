@@ -583,12 +583,12 @@ fn a_passed_line_to_the_executor_by_handle_is_checked_and_one_to_another_handle_
 fn a_passed_line_to_a_quiet_executor_with_no_callback_names_it_by_its_health() {
     let b = board();
     b.f.advance(LIVE_SECONDS + 1.0);
-    for to in [None, Some("@reviewer"), Some("owner")] {
+    for to in [None, Some("owner")] {
         b.passed("tools/x", to);
         assert_eq!(
             b.told(),
             Vec::<String>::new(),
-            "only a line to @executor: {to:?}"
+            "only a line to the executor or the reviewer: {to:?}"
         );
     }
     let line = b.passed("tools/x", Some("@executor"));
@@ -619,16 +619,18 @@ fn a_passed_line_to_a_quiet_executor_with_a_native_callback_is_reached() {
 }
 
 #[test]
-fn a_passed_line_to_the_executor_of_a_task_nobody_executes_tells_the_orchestrator() {
-    let b = board();
-    (b.f.store)
-        .take_role("tools/y", &b.orchestrator, "orchestrator")
-        .unwrap();
-    let line = b.passed("tools/y", Some("@executor"));
-    assert_eq!(
-        b.told(),
-        [format!(
-            "#{line} from ana to @executor reaches no live executor: no session holds the role"
-        )]
-    );
+fn a_passed_line_to_a_role_nobody_holds_tells_the_orchestrator() {
+    for role in ["executor", "reviewer"] {
+        let b = board();
+        (b.f.store)
+            .take_role("tools/y", &b.orchestrator, "orchestrator")
+            .unwrap();
+        let line = b.passed("tools/y", Some(&format!("@{role}")));
+        assert_eq!(
+            b.told(),
+            [format!(
+                "#{line} from ana to @{role} reaches no live {role}: no session holds the role"
+            )]
+        );
+    }
 }
