@@ -46,24 +46,23 @@ pub fn bytes(path: &Path) -> u64 {
 /// below it.
 pub fn measure(path: &Path, marks: &[PathBuf]) -> Measure {
     let mut walk = Walk {
-        marks: marks
-            .iter()
-            .enumerate()
-            .map(|(n, mark)| (mark.as_path(), n))
-            .collect(),
+        marks: BTreeMap::new(),
         seen: BTreeSet::new(),
         total: 0,
         within: marks.iter().map(|_| None).collect(),
         open: Vec::new(),
     };
+    let places = marks.iter().enumerate();
+    (walk.marks).extend(places.map(|(n, mark)| (mark.as_path(), n)));
     walk.visit(path);
+    let mut within = BTreeMap::new();
+    within.extend(
+        (marks.iter().zip(walk.within))
+            .filter_map(|(mark, reached)| reached.map(|(bytes, _)| (mark.clone(), bytes))),
+    );
     Measure {
         bytes: walk.total,
-        within: marks
-            .iter()
-            .zip(walk.within)
-            .filter_map(|(mark, reached)| reached.map(|(bytes, _)| (mark.clone(), bytes)))
-            .collect(),
+        within,
     }
 }
 
@@ -87,14 +86,15 @@ where
                 })
             })
             .collect();
-        walkers
-            .into_iter()
-            .flat_map(|walker| {
+        let mut measured = BTreeMap::new();
+        for walker in walkers {
+            measured.extend(
                 walker
                     .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            );
+        }
+        measured
     })
 }
 
