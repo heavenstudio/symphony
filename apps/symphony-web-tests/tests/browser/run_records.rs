@@ -3,7 +3,7 @@
 //! run on its parent's card, and until anything was recorded they are one rail
 //! (docs/workflow/MACHINE_WORK.md).
 use super::{
-    SHOWN, binaries, chrome, chrome::Chrome, owner_controls::ScratchBoard, restored::Native,
+    SHOWN, STALL, binaries, chrome, chrome::Chrome, owner_controls::ScratchBoard, restored::Native,
 };
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -111,6 +111,19 @@ fn columns(chrome: &mut Chrome) -> Value {
         .eval("[...document.querySelectorAll('.waiting-columns .column')].map(e=>e.dataset.status)")
 }
 
+/// Wait until `expression` is `true` in the page, for what the board draws once a recorder and the
+/// server have done their part: the page's own turns, which [`Chrome::wait_for`] counts, pass
+/// whether or not those get the CPU. Only a stall past [`STALL`] fails, naming `what` and what the
+/// page shows.
+#[track_caller]
+fn shows(chrome: &mut Chrome, what: &str, expression: &str) {
+    if let Err(stall) =
+        test_time::until_true(what, STALL, || chrome.eval(expression) == json!(true))
+    {
+        panic!("{stall}: {}", chrome.eval("document.body.innerText"));
+    }
+}
+
 #[test]
 fn a_recorded_test_run_moves_its_task_to_test_and_back_and_a_reviewers_stays_in_review() {
     let Some(mut chrome) = chrome() else { return };
@@ -118,7 +131,13 @@ fn a_recorded_test_run_moves_its_task_to_test_and_back_and_a_reviewers_stays_in_
     chrome.viewport(1600, 900, false);
     chrome.open(&fixture.site.url("/tasks"));
     // Build and Test remain columns before this project records its first run.
-    assert!(chrome.wait_for(&format!("document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('main')?.dataset.feed==='live'"), SHOWN), "{}", chrome.eval("document.body.innerText"));
+    shows(
+        &mut chrome,
+        "the board and its live feed",
+        &format!(
+            "document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('main')?.dataset.feed==='live'"
+        ),
+    );
     assert_eq!(
         columns(&mut chrome),
         json!([
@@ -151,10 +170,16 @@ fn a_recorded_test_run_moves_its_task_to_test_and_back_and_a_reviewers_stays_in_
             "document.querySelector('.column[data-status=test]') !== null",
             SHOWN
         ),
-        "no machine reported its runs"
+        "the wide screen's columns did not come back"
     );
     chrome.eval("document.querySelector('.column[data-status=test]').scrollIntoView({block:'nearest',inline:'center'})");
-    assert!(chrome.wait_for(&format!("document.querySelector('.column[data-status=test] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('.column[data-status=test] .taskcard[data-slug=\"{SLICED}\"]') !== null && document.querySelector('.column[data-status=test] .count').textContent === '2'"),SHOWN),"recorded runs did not place executor and slice-parent cards: {}",chrome.eval("document.body.innerText"));
+    shows(
+        &mut chrome,
+        "recorded runs placing the executor's and the slice's parent's cards",
+        &format!(
+            "document.querySelector('.column[data-status=test] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('.column[data-status=test] .taskcard[data-slug=\"{SLICED}\"]') !== null && document.querySelector('.column[data-status=test] .count').textContent === '2'"
+        ),
+    );
     assert_eq!(
         columns(&mut chrome),
         json!([
@@ -168,7 +193,13 @@ fn a_recorded_test_run_moves_its_task_to_test_and_back_and_a_reviewers_stays_in_
             "done"
         ])
     );
-    assert!(chrome.wait_for(&format!("document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null"), SHOWN));
+    shows(
+        &mut chrome,
+        "the reviewed card in Review",
+        &format!(
+            "document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null"
+        ),
+    );
     assert_eq!(
         column(&mut chrome, REVIEWED),
         json!("review"),
@@ -176,15 +207,28 @@ fn a_recorded_test_run_moves_its_task_to_test_and_back_and_a_reviewers_stays_in_
     );
     screenshot(&mut chrome, "after-going");
     chrome.eval("document.querySelector('.column[data-status=review]').scrollIntoView({block:'nearest',inline:'center'})");
-    assert!(chrome.wait_for(&format!("document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null && document.querySelector('.column[data-status=in_progress] .count').textContent === '0'"),SHOWN));
+    shows(
+        &mut chrome,
+        "the reviewed card in Review and none in progress",
+        &format!(
+            "document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null && document.querySelector('.column[data-status=in_progress] .count').textContent === '0'"
+        ),
+    );
     working.end();
     reviewing.end();
     slicing.end();
-    assert!(chrome.wait_for(&format!("document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{SLICED}\"]') !== null && document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null"),SHOWN),"ended runs did not return their lifecycle cards: {}",chrome.eval("document.body.innerText"));
-    assert!(chrome.wait_for(
+    shows(
+        &mut chrome,
+        "ended runs returning their lifecycle cards",
+        &format!(
+            "document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{WORKING}\"]') !== null && document.querySelector('.column[data-status=in_progress] .taskcard[data-slug=\"{SLICED}\"]') !== null && document.querySelector('.column[data-status=review] .taskcard[data-slug=\"{REVIEWED}\"]') !== null"
+        ),
+    );
+    shows(
+        &mut chrome,
+        "no card left in Test",
         "document.querySelector('.column[data-status=test] .count').textContent === '0'",
-        SHOWN
-    ));
+    );
     assert_eq!(
         columns(&mut chrome),
         json!([
