@@ -24,6 +24,11 @@ include = ["src/**", "README.md", "LICENSE"]
 name = "hello"
 test = true
 
+# Keep the cross-worker receipt check in the package's tests alongside the first plugin.
+[[example]]
+name = "lost_start"
+test = true
+
 [dependencies]
 # The block vocabulary a plugin renders to and the data its seams return (`vocabulary`).
 symphony-blocks = { path = "../symphony-blocks", version = "1.4.0" }

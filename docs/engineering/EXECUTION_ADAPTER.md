@@ -99,3 +99,31 @@ The board's coordinator ([execution attempts](EXECUTION_ATTEMPTS.md)) supplies t
 intent, recovery, fencing and capacity this kit leaves out; integration still requires the host's
 current authorization and provider-specific idempotency/generation proof. Real providers,
 credentials, paid sessions, storage and live activation are outside this kit contract.
+
+## Check a lost start reply
+
+A worker can lose the reply after the provider has created a job. Does the next worker
+find that same job? Two individually valid receipts can still name different generations.
+
+From a source checkout, run this against a disposable provider account:
+
+```sh
+cargo run --quiet --locked -p symphony-plugin --example lost_start > requests.json
+```
+
+The [example](../../crates/symphony-plugin/examples/lost_start.rs) writes a JSON pair of
+`Envelope`s. Give the first to the project's test adapter. Save its answer for comparison
+and let the worker exit. Give a fresh worker only the second envelope and access to the same
+provider. It has a new grant and fence, the original operation key and no resource ID.
+Have it look up the start without issuing another one. Check the provider's own record
+for a single start. Write the two wire answers, in order, as one JSON array.
+
+```sh
+cargo run --quiet --locked -p symphony-plugin --example lost_start -- check < answers.json
+```
+
+The check requires an accepted start and a found receipt for the same resource and
+generation. A stale answer or an inconclusive lookup fails the check. Neither permits
+another start. The example uses fixed test identities. Keep them off live channels and
+use a fresh provider namespace for each exercise. The test host owns the transport,
+authentication and call deadlines.
